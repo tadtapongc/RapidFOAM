@@ -65,6 +65,21 @@ def _build_stls_for_benchmark(ref: dict[str, Any], bench_dir: Path, stl_out_dir:
             include_stilts=bool(gen.get("include_stilts", True)),
             half_stilts=bool(gen.get("half_stilts", True)),
         )
+    if isinstance(gen, dict) and gen.get("module") == "benchmarks.wing.generate_stl":
+        from benchmarks.wing.generate_stl import generate_wing_stls
+
+        return generate_wing_stls(
+            stl_out_dir,
+            code=str(gen.get("code", "0012")),
+            chord=float(gen.get("chord", 0.30)),
+            half_span=float(gen.get("half_span", 0.90)),
+            aoa_deg=float(gen.get("aoa_deg", 8.0)),
+            ride_height=(
+                float(gen["ride_height"]) if gen.get("ride_height") is not None else None
+            ),
+            inverted=bool(gen.get("inverted", True)),
+            endplate=gen.get("endplate") if isinstance(gen.get("endplate"), dict) else None,
+        )
     # Fallback: use pre-existing STL files located inside the benchmark folder
     stls: dict[str, Path] = {}
     for p in sorted(bench_dir.glob("*.stl")) + sorted(bench_dir.glob("*.STL")):
@@ -216,20 +231,22 @@ def _cmd_list() -> None:
     if not benches:
         print("No benchmarks found.")
         return
-    print(f"{'Benchmark':<18} {'Ref Cd':>8} {'Tol':>7} {'Recorded':>10}  Title")
-    print("-" * 76)
+    print(f"{'Benchmark':<24} {'Ref Cd':>8} {'Ref Cl':>8} {'Recorded':>12}  Title")
+    print("-" * 88)
     for name, bdir in benches.items():
         ref = json.loads((bdir / "reference.json").read_text(encoding="utf-8"))
         cd = ref["reference"].get("cd")
-        tol = ref["reference"].get("cd_tolerance_pct")
+        cl = ref["reference"].get("cl")
         res_file = bdir / "results.json"
         rec = "pending"
         if res_file.is_file():
             res = json.loads(res_file.read_text(encoding="utf-8"))
-            rec = f"{res.get('cd_sim')} ({'PASS' if res.get('passed') else 'FAIL'})"
-        cd_s = f"{cd:.3f}" if cd is not None else "n/a"
-        tol_s = f"±{tol:g}%" if tol is not None else "n/a"
-        print(f"{name:<18} {cd_s:>8} {tol_s:>7} {rec:>10}  {ref.get('title', '')}")
+            tag = "PASS" if res.get("passed") else "FAIL"
+            val = res.get("cd_sim") if cd is not None else res.get("cl_sim")
+            rec = f"{val} ({tag})"
+        cd_s = f"{cd:.3f}" if cd is not None else "—"
+        cl_s = f"{cl:.3f}" if cl is not None else "—"
+        print(f"{name:<24} {cd_s:>8} {cl_s:>8} {rec:>12}  {ref.get('title', '')}")
 
 
 def main() -> None:
@@ -280,8 +297,16 @@ def main() -> None:
             verdict = "PASS" if report["passed"] else "FAIL"
             print(f"\nBenchmark: {report['title']} [{verdict}]")
             print(f"  Status:   {report['status']} (usable={report['usable']})")
-            print(f"  Cd:       sim={report['cd_sim']} vs ref={report['cd_ref']} "
-                  f"(err={report['cd_error_pct']}%, tol=±{report['cd_tolerance_pct']}%)")
+            if report["cd_ref"] is not None:
+                print(f"  Cd:       sim={report['cd_sim']} vs ref={report['cd_ref']} "
+                      f"(err={report['cd_error_pct']}%, tol=±{report['cd_tolerance_pct']}%)")
+            elif report["cd_sim"] is not None:
+                print(f"  Cd:       sim={report['cd_sim']}")
+            if report["cl_ref"] is not None:
+                print(f"  Cl:       sim={report['cl_sim']} vs ref={report['cl_ref']} "
+                      f"(err={report['cl_error_pct']}%, tol=±{report['cl_tolerance_pct']}%)")
+            elif report["cl_sim"] is not None:
+                print(f"  Cl:       sim={report['cl_sim']}")
             print(f"  Mesh:     verdict={report['mesh_verdict']}, cells={report['mesh_cells']}")
         sys.exit(0 if report["passed"] else 2)
 

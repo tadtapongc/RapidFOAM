@@ -1,0 +1,42 @@
+{
+  "name": "naca0012_wing_a8",
+  "title": "NACA 0012 Finite 3D Wing (AR=6, AoA=8°, Free-Air)",
+  "category": "wing_free_air",
+  "generator": {
+    "module": "benchmarks.wing.generate_stl",
+    "code": "0012",
+    "chord": 0.30,
+    "half_span": 0.90,
+    "aoa_deg": 8.0,
+    "ride_height": null,
+    "inverted": true,
+    "endplate": null
+  },
+  "conditions": {
+    "velocity_m_s": 50.0,
+    "nu_m2_s": 1.516e-5,
+    "rho_kg_m3": 1.225,
+    "chord_m": 0.30,
+    "span_m": 1.80,
+    "aspect_ratio": 6.0,
+    "reynolds_chord": 989446,
+    "aref_full_m2": 0.54
+  },
+  "reference": {
+    "cd": 0.044,
+    "cd_range": [0.036, 0.052],
+    "cd_tolerance_pct": 20.0,
+    "cl": 0.625,
+    "cl_range": [0.60, 0.65],
+    "cl_tolerance_pct": 10.0
+  },
+  "sources": [
+    {
+      "citation": "Abbott, I. H., & von Doenhoff, A. E. (1959). Theory of Wing Sections; combined with Prandtl finite-wing lifting-line theory for a rectangular AR=6 NACA 0012 wing at Re ~ 1e6.",
+      "cl": 0.625,
+      "cd": 0.044,
+      "notes": "Finite rectangular wing (AR=6, square tips, alpha=8 deg): Cl ~ 0.60-0.65, Cd ~ 0.040-0.052 (induced drag + profile drag)."
+    }
+  ],
+  "notes": "Exact closed-form NACA 0012 inverted 3D wing (half-wing symmetry at x=0) in free air (ground=false). Validates airfoil meshing, downforce Cl accuracy, induced drag, and 3D tip-vortex capture."
+}

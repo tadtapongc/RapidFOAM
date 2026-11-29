@@ -1,0 +1,47 @@
+{
+  "name": "naca4412_ground_h015",
+  "title": "Inverted NACA 4412 Wing + Endplate in Ground Effect (h/c = 0.15)",
+  "category": "wing_ground_effect",
+  "generator": {
+    "module": "benchmarks.wing.generate_stl",
+    "code": "4412",
+    "chord": 0.25,
+    "half_span": 0.50,
+    "aoa_deg": 4.0,
+    "ride_height": 0.0375,
+    "inverted": true,
+    "endplate": {
+      "thickness": 0.005,
+      "z_min": -0.14,
+      "z_max": 0.14,
+      "y_min": 0.015,
+      "y_max": 0.12
+    }
+  },
+  "conditions": {
+    "velocity_m_s": 30.0,
+    "nu_m2_s": 1.516e-5,
+    "rho_kg_m3": 1.225,
+    "chord_m": 0.25,
+    "span_m": 1.00,
+    "aspect_ratio": 4.0,
+    "h_over_c": 0.15,
+    "ground_clearance_m": 0.0375,
+    "reynolds_chord": 494723,
+    "aref_full_m2": 0.25
+  },
+  "reference": {
+    "cd": null,
+    "cd_tolerance_pct": null,
+    "cl": 1.25,
+    "cl_range": [1.0, 1.6],
+    "cl_tolerance_pct": 25.0
+  },
+  "sources": [
+    {
+      "citation": "FSAE / RapidWing ground-effect reference case (inverted NACA 4412 with endplates over a moving ground at h/c = 0.15, Re_c ~ 5e5; physics regime of Zerihan & Zhang, J. Aircraft 2000).",
+      "notes": "Sanity & regression benchmark validating moving-ground downforce enhancement, multi-STL wing+endplate snapping, and per-part forces (forces_wing, forces_endplate). Not a digitized wind-tunnel force table."
+    }
+  ],
+  "notes": "Exercises exact RapidWing physics: cambered inverted wing + rectangular endplate over a moving ground belt (flow.ground=true) at h/c = 0.15 (37.5 mm clearance) with multiRegionFeatureSnap."
+}

@@ -6,12 +6,14 @@ Canonical external-aerodynamics benchmarks comparing RapidFOAM (`snappyHexMesh` 
 
 ## Available Benchmarks
 
-| Benchmark | Published Reference | Reference $C_d$ | Tolerance | Recorded RapidFOAM $C_d$ | Status |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| `ahmed_35deg` | Ahmed et al. (1984) / Meile et al. (2011) | `0.260` *(range 0.257–0.279)* | ±10% | *pending HPC run* | Pending |
-| `ahmed_25deg` | Ahmed et al. (1984) / Meile et al. (2011) | `0.292` *(range 0.285–0.299)* | ±15% | *pending HPC run* | Pending |
-
-*(Planned next: **Zerihan & Zhang (2000/2003) Tyrrell 026 inverted wing in ground effect** — single- and double-element $h/c$ sweep for RapidFOAM + RapidWing.)*
+| Benchmark | Category | Published Reference | Ref $C_d$ | Ref $C_l$ | Status |
+| :--- | :--- | :--- | :---: | :---: | :---: |
+| `ahmed_0deg` | Bluff body | Ahmed et al. (1984) | `0.250` *(±12%)* | — | Pending |
+| `ahmed_12_5deg` | Bluff body | Ahmed et al. (1984) | `0.230` *(±12%)* | — | Pending |
+| `ahmed_25deg` | Bluff body | Ahmed (1984) / Meile (2011) | `0.292` *(±15%)* | — | Pending |
+| `ahmed_35deg` | Bluff body | Ahmed (1984) / Meile (2011) | `0.260` *(±10%)* | — | Pending |
+| `naca0012_wing_a8` | 3D Wing (free air) | Abbott & von Doenhoff / AR=6 lifting-line | `0.044` *(±20%)* | `0.625` *(±10%)* | Pending |
+| `naca4412_ground_h015` | Ground-effect wing | FSAE / RapidWing sanity case ($h/c=0.15$) | — | `1.25` *(±25%)* | Pending |
 
 ---
 

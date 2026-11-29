@@ -1,0 +1,35 @@
+{
+  "name": "ahmed_0deg",
+  "title": "Ahmed Body — 0° Squareback",
+  "category": "bluff_body",
+  "generator": {
+    "module": "benchmarks.ahmed.generate_stl",
+    "slant_deg": 0.0,
+    "include_stilts": true,
+    "half_stilts": true
+  },
+  "conditions": {
+    "velocity_m_s": 40.0,
+    "nu_m2_s": 1.516e-5,
+    "rho_kg_m3": 1.225,
+    "length_m": 1.044,
+    "reynolds_length": 2754617,
+    "aref_full_m2": 0.112032,
+    "ground_clearance_m": 0.050
+  },
+  "reference": {
+    "cd": 0.250,
+    "cd_range": [0.245, 0.270],
+    "cd_tolerance_pct": 12.0,
+    "cl": null,
+    "cl_tolerance_pct": null
+  },
+  "sources": [
+    {
+      "citation": "Ahmed, S. R., Ramm, G., & Faltin, G. (1984). Some Salient Features of the Time-Averaged Ground Vehicle Wake. SAE Technical Paper 840300.",
+      "cd": 0.250,
+      "notes": "0-degree squareback reference point on the classic Ahmed slant-angle curve."
+    }
+  ],
+  "notes": "Squareback anchor point of the 4-angle Ahmed (1984) slant curve (0, 12.5, 25, 35 deg)."
+}

@@ -1,0 +1,37 @@
+{
+  "case_name": "bench_ahmed_0deg",
+  "stl_files": ["ahmed_body.stl", "ahmed_stilts.stl"],
+  "fidelity": "standard",
+  "flow": {
+    "velocity": 40.0,
+    "direction": "-z",
+    "ground": true
+  },
+  "outputs": {
+    "drag_axis": "-z",
+    "downforce_axis": "-y"
+  },
+  "fluid": {
+    "nu": 1.516e-5,
+    "rho": 1.225
+  },
+  "turbulence": {
+    "model": "kOmegaSST",
+    "intensity": 0.005,
+    "nut_ratio": 10
+  },
+  "force_refs": {
+    "lRef": 1.044,
+    "Aref": 0.112032,
+    "CofR": [0.0, 0.194, 0.522]
+  },
+  "domain_box": "auto",
+  "symmetry_plane": 0.0,
+  "ground_plane": 0.0,
+  "snap": {
+    "multiRegionFeatureSnap": true
+  },
+  "parallel": {
+    "n_procs": 16
+  }
+}

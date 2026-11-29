@@ -1,0 +1,51 @@
+{
+  "case_name": "bench_naca0012_wing_a8",
+  "stl_files": ["wing.stl"],
+  "fidelity": "standard",
+  "flow": {
+    "velocity": 50.0,
+    "direction": "-z",
+    "ground": false
+  },
+  "outputs": {
+    "drag_axis": "-z",
+    "downforce_axis": "-y"
+  },
+  "fluid": {
+    "nu": 1.516e-5,
+    "rho": 1.225
+  },
+  "turbulence": {
+    "model": "kOmegaSST",
+    "intensity": 0.005,
+    "nut_ratio": 10
+  },
+  "force_refs": {
+    "lRef": 0.30,
+    "Aref": 0.54,
+    "CofR": [0.0, 0.0, 0.075]
+  },
+  "domain_box": {
+    "min": [0.0, -2.5, -4.5],
+    "max": [3.0, 2.5, 2.5]
+  },
+  "domain_faces": {
+    "-x": "symmetry",
+    "+x": "farField",
+    "-y": "farField",
+    "+y": "farField",
+    "+z": "inlet",
+    "-z": "outlet"
+  },
+  "symmetry_plane": 0.0,
+  "mesh_params": {
+    "base_cell_size": 0.06,
+    "surface_level": [4, 5],
+    "edge_level": 6,
+    "near_wake_length_factor": 2.5,
+    "far_wake_length_factor": 6.0
+  },
+  "parallel": {
+    "n_procs": 16
+  }
+}

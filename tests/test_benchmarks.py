@@ -37,6 +37,10 @@ from benchmarks.run_benchmark import (  # noqa: E402
     generate_benchmark_case,
     load_benchmark_spec,
 )
+from benchmarks.wing.generate_stl import (  # noqa: E402
+    _box_triangles,
+    build_wing_triangles,
+)
 
 
 def _mesh_manifold_stats(tris):
@@ -95,10 +99,38 @@ class BenchmarkSuiteTest(unittest.TestCase):
                 if half:
                     self.assertGreater(bmin[0], 0.0)
 
+    def test_wing_stls_are_watertight_and_correctly_placed(self):
+        for code, chord, span, aoa, rh in (
+            ("0012", 0.30, 0.90, 8.0, None),
+            ("4412", 0.25, 0.50, 4.0, 0.0375),
+        ):
+            with self.subTest(code=code):
+                tris = build_wing_triangles(code, chord=chord, half_span=span, aoa_deg=aoa, ride_height=rh)
+                vol, zero_area, unmatched, (bmin, bmax) = _mesh_manifold_stats(tris)
+                self.assertEqual(zero_area, 0)
+                self.assertEqual(unmatched, 0)
+                self.assertGreater(vol, 0.0)
+                self.assertAlmostEqual(bmin[0], -span, places=6)
+                self.assertAlmostEqual(bmax[0], span, places=6)
+                if rh is not None:
+                    self.assertAlmostEqual(bmin[1], rh, places=6)
+        ep_tris = _box_triangles(0.50, 0.505, 0.015, 0.12, -0.14, 0.14)
+        vol, zero_area, unmatched, _ = _mesh_manifold_stats(ep_tris)
+        self.assertEqual(zero_area, 0)
+        self.assertEqual(unmatched, 0)
+        self.assertGreater(vol, 0.0)
+
     def test_all_benchmarks_have_valid_reference_and_generate_cleanly(self):
         benches = discover_benchmarks()
-        self.assertIn("ahmed_35deg", benches)
-        self.assertIn("ahmed_25deg", benches)
+        for expected in (
+            "ahmed_0deg",
+            "ahmed_12_5deg",
+            "ahmed_25deg",
+            "ahmed_35deg",
+            "naca0012_wing_a8",
+            "naca4412_ground_h015",
+        ):
+            self.assertIn(expected, benches)
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)
@@ -107,7 +139,10 @@ class BenchmarkSuiteTest(unittest.TestCase):
                     ref, cfg, _ = load_benchmark_spec(name)
                     self.assertEqual(ref["name"], name)
                     self.assertTrue(ref.get("sources"))
-                    self.assertGreater(ref["reference"]["cd"], 0.0)
+                    self.assertTrue(
+                        ref["reference"].get("cd") is not None
+                        or ref["reference"].get("cl") is not None
+                    )
                     self.assertGreater(ref["conditions"]["aref_full_m2"], 0.0)
 
                     case_dir = generate_benchmark_case(
@@ -123,9 +158,7 @@ class BenchmarkSuiteTest(unittest.TestCase):
                     self.assertTrue((case_dir / "Allrun.parallel").is_file())
                     self.assertTrue((case_dir / "run.sh").is_file())
                     control = (case_dir / "system" / "controlDict").read_text(encoding="utf-8")
-                    self.assertIn("0.112032", control)
-                    self.assertIn("forces_ahmed_body", control)
-                    self.assertIn("forces_ahmed_stilts", control)
+                    self.assertIn(str(ref["conditions"]["aref_full_m2"]), control)
 
     def test_generate_inherits_slurm_modules_from_project_config(self):
         with tempfile.TemporaryDirectory() as tmp:

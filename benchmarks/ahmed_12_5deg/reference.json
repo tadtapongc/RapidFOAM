@@ -1,0 +1,35 @@
+{
+  "name": "ahmed_12_5deg",
+  "title": "Ahmed Body — 12.5° Rear Slant (Min-Drag Regime)",
+  "category": "bluff_body",
+  "generator": {
+    "module": "benchmarks.ahmed.generate_stl",
+    "slant_deg": 12.5,
+    "include_stilts": true,
+    "half_stilts": true
+  },
+  "conditions": {
+    "velocity_m_s": 40.0,
+    "nu_m2_s": 1.516e-5,
+    "rho_kg_m3": 1.225,
+    "length_m": 1.044,
+    "reynolds_length": 2754617,
+    "aref_full_m2": 0.112032,
+    "ground_clearance_m": 0.050
+  },
+  "reference": {
+    "cd": 0.230,
+    "cd_range": [0.225, 0.245],
+    "cd_tolerance_pct": 12.0,
+    "cl": null,
+    "cl_tolerance_pct": null
+  },
+  "sources": [
+    {
+      "citation": "Ahmed, S. R., Ramm, G., & Faltin, G. (1984). Some Salient Features of the Time-Averaged Ground Vehicle Wake. SAE Technical Paper 840300.",
+      "cd": 0.230,
+      "notes": "Attached-slant minimum-drag regime on the classic Ahmed slant-angle curve."
+    }
+  ],
+  "notes": "Low-drag attached-flow anchor point of the 4-angle Ahmed (1984) curve (Cd drops from 0 -> 12.5 deg, rises to 25 deg, then drops again at 35 deg)."
+}
