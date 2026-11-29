@@ -1,0 +1,44 @@
+{
+  "name": "ahmed_35deg",
+  "title": "Ahmed Body — 35° Rear Slant",
+  "category": "bluff_body",
+  "generator": {
+    "module": "benchmarks.ahmed.generate_stl",
+    "slant_deg": 35.0,
+    "include_stilts": true,
+    "half_stilts": true
+  },
+  "conditions": {
+    "velocity_m_s": 40.0,
+    "nu_m2_s": 1.516e-5,
+    "rho_kg_m3": 1.225,
+    "length_m": 1.044,
+    "reynolds_length": 2754617,
+    "aref_full_m2": 0.112032,
+    "ground_clearance_m": 0.050
+  },
+  "reference": {
+    "cd": 0.260,
+    "cd_range": [0.257, 0.279],
+    "cd_tolerance_pct": 10.0,
+    "cl": null,
+    "cl_tolerance_pct": null
+  },
+  "sources": [
+    {
+      "citation": "Ahmed, S. R., Ramm, G., & Faltin, G. (1984). Some Salient Features of the Time-Averaged Ground Vehicle Wake. SAE Technical Paper 840300.",
+      "cd": 0.260,
+      "notes": "Baseline 35-degree slant angle (massive separation over slant, lower drag regime than 25 deg)."
+    },
+    {
+      "citation": "Meile, W., Brenn, G., Reppenhagen, A., Lechner, B., & Fuchs, A. (2011). Experiments and numerical simulations on the aerodynamics of the Ahmed body. CFD Letters, 3(1), 32-39.",
+      "cd": 0.279,
+      "notes": "Measured at U = 40 m/s in wind tunnel with stilts."
+    },
+    {
+      "citation": "Lienhart, H., & Becker, S. (2003). Flow and Turbulence Structure in the Wake of a Simplified Car Model. SAE Technical Paper 2003-01-0656 (ERCOFTAC dataset).",
+      "notes": "LDA wake velocity profiles at U = 40 m/s for 25-deg and 35-deg slant angles."
+    }
+  ],
+  "notes": "Primary bluff-body benchmark for steady-state k-omega SST (simpleFoam). At 35 deg the flow separates cleanly off the slant top edge, making RANS drag predictions substantially more consistent than at the critical 25 deg angle. RapidFOAM uses a moving ground plane (flow.ground=true) while original tunnel tests used a stationary floor with boundary-layer bleed."
+}
