@@ -186,7 +186,12 @@ def compute_mesh_params(
     # --- 1. Near Wake Box (High-resolution: rear wing, diffuser, tire separation) ---
     near_pad_lat = max(0.10, extents[lateral_idx] * 0.15)
     near_pad_top = max(0.15, extents[up_idx] * 0.25)
-    near_length = max(2.0, extents[flow_idx] * 1.2)
+    if user_mesh.get("near_wake_length") is not None:
+        near_length = float(user_mesh["near_wake_length"])
+    elif user_mesh.get("near_wake_length_factor") is not None:
+        near_length = max(extents[flow_idx] * float(user_mesh["near_wake_length_factor"]), 1e-3)
+    else:
+        near_length = max(2.0, extents[flow_idx] * 1.2)
 
     near_min = list(smin)
     near_max = list(smax)
@@ -214,7 +219,12 @@ def compute_mesh_params(
     # --- 2. Far Wake Box (Lower resolution: downstream transport to outlet) ---
     far_pad_lat = max(0.20, extents[lateral_idx] * 0.30)
     far_pad_top = max(0.25, extents[up_idx] * 0.40)
-    far_length = max(4.0, extents[flow_idx] * 3.5)
+    if user_mesh.get("far_wake_length") is not None:
+        far_length = float(user_mesh["far_wake_length"])
+    elif user_mesh.get("far_wake_length_factor") is not None:
+        far_length = max(extents[flow_idx] * float(user_mesh["far_wake_length_factor"]), 1e-3)
+    else:
+        far_length = max(4.0, extents[flow_idx] * 3.5)
 
     far_min = list(smin)
     far_max = list(smax)
@@ -255,7 +265,12 @@ def compute_mesh_params(
          "max": [round(v, 4) for v in far_max], "level": far_wake_level},
     ]
 
-    refinement_regions = user_mesh.get("refinement_regions", default_regions)
+    refinement_regions = list(user_mesh.get("refinement_regions", default_regions))
+    extra_regions = user_mesh.get("extra_refinement_regions")
+    if isinstance(extra_regions, list):
+        for r in extra_regions:
+            if isinstance(r, dict):
+                refinement_regions.append(dict(r))
 
     grading_info = compute_block_grading(cfg, domain_box, combined_bounds, base_cell)
 

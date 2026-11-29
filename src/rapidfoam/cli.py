@@ -177,6 +177,8 @@ def forces_main() -> None:
     parser.add_argument("--mesh", action="store_true", help="Verify mesh quality (checkMesh + boundary layers)")
     parser.add_argument("--grid", action="store_true",
                         help="Grid-independence study across <case>_fast/_standard/_fine")
+    parser.add_argument("--json", action="store_true",
+                        help="Emit unified machine-readable JSON evaluation summary")
     parser.add_argument("--interval", "-i", type=float, default=3, help="Live update interval (s)")
     args = parser.parse_args()
 
@@ -230,6 +232,13 @@ def forces_main() -> None:
     # Live mode
     if args.live:
         live_monitor(args.config, args.interval, case_dir=case_dir)
+        return
+
+    # Unified machine-readable JSON summary
+    if args.json:
+        from rapidfoam.postproc.summary import evaluate_case
+
+        print(json.dumps(evaluate_case(case_dir, config_path=args.config), indent=2))
         return
 
     # Standard modes

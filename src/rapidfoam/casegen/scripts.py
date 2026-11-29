@@ -57,11 +57,11 @@ def _write_script(path: Path, content: str) -> None:
 
 
 def _convergence_monitor_script(cfg: dict[str, Any]) -> str:
-    """Return the standalone monitor with this case's axis constants.
+    """Return the standalone monitor with this case's axis & monitor constants.
 
     The canonical source is ``rapidfoam/runtime/convergence_monitor.py``; the
-    generated file is that source prefixed with the case's DRAG/DF axis
-    constants. No AST rewriting is involved.
+    generated file is that source prefixed with the case's DRAG/DF axis and
+    configured monitor thresholds. No AST rewriting is involved.
     """
     drag_vec = parse_axis(cfg["outputs"]["drag_axis"])
     df_vec = parse_axis(cfg["outputs"]["downforce_axis"])
@@ -70,12 +70,31 @@ def _convergence_monitor_script(cfg: dict[str, Any]) -> str:
     df_idx = next(i for i, v in enumerate(df_vec) if v != 0)
     df_sign = int(df_vec[df_idx])
 
+    mon = cfg.get("monitor", {})
+    if not isinstance(mon, dict):
+        mon = {}
+    threshold = float(mon.get("threshold", 0.5))
+    window = int(mon.get("window", 200))
+    min_iters = int(mon.get("min_iters", 300))
+    interval = float(mon.get("interval", 10))
+    blowup_factor = float(mon.get("blowup_factor", 50.0))
+    blowup_window = int(mon.get("blowup_window", 50))
+
     source_path = Path(__file__).resolve().parents[1] / "runtime" / "convergence_monitor.py"
     source = source_path.read_text(encoding="utf-8")
     header = (
         "# Generated from rapidfoam.runtime.convergence_monitor - do not edit in place.\n"
-        "DRAG_IDX = %d\n" % drag_idx
-    ) + "DRAG_SIGN = %d\n" % drag_sign + "DF_IDX = %d\n" % df_idx + "DF_SIGN = %d\n\n" % df_sign
+        f"DRAG_IDX = {drag_idx}\n"
+        f"DRAG_SIGN = {drag_sign}\n"
+        f"DF_IDX = {df_idx}\n"
+        f"DF_SIGN = {df_sign}\n"
+        f"CFG_THRESHOLD = {threshold:g}\n"
+        f"CFG_WINDOW = {window}\n"
+        f"CFG_MIN_ITERS = {min_iters}\n"
+        f"CFG_INTERVAL = {interval:g}\n"
+        f"CFG_BLOWUP_FACTOR = {blowup_factor:g}\n"
+        f"CFG_BLOWUP_WINDOW = {blowup_window}\n\n"
+    )
     return header + source
 
 
@@ -151,6 +170,69 @@ for stl in constant/triSurface/*.stl; do
 done{surface_tail}
 """
 
+    reconstruct_mode = str(cfg.get("solver", {}).get("reconstruct", "all") or "all").strip().lower()
+    mon_cfg = cfg.get("monitor", {})
+    fail_on_divergence = bool(mon_cfg.get("fail_on_divergence", False)) if isinstance(mon_cfg, dict) else False
+
+    divergence_check_block = "" if not fail_on_divergence else """\
+if [ "$SOLVER_STATUS" -eq 0 ] && [ -f monitor_status.json ] && grep -q '"diverged"' monitor_status.json; then
+    echo "ERROR: Divergence guard stopped the solve (see monitor_status.json and log.convergenceMonitor)." >&2
+    SOLVER_STATUS=2
+fi
+
+"""
+
+    if reconstruct_mode == "none":
+        allrun_reconstruct = """\
+# Skipping reconstructPar (solver.reconstruct = "none"; postProcessing/ preserved)
+if [ "$SOLVER_STATUS" -eq 0 ] && [ -d postProcessing ]; then
+    rm -rf processor*
+fi"""
+        slurm_reconstruct = """\
+echo ">>> Skipping reconstructPar (solver.reconstruct = none)"
+RECONSTRUCTION_ATTEMPTED=1
+if [ "$SOLVER_STATUS" -eq 0 ] && [ -d postProcessing ]; then
+    rm -rf processor*
+fi"""
+    elif reconstruct_mode == "latest":
+        allrun_reconstruct = """\
+# Reconstruct latest time only (solver.reconstruct = "latest")
+if runApplication reconstructPar -latestTime; then
+    rm -rf processor*
+else
+    echo "Reconstruction failed; processor results have been preserved." >&2
+    [ "$SOLVER_STATUS" -ne 0 ] || SOLVER_STATUS=1
+fi"""
+        slurm_reconstruct = """\
+echo ">>> Reconstructing latest time"
+RECONSTRUCTION_ATTEMPTED=1
+if reconstructPar -latestTime > log.reconstructPar 2>&1; then
+    rm -rf processor*
+else
+    echo ">>> Reconstruction failed; preserving processor results." >&2
+    PRESERVE_PROCESSORS=1
+    [ "$SOLVER_STATUS" -ne 0 ] || SOLVER_STATUS=1
+fi"""
+    else:
+        allrun_reconstruct = """\
+# Always reconstruct (even if solver was interrupted)
+if runApplication reconstructPar; then
+    rm -rf processor*
+else
+    echo "Reconstruction failed; processor results have been preserved." >&2
+    [ "$SOLVER_STATUS" -ne 0 ] || SOLVER_STATUS=1
+fi"""
+        slurm_reconstruct = """\
+echo ">>> Reconstructing results"
+RECONSTRUCTION_ATTEMPTED=1
+if reconstructPar > log.reconstructPar 2>&1; then
+    rm -rf processor*
+else
+    echo ">>> Reconstruction failed; preserving processor results." >&2
+    PRESERVE_PROCESSORS=1
+    [ "$SOLVER_STATUS" -ne 0 ] || SOLVER_STATUS=1
+fi"""
+
     # ---- convergence_monitor.py (self-contained) ----
     _write_script(
         case_dir / "convergence_monitor.py",
@@ -211,13 +293,7 @@ runParallel simpleFoam || SOLVER_STATUS=$?
 # Stop monitor if still running
 stop_monitor
 
-# Always reconstruct (even if solver was interrupted)
-if runApplication reconstructPar; then
-    rm -rf processor*
-else
-    echo "Reconstruction failed; processor results have been preserved." >&2
-    [ "$SOLVER_STATUS" -ne 0 ] || SOLVER_STATUS=1
-fi
+{divergence_check_block}{allrun_reconstruct}
 
 [ "$SOLVER_STATUS" -ne 0 ] || echo "Done. Results in $(pwd)"
 exit "$SOLVER_STATUS"
@@ -257,7 +333,7 @@ runApplication simpleFoam || SOLVER_STATUS=$?
 
 stop_monitor
 
-[ "$SOLVER_STATUS" -ne 0 ] || echo "Done."
+{divergence_check_block}[ "$SOLVER_STATUS" -ne 0 ] || echo "Done."
 exit "$SOLVER_STATUS"
 """)
 
@@ -271,6 +347,7 @@ cleanCase
 rm -rf constant/polyMesh constant/extendedFeatureEdgeMesh
 rm -f constant/triSurface/*.eMesh
 rm -f log.*
+rm -f monitor_status.json monitor_status.json.tmp
 rm -rf postProcessing
 rm -rf meshDiagnostics
 # Restore stopAt in controlDict if it was changed by convergence monitor
@@ -425,14 +502,6 @@ mpirun -np $SLURM_NTASKS simpleFoam -parallel > log.simpleFoam 2>&1 || SOLVER_ST
 # Stop monitor
 stop_monitor
 
-echo ">>> Reconstructing results"
-RECONSTRUCTION_ATTEMPTED=1
-if reconstructPar > log.reconstructPar 2>&1; then
-    rm -rf processor*
-else
-    echo ">>> Reconstruction failed; preserving processor results." >&2
-    PRESERVE_PROCESSORS=1
-    [ "$SOLVER_STATUS" -ne 0 ] || SOLVER_STATUS=1
-fi
+{divergence_check_block}{slurm_reconstruct}
 exit "$SOLVER_STATUS"
 """)

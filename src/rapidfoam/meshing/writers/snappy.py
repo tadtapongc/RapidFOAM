@@ -150,11 +150,24 @@ def write_snappy_hex_mesh_dict(plan: MeshPlan, ctx: MeshContext, case_dir: Path)
     for name in stl_names:
         feat_lines.append(f'        {{ file "{name}.eMesh"; level {_edge_level_for(name)}; }}')
 
+    def _gap_clauses(spec: Mapping[str, object] | None) -> str:
+        if not isinstance(spec, Mapping):
+            return ""
+        parts: list[str] = []
+        gl = spec.get("gap_level")
+        if isinstance(gl, (list, tuple)) and len(gl) == 3:
+            parts.append(f"gapLevel ({int(gl[0])} {int(gl[1])} {int(gl[2])});")
+        gm = spec.get("gap_mode")
+        if isinstance(gm, str) and gm.strip().lower() in ("inside", "outside", "mixed"):
+            parts.append(f"gapMode {gm.strip().lower()};")
+        return (" " + " ".join(parts)) if parts else ""
+
     ref_surf_lines = []
     for name in stl_names:
         level = _surface_level_for(name)
+        gap_txt = _gap_clauses(per_surface.get(name))
         ref_surf_lines.append(
-            f"        {name} {{ level ({level[0]} {level[1]});"
+            f"        {name} {{ level ({level[0]} {level[1]});{gap_txt}"
             f" patchInfo {{ type wall; }} }}")
 
     ref_region_lines = []
@@ -164,8 +177,9 @@ def write_snappy_hex_mesh_dict(plan: MeshPlan, ctx: MeshContext, case_dir: Path)
             ref_region_lines.append(
                 f"        {name} {{ mode distance; levels ({levels_str}); }}")
     for r in regions:
+        gap_txt = _gap_clauses(r)
         ref_region_lines.append(
-            f"        {r['name']} {{ mode inside; levels ((1e15 {r['level']})); }}")
+            f"        {r['name']} {{ mode inside; levels ((1e15 {r['level']}));{gap_txt} }}")
 
     layer_lines = []
     n_layers = layers["n_layers"]

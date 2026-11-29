@@ -1,0 +1,255 @@
+"""Unified machine-readable evaluation of a RapidFOAM case directory.
+
+Aggregates aerodynamic forces (full-model scaled), per-component forces,
+convergence/divergence monitor outcome, mesh-quality verdict, near-wall y+,
+and surface-integrity verdict into a single JSON-serialisable dictionary.
+Designed for programmatic consumers (such as external optimisation drivers)
+and ``rapidfoam-forces --json``.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from pathlib import Path
+from typing import Any
+
+from rapidfoam.core import caseconfig
+from rapidfoam.postproc.checkmesh import mesh_quality_report
+from rapidfoam.postproc.forces import (
+    axis_config_from_dict,
+    check_convergence,
+    find_coefficient_files,
+    find_force_files,
+    find_per_part_force_files,
+    is_symmetry_case,
+    normalize_coefficient_columns,
+    parse_tabular_dat,
+    read_forces,
+    window_stats,
+)
+from rapidfoam.postproc.surfacecheck import surface_check_report
+from rapidfoam.postproc.yplus import check_yplus_target, find_yplus_files, read_yplus
+
+_DIVERGING_RE = re.compile(r"DIVERGING at iteration\s+(\d+)")
+_CONVERGED_RE = re.compile(r"CONVERGED at iteration\s+(\d+)")
+
+
+def _clean_float(val: Any) -> float | None:
+    if val is None:
+        return None
+    try:
+        f = float(val)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def read_monitor_status(case_dir: str | Path) -> dict[str, Any] | None:
+    """Read structured outcome from ``monitor_status.json`` or ``log.convergenceMonitor``.
+
+    Returns a dict with at least ``{"status": "converged" | "diverged", ...}``,
+    or ``None`` when neither file records a monitor stop.
+    """
+    base = Path(case_dir)
+    status_path = base / "monitor_status.json"
+    if status_path.is_file():
+        try:
+            raw = json.loads(status_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict) and isinstance(raw.get("status"), str):
+                return raw
+        except (OSError, ValueError):
+            pass
+
+    log_path = base / "log.convergenceMonitor"
+    if log_path.is_file():
+        try:
+            text = log_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return None
+        div_matches = _DIVERGING_RE.findall(text)
+        if div_matches:
+            return {"status": "diverged", "iteration": int(div_matches[-1]), "source": "log"}
+        conv_matches = _CONVERGED_RE.findall(text)
+        if conv_matches:
+            return {"status": "converged", "iteration": int(conv_matches[-1]), "source": "log"}
+    return None
+
+
+def _read_coefficients(case_dir: Path, sym_factor: float) -> tuple[float | None, float | None]:
+    coeff_files = find_coefficient_files(case_dir)
+    if not coeff_files:
+        return None, None
+    segments: list[str] = []
+    for path in coeff_files:
+        try:
+            segments.append(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            pass
+    if not segments:
+        return None, None
+    _times, rows, header = parse_tabular_dat(segments)
+    cols = normalize_coefficient_columns(rows, header)
+    cd_series = cols.get("Cd")
+    cl_series = cols.get("Cl")
+    cd_val = _clean_float(window_stats(cd_series)[0] * sym_factor) if cd_series else None
+    cl_val = _clean_float(window_stats(cl_series)[0] * sym_factor) if cl_series else None
+    return cd_val, cl_val
+
+
+def evaluate_case(
+    case_dir: str | Path,
+    config_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Return a unified, JSON-serialisable evaluation summary for ``case_dir``.
+
+    All force and coefficient values are scaled to full-model convention
+    (multiplied by 2 when a symmetry boundary is active).
+    """
+    base = Path(case_dir)
+    cfg_path_str = str(config_path) if config_path is not None else None
+    cfg = caseconfig.read_case_config(config_path=cfg_path_str, case_dir=base)
+    drag_idx, drag_sign, df_idx, df_sign, drag_axis, df_axis = axis_config_from_dict(cfg)
+    sym = is_symmetry_case(config_path=cfg_path_str, case_dir=base)
+    sym_factor = 2.0 if sym else 1.0
+
+    mon_cfg = cfg.get("monitor", {}) if isinstance(cfg, dict) else {}
+    mon_window = int(mon_cfg.get("window", 200)) if isinstance(mon_cfg, dict) else 200
+    mon_threshold = float(mon_cfg.get("threshold", 0.5)) if isinstance(mon_cfg, dict) else 0.5
+
+    monitor_status = read_monitor_status(base)
+
+    # Forces (total + per-part + coefficients)
+    force_files = find_force_files(base)
+    times, drags, downforces = (
+        read_forces(force_files, drag_idx, drag_sign, df_idx, df_sign)
+        if force_files
+        else ([], [], [])
+    )
+
+    forces_block: dict[str, Any] = {
+        "available": bool(times),
+        "iterations": len(times),
+        "latest_time": _clean_float(times[-1]) if times else None,
+        "converged": False,
+        "drag_N": None,
+        "downforce_N": None,
+        "ld_ratio": None,
+        "drag_variation_pct": None,
+        "downforce_variation_pct": None,
+        "cd": None,
+        "cl": None,
+        "parts": {},
+    }
+
+    if times:
+        converged, d_pct, f_pct, d_avg, f_avg = check_convergence(
+            drags, downforces, window=mon_window, threshold=mon_threshold
+        )
+        full_drag = d_avg * sym_factor
+        full_df = f_avg * sym_factor
+        ld = (full_df / full_drag) if abs(full_drag) > 1e-12 else None
+        cd_val, cl_val = _read_coefficients(base, sym_factor)
+
+        parts: dict[str, dict[str, float | None]] = {}
+        for part_name, pfiles in find_per_part_force_files(base).items():
+            ptimes, pdrags, pdfs = read_forces(pfiles, drag_idx, drag_sign, df_idx, df_sign)
+            if not ptimes:
+                continue
+            _pc, pd_pct, pf_pct, pd_avg, pf_avg = check_convergence(
+                pdrags, pdfs, window=mon_window, threshold=mon_threshold
+            )
+            parts[part_name] = {
+                "drag_N": _clean_float(pd_avg * sym_factor),
+                "downforce_N": _clean_float(pf_avg * sym_factor),
+                "drag_variation_pct": _clean_float(pd_pct),
+                "downforce_variation_pct": _clean_float(pf_pct),
+            }
+
+        forces_block.update({
+            "converged": bool(converged),
+            "drag_N": _clean_float(full_drag),
+            "downforce_N": _clean_float(full_df),
+            "ld_ratio": _clean_float(ld),
+            "drag_variation_pct": _clean_float(d_pct),
+            "downforce_variation_pct": _clean_float(f_pct),
+            "cd": cd_val,
+            "cl": cl_val,
+            "parts": parts,
+        })
+
+    # Mesh quality, y+, and surface integrity
+    mesh = mesh_quality_report(base, config_path=cfg_path_str)
+    yp_files = find_yplus_files(base)
+    yp_data = read_yplus(yp_files) if yp_files else {}
+    yp_target = caseconfig.yplus_target(cfg)
+    yplus_summary = check_yplus_target(yp_data, yp_target) if yp_data else {
+        "available": False,
+        "target": _clean_float(yp_target),
+        "note": "no yPlus output found",
+    }
+    surface = surface_check_report(base, config_path=cfg_path_str)
+
+    # Overall run outcome
+    end_time = caseconfig.solver_end_time(cfg)
+    mon_state = monitor_status.get("status") if isinstance(monitor_status, dict) else None
+    if mon_state == "diverged":
+        status = "diverged"
+    elif mon_state == "converged" or forces_block["converged"]:
+        status = "converged"
+    elif forces_block["available"]:
+        latest = forces_block["latest_time"]
+        if end_time is not None and (
+            forces_block["iterations"] >= end_time
+            or (latest is not None and latest >= end_time)
+        ):
+            status = "completed"
+        else:
+            status = "incomplete"
+    else:
+        status = "no_data"
+
+    mesh_ok = (not mesh.get("available")) or (mesh.get("verdict") != "bad")
+    surface_ok = (not surface.get("available")) or bool(surface.get("ok"))
+    usable = bool(
+        status != "diverged"
+        and forces_block["available"]
+        and forces_block["drag_N"] is not None
+        and forces_block["downforce_N"] is not None
+        and mesh_ok
+        and surface_ok
+    )
+
+    return {
+        "case_dir": str(base),
+        "case_name": base.name,
+        "status": status,
+        "usable": usable,
+        "symmetric": sym,
+        "symmetry_factor": sym_factor,
+        "axes": {"drag": drag_axis, "downforce": df_axis},
+        "monitor": monitor_status,
+        "forces": forces_block,
+        "mesh": {
+            "available": bool(mesh.get("available")),
+            "verdict": mesh.get("verdict", "unknown"),
+            "ok": mesh.get("ok"),
+            "stats": mesh.get("stats", {}),
+            "layers": mesh.get("layers", {}),
+            "first_layer": mesh.get("first_layer", {}),
+            "issues": list(mesh.get("issues", [])),
+            "warnings": list(mesh.get("warnings", [])),
+        },
+        "yplus": yplus_summary,
+        "surface": {
+            "available": bool(surface.get("available")),
+            "verdict": surface.get("verdict", "unknown"),
+            "ok": surface.get("ok"),
+            "issues": list(surface.get("issues", [])),
+            "warnings": list(surface.get("warnings", [])),
+        },
+    }
+
+
+__all__ = ["evaluate_case", "read_monitor_status"]

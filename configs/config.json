@@ -119,9 +119,9 @@
 
     "_section_mesh_regions": "--- 7. Per-Surface Mesh Overrides (Optional) ---",
     "_auto_size_note": "preferred: with mesh_params.auto_size=true, each STL's surface/edge level is derived from its OWN feature size (large smooth parts stay coarse, small intricate parts refine) -- like a size function, no part naming.",
-    "_mesh_regions_note": "Optional manual escape hatch keyed by STL stem (extension stripped). surface_level/edge_level override, n_layers sets the per-patch layer count (0 = no layers, useful for fully-internal parts). Manual wins over auto-size and the preset.",
+    "_mesh_regions_note": "Optional manual escape hatch keyed by STL stem (extension stripped). surface_level/edge_level override, n_layers sets the per-patch layer count (0 = no layers, useful for fully-internal parts), and gap_level [nCellsMin, levelMin, levelMax] + gap_mode ('inside'|'outside'|'mixed') enable snappyHexMesh gap refinement (useful for multi-element wing slots). Manual wins over auto-size and the preset.",
     "_mesh_regions_example": {
-        "rear_wing": { "surface_level": [4, 6], "edge_level": 7, "n_layers": 12 },
+        "rear_wing": { "surface_level": [4, 6], "edge_level": 7, "n_layers": 12, "gap_level": [4, 4, 6], "gap_mode": "outside" },
         "internal_bracket": { "n_layers": 0 }
     },
 
@@ -132,7 +132,17 @@
         "solver": {
             "_end_time": 800,
             "_write_interval": 400,
-            "_purge_write": 2
+            "_purge_write": 2,
+            "_reconstruct": "all ('all' | 'latest' | 'none' — 'none' skips reconstructPar and preserves postProcessing/ for fast optimisation sweeps)"
+        },
+        "monitor": {
+            "_threshold": 0.5,
+            "_window": 200,
+            "_min_iters": 300,
+            "_interval": 10,
+            "_blowup_factor": 50.0,
+            "_blowup_window": 50,
+            "_fail_on_divergence": false
         },
         "force_refs": {
             "_Aref": 1.0,
@@ -154,7 +164,12 @@
             "_surface_level": [4, 5],
             "_edge_level": 6,
             "_near_wake_level": 3,
-            "_far_wake_level": 1
+            "_far_wake_level": 1,
+            "_near_wake_length": "Optional explicit metres for nearWakeBox downstream length (or _near_wake_length_factor as a multiple of flow extent without the 2 m full-car floor)",
+            "_far_wake_length": "Optional explicit metres for farWakeBox downstream length (or _far_wake_length_factor without the 4 m full-car floor)",
+            "_extra_refinement_regions": [
+                { "name": "slotBox", "min": [0.0, 0.0, -0.5], "max": [0.5, 0.4, 0.2], "level": 4, "gap_level": [4, 3, 6], "gap_mode": "outside" }
+            ]
         },
         "_mesh_quality_verdict_bands_comment": "Good/caution thresholds for the mesh-quality verdict shown by 'read_forces.py --mesh' and the Studio Mesh Quality panel. These are advisory CFD-practical bands, independent of the snappyHexMesh pass/fail limits (mesh_quality.maxNonOrtho / maxInternalSkewness). 'good' = healthy; a value past 'caution' is flagged as marginal/bad. Deep-merge: you may set only one of the pair against the default.",
         "mesh_quality": {

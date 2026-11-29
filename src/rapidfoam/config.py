@@ -11,7 +11,7 @@ import json
 import logging
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from rapidfoam.meshing.quality import LAYERING_LIMITS, QUALITY_LIMITS, RELAXED_LIMITS
 
@@ -102,6 +102,23 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "end_time": 800,
         "write_interval": 400,
         "purge_write": 2,
+        # Parallel field reconstruction after simpleFoam:
+        #   "all"    — reconstruct all written time directories (default)
+        #   "latest" — reconstruct only the latest time directory (-latestTime)
+        #   "none"   — skip reconstructPar (keeps postProcessing/ forces & logs;
+        #              ideal for high-throughput optimization trials)
+        "reconstruct": "all",
+    },
+
+    # Background convergence auto-stop & divergence guard (convergence_monitor.py)
+    "monitor": {
+        "threshold": 0.5,             # percent rolling stdev for auto-stop
+        "window": 200,                # iterations averaged
+        "min_iters": 300,             # minimum iterations before checking convergence
+        "interval": 10,               # polling interval (seconds)
+        "blowup_factor": 50.0,        # divergence guard multiplier (<= 0 disables)
+        "blowup_window": 50,          # rolling reference window for divergence guard
+        "fail_on_divergence": False,  # exit 2 from Allrun/run.sh when divergence guard fires
     },
 
     # Numerical schemes — stable second-order, no overshoot
@@ -373,8 +390,18 @@ def load_config(config_path: str | Path) -> dict[str, Any]:
 # VALIDATION
 # ============================================================
 
-def validate(cfg: dict[str, Any], project_dir: Path) -> tuple[list[str], list[str]]:
-    """Validate config. Returns (errors, warnings)."""
+def validate(
+    cfg: dict[str, Any],
+    project_dir: Path,
+    *,
+    stl_paths: Mapping[str, Path | str] | None = None,
+) -> tuple[list[str], list[str]]:
+    """Validate config. Returns (errors, warnings).
+
+    When ``stl_paths`` is provided (mapping STL stem or filename to an explicit
+    file path on disk), those entries are validated directly instead of looking
+    them up under ``project_dir / stl/``.
+    """
     errors: list[str] = []
     warnings: list[str] = []
 
@@ -440,20 +467,40 @@ def validate(cfg: dict[str, Any], project_dir: Path) -> tuple[list[str], list[st
             errors.append(f"outputs.{key}: {e}")
 
     # STL files
+    explicit_stls: dict[str, Path] = {}
+    if stl_paths:
+        for raw_key, raw_path in stl_paths.items():
+            key_stem = raw_key.rsplit(".", 1)[0] if "." in raw_key else raw_key
+            explicit_stls[key_stem] = Path(raw_path)
+
     stl_dir = project_dir / STL_DIR
-    if not stl_dir.is_dir():
+    need_stl_dir = False
+    stems: set[str] = set()
+    for name in stl_files:
+        stem = name.rsplit(".", 1)[0] if "." in name else name
+        if not stem or stem in stems or any(c in name for c in '/\\\r\n'):
+            errors.append(f"STL names must be filenames with unique nonempty stems: {name!r}")
+            continue
+        stems.add(stem)
+        if stem in explicit_stls:
+            if not explicit_stls[stem].is_file():
+                errors.append(f"STL not found: '{name}' at {explicit_stls[stem]}")
+        else:
+            need_stl_dir = True
+
+    if need_stl_dir:
+        if not stl_dir.is_dir():
+            errors.append(f"STL directory not found: {stl_dir}")
+        else:
+            for name in stl_files:
+                stem = name.rsplit(".", 1)[0] if "." in name else name
+                if not stem or stem in explicit_stls or any(c in name for c in '/\\\r\n'):
+                    continue
+                found = _find_stl(stl_dir, name)
+                if not found:
+                    errors.append(f"STL not found: '{name}' in {stl_dir}")
+    elif not stl_files and not stl_dir.is_dir() and not explicit_stls:
         errors.append(f"STL directory not found: {stl_dir}")
-    else:
-        stems = set()
-        for name in stl_files:
-            stem = name.rsplit(".", 1)[0] if "." in name else name
-            if not stem or stem in stems or any(c in name for c in '/\\\r\n'):
-                errors.append(f"STL names must be filenames with unique nonempty stems: {name!r}")
-                continue
-            stems.add(stem)
-            found = _find_stl(stl_dir, name)
-            if not found:
-                errors.append(f"STL not found: '{name}' in {stl_dir}")
 
     # Patches
     required_patches = {"inlet", "outlet", "ground", "walls", "symmetry"}
@@ -568,6 +615,32 @@ def validate(cfg: dict[str, Any], project_dir: Path) -> tuple[list[str], list[st
         value = quality.get(key)
         if value is not None and not finite(value):
             errors.append(f"mesh_quality.{key} must be a finite number")
+
+    reconstruct = cfg.get("solver", {}).get("reconstruct", "all")
+    if not isinstance(reconstruct, str) or reconstruct.strip().lower() not in ("all", "latest", "none"):
+        errors.append("solver.reconstruct must be 'all', 'latest', or 'none'")
+
+    monitor_cfg = cfg.get("monitor", {})
+    if isinstance(monitor_cfg, dict):
+        positive("monitor", "threshold")
+        positive("monitor", "interval")
+        mon_win = monitor_cfg.get("window")
+        if mon_win is not None and (
+                not isinstance(mon_win, int) or isinstance(mon_win, bool) or mon_win < 2):
+            errors.append("monitor.window must be an integer >= 2")
+        mon_min = monitor_cfg.get("min_iters")
+        if mon_min is not None and (
+                not isinstance(mon_min, int) or isinstance(mon_min, bool) or mon_min < 1):
+            errors.append("monitor.min_iters must be an integer >= 1")
+        mon_bf = monitor_cfg.get("blowup_factor")
+        if mon_bf is not None and not finite(mon_bf):
+            errors.append("monitor.blowup_factor must be a finite number")
+        mon_bw = monitor_cfg.get("blowup_window")
+        if mon_bw is not None and (
+                not isinstance(mon_bw, int) or isinstance(mon_bw, bool) or mon_bw < 2):
+            errors.append("monitor.blowup_window must be an integer >= 2")
+        if "fail_on_divergence" in monitor_cfg and not isinstance(monitor_cfg["fail_on_divergence"], bool):
+            errors.append("monitor.fail_on_divergence must be true or false")
 
     end_time = cfg.get("solver", {}).get("end_time")
     write_interval = cfg.get("solver", {}).get("write_interval")
@@ -708,6 +781,21 @@ def validate(cfg: dict[str, Any], project_dir: Path) -> tuple[list[str], list[st
                     errors.append(
                         f"mesh_quality.verdict_bands.{metric}.good/caution must be finite numbers"
                     )
+    def _validate_gap(spec: dict[str, Any], label: str) -> None:
+        gl = spec.get("gap_level")
+        if gl is not None and (
+                not isinstance(gl, (list, tuple)) or len(gl) != 3
+                or not all(isinstance(v, int) and not isinstance(v, bool) for v in gl)
+                or gl[0] < 1 or gl[1] < 0 or gl[1] > gl[2]):
+            errors.append(
+                f"{label}.gap_level must be [nCellsMin, levelMin, levelMax] "
+                "with integers nCellsMin >= 1 and 0 <= levelMin <= levelMax"
+            )
+        gm = spec.get("gap_mode")
+        if gm is not None and (
+                not isinstance(gm, str) or gm.strip().lower() not in ("inside", "outside", "mixed")):
+            errors.append(f"{label}.gap_mode must be 'inside', 'outside', or 'mixed'")
+
     regions = cfg.get("mesh_regions")
     if regions is not None:
         if not isinstance(regions, dict):
@@ -720,7 +808,7 @@ def validate(cfg: dict[str, Any], project_dir: Path) -> tuple[list[str], list[st
                 if not isinstance(spec, dict):
                     errors.append(f"mesh_regions.{stem} must be an object")
                     continue
-                extra = set(spec) - {"surface_level", "edge_level", "n_layers"}
+                extra = set(spec) - {"surface_level", "edge_level", "n_layers", "gap_level", "gap_mode"}
                 if extra:
                     errors.append(f"mesh_regions.{stem} has unknown keys: {sorted(extra)}")
                 level = spec.get("surface_level")
@@ -734,6 +822,7 @@ def validate(cfg: dict[str, Any], project_dir: Path) -> tuple[list[str], list[st
                     if value is not None and (
                             not isinstance(value, int) or isinstance(value, bool) or value < 0):
                         errors.append(f"mesh_regions.{stem}.{key} must be a nonnegative integer")
+                _validate_gap(spec, f"mesh_regions.{stem}")
     relaxed = cfg.get("mesh_quality", {}).get("relaxed")
     if relaxed is not None:
         if not isinstance(relaxed, dict):
@@ -786,6 +875,37 @@ def validate(cfg: dict[str, Any], project_dir: Path) -> tuple[list[str], list[st
     }.items():
         for key in keys:
             positive(section, key, integer=True)
+    for key in ("near_wake_length", "far_wake_length", "near_wake_length_factor", "far_wake_length_factor"):
+        positive("mesh_params", key)
+    for reg_key in ("refinement_regions", "extra_refinement_regions"):
+        reg_list = cfg.get("mesh_params", {}).get(reg_key)
+        if reg_list is not None:
+            if not isinstance(reg_list, list):
+                errors.append(f"mesh_params.{reg_key} must be a list of region objects")
+            else:
+                seen_names: set[str] = set()
+                for idx, item in enumerate(reg_list):
+                    label = f"mesh_params.{reg_key}[{idx}]"
+                    if not isinstance(item, dict):
+                        errors.append(f"{label} must be an object")
+                        continue
+                    rname = item.get("name")
+                    if not isinstance(rname, str) or not rname or any(c.isspace() for c in rname):
+                        errors.append(f"{label}.name must be a nonempty string without whitespace")
+                    elif rname in seen_names:
+                        errors.append(f"{label}.name '{rname}' is duplicated")
+                    else:
+                        seen_names.add(rname)
+                    rmin_ok = vector(item.get("min"), f"{label}.min")
+                    rmax_ok = vector(item.get("max"), f"{label}.max")
+                    if rmin_ok and rmax_ok:
+                        for ax in range(3):
+                            if item["min"][ax] >= item["max"][ax]:
+                                errors.append(f"{label}.min[{ax}] >= max[{ax}]")
+                    rlvl = item.get("level")
+                    if not isinstance(rlvl, int) or isinstance(rlvl, bool) or rlvl < 0:
+                        errors.append(f"{label}.level must be a nonnegative integer")
+                    _validate_gap(item, label)
     for key in ("edge_level", "near_wake_level", "far_wake_level", "wake_level", "minRefinementCells"):
         positive("mesh_params", key, integer=True, allow_zero=True)
     positive("layers", "n_layers", integer=True, allow_zero=True)

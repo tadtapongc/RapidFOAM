@@ -227,6 +227,9 @@ python read_forces.py --mesh
 
 # Verify surface integrity from the surfaceCheck log (exit 0 if ok, 2 if concerns):
 python read_forces.py --surface
+
+# Emit a unified machine-readable JSON evaluation (forces, per-part, status, mesh, y+, surface):
+python read_forces.py --json
 ```
 
 The force summary also prints a one-line near-wall y+ note (patch averages vs. the
@@ -272,6 +275,12 @@ Key settings available in `configs/config.json`:
 | `field_outputs.y_plus` | `bool` | Write the `yPlus` field (`fieldMinMax` also reports its max + location) | `true` |
 | `field_outputs.field_min_max` | `bool` | `fieldMinMax` reduction for `yPlus` (max value + coordinate) | `true` |
 | `field_outputs.vorticity` | `bool` | Write the `vorticity` volume field (~5–6 MB/write per million cells) | `false` |
+| `solver.reconstruct` | `string` | Post-solve parallel reconstruction: `"all"`, `"latest"`, or `"none"` (skips `reconstructPar`, keeps `postProcessing/`) | `"all"` |
+| `monitor.threshold` / `window` / `min_iters` | `float` / `int` | Auto-stop convergence monitor rolling band (%), window, and minimum iterations | `0.5` / `200` / `300` |
+| `monitor.fail_on_divergence` | `bool` | Exit `Allrun`/`run.sh` with code `2` when the divergence guard writes `monitor_status.json` | `false` |
+| `mesh_params.extra_refinement_regions` | `list` | Additional `searchableBox` refinement regions appended alongside `nearWakeBox`/`farWakeBox` (supports optional `gap_level`/`gap_mode`) | `[]` |
+| `mesh_params.near_wake_length` / `far_wake_length` | `float` | Explicit wake box lengths in metres (or `*_factor` without the full-car 2 m / 4 m floor) | auto |
+| `mesh_regions.<stem>.gap_level` / `gap_mode` | `list` / `string` | Per-surface `snappyHexMesh` gap refinement `[nCellsMin, levelMin, levelMax]` and `"inside"`/`"outside"`/`"mixed"` | — |
 
 Expert numeric sections that are deliberately not shown in the shipped config
 (`relaxation`, `linear_solvers`, `simple`, `snap`, `mesh_quality`, `potential_flow`,

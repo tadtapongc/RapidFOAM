@@ -19,6 +19,8 @@ from typing import Any, Mapping
 
 from rapidfoam.meshing.layers import resolve_layers
 from rapidfoam.meshing.params import compute_mesh_params
+from rapidfoam.meshing.presets import FIDELITY_PRESETS
+from rapidfoam.meshing.sizing import apply_mesh_regions, resolve_per_surface_levels
 
 
 @dataclass(frozen=True)
@@ -92,14 +94,34 @@ def build_mesh_plan(
     explicit_feature_angle: bool = False,
     explicit_first_layer: bool = False,
     explicit_min_thickness: bool = False,
+    stl_names: list[str] | None = None,
+    per_surface_stats: dict[str, Any] | None = None,
+    per_surface_extents: dict[str, list[float]] | None = None,
+    base_surface_level: list[int] | None = None,
+    base_edge_level: int | None = None,
 ) -> MeshPlan:
     """Derive a :class:`MeshPlan` without mutating ``cfg``.
 
     ``cfg`` must already have the fidelity preset applied (call
     ``meshing.presets.apply_fidelity_preset`` first), matching the CLI/Studio
-    order. Derivation runs on a private copy.
+    order. Derivation runs on a private copy. Per-surface sizing and manual
+    ``mesh_regions`` overrides are folded in *before* ``resolve_layers`` so
+    boundary-layer clamping honours the finest layered surface cell.
     """
     work = copy.deepcopy(cfg)
+    raw_mesh = work.get("mesh_params", {})
+    preset = FIDELITY_PRESETS.get(work.get("fidelity", "standard"), FIDELITY_PRESETS["standard"])
+    pre_auto_surface = (
+        list(base_surface_level)
+        if base_surface_level is not None
+        else list(raw_mesh.get("surface_level", preset["surface_level"]))
+    )
+    pre_auto_edge = (
+        int(base_edge_level)
+        if base_edge_level is not None
+        else int(raw_mesh.get("edge_level", preset["edge_level"]))
+    )
+
     mesh_params = compute_mesh_params(
         work,
         bounds,
@@ -108,6 +130,39 @@ def build_mesh_plan(
         explicit_feature_angle=explicit_feature_angle,
     )
     work["mesh_params"] = mesh_params
+
+    resolved_names = stl_names
+    if resolved_names is None:
+        if isinstance(work.get("stl_names"), list) and work["stl_names"]:
+            resolved_names = list(work["stl_names"])
+        else:
+            raw_files = work.get("stl_files")
+            resolved_names = [
+                n.rsplit(".", 1)[0] if "." in n else n
+                for n in (raw_files if isinstance(raw_files, list) else [])
+                if isinstance(n, str) and n
+            ]
+    if resolved_names:
+        work["stl_names"] = list(resolved_names)
+
+    # Geometry-derived per-surface refinement (opt-in via mesh_params.auto_size)
+    if mesh_params.get("auto_size") and per_surface_stats:
+        per_surface = resolve_per_surface_levels(
+            raw_mesh,
+            preset,
+            float(mesh_params["base_cell_size"]),
+            pre_auto_surface,
+            pre_auto_edge,
+            per_surface_stats,
+            per_surface_extents or {},
+        )
+        if per_surface:
+            mesh_params["surface_levels"] = per_surface
+
+    # Manual per-surface overrides (mesh_regions) win over auto-size and presets.
+    if resolved_names:
+        apply_mesh_regions(work, resolved_names)
+
     resolved = resolve_layers(
         work,
         bounds,

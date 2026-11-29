@@ -16,7 +16,9 @@ BLOWUP_FACTOR, the solver is stopped gracefully (writeNow) so the run does not
 waste walltime and lose every result to a floating-point exception.
 """
 
+import json
 import math
+import os
 import statistics
 import sys
 import time
@@ -31,6 +33,31 @@ MIN_ITERS = 300     # minimum before checking
 INTERVAL = 10       # seconds between checks
 BLOWUP_FACTOR = 50.0    # stop when |force| exceeds this multiple of its rolling median
 BLOWUP_WINDOW = 50      # rolling reference window (iterations)
+STATUS_FILE = "monitor_status.json"
+
+
+def _json_num(val):
+    if val is None:
+        return None
+    try:
+        f = float(val)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def _write_status(base, payload):
+    """Atomically write machine-readable outcome to <case>/monitor_status.json."""
+    target = Path(base) / STATUS_FILE
+    tmp = Path(base) / (STATUS_FILE + ".tmp")
+    try:
+        tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        os.replace(str(tmp), str(target))
+    except OSError:
+        try:
+            target.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        except OSError:
+            pass
 
 
 def _dir_time(path):
@@ -170,7 +197,7 @@ def detect_blowup(drags, downforces, factor=BLOWUP_FACTOR, window=BLOWUP_WINDOW)
 
 
 def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THRESHOLD,
-            window=WINDOW, blowup_factor=BLOWUP_FACTOR,
+            window=WINDOW, blowup_factor=BLOWUP_FACTOR, blowup_window=BLOWUP_WINDOW,
             drag_idx=2, drag_sign=-1.0, df_idx=1, df_sign=-1.0,
             drag_axis=None, df_axis=None):
     """Poll forces until convergence, divergence, or Ctrl-C.
@@ -188,6 +215,14 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
         raise ValueError("threshold must be finite and > 0")
     if not math.isfinite(blowup_factor):
         raise ValueError("blowup_factor must be finite")
+    if blowup_window < 2:
+        raise ValueError("blowup_window must be >= 2")
+
+    # Clear any stale outcome sentinel from an earlier run in this case directory.
+    try:
+        (base / STATUS_FILE).unlink()
+    except OSError:
+        pass
 
     print("  Convergence monitor started")
     print("    Threshold: +/-%s%% | Window: %s iters | Min: %s iters"
@@ -209,7 +244,9 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
 
         times, drags, downforces = read_forces(files, drag_idx, drag_sign, df_idx, df_sign)
 
-        blowup = detect_blowup(drags, downforces, factor=blowup_factor)
+        blowup = detect_blowup(
+            drags, downforces, factor=blowup_factor, window=blowup_window
+        )
         if blowup is not None:
             name, value, reference = blowup
             print()
@@ -220,6 +257,15 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
             print("     if quality is fine, try simple.nNonOrthogonalCorrectors 3,")
             print("     then relaxation.equations.U 0.6, then div_U upwind.")
             sys.stdout.flush()
+            _write_status(base, {
+                "status": "diverged",
+                "iteration": len(times),
+                "trigger": name,
+                "value": _json_num(value),
+                "reference": _json_num(reference),
+                "blowup_factor": _json_num(blowup_factor),
+                "blowup_window": int(blowup_window),
+            })
             trigger_stop(base)
             print("  -> Done. Solver will write current state and exit.")
             sys.stdout.flush()
@@ -248,6 +294,16 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
             print()
             print("  -> Triggering solver stop (writeNow)...")
             sys.stdout.flush()
+            _write_status(base, {
+                "status": "converged",
+                "iteration": n,
+                "drag_N": _json_num(d_avg),
+                "downforce_N": _json_num(f_avg),
+                "drag_pct": _json_num(d_pct),
+                "downforce_pct": _json_num(f_pct),
+                "threshold": _json_num(threshold),
+                "window": int(window),
+            })
             trigger_stop(base)
             print("  -> Done. Solver will write current state and exit.")
             sys.stdout.flush()
@@ -255,7 +311,14 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
 
 
 def main():
+    g = globals()
     monitor(
+        interval=g.get("CFG_INTERVAL", INTERVAL),
+        min_iters=g.get("CFG_MIN_ITERS", MIN_ITERS),
+        threshold=g.get("CFG_THRESHOLD", THRESHOLD),
+        window=g.get("CFG_WINDOW", WINDOW),
+        blowup_factor=g.get("CFG_BLOWUP_FACTOR", BLOWUP_FACTOR),
+        blowup_window=g.get("CFG_BLOWUP_WINDOW", BLOWUP_WINDOW),
         drag_idx=DRAG_IDX,      # noqa: F821  (injected by the generator)
         drag_sign=DRAG_SIGN,    # noqa: F821
         df_idx=DF_IDX,          # noqa: F821

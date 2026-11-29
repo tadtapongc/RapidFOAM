@@ -8,11 +8,11 @@ through a ``reporter`` callable; user-facing failures raise
 
 from __future__ import annotations
 
+import copy
 import json
 import shutil
-from dataclasses import replace
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable, Mapping
 
 Reporter = Callable[[str], None]
 
@@ -30,19 +30,36 @@ def _default_reporter(message: str) -> None:
 
 
 def build_case(
-    cfg_path: Path,
+    cfg_path: Path | None,
     project_dir: Path,
     dry_run: bool = False,
     reporter: Reporter | None = None,
+    *,
+    raw_config: dict[str, Any] | None = None,
+    stl_paths: Mapping[str, Path | str] | None = None,
+    case_dir: Path | None = None,
 ) -> Path | None:
-    """Generate a complete OpenFOAM case from ``cfg_path``.
+    """Generate a complete OpenFOAM case from ``cfg_path`` or an in-memory ``raw_config``.
+
+    External drivers (such as parametric optimizers) can pass ``raw_config``
+    directly, supply ``stl_paths`` mapping clean OpenFOAM patch stems (e.g.
+    ``{"mainplane": Path(...), "flap1": Path(...)}``) to STL files anywhere on
+    disk, and optionally override the output ``case_dir``.
 
     Returns the case directory, or ``None`` for a dry run. Raises
     :class:`CaseGenerationError` on a user-facing error.
     """
     report: Reporter = reporter if reporter is not None else _default_reporter
 
-    from rapidfoam.config import CASE_DIR, STL_DIR, find_stl, load_config, user_set, validate
+    from rapidfoam.config import (
+        CASE_DIR,
+        STL_DIR,
+        effective_config,
+        find_stl,
+        load_config,
+        user_set,
+        validate,
+    )
     from rapidfoam.core.axes import vec_str
     from rapidfoam.core.faces import face_assignments, face_role
     from rapidfoam.core.fields import turbulence_values, velocity_vector
@@ -52,27 +69,39 @@ def build_case(
     from rapidfoam.meshing.pipeline import emit_mesh_files
     from rapidfoam.meshing.plan import apply_plan_to_cfg, build_mesh_plan
     from rapidfoam.meshing.presets import FIDELITY_PRESETS, apply_fidelity_preset
-    from rapidfoam.meshing.sizing import apply_mesh_regions, resolve_per_surface_levels
 
-    if not cfg_path.exists():
-        raise CaseGenerationError(f"ERROR: {cfg_path} not found")
+    explicit_stls: dict[str, Path] = {}
+    if stl_paths:
+        for raw_key, raw_path in stl_paths.items():
+            key_stem = raw_key.rsplit(".", 1)[0] if "." in raw_key else raw_key
+            explicit_stls[key_stem] = Path(raw_path)
 
-    # Load and validate config
-    try:
-        cfg = load_config(cfg_path)
-    except (OSError, ValueError) as exc:
-        raise CaseGenerationError(f"ERROR: {exc}") from exc
-
-    # Load raw config to correctly handle user overrides
-    with open(cfg_path, encoding="utf-8") as f:
-        raw_user = json.load(f)
+    if raw_config is not None:
+        raw_user = copy.deepcopy(raw_config)
+        if explicit_stls and not raw_user.get("stl_files"):
+            raw_user["stl_files"] = [f"{stem}.stl" for stem in explicit_stls]
+        try:
+            cfg = effective_config(raw_user)
+        except ValueError as exc:
+            raise CaseGenerationError(f"ERROR: {exc}") from exc
+        report("  Config: <in-memory>")
+    else:
+        if cfg_path is None or not cfg_path.exists():
+            raise CaseGenerationError(f"ERROR: {cfg_path} not found")
+        try:
+            cfg = load_config(cfg_path)
+            with open(cfg_path, encoding="utf-8") as f:
+                raw_user = json.load(f)
+        except (OSError, ValueError) as exc:
+            raise CaseGenerationError(f"ERROR: {exc}") from exc
+        if explicit_stls and not cfg.get("stl_files"):
+            cfg["stl_files"] = [f"{stem}.stl" for stem in explicit_stls]
+        report(f"  Config: {cfg_path}")
 
     def _is_set(section: str, key: str) -> bool:
         return user_set(raw_user, section, key)
 
-    report(f"  Config: {cfg_path}")
-
-    errors, warnings = validate(cfg, project_dir)
+    errors, warnings = validate(cfg, project_dir, stl_paths=explicit_stls or None)
     for w in warnings:
         report(f"  ⚠  {w}")
     if errors:
@@ -86,8 +115,8 @@ def build_case(
     stl_pairs: list[tuple[str, Path]] = []
     for name in cfg["stl_files"]:
         stem = name.rsplit(".", 1)[0] if "." in name else name
-        path = find_stl(stl_dir, name)
-        if path is None:
+        path = explicit_stls.get(stem) or find_stl(stl_dir, name)
+        if path is None or not path.is_file():
             raise CaseGenerationError(f"ERROR: STL disappeared before generation: {name}")
         stl_pairs.append((stem, path))
 
@@ -177,6 +206,10 @@ def build_case(
         cfg.get("mesh_params", {}).get("surface_level", preset["surface_level"])
     )
     base_edge_level = int(cfg.get("mesh_params", {}).get("edge_level", preset["edge_level"]))
+    extents_by_stem = {
+        stem: [bbox[1][i] - bbox[0][i] for i in range(3)]
+        for stem, (_solid, _n, bbox) in stl_info_map.items()
+    }
     plan = build_mesh_plan(
         cfg,
         combined_bounds,
@@ -185,38 +218,14 @@ def build_case(
         explicit_feature_angle=_is_set("feature_extract", "includedAngle"),
         explicit_first_layer=_is_set("layers", "first_layer_thickness"),
         explicit_min_thickness=_is_set("layers", "min_thickness"),
+        stl_names=stl_names,
+        per_surface_stats=edge_stats_by_stem,
+        per_surface_extents=extents_by_stem,
+        base_surface_level=base_surface_level,
+        base_edge_level=base_edge_level,
     )
     apply_plan_to_cfg(cfg, plan)
     layer_resolution = dict(plan.layer_spec.resolved)
-
-    # Geometry-derived per-surface refinement (opt-in via mesh_params.auto_size):
-    # each STL gets its own surface/edge level from its feature size, so a large
-    # smooth part is coarse and a small intricate part is fine — no per-part
-    # naming. Stored on cfg["mesh_params"] for the writers to consume.
-    if cfg.get("mesh_params", {}).get("auto_size") and edge_stats_by_stem:
-        extents_by_stem = {
-            stem: [bbox[1][i] - bbox[0][i] for i in range(3)]
-            for stem, (_solid, _n, bbox) in stl_info_map.items()
-        }
-        per_surface = resolve_per_surface_levels(
-            cfg.get("mesh_params", {}),
-            preset,
-            float(cfg["mesh_params"]["base_cell_size"]),
-            base_surface_level,
-            base_edge_level,
-            edge_stats_by_stem,
-            extents_by_stem,
-        )
-        if per_surface:
-            cfg["mesh_params"]["surface_levels"] = per_surface
-    # Manual per-surface overrides (mesh_regions: {stem: {surface_level, edge_level,
-    # n_layers}}); explicit user intent wins over the geometry-derived/global value.
-    apply_mesh_regions(cfg, stl_names)
-    # The writers consume ``plan``, while the two blocks above mutate the
-    # deep-copied ``cfg["mesh_params"]`` (apply_plan_to_cfg copies the plan).
-    # Re-point the plan at the updated dict so auto_size per-surface levels and
-    # mesh_regions overrides actually reach the emitted dictionaries.
-    plan = replace(plan, mesh_params=cfg["mesh_params"])
     if layer_resolution.get("y_plus_target") is not None and _is_set("layers", "first_layer_thickness"):
         report("  ⚠  layers.first_layer_thickness overrides layers.y_plus_target")
 
@@ -333,10 +342,10 @@ def build_case(
 
     div_u_scheme = cfg.get("schemes", {}).get("div_U", "bounded Gauss limitedLinear 1")
 
-    case_dir = project_dir / CASE_DIR / cfg["case_name"]
+    target_case_dir = Path(case_dir) if case_dir is not None else (project_dir / CASE_DIR / cfg["case_name"])
     # Dry run — stop here
     if dry_run:
-        report(f"\n  DRY RUN — would generate: {case_dir}")
+        report(f"\n  DRY RUN — would generate: {target_case_dir}")
         report(f"    Velocity:   {cfg['flow']['velocity']:.2f} m/s  U={vec_str(vel)}")
         report(f"    k={k:.5g}  ω={omega:.5g}  νt={nut:.5g}")
         report(f"    Surfaces:   {', '.join(stl_names)}")
@@ -345,7 +354,7 @@ def build_case(
 
     # Generate case
     report(f"\n{'='*60}")
-    report(f"  Generating: {case_dir}")
+    report(f"  Generating: {target_case_dir}")
     report(f"  Velocity: {cfg['flow']['velocity']:.2f} m/s | Cell: {mesh['base_cell_size']} m")
     report(f"  Surfaces: {', '.join(stl_names)}")
     report(f"  Pipeline: potentialFoam → simpleFoam ({end_time} iters, {div_u_scheme})")
@@ -353,11 +362,11 @@ def build_case(
 
     # Create directories
     for d in ("0", "constant/triSurface", "system"):
-        (case_dir / d).mkdir(parents=True, exist_ok=True)
+        (target_case_dir / d).mkdir(parents=True, exist_ok=True)
 
     # Copy STL files
     report("\n  STL files:")
-    tri_dir = case_dir / "constant" / "triSurface"
+    tri_dir = target_case_dir / "constant" / "triSurface"
     for stem, path in stl_pairs:
         try:
             info = stl_info_map.get(stem)
@@ -378,28 +387,49 @@ def build_case(
         write_fv_solution,
     )
 
-    emit_mesh_files(plan, build_mesh_context(cfg), case_dir)
-    write_control_dict(cfg, case_dir)
-    write_fv_schemes(cfg, case_dir)
-    write_fv_solution(cfg, case_dir)
-    write_decompose_par_dict(cfg, case_dir)
-    write_constant(cfg, case_dir)
-    write_fields(cfg, case_dir)
-    write_scripts(cfg, case_dir)
+    emit_mesh_files(plan, build_mesh_context(cfg), target_case_dir)
+    write_control_dict(cfg, target_case_dir)
+    write_fv_schemes(cfg, target_case_dir)
+    write_fv_solution(cfg, target_case_dir)
+    write_decompose_par_dict(cfg, target_case_dir)
+    write_constant(cfg, target_case_dir)
+    write_fields(cfg, target_case_dir)
+    write_scripts(cfg, target_case_dir)
 
     # Backup 0/ as 0.orig
-    orig_dir = case_dir / "0.orig"
+    orig_dir = target_case_dir / "0.orig"
     if orig_dir.exists():
         shutil.rmtree(orig_dir)
-    shutil.copytree(case_dir / "0", orig_dir)
+    shutil.copytree(target_case_dir / "0", orig_dir)
 
     # Save config snapshot (for post-processing)
-    (case_dir / "case_config.json").write_text(json.dumps(cfg, indent=2) + "\n")
+    (target_case_dir / "case_config.json").write_text(json.dumps(cfg, indent=2) + "\n")
 
-    report(f"\n  ✓ Case: {case_dir}")
-    report(f'    cd "{case_dir}" && ./Allrun.parallel')
+    report(f"\n  ✓ Case: {target_case_dir}")
+    report(f'    cd "{target_case_dir}" && ./Allrun.parallel')
     report("")
-    return case_dir
+    return target_case_dir
 
 
-__all__ = ["build_case", "CaseGenerationError"]
+def build_case_from_dict(
+    raw_config: dict[str, Any],
+    project_dir: Path,
+    *,
+    stl_paths: Mapping[str, Path | str] | None = None,
+    case_dir: Path | None = None,
+    dry_run: bool = False,
+    reporter: Reporter | None = None,
+) -> Path | None:
+    """Convenience wrapper around :func:`build_case` for programmatic callers."""
+    return build_case(
+        None,
+        Path(project_dir),
+        dry_run=dry_run,
+        reporter=reporter,
+        raw_config=raw_config,
+        stl_paths=stl_paths,
+        case_dir=case_dir,
+    )
+
+
+__all__ = ["build_case", "build_case_from_dict", "CaseGenerationError"]

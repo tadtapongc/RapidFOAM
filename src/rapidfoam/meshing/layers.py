@@ -21,12 +21,74 @@ from rapidfoam.meshing.domain import GROUND_EMBED
 Y_PLUS_FIT_RATIO_CAP = 0.8
 
 
+def _finest_layered_surface_level(
+    cfg: dict[str, Any],
+    mesh: dict[str, Any],
+    levels: list[int],
+) -> int:
+    """Return the finest surface refinement level among surfaces that receive layers.
+
+    Considers per-surface overrides in ``mesh["surface_levels"]`` (from
+    ``mesh_regions`` or per-surface ``auto_size``) while ignoring surfaces whose
+    ``n_layers`` is explicitly set to 0. Falls back to the global ``levels[1]``.
+    """
+    global_fine = int(levels[1])
+    surface_levels = mesh.get("surface_levels")
+    if not isinstance(surface_levels, dict) or not surface_levels:
+        return global_fine
+
+    layer_overrides = mesh.get("layer_overrides")
+    if not isinstance(layer_overrides, dict):
+        layer_overrides = {}
+    default_n = int(cfg.get("layers", {}).get("n_layers", 0) or 0)
+
+    def _effective_layers(stem: str) -> int:
+        val = layer_overrides.get(stem)
+        if isinstance(val, int) and not isinstance(val, bool) and val >= 0:
+            return val
+        return default_n
+
+    stl_names = cfg.get("stl_names")
+    if not isinstance(stl_names, list) or not stl_names:
+        raw_files = cfg.get("stl_files")
+        if isinstance(raw_files, list) and raw_files:
+            stl_names = [
+                n.rsplit(".", 1)[0] if "." in n else n
+                for n in raw_files
+                if isinstance(n, str) and n
+            ]
+        else:
+            stl_names = []
+
+    if stl_names:
+        active_levels: list[int] = []
+        for stem in stl_names:
+            if _effective_layers(stem) <= 0:
+                continue
+            info = surface_levels.get(stem)
+            surf = info.get("surface_level") if isinstance(info, dict) else None
+            if isinstance(surf, (list, tuple)) and len(surf) == 2:
+                active_levels.append(int(surf[1]))
+            else:
+                active_levels.append(global_fine)
+        return max(active_levels) if active_levels else global_fine
+
+    active_levels = [global_fine] if default_n > 0 else []
+    for stem, info in surface_levels.items():
+        if _effective_layers(stem) <= 0 or not isinstance(info, dict):
+            continue
+        surf = info.get("surface_level")
+        if isinstance(surf, (list, tuple)) and len(surf) == 2:
+            active_levels.append(int(surf[1]))
+    return max(active_levels) if active_levels else global_fine
+
+
 def _fit_y_plus_clamp(
     cfg: dict[str, Any],
     layers: dict[str, Any],
     requested_thickness: float,
     base_cell: float,
-    levels: list[int],
+    level_fine: int,
     ratio_limit: float,
 ) -> tuple[float, int] | None:
     """Make ``requested_thickness`` buildable by snappyHexMesh (opt-in y+ fit).
@@ -40,7 +102,6 @@ def _fit_y_plus_clamp(
     """
     if base_cell <= 0 or requested_thickness <= 0:
         return None
-    level_fine = int(levels[1])
     cap = max(ratio_limit, Y_PLUS_FIT_RATIO_CAP)
     new_cell = base_cell / (2 ** level_fine)
     if new_cell <= 0:
@@ -230,7 +291,7 @@ def resolve_layers(
                 # layer coverage high; the y+ target is then simply unreachable at
                 # this surface resolution, which the provenance + CLI warning
                 # report honestly instead of silently degrading the mesh.
-                level_fine = int(levels[1])
+                level_fine = _finest_layered_surface_level(cfg, mesh, levels)
                 cell_fine = base_cell / (2 ** level_fine)
                 thickness_max = ratio_limit * cell_fine
                 resolved["requested_thickness"] = thickness
@@ -244,7 +305,7 @@ def resolve_layers(
                     # still cannot build the layer. Default off.
                     if bool(layers.get("y_plus_fit", False)):
                         fitted = _fit_y_plus_clamp(
-                            cfg, layers, thickness, base_cell, levels, ratio_limit,
+                            cfg, layers, thickness, base_cell, level_fine, ratio_limit,
                         )
                         if fitted is not None:
                             ratio_limit, level_fine = fitted

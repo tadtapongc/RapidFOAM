@@ -58,7 +58,17 @@
   "solver": {
     "end_time": 1500,
     "write_interval": 500,
-    "purge_write": 2
+    "purge_write": 2,
+    "reconstruct": "all"
+  },
+  "monitor": {
+    "threshold": 0.5,
+    "window": 200,
+    "min_iters": 300,
+    "interval": 10,
+    "blowup_factor": 50.0,
+    "blowup_window": 50,
+    "fail_on_divergence": false
   },
   "schemes": {
     "div_U": "bounded Gauss limitedLinear 1",

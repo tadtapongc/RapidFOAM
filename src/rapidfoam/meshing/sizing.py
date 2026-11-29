@@ -178,9 +178,10 @@ def resolve_per_surface_levels(
 def apply_mesh_regions(cfg: dict[str, Any], stl_names: list[str]) -> dict[str, Any]:
     """Fold manual ``mesh_regions`` overrides into ``cfg["mesh_params"]``.
 
-    ``mesh_regions`` maps an STL stem to ``{surface_level, edge_level, n_layers}``.
-    Surface/edge levels are merged into ``mesh_params["surface_levels"]`` (winning
-    over the geometry-derived value); per-surface layer counts go to
+    ``mesh_regions`` maps an STL stem to
+    ``{surface_level, edge_level, n_layers, gap_level, gap_mode}``.
+    Surface/edge/gap settings are merged into ``mesh_params["surface_levels"]``
+    (winning over any geometry-derived value); per-surface layer counts go to
     ``mesh_params["layer_overrides"]``. Unknown stems are ignored.
     """
     regions = cfg.get("mesh_regions")
@@ -195,21 +196,35 @@ def apply_mesh_regions(cfg: dict[str, Any], stl_names: list[str]) -> dict[str, A
             continue
         surface = spec.get("surface_level")
         edge = spec.get("edge_level")
+        gap_level = spec.get("gap_level")
+        gap_mode = spec.get("gap_mode")
         surface_pair = None
         if isinstance(surface, (list, tuple)) and len(surface) == 2:
             surface_pair = [int(surface[0]), int(surface[1])]
         edge_level = None
         if isinstance(edge, int) and not isinstance(edge, bool):
             edge_level = int(edge)
-        # Only create the entry when a level was actually given: a layers-only
-        # region must not leave an empty stub that callers then index for
-        # surface_level (KeyError in the builder report / writer fallbacks).
-        if surface_pair is not None or edge_level is not None:
+        gap_triple = None
+        if (isinstance(gap_level, (list, tuple)) and len(gap_level) == 3
+                and all(isinstance(v, int) and not isinstance(v, bool) for v in gap_level)):
+            gap_triple = [int(gap_level[0]), int(gap_level[1]), int(gap_level[2])]
+        gap_mode_str = None
+        if isinstance(gap_mode, str) and gap_mode.strip().lower() in ("inside", "outside", "mixed"):
+            gap_mode_str = gap_mode.strip().lower()
+        # Only create the entry when a surface/edge/gap override was actually
+        # given: a layers-only region must not leave an empty stub that callers
+        # then index for surface_level.
+        if (surface_pair is not None or edge_level is not None
+                or gap_triple is not None or gap_mode_str is not None):
             entry = surface_levels.setdefault(stem, {})
             if surface_pair is not None:
                 entry["surface_level"] = surface_pair
             if edge_level is not None:
                 entry["edge_level"] = edge_level
+            if gap_triple is not None:
+                entry["gap_level"] = gap_triple
+            if gap_mode_str is not None:
+                entry["gap_mode"] = gap_mode_str
         n = spec.get("n_layers")
         if isinstance(n, int) and not isinstance(n, bool) and n >= 0:
             layer_overrides[stem] = int(n)

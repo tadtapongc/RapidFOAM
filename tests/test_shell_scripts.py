@@ -121,7 +121,7 @@ esac
                     "SURFACE_MODE": "",
                     "WAIT_SOLVER": "0", "SOLVER_STATUS": "0", "RECONSTRUCT_STATUS": "0"}
 
-    def generate(self, surface=None, full_model=False):
+    def generate(self, surface=None, full_model=False, solver=None, monitor=None):
         cfg = copy.deepcopy(DEFAULT_CONFIG)
         cfg["parallel"]["n_procs"] = 2
         cfg["slurm"].update(openfoam_source=None, openfoam_module=None)
@@ -133,6 +133,10 @@ esac
             }
         if surface:
             cfg["surface_check"].update(surface)
+        if solver:
+            cfg["solver"].update(solver)
+        if monitor:
+            cfg["monitor"].update(monitor)
         write_scripts(cfg, self.case)
 
     def run_script(self, name, **env):
@@ -267,6 +271,28 @@ esac
         self.assertTrue(preserved.is_file())
         self.assertEqual(preserved.read_text(encoding="utf-8"), "dummy layer field\n")
         self.assertFalse((self.case/"processor0").exists())
+
+    def test_reconstruct_none_skips_reconstruct_and_cleans_processors(self):
+        self.generate(solver={"reconstruct": "none"})
+        (self.case / "postProcessing" / "forces" / "0").mkdir(parents=True)
+        result = self.run_script("Allrun.parallel")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.case / "reconstructed").exists())
+        self.assertFalse((self.case / "processor0").exists())
+
+    def test_reconstruct_latest_runs_reconstruct_with_latest_flag(self):
+        self.generate(solver={"reconstruct": "latest"})
+        result = self.run_script("run.sh")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((self.case / "reconstructed").exists())
+        self.assertIn("-latestTime", (self.case / "run.sh").read_text(encoding="utf-8"))
+
+    def test_fail_on_divergence_exits_2_when_monitor_reports_diverged(self):
+        self.generate(monitor={"fail_on_divergence": True})
+        (self.case / "monitor_status.json").write_text('{"status": "diverged"}\n', encoding="utf-8")
+        result = self.run_script("Allrun.parallel")
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("Divergence guard", result.stderr)
 
     def test_sigterm_attempts_recovery_without_losing_failed_results(self):
         self.generate()
