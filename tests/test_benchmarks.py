@@ -127,6 +127,31 @@ class BenchmarkSuiteTest(unittest.TestCase):
                     self.assertIn("forces_ahmed_body", control)
                     self.assertIn("forces_ahmed_stilts", control)
 
+    def test_generate_inherits_slurm_modules_from_project_config(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            (tmp_root / "configs").mkdir()
+            (tmp_root / "configs" / "config.json").write_text(
+                json.dumps({
+                    "slurm": {
+                        "qos": "cu_hpc",
+                        "openfoam_module": ["GCC/11.3.0", "OpenMPI/4.1.4-GCC-11.3.0"],
+                        "openfoam_source": "$HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc",
+                    }
+                }),
+                encoding="utf-8",
+            )
+            case_dir = generate_benchmark_case(
+                "ahmed_35deg",
+                project_dir=tmp_root,
+                case_dir=tmp_root / "out",
+                fidelity="fast",
+                reporter=lambda _: None,
+            )
+            run_sh = (case_dir / "run.sh").read_text(encoding="utf-8")
+            self.assertIn("module load GCC/11.3.0", run_sh)
+            self.assertIn("module load OpenMPI/4.1.4-GCC-11.3.0", run_sh)
+
     def test_evaluate_benchmark_scores_pass_fail_and_divergence(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)

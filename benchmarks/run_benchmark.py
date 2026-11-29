@@ -74,6 +74,21 @@ def _build_stls_for_benchmark(ref: dict[str, Any], bench_dir: Path, stl_out_dir:
     return stls
 
 
+def _default_slurm_from_project(project_dir: Path) -> dict[str, Any] | None:
+    """Inherit the user's cluster SLURM settings from configs/config.json if present."""
+    cfg_path = project_dir / "configs" / "config.json"
+    if not cfg_path.is_file():
+        return None
+    try:
+        raw = json.loads(cfg_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    slurm = raw.get("slurm") if isinstance(raw, dict) else None
+    if not isinstance(slurm, dict):
+        return None
+    return {k: v for k, v in slurm.items() if not k.startswith("_")}
+
+
 def generate_benchmark_case(
     name: str,
     *,
@@ -87,6 +102,10 @@ def generate_benchmark_case(
 ) -> Path | None:
     """Generate a ready-to-run OpenFOAM case for benchmark ``name``."""
     ref, cfg, bench_dir = load_benchmark_spec(name, root=root)
+    if "slurm" not in cfg:
+        project_slurm = _default_slurm_from_project(project_dir)
+        if project_slurm:
+            cfg["slurm"] = project_slurm
     if fidelity is not None:
         cfg["fidelity"] = fidelity
     if n_procs is not None:
