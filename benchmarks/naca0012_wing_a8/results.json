@@ -1,0 +1,48 @@
+{
+  "benchmark": "naca0012_wing_a8",
+  "title": "NACA 0012 Finite 3D Wing (AR=6, AoA=8\u00b0, Free-Air)",
+  "case_dir": "cases/bench_naca0012_wing_a8",
+  "passed": true,
+  "usable": true,
+  "status": "converged",
+  "cd_ref": 0.044,
+  "cd_sim": 0.0395,
+  "cd_error_pct": 10.23,
+  "cd_tolerance_pct": 20.0,
+  "cd_ok": true,
+  "cl_ref": 0.625,
+  "cl_sim": 0.57847,
+  "cl_error_pct": 7.44,
+  "cl_tolerance_pct": 10.0,
+  "cl_ok": true,
+  "forces": {
+    "drag_N": 32.660071058,
+    "downforce_N": 478.32361685,
+    "iterations": 531,
+    "parts": {}
+  },
+  "mesh_verdict": "bad",
+  "mesh_cells": 2266430,
+  "yplus": {
+    "available": true,
+    "target": 30.0,
+    "band": [
+      15.0,
+      45.0
+    ],
+    "patches": {
+      "wing": {
+        "min": 1.79649722,
+        "max": 383.239848,
+        "average": 33.4978267,
+        "time": 531.0,
+        "status": "on_target"
+      }
+    },
+    "off_target": [],
+    "worst_patch": null,
+    "note": "y+ target 30 met on all 1 patch(es)"
+  },
+  "git_sha": "e80de00",
+  "recorded_utc": "2026-11-30T23:41:37Z"
+}

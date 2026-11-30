@@ -1,0 +1,77 @@
+{
+  "benchmark": "ahmed_25deg",
+  "title": "Ahmed Body \u2014 25\u00b0 Rear Slant",
+  "case_dir": "cases/bench_ahmed_25deg",
+  "passed": true,
+  "usable": true,
+  "status": "converged",
+  "cd_ref": 0.292,
+  "cd_sim": 0.323,
+  "cd_error_pct": 10.62,
+  "cd_tolerance_pct": 15.0,
+  "cd_ok": true,
+  "cl_ref": null,
+  "cl_sim": -0.38183,
+  "cl_error_pct": null,
+  "cl_tolerance_pct": null,
+  "cl_ok": null,
+  "forces": {
+    "drag_N": 35.463036583,
+    "downforce_N": -41.922091082,
+    "iterations": 1648,
+    "parts": {
+      "ahmed_body": {
+        "drag_N": 32.562605655,
+        "downforce_N": -41.964679632,
+        "drag_variation_pct": 0.16997236220446346,
+        "downforce_variation_pct": 0.4939411689205918
+      },
+      "ahmed_stilts": {
+        "drag_N": 2.9004309323,
+        "downforce_N": 0.042588547297,
+        "drag_variation_pct": 0.1582527392355492,
+        "downforce_variation_pct": 0.010070348008030736
+      }
+    }
+  },
+  "mesh_verdict": "bad",
+  "mesh_cells": 6154246,
+  "yplus": {
+    "available": true,
+    "target": 30.0,
+    "band": [
+      15.0,
+      45.0
+    ],
+    "patches": {
+      "ground": {
+        "min": 4.53166625,
+        "max": 1896.43948,
+        "average": 542.160377,
+        "time": 1648.0,
+        "status": "off_target"
+      },
+      "ahmed_body": {
+        "min": 1.37246349,
+        "max": 293.742313,
+        "average": 30.566311,
+        "time": 1648.0,
+        "status": "on_target"
+      },
+      "ahmed_stilts": {
+        "min": 0.723564644,
+        "max": 214.412524,
+        "average": 36.99747,
+        "time": 1648.0,
+        "status": "on_target"
+      }
+    },
+    "off_target": [
+      "ground"
+    ],
+    "worst_patch": "ground",
+    "note": "y+ target 30 missed on 1 patch(es): ground avg 542.2 (target band 15.0-45.0)"
+  },
+  "git_sha": "e80de00",
+  "recorded_utc": "2026-11-30T23:41:37Z"
+}

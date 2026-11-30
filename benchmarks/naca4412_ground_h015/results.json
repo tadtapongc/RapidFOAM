@@ -1,0 +1,75 @@
+{
+  "benchmark": "naca4412_ground_h015",
+  "title": "Inverted NACA 4412 Wing + Endplate in Ground Effect (h/c = 0.15)",
+  "case_dir": "cases/bench_naca4412_ground_h015",
+  "passed": true,
+  "usable": true,
+  "status": "converged",
+  "cd_ref": null,
+  "cd_sim": 0.06606,
+  "cd_error_pct": null,
+  "cd_tolerance_pct": null,
+  "cd_ok": null,
+  "cl_ref": 1.25,
+  "cl_sim": 1.01906,
+  "cl_error_pct": 18.48,
+  "cl_tolerance_pct": 25.0,
+  "cl_ok": true,
+  "forces": {
+    "drag_N": 9.1035572207,
+    "downforce_N": 140.4395312,
+    "iterations": 552,
+    "parts": {
+      "endplate": {
+        "drag_N": 0.88222938736,
+        "downforce_N": 1.76274223545,
+        "drag_variation_pct": 1.327760206903743,
+        "downforce_variation_pct": 0.6750877240921253
+      },
+      "wing": {
+        "drag_N": 8.2213278333,
+        "downforce_N": 138.676788959,
+        "drag_variation_pct": 0.6192672866514795,
+        "downforce_variation_pct": 0.4965001823077672
+      }
+    }
+  },
+  "mesh_verdict": "bad",
+  "mesh_cells": 2862248,
+  "yplus": {
+    "available": true,
+    "target": 30.0,
+    "band": [
+      15.0,
+      45.0
+    ],
+    "patches": {
+      "ground": {
+        "min": 0.174860772,
+        "max": 399.641732,
+        "average": 50.1215859,
+        "time": 552.0,
+        "status": "acceptable"
+      },
+      "wing": {
+        "min": 0.296202585,
+        "max": 224.597809,
+        "average": 25.7417354,
+        "time": 552.0,
+        "status": "on_target"
+      },
+      "endplate": {
+        "min": 0.29620078,
+        "max": 153.620118,
+        "average": 28.9215401,
+        "time": 552.0,
+        "status": "on_target"
+      }
+    },
+    "off_target": [],
+    "worst_patch": null,
+    "note": "y+ target 30 met on all 3 patch(es)"
+  },
+  "git_sha": "e80de00",
+  "recorded_utc": "2026-11-30T23:41:37Z"
+}

@@ -6,14 +6,14 @@ Canonical external-aerodynamics benchmarks comparing RapidFOAM (`snappyHexMesh` 
 
 ## Available Benchmarks
 
-| Benchmark | Category | Published Reference | Ref $C_d$ | Ref $C_l$ | Status |
-| :--- | :--- | :--- | :---: | :---: | :---: |
-| `ahmed_0deg` | Bluff body | Ahmed et al. (1984) | `0.250` *(±12%)* | — | Pending |
-| `ahmed_12_5deg` | Bluff body | Ahmed et al. (1984) | `0.230` *(±12%)* | — | Pending |
-| `ahmed_25deg` | Bluff body | Ahmed (1984) / Meile (2011) | `0.292` *(±15%)* | — | Pending |
-| `ahmed_35deg` | Bluff body | Ahmed (1984) / Meile (2011) | `0.260` *(±10%)* | — | Pending |
-| `naca0012_wing_a8` | 3D Wing (free air) | Abbott & von Doenhoff / AR=6 lifting-line | `0.044` *(±20%)* | `0.625` *(±10%)* | Pending |
-| `naca4412_ground_h015` | Ground-effect wing | FSAE / RapidWing sanity case ($h/c=0.15$) | — | `1.25` *(±25%)* | Pending |
+| Benchmark | Category | Published Reference | Ref $C_d$ | Ref $C_l$ | Recorded (OpenFOAM v2606) |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| `ahmed_0deg` | Bluff body | Ahmed et al. (1984) | `0.250` *(±12%)* | — | `0.303` (body `0.276`, 8h cap @ 1710 iters) |
+| `ahmed_12_5deg` | Bluff body | Ahmed et al. (1984) | `0.230` *(±12%)* | — | `0.287` (body `0.261`, 8h cap @ 1800 iters) |
+| `ahmed_25deg` | Bluff body | Ahmed (1984) / Meile (2011) | `0.292` *(±15%)* | — | **PASS** — `0.323` (`+10.6%`, body `0.297`, `Cl=+0.382`) |
+| `ahmed_35deg` | Bluff body | Ahmed (1984) / Meile (2011) | `0.260` *(±10%)* | — | `0.330` (body `0.304`, detached `Cl=+0.04`, 8h cap @ 3004 iters) |
+| `naca0012_wing_a8` | 3D Wing (free air) | Abbott & von Doenhoff / AR=6 lifting-line | `0.044` *(±20%)* | `0.625` *(±10%)* | **PASS** — `Cd=0.0395` (`-10.2%`), `Cl=0.5785` (`-7.4%`) |
+| `naca4412_ground_h015` | Ground-effect wing | FSAE / RapidWing sanity case ($h/c=0.15$) | — | `1.25` *(±25%)* | **PASS** — `Cl=1.0191` (`-18.5%`), `Cd=0.0661`, `L/D=15.43` |
 
 ---
 
@@ -57,5 +57,5 @@ python benchmarks/run_benchmark.py evaluate ahmed_35deg cases/bench_ahmed_35deg 
 ## Modeling Notes & Honest RANS Caveats
 
 - **35° vs. 25° Ahmed slant:** At **35°**, flow separates cleanly off the top slant edge, so steady-state `kOmegaSST` typically predicts drag consistently within ~3–8%. At **25°** (just below the 30° critical drag peak), linear steady RANS is well-known in literature to scatter by ~8–15% depending on whether slant reattachment and C-pillar vortices are captured. Running both validates both absolute drag and the 25° → 35° drag drop.
-- **Ground boundary condition:** RapidFOAM uses a moving ground wall (`flow.ground: true`), whereas the original Ahmed (1984) / Lienhart wind-tunnel experiments used a stationary floor with boundary-layer bleed.
+- **Ground boundary condition & stilts:** The Ahmed benchmark configs use `flow.ground_mode: "fixed"` (`noSlip` stationary wind-tunnel floor, matching Ahmed 1984 / Lienhart) and include the four cylindrical stilts (`ΔCd ≈ +0.0265`). Body-only drag (`forces_ahmed_body`) tracks the Ahmed slant-angle polar closely (`0.276` @ 0°, min-drag `0.261` @ 12.5°, peak `0.297` @ 25°, detached wake `Cl ≈ 0.04` @ 35°), with the expected steady `kOmegaSST` base-pressure bias (`+0.02–0.03`) on bluff wakes.
 - **CI vs. HPC:** GitHub Actions runs fast dry checks (`tests/test_benchmarks.py`) verifying watertight STL generation, `reference.json` provenance/schema, full OpenFOAM case dictionary generation, and evaluation scoring; full 3D RANS solves are run locally or on HPC and recorded via `--record`.
