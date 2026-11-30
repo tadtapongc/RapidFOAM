@@ -401,6 +401,8 @@
       "ratio": null,
       "axes": {},
       "cell_reduction": 0.0
-    }
+    },
+    "auto_gap": true,
+    "max_surface_level": 7
   }
 }

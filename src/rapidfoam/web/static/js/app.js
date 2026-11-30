@@ -227,7 +227,7 @@ class CFDApp {
           _near_wake_level: 3,
           _far_wake_level: 1,
           _auto_size: false,
-          _auto_gap: false,
+          _auto_gap: true,
           _feature_cells: 4,
           _max_surface_level: 7,
         },

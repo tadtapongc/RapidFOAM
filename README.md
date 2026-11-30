@@ -279,7 +279,7 @@ Key settings available in `configs/config.json`:
 | `solver.reconstruct` | `string` | Post-solve parallel reconstruction: `"latest"`, `"all"`, or `"none"` (skips `reconstructPar`, keeps `postProcessing/`) | `"latest"` |
 | `monitor.threshold` / `window` / `min_iters` | `float` / `int` | Auto-stop convergence monitor rolling band (%), window, and minimum iterations (uses near-zero downforce floor + half-window drift check) | `0.5` / `200` / `300` |
 | `monitor.fail_on_divergence` | `bool` | Exit `Allrun`/`run.sh` with code `2` when the divergence guard writes `monitor_status.json` | `false` |
-| `mesh_params.auto_gap` | `bool` | Automatically emit `snappyHexMesh` `gapLevel` (4 cells across narrow gaps, `outside` mode) on all surfaces without per-part `mesh_regions` | `false` |
+| `mesh_params.auto_gap` | `bool` | Automatically emit `snappyHexMesh` `gapLevel` (4 cells across narrow gaps, `outside` mode) on all surfaces without per-part `mesh_regions` | `true` |
 | `mesh_params.extra_refinement_regions` | `list` | Additional `searchableBox` refinement regions appended alongside `nearWakeBox`/`farWakeBox` (supports optional `gap_level`/`gap_mode`) | `[]` |
 | `mesh_params.near_wake_length` / `far_wake_length` | `float` | Explicit wake box lengths in metres (or `*_factor` overriding the proportional `1.2L` / `3.5L` wake defaults) | auto |
 | `mesh_regions.<stem>.gap_level` / `gap_mode` | `list` / `string` | Per-surface `snappyHexMesh` gap refinement `[nCellsMin, levelMin, levelMax]` and `"inside"`/`"outside"`/`"mixed"` | — |

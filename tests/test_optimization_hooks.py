@@ -504,9 +504,10 @@ class OptimizationHooksTest(unittest.TestCase):
         errors, _ = validate(bad_cfg, self.root)
         self.assertTrue(any("ground_mode" in e for e in errors))
 
-    def test_auto_gap_emits_gap_level_without_per_part_regions_and_respects_override(self):
+    def test_auto_gap_enabled_by_default_respects_override_and_opt_out(self):
         write_stl(self.root / "stl" / "main.stl", "main", _tri())
         write_stl(self.root / "stl" / "flap.stl", "flap", _tri(0, 0.15, -0.3, 0.5, 0.15, 0.2))
+        # auto_gap omitted -> enabled by default
         raw = {
             "case_name": "auto_gap_case",
             "stl_files": ["main.stl", "flap.stl"],
@@ -515,7 +516,6 @@ class OptimizationHooksTest(unittest.TestCase):
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "mesh_params": {
                 "surface_level": [3, 4],
-                "auto_gap": True,
             },
             "mesh_regions": {
                 "flap": {"gap_level": [6, 4, 7], "gap_mode": "mixed"},
@@ -532,6 +532,22 @@ class OptimizationHooksTest(unittest.TestCase):
         self.assertIn("main { level (3 4); gapLevel (4 3 5); gapMode outside; patchInfo { type wall; } }", snappy)
         # flap has explicit mesh_regions override -> explicit values win
         self.assertIn("flap { level (3 4); gapLevel (6 4 7); gapMode mixed; patchInfo { type wall; } }", snappy)
+
+        # Explicit opt-out: auto_gap=False suppresses automatic gapLevel
+        off_dir = build_case_from_dict(
+            {
+                "case_name": "auto_gap_off",
+                "stl_files": ["main.stl"],
+                "fidelity": "fast",
+                "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+                "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+                "mesh_params": {"surface_level": [3, 4], "auto_gap": False},
+            },
+            self.root,
+            reporter=lambda _: None,
+        )
+        snappy_off = (off_dir / "system" / "snappyHexMeshDict").read_text(encoding="utf-8")
+        self.assertIn("main { level (3 4); patchInfo { type wall; } }", snappy_off)
 
         bad_cfg = effective_config({
             "case_name": "bad_auto_gap",

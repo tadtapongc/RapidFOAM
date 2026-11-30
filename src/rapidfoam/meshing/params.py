@@ -292,8 +292,9 @@ def compute_mesh_params(
     result["grading_info"] = grading_info
     if auto_size_info is not None:
         result["auto_size"] = auto_size_info
-    if user_mesh.get("auto_gap"):
-        result["auto_gap"] = True
+    auto_gap = bool(user_mesh.get("auto_gap", True))
+    result["auto_gap"] = auto_gap
+    if auto_gap:
         if "max_surface_level" in user_mesh:
             result["max_surface_level"] = int(user_mesh["max_surface_level"])
         else:

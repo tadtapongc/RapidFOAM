@@ -162,7 +162,7 @@ def write_snappy_hex_mesh_dict(plan: MeshPlan, ctx: MeshContext, case_dir: Path)
             parts.append(f"gapMode {gm.strip().lower()};")
         return (" " + " ".join(parts)) if parts else ""
 
-    auto_gap = bool(mesh.get("auto_gap", False))
+    auto_gap = bool(mesh.get("auto_gap", True))
     max_gap_level = int(mesh.get("max_surface_level", 7))
 
     ref_surf_lines = []

@@ -39,7 +39,7 @@ castellatedMeshControls
 
     refinementSurfaces
     {
-        body { level (4 5); patchInfo { type wall; } }
+        body { level (4 5); gapLevel (4 4 6); gapMode outside; patchInfo { type wall; } }
     }
 
     resolveFeatureAngle 35;
