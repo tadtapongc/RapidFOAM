@@ -21,7 +21,8 @@
         "direction": "-z",
         "_ground_comment": "true = moving ground wall at freestream velocity; false = slip wall (free-air aero)",
         "ground": true,
-        "_ground_mode_comment": "Optional explicit ground BC override: 'moving' (road), 'fixed' (stationary wind-tunnel floor with noSlip), or 'slip' (free-air). Omit or null to follow flow.ground."
+        "_ground_mode_comment": "Optional explicit ground BC override (remove leading '_' to activate): 'moving' (road), 'fixed' (stationary wind-tunnel floor with noSlip), or 'slip' (free-air). Omit or null to follow flow.ground.",
+        "_ground_mode": null
     },
 
     "_section_outputs": "--- 3. Aerodynamic Force Reporting Axes ---",
@@ -118,9 +119,9 @@
         "openfoam_source": "$HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc"
     },
 
-    "_section_mesh_regions": "--- 7. Per-Surface Mesh Overrides (Optional) ---",
-    "_auto_size_note": "preferred: with mesh_params.auto_size=true, each STL's surface/edge level is derived from its OWN feature size (large smooth parts stay coarse, small intricate parts refine) -- like a size function, no part naming.",
-    "_mesh_regions_note": "Optional manual escape hatch keyed by STL stem (extension stripped). surface_level/edge_level override, n_layers sets the per-patch layer count (0 = no layers, useful for fully-internal parts), and gap_level [nCellsMin, levelMin, levelMax] + gap_mode ('inside'|'outside'|'mixed') enable snappyHexMesh gap refinement (useful for multi-element wing slots). Manual wins over auto-size and the preset.",
+    "_section_mesh_regions": "--- 7. Zero-Config Auto-Meshing & Per-Surface Overrides (Optional) ---",
+    "_auto_size_note": "Preferred (zero per-part config): set mesh_params.auto_size=true to derive each STL's surface/edge level from its own feature size, and mesh_params.auto_gap=true to automatically refine narrow slots/clearances (e.g. multi-element wings, underbody gaps) with 4 cells across every gap.",
+    "_mesh_regions_note": "Optional manual escape hatch keyed by STL stem (extension stripped). surface_level/edge_level override, n_layers sets the per-patch layer count (0 = no layers, useful for fully-internal parts), and gap_level [nCellsMin, levelMin, levelMax] + gap_mode ('inside'|'outside'|'mixed') enable snappyHexMesh gap refinement. Manual entries win over auto_size, auto_gap, and the preset.",
     "_mesh_regions_example": {
         "rear_wing": { "surface_level": [4, 6], "edge_level": 7, "n_layers": 12, "gap_level": [4, 4, 6], "gap_mode": "outside" },
         "internal_bracket": { "n_layers": 0 }
@@ -131,12 +132,13 @@
     "_expert_defaults_note": "Solver-coupled sections (schemes, relaxation, linear_solvers, simple, wall_functions, snap, and the snappy layer/mesh_quality knobs) are intentionally NOT shown here: the generator sets them per fidelity preset and overriding them can destabilise the solve. The complete default set lives in DEFAULT_CONFIG in src/rapidfoam/config.py.",
     "_optional_overrides_example": {
         "solver": {
-            "_end_time": 800,
-            "_write_interval": 400,
+            "_end_time": 2500,
+            "_write_interval": 500,
             "_purge_write": 2,
             "_reconstruct": "latest ('latest' | 'all' | 'none' — 'latest' saves disk on HPC, 'none' skips reconstructPar and preserves postProcessing/ for fast optimisation sweeps)"
         },
         "monitor": {
+            "_note": "Checks both rolling stdev and half-window mean drift against threshold (%), with a 0.25*|drag| floor on the downforce denominator so near-zero-lift bodies still auto-stop cleanly.",
             "_threshold": 0.5,
             "_window": 200,
             "_min_iters": 300,
@@ -167,8 +169,8 @@
             "_edge_level": 6,
             "_near_wake_level": 3,
             "_far_wake_level": 1,
-            "_near_wake_length": "Optional explicit metres for nearWakeBox downstream length (or _near_wake_length_factor as a multiple of flow extent without the 2 m full-car floor)",
-            "_far_wake_length": "Optional explicit metres for farWakeBox downstream length (or _far_wake_length_factor without the 4 m full-car floor)",
+            "_near_wake_length": "Optional explicit metres for nearWakeBox downstream length (default: max(0.4 m, 1.2 * flow_extent); or set _near_wake_length_factor)",
+            "_far_wake_length": "Optional explicit metres for farWakeBox downstream length (default: max(1.0 m, 3.5 * flow_extent); or set _far_wake_length_factor)",
             "_extra_refinement_regions": [
                 { "name": "slotBox", "min": [0.0, 0.0, -0.5], "max": [0.5, 0.4, 0.2], "level": 4, "gap_level": [4, 3, 6], "gap_mode": "outside" }
             ]
@@ -191,13 +193,13 @@
         },
         "layers": {
             "_y_plus_target": "Near-wall target. 1 = wall-function-bridged at low y+ (first cell in the sublayer), 30-100 = wall-function regime. Overrides first_layer_thickness unless that is set explicitly.",
-            "_n_layers": 3,
-            "_expansion_ratio": 1.2,
+            "_n_layers": 8,
+            "_expansion_ratio": 1.15,
             "_relativeSizes": "false = first_layer_thickness/min_thickness are metres; true = fractions of the local cell size",
             "_first_layer_thickness": "Metres when relativeSizes is false, fraction of cell size when true",
             "_min_thickness": "Same units as first_layer_thickness. Must not exceed the total layer stack. Leave unset to auto-derive as the first layer.",
             "_min_thickness_ratio": "Fraction of the derived first layer used as minThickness. Default 0.35 keeps partial layer stacks instead of dropping them, improving coverage on hard geometry at the cost of thinner prisms. 1.0 restores the all-or-nothing full-first-layer gate.",
-            "_ground_layers": "Off by default. Opt-in prism layers on the moving ground patch; requires at least max(2 mm, 2x first layer) clearance and is capped by ground_n_layers.",
+            "_ground_layers": "Off by default. Opt-in prism layers on the ground patch (moving or fixed); requires at least max(2 mm, 2x first layer) clearance and is capped by ground_n_layers.",
             "_two_pass": "true (default). Pass 1 castellates + snaps, pass 2 adds layers with the relaxed gate (system/snappyHexMeshDict_layering) for higher boundary-layer coverage. Costs ~30-80% more meshing time; set false for a single pass.",
             "_y_plus_fit": "false (default). If the y+ target is unreachable because snappy caps a layer at maxFaceThicknessRatio x the local face, true raises maxFaceThicknessRatio (up to 0.8, surface_level untouched) so the target is met. Falls back to the plain clamp+warning when still unreachable.",
             "_ground_n_layers": "Maximum ground layer count (default 2, never more than n_layers)"
