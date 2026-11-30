@@ -305,7 +305,7 @@ const CONFIG_STUB_IDS = [
   'cfg-face-pos-z', 'cfg-face-neg-z', 'cfg-parallel-procs', 'cfg-parallel-method',
   'cfg-slurm-qos', 'cfg-slurm-partition', 'cfg-slurm-time', 'cfg-slurm-mem',
   'cfg-slurm-source', 'cfg-slurm-modules', 'cfg-override-feature-angle',
-  'cfg-slurm-cpus', 'cfg-override-layer-twopass', 'cfg-override-layer-yplusfit',
+  'cfg-slurm-cpus', 'cfg-slurm-exclude', 'cfg-override-layer-twopass', 'cfg-override-layer-yplusfit',
   'cfg-override-layer-minratio',
   'cfg-patch-inlet', 'cfg-patch-outlet', 'cfg-patch-ground', 'cfg-patch-walls', 'cfg-patch-symmetry',
   'cfg-surface-enabled', 'cfg-surface-enforce', 'cfg-surface-selfintersection', 'cfg-surface-allowopen',
@@ -313,6 +313,8 @@ const CONFIG_STUB_IDS = [
   'cfg-vehicle-wheelbase', 'cfg-vehicle-frontpct',
   'cfg-override-grading', 'cfg-override-grading-ratio',
   'cfg-override-solver-endtime', 'cfg-override-solver-reconstruct',
+  'cfg-override-monitor-threshold', 'cfg-override-monitor-window',
+  'cfg-override-monitor-miniters', 'cfg-override-monitor-faildiv',
   'cfg-override-autosize', 'cfg-override-autogap',
 ];
 
@@ -1731,4 +1733,35 @@ test('Studio form round-trips flow.ground_mode, solver.reconstruct, mesh_params.
   assert.equal(app.activeConfig.flow.ground_mode, undefined);
   assert.equal(app.activeConfig.overrides?.solver?.reconstruct, undefined);
   assert.equal(app.activeConfig.overrides?.mesh_params?.auto_gap, undefined);
+});
+
+test('Studio form round-trips slurm.exclude and overrides.monitor controls', async () => {
+  const app = await makeApp(buildStubBody());
+  installFormStubs(app);
+  seedForm(app);
+  const doc = app._window.document;
+
+  doc.getElementById('cfg-slurm-exclude').value = 'cpu-dx360m4-[01-02]';
+  doc.getElementById('cfg-override-monitor-threshold').value = '0.25';
+  doc.getElementById('cfg-override-monitor-window').value = '250';
+  doc.getElementById('cfg-override-monitor-miniters').value = '500';
+  doc.getElementById('cfg-override-monitor-faildiv').value = 'off';
+  app.buildConfigFromVisualForm();
+
+  assert.equal(app.activeConfig.slurm.exclude, 'cpu-dx360m4-[01-02]');
+  assert.equal(app.activeConfig.overrides.monitor.threshold, 0.25);
+  assert.equal(app.activeConfig.overrides.monitor.window, 250);
+  assert.equal(app.activeConfig.overrides.monitor.min_iters, 500);
+  assert.equal(app.activeConfig.overrides.monitor.fail_on_divergence, false);
+
+  // Clearing returns fields to omitted defaults cleanly
+  doc.getElementById('cfg-slurm-exclude').value = '';
+  doc.getElementById('cfg-override-monitor-threshold').value = '';
+  doc.getElementById('cfg-override-monitor-window').value = '';
+  doc.getElementById('cfg-override-monitor-miniters').value = '';
+  doc.getElementById('cfg-override-monitor-faildiv').value = 'auto';
+  app.buildConfigFromVisualForm();
+
+  assert.equal(app.activeConfig.slurm.exclude, undefined);
+  assert.equal(app.activeConfig.overrides?.monitor, undefined);
 });

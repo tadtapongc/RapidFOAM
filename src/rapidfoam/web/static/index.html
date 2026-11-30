@@ -552,6 +552,12 @@
                   <input type="number" id="cfg-slurm-cpus" class="input" min="1" step="1" value="1">
                 </div>
 
+                <div class="form-group">
+                  <label for="cfg-slurm-exclude">Exclude Nodes (Optional)</label>
+                  <input type="text" id="cfg-slurm-exclude" class="input" placeholder="e.g. cpu-dx360m4-[01-02]">
+                  <span class="field-hint">Written as <code>#SBATCH --exclude=...</code> to skip incompatible/bad nodes.</span>
+                </div>
+
                 <div class="form-group col-span-2">
                   <label for="cfg-slurm-source">OpenFOAM Environment Source Script</label>
                   <input type="text" id="cfg-slurm-source" class="input" value="$HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc">
@@ -622,6 +628,43 @@
                       <option value="none">None (forces &amp; logs only)</option>
                     </select>
                     <span class="field-hint">Latest saves disk &amp; time on HPC; None skips reconstructPar for sweeps.</span>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="cfg-override-monitor-threshold">Convergence Threshold</label>
+                    <div class="input-with-unit">
+                      <input type="number" id="cfg-override-monitor-threshold" class="input" step="0.05" min="0.01" placeholder="Auto (0.5)">
+                      <span class="unit-label">%</span>
+                    </div>
+                    <span class="field-hint">Max rolling stdev &amp; half-window drift for auto-stop</span>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="cfg-override-monitor-window">Convergence Window</label>
+                    <div class="input-with-unit">
+                      <input type="number" id="cfg-override-monitor-window" class="input" step="10" min="20" placeholder="Auto (200)">
+                      <span class="unit-label">iters</span>
+                    </div>
+                    <span class="field-hint">Trailing iterations averaged for stability check</span>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="cfg-override-monitor-miniters">Min Iterations Before Cut</label>
+                    <div class="input-with-unit">
+                      <input type="number" id="cfg-override-monitor-miniters" class="input" step="50" min="20" placeholder="Auto (300)">
+                      <span class="unit-label">iters</span>
+                    </div>
+                    <span class="field-hint">Wait at least this many iterations before allowing auto-stop</span>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="cfg-override-monitor-faildiv">Fail Job on Divergence</label>
+                    <select id="cfg-override-monitor-faildiv" class="input">
+                      <option value="auto" selected>Auto (default: on)</option>
+                      <option value="on">On (exit code 2)</option>
+                      <option value="off">Off (exit code 0)</option>
+                    </select>
+                    <span class="field-hint">On: marks SLURM job FAILED if the blow-up guard stops simpleFoam.</span>
                   </div>
 
                   <!-- 2. Aerodynamic Force References Overrides -->

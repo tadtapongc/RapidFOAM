@@ -200,6 +200,7 @@ class CFDApp {
       slurm: {
         qos: "cu_hpc",
         partition: "cpu",
+        exclude: "cpu-dx360m4-[01-02]",
         nodes: 1,
         openfoam_module: [
           "GCC/11.3.0",
@@ -642,6 +643,10 @@ class CFDApp {
     this.setVal('cfg-slurm-time', slurm.time ?? '');
     this.setVal('cfg-slurm-mem', slurm.mem_per_cpu ?? '');
     this.setVal('cfg-slurm-cpus', slurm.cpus_per_task ?? 1);
+    const excludeText = Array.isArray(slurm.exclude)
+      ? slurm.exclude.join(',')
+      : (slurm.exclude ?? '');
+    this.setVal('cfg-slurm-exclude', excludeText);
     this.setVal('cfg-slurm-source', slurm.openfoam_source || '$HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc');
     
     if (Array.isArray(slurm.openfoam_module)) {
@@ -657,6 +662,7 @@ class CFDApp {
     // Overrides handling: populate only overridden fields, leave others blank for preset fallback
     const overrides = cfg.overrides || {};
     const solver = overrides.solver || null;
+    const monitor = overrides.monitor || cfg.monitor || null;
     const refs = overrides.force_refs || null;
     const meshParams = overrides.mesh_params || null;
     const layers = overrides.layers || null;
@@ -671,6 +677,13 @@ class CFDApp {
       ? solver.reconstruct.trim().toLowerCase()
       : 'auto';
     this.setSelectValue('cfg-override-solver-reconstruct', reconstructMode);
+    this.setVal('cfg-override-monitor-threshold', monitor?.threshold ?? '');
+    this.setVal('cfg-override-monitor-window', monitor?.window ?? '');
+    this.setVal('cfg-override-monitor-miniters', monitor?.min_iters ?? '');
+    const failDivMode = monitor?.fail_on_divergence === true
+      ? 'on'
+      : (monitor?.fail_on_divergence === false ? 'off' : 'auto');
+    this.setSelectValue('cfg-override-monitor-faildiv', failDivMode);
 
     // 2. Force References (Priority 2: Geometry scale & moment centers)
     this.setVal('cfg-override-ref-aref', refs?.Aref ?? '');
@@ -901,6 +914,8 @@ class CFDApp {
     if (slurmTime !== '') cfg.slurm.time = slurmTime; else delete cfg.slurm.time;
     const slurmMem = (this.getVal('cfg-slurm-mem') || '').trim();
     if (slurmMem !== '') cfg.slurm.mem_per_cpu = slurmMem; else delete cfg.slurm.mem_per_cpu;
+    const slurmExclude = (this.getVal('cfg-slurm-exclude') || '').trim();
+    if (slurmExclude !== '') cfg.slurm.exclude = slurmExclude; else delete cfg.slurm.exclude;
 
     // Selective Overrides handling:
     // Only include fields that have a value entered. Blank fields follow presets / universal defaults.
@@ -945,6 +960,21 @@ class CFDApp {
     }
     if (Object.keys(solverOverrides).length > 0) overrides.solver = solverOverrides;
     else delete overrides.solver;
+
+    // 1b. Convergence monitor overrides
+    const monitorOverrides = overrides.monitor || {};
+    const monThreshold = getOptionalFloat('cfg-override-monitor-threshold');
+    if (monThreshold !== null) monitorOverrides.threshold = monThreshold; else delete monitorOverrides.threshold;
+    const monWindow = getOptionalInt('cfg-override-monitor-window');
+    if (monWindow !== null) monitorOverrides.window = monWindow; else delete monitorOverrides.window;
+    const monMinIters = getOptionalInt('cfg-override-monitor-miniters');
+    if (monMinIters !== null) monitorOverrides.min_iters = monMinIters; else delete monitorOverrides.min_iters;
+    const monFailDiv = (this.getVal('cfg-override-monitor-faildiv') || 'auto').trim().toLowerCase();
+    if (monFailDiv === 'on') monitorOverrides.fail_on_divergence = true;
+    else if (monFailDiv === 'off') monitorOverrides.fail_on_divergence = false;
+    else delete monitorOverrides.fail_on_divergence;
+    if (Object.keys(monitorOverrides).length > 0) overrides.monitor = monitorOverrides;
+    else delete overrides.monitor;
 
     // 2. Force Refs (Priority 2)
     const refsOverrides = overrides.force_refs || {};
@@ -1573,6 +1603,9 @@ class CFDApp {
       'cfg-override-solver-endtime',
       'cfg-override-solver-writeinterval',
       'cfg-override-solver-purgewrite',
+      'cfg-override-monitor-threshold',
+      'cfg-override-monitor-window',
+      'cfg-override-monitor-miniters',
       'cfg-override-ref-aref',
       'cfg-override-ref-lref',
       'cfg-override-ref-cofr-x',
@@ -1606,6 +1639,7 @@ class CFDApp {
     this.setSelectValue('cfg-override-autosize', 'auto');
     this.setSelectValue('cfg-override-autogap', 'auto');
     this.setSelectValue('cfg-override-solver-reconstruct', 'auto');
+    this.setSelectValue('cfg-override-monitor-faildiv', 'auto');
     ['cfg-field-wall-shear', 'cfg-field-yplus', 'cfg-field-minmax'].forEach(
       (id) => this.setCheck(id, true),
     );
