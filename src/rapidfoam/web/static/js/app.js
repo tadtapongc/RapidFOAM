@@ -552,10 +552,10 @@ class CFDApp {
     this.setVal('slider-velocity', Math.min(Math.max(kmh, 5), 150));
     this.setSelectValue('cfg-flow-direction', flow.direction || '-z');
     this.setCheck('cfg-flow-ground', flow.ground !== false);
-    const groundMode = (typeof flow.ground_mode === 'string' && flow.ground_mode.trim())
+    const flowGroundMode = (typeof flow.ground_mode === 'string' && flow.ground_mode.trim())
       ? flow.ground_mode.trim().toLowerCase()
       : 'auto';
-    this.setSelectValue('cfg-flow-ground-mode', groundMode);
+    this.setSelectValue('cfg-flow-ground-mode', flowGroundMode);
 
     // Outputs
     const outputs = cfg.outputs || {};
