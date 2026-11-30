@@ -96,6 +96,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "time": "auto",
         "mem_per_cpu": "2G",
         "cpus_per_task": 1,
+        "exclude": None,          # optional SLURM --exclude node list (str or list of str)
         "openfoam_module": None,
         "openfoam_source": "$HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc",
     },
@@ -624,9 +625,25 @@ def validate(
         if value is not None and not finite(value):
             errors.append(f"mesh_quality.{key} must be a finite number")
 
-    reconstruct = cfg.get("solver", {}).get("reconstruct", "all")
+    reconstruct = cfg.get("solver", {}).get("reconstruct", "latest")
     if not isinstance(reconstruct, str) or reconstruct.strip().lower() not in ("all", "latest", "none"):
         errors.append("solver.reconstruct must be 'all', 'latest', or 'none'")
+
+    slurm_exclude = cfg.get("slurm", {}).get("exclude")
+    if slurm_exclude is not None:
+        items = slurm_exclude if isinstance(slurm_exclude, list) else [slurm_exclude]
+        if (
+            not isinstance(slurm_exclude, (str, list))
+            or not items
+            or any(
+                not isinstance(it, str) or not it.strip() or any(c.isspace() for c in it.strip())
+                for it in items
+            )
+        ):
+            errors.append(
+                "slurm.exclude must be a non-empty node string (e.g. 'cpu-dx360m4-[01-02]') "
+                "or list of node strings without whitespace"
+            )
 
     monitor_cfg = cfg.get("monitor", {})
     if isinstance(monitor_cfg, dict):

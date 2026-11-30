@@ -263,6 +263,7 @@ Key settings available in `configs/config.json`:
 | `ground_clearance` | `float` | Relative road gap in meters below lowest STL point | Lowest vertex |
 | `ground_plane` | `float` | Fixed CAD elevation coordinate of ground (takes precedence over clearance) | `null` |
 | `parallel.n_procs` | `int` | Number of CPU cores for MPI decomposition | `10` |
+| `slurm.exclude` | `string` / `list` / `null` | Optional `#SBATCH --exclude=...` node list (e.g. `"cpu-dx360m4-[01-02]"` to skip incompatible nodes) | `null` |
 | `surface_check.enabled` | `bool` | Run `surfaceCheck` before meshing and report it | `true` |
 | `surface_check.enforce` | `bool` | Abort the run on a surface defect (report-only when false) | `false` |
 | `surface_check.check_self_intersection` | `bool` | Also check self-intersection (slower on large meshes) | `true` |

@@ -601,6 +601,50 @@ class OptimizationHooksTest(unittest.TestCase):
         self.assertEqual(DEFAULT_CONFIG["schemes"]["div_k"], "bounded Gauss limitedLinear 1")
         self.assertEqual(DEFAULT_CONFIG["schemes"]["div_omega"], "bounded Gauss limitedLinear 1")
         self.assertEqual(FIDELITY_PRESETS["standard"]["end_time"], 2500)
+        self.assertIsNone(DEFAULT_CONFIG["slurm"]["exclude"])
+
+    def test_slurm_exclude_emitted_in_run_sh_and_validated(self):
+        write_stl(self.root / "stl" / "wing.stl", "wing", _tri())
+        # String form
+        c1 = build_case_from_dict(
+            {
+                "case_name": "ex_str",
+                "stl_files": ["wing.stl"],
+                "fidelity": "fast",
+                "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+                "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+                "slurm": {"exclude": "cpu-dx360m4-[01-02]"},
+            },
+            self.root,
+            reporter=lambda _: None,
+        )
+        self.assertIn("#SBATCH --exclude=cpu-dx360m4-[01-02]\n", (c1 / "run.sh").read_text(encoding="utf-8"))
+
+        # List form
+        c2 = build_case_from_dict(
+            {
+                "case_name": "ex_list",
+                "stl_files": ["wing.stl"],
+                "fidelity": "fast",
+                "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+                "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+                "slurm": {"exclude": ["cpu-dx360m4-01", "cpu-dx360m4-02"]},
+            },
+            self.root,
+            reporter=lambda _: None,
+        )
+        self.assertIn("#SBATCH --exclude=cpu-dx360m4-01,cpu-dx360m4-02\n", (c2 / "run.sh").read_text(encoding="utf-8"))
+
+        # Whitespace/invalid form rejected by validate()
+        bad = effective_config({
+            "case_name": "ex_bad",
+            "stl_files": ["wing.stl"],
+            "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+            "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+            "slurm": {"exclude": "node1; rm -rf /"},
+        })
+        errs, _ = validate(bad, self.root)
+        self.assertTrue(any("slurm.exclude" in e for e in errs))
 
 
 if __name__ == "__main__":

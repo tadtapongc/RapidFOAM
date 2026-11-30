@@ -107,6 +107,8 @@
         "_comment": "SLURM cluster configuration for HPC / compute cluster",
         "qos": "cu_hpc",
         "partition": "cpu",
+        "_exclude_comment": "Optional SLURM --exclude node list (string or list of strings). Excludes old non-AVX2 nodes that trigger SIGILL on OpenMPI/OpenFOAM.",
+        "exclude": "cpu-dx360m4-[01-02]",
         "nodes": 1,
         "_time_comment": "Optional walltime. Omit to follow the fidelity preset (fast 04:00, standard 08:00, fine 14:00).",
         "_mem_per_cpu_comment": "Optional memory per CPU. Omit to follow the fidelity preset (fast 2G, standard 2G, fine 4G).",

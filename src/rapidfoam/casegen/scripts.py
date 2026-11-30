@@ -399,12 +399,21 @@ cleanup() {
 }
 trap cleanup EXIT"""
 
+    exclude_raw = slurm.get("exclude")
+    if isinstance(exclude_raw, list):
+        exclude_val = ",".join(str(x).strip() for x in exclude_raw if str(x).strip())
+    elif isinstance(exclude_raw, str):
+        exclude_val = exclude_raw.strip()
+    else:
+        exclude_val = ""
+    exclude_line = f"#SBATCH --exclude={exclude_val}\n" if exclude_val else ""
+
     _write_script(case_dir / "run.sh", f"""\
 #!/bin/bash
 #SBATCH --job-name={case_name}
 #SBATCH --qos={qos}
 #SBATCH --partition={partition}
-#SBATCH --nodes={nodes}
+{exclude_line}#SBATCH --nodes={nodes}
 #SBATCH --ntasks={n}
 #SBATCH --cpus-per-task={cpus_per_task}
 #SBATCH --mem-per-cpu={mem_per_cpu}

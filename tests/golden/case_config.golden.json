@@ -53,6 +53,7 @@
     "time": "08:00:00",
     "mem_per_cpu": "2G",
     "cpus_per_task": 1,
+    "exclude": null,
     "openfoam_module": null,
     "openfoam_source": "$HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc"
   },
