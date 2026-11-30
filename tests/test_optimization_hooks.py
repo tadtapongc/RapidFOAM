@@ -375,6 +375,58 @@ class OptimizationHooksTest(unittest.TestCase):
         self.assertFalse(cli_summary["usable"])
         self.assertAlmostEqual(cli_summary["forces"]["downforce_N"], 300.0, places=3)
 
+    def test_evaluate_case_mesh_usability_distinguishes_octree_concave_from_fatal(self):
+        ext = self.root / "geom_m"
+        write_stl(ext / "w.stl", "w", _tri())
+        case_dir = build_case_from_dict(
+            {
+                "case_name": "mesh_usable_test",
+                "fidelity": "fast",
+                "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+                "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+            },
+            self.root,
+            stl_paths={"wing": ext / "w.stl"},
+            reporter=lambda _: None,
+        )
+        header = "# Time total_x total_y total_z pressure_x pressure_y pressure_z viscous_x viscous_y viscous_z"
+        fdir = case_dir / "postProcessing" / "forces" / "0"
+        fdir.mkdir(parents=True)
+        (fdir / "force.dat").write_text(
+            header + "\n" + "\n".join(
+                f"{i} 0.0 -50.0 -5.0 0.0 -50.0 -5.0 0.0 0.0 0.0" for i in range(1, 51)
+            ) + "\n",
+            encoding="utf-8",
+        )
+        # Healthy snappyHexMesh grid with -allGeometry octree concave cells only
+        (case_dir / "log.checkMesh").write_text(
+            "    cells:            2000000\n"
+            "    Max aspect ratio = 19.8 OK.\n"
+            "    Min volume = 1.2e-11. Max volume = 1e-04.  Total volume = 10.  Cell volumes OK.\n"
+            "    Mesh non-orthogonality Max: 64.9 average: 6.1\n"
+            "    Max skewness = 1.97 OK.\n"
+            "    Cell determinant (wellposedness) : minimum: 0.0006 average: 1.005\n"
+            " ***Concave cells (using face planes) found, number of cells: 50741\n"
+            "Failed 2 mesh checks.\n",
+            encoding="utf-8",
+        )
+        ev_ok = evaluate_case(case_dir)
+        self.assertEqual(ev_ok["mesh"]["verdict"], "bad")
+        self.assertTrue(ev_ok["mesh"]["solver_usable"])
+        self.assertTrue(ev_ok["usable"])
+
+        # Truly fatal mesh defect (negative volume) MUST mark usable=False
+        (case_dir / "log.checkMesh").write_text(
+            "    cells:            2000000\n"
+            "    Min volume = -1.0e-12. Max volume = 1e-04.  Total volume = 10.\n"
+            "    Mesh non-orthogonality Max: 85.0 average: 12.0\n"
+            "Failed 2 mesh checks.\n",
+            encoding="utf-8",
+        )
+        ev_bad = evaluate_case(case_dir)
+        self.assertFalse(ev_bad["mesh"]["solver_usable"])
+        self.assertFalse(ev_bad["usable"])
+
 
 if __name__ == "__main__":
     unittest.main()

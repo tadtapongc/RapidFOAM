@@ -77,6 +77,42 @@ def read_monitor_status(case_dir: str | Path) -> dict[str, Any] | None:
     return None
 
 
+def _mesh_fatal_issues(mesh: dict[str, Any]) -> list[str]:
+    """Return fatal finite-volume mesh defects that invalidate a CFD result.
+
+    ``checkMesh -allGeometry -allTopology`` routinely flags snapped 2:1 octree
+    refinement transition cells as ``concave_cells`` (and tiny counts of
+    ``determinant < 0.001``) even on healthy ``snappyHexMesh`` grids that
+    converge accurately. Those stay visible in ``mesh["verdict"]`` and
+    ``mesh["issues"]``, while ``usable`` only rejects genuinely invalid meshes
+    (negative/zero cell volume, leaking open patches, bad face pyramids, or
+    extreme non-orthogonality / skewness).
+    """
+    if not mesh.get("available"):
+        return []
+    fatal: list[str] = []
+    stats = mesh.get("stats") if isinstance(mesh.get("stats"), dict) else {}
+    if mesh.get("open_patches"):
+        fatal.append(f"open patches: {mesh['open_patches']}")
+    cells = stats.get("cells")
+    if isinstance(cells, (int, float)) and cells <= 0:
+        fatal.append("zero mesh cells")
+    min_vol = _clean_float(stats.get("min_volume"))
+    if min_vol is not None and min_vol <= 0.0:
+        fatal.append(f"non-positive min cell volume ({min_vol:g})")
+    max_no = _clean_float(stats.get("max_non_ortho"))
+    if max_no is not None and max_no > 75.0:
+        fatal.append(f"extreme non-orthogonality ({max_no:g} > 75)")
+    max_skew = _clean_float(stats.get("max_skewness"))
+    if max_skew is not None and max_skew > 6.0:
+        fatal.append(f"extreme skewness ({max_skew:g} > 6)")
+    for failure in mesh.get("failures") or []:
+        low = str(failure).lower()
+        if any(tok in low for tok in ("pyramid", "zero or negative", "negative volume")):
+            fatal.append(str(failure))
+    return fatal
+
+
 def _read_coefficients(case_dir: Path, sym_factor: float) -> tuple[float | None, float | None]:
     coeff_files = find_coefficient_files(case_dir)
     if not coeff_files:
@@ -210,14 +246,15 @@ def evaluate_case(
     else:
         status = "no_data"
 
-    mesh_ok = (not mesh.get("available")) or (mesh.get("verdict") != "bad")
+    mesh_fatal = _mesh_fatal_issues(mesh)
+    mesh_usable = not mesh_fatal
     surface_ok = (not surface.get("available")) or bool(surface.get("ok"))
     usable = bool(
         status != "diverged"
         and forces_block["available"]
         and forces_block["drag_N"] is not None
         and forces_block["downforce_N"] is not None
-        and mesh_ok
+        and mesh_usable
         and surface_ok
     )
 
@@ -235,6 +272,8 @@ def evaluate_case(
             "available": bool(mesh.get("available")),
             "verdict": mesh.get("verdict", "unknown"),
             "ok": mesh.get("ok"),
+            "solver_usable": mesh_usable,
+            "fatal_issues": mesh_fatal,
             "stats": mesh.get("stats", {}),
             "layers": mesh.get("layers", {}),
             "first_layer": mesh.get("first_layer", {}),

@@ -41,6 +41,10 @@
     "near_wake_length_factor": 3.0,
     "far_wake_length_factor": 7.0
   },
+  "solver": {
+    "purge_write": 1,
+    "reconstruct": "none"
+  },
   "parallel": {
     "n_procs": 16
   }

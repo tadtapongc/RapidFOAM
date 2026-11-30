@@ -613,6 +613,7 @@ def configure_refinement_study(
     raw = json.loads(base_path.read_text(encoding="utf-8"))
     stem = base_name or raw.get("case_name") or base_path.stem
     out = Path(out_dir) if out_dir else base_path.parent
+    out.mkdir(parents=True, exist_ok=True)
 
     # The effective fidelity of the base config. Preset values (from the caller
     # or the local fallback) pin the near-wall layers and end time so a later
@@ -666,10 +667,19 @@ def configure_refinement_study(
         variant = json.loads(json.dumps(raw))  # deep copy
         variant["case_name"] = refinement_variant_name(stem, cpl)
         variant["fidelity"] = raw.get("fidelity", "standard")
+        # When starting from a generated case_config.json snapshot, clear
+        # already-derived mesh sizing fields so cells_per_length actually drives
+        # base_cell_size and distance shells for each rung instead of pinning
+        # every rung to the base case's resolved base_cell_size.
+        if isinstance(variant.get("mesh_params"), dict):
+            for derived_key in ("base_cell_size", "distance_levels", "block_cells", "grading_info"):
+                variant["mesh_params"].pop(derived_key, None)
         variant = _ensure_overrides(variant)
         variant["overrides"]["layers"] = dict(layers)
         variant["overrides"]["solver"] = dict(solver)
-        variant["overrides"]["mesh_params"] = {**mesh, "cells_per_length": int(cpl)}
+        mesh_override = {**mesh, "cells_per_length": int(cpl)}
+        mesh_override["base_cell_size"] = "auto"
+        variant["overrides"]["mesh_params"] = mesh_override
         if co_refine_surface:
             # Progressive co-refinement: +1 surface/edge level per rung
             # (+0/+1/+2 for three levels) gives a constant 2x near-wall

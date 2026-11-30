@@ -31,6 +31,19 @@
   "snap": {
     "multiRegionFeatureSnap": true
   },
+  "surface_check": {
+    "max_unconnected_parts": 2
+  },
+  "mesh_params": {
+    "near_wake_length_factor": 1.5,
+    "far_wake_length_factor": 4.0
+  },
+  "solver": {
+    "end_time": 2500,
+    "write_interval": 1250,
+    "purge_write": 1,
+    "reconstruct": "none"
+  },
   "parallel": {
     "n_procs": 16
   }

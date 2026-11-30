@@ -112,6 +112,30 @@ class GridStudyTest(unittest.TestCase):
         self.assertAlmostEqual(report["richardson"]["p"], 2.0, delta=0.05)
         self.assertAlmostEqual(report["richardson"]["cd_extrapolated"], 0.30, delta=1e-4)
 
+    def test_configure_refinement_study_clears_resolved_base_cell_size(self):
+        import json
+
+        snapshot = {
+            "case_name": "ahmed_snap",
+            "stl_files": ["body.stl"],
+            "fidelity": "standard",
+            "flow": {"velocity": 40.0, "direction": "-z", "ground": True},
+            "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+            "mesh_params": {
+                "base_cell_size": 0.0348,
+                "distance_levels": [[0.0087, 4], [0.02784, 3]],
+            },
+        }
+        snap_path = self.root / "case_config.json"
+        snap_path.write_text(json.dumps(snapshot), encoding="utf-8")
+        variants = configure_refinement_study(snap_path, out_dir=self.root / "out")
+        self.assertEqual(len(variants), 3)
+        for v in variants:
+            cfg = json.loads(Path(v["config_path"]).read_text(encoding="utf-8"))
+            self.assertNotIn("base_cell_size", cfg.get("mesh_params", {}))
+            self.assertEqual(cfg["overrides"]["mesh_params"]["base_cell_size"], "auto")
+            self.assertEqual(cfg["overrides"]["mesh_params"]["cells_per_length"], v["cells_per_length"])
+
     def test_no_richardson_when_cell_counts_missing(self):
         # Without block_cells the refinement ratio is unknown, so no p/GCI is
         # fabricated (the verdict still comes from the std->fine delta).

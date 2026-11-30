@@ -122,24 +122,32 @@ def _stitch_rings(ring_a: list[Vec3], ring_b: list[Vec3]) -> list[Triangle]:
 
 
 def _cap_ring_grid(
-    ring: list[Vec3],
+    hx: float,
+    y_lo: float,
+    y_hi: float,
+    z: float,
     nx_seg: int,
     ny_seg: int,
     outward_pos_z: bool,
 ) -> list[Triangle]:
-    """Cap a rectangular ring using a clean fan to its centre (watertight)."""
-    cx = sum(p[0] for p in ring) / len(ring)
-    cy = sum(p[1] for p in ring) / len(ring)
-    cz = ring[0][2]
-    center: Vec3 = (cx, cy, cz)
+    """Cap a rectangular ring with a structured ``nx_seg x ny_seg`` quad grid.
+
+    Boundary vertices match :func:`_rect_ring_points` bit-for-bit so the mesh
+    stays strictly watertight while avoiding acute fan triangles at corners.
+    """
+    xs = [-hx + 2.0 * hx * (i / nx_seg) for i in range(nx_seg + 1)]
+    ys = [y_lo + (y_hi - y_lo) * (j / ny_seg) for j in range(ny_seg + 1)]
     tris: list[Triangle] = []
-    n = len(ring)
-    for i in range(n):
-        j = (i + 1) % n
-        if outward_pos_z:
-            tris.append(_tri(center, ring[i], ring[j]))
-        else:
-            tris.append(_tri(center, ring[j], ring[i]))
+    for i in range(nx_seg):
+        for j in range(ny_seg):
+            p00: Vec3 = (xs[i], ys[j], z)
+            p10: Vec3 = (xs[i + 1], ys[j], z)
+            p11: Vec3 = (xs[i + 1], ys[j + 1], z)
+            p01: Vec3 = (xs[i], ys[j + 1], z)
+            if outward_pos_z:
+                tris.extend(_quad(p00, p10, p11, p01))
+            else:
+                tris.extend(_quad(p00, p01, p11, p10))
     return tris
 
 
@@ -147,8 +155,10 @@ def build_ahmed_body_triangles(
     slant_deg: float,
     *,
     n_nose_rings: int = 16,
-    nx_seg: int = 8,
-    ny_seg: int = 6,
+    nz_mid: int = 1,
+    nz_slant: int = 1,
+    nx_seg: int = 1,
+    ny_seg: int = 1,
 ) -> list[Triangle]:
     """Return watertight outward-facing triangles for the main Ahmed body."""
     if not (0.0 <= slant_deg <= 60.0):
@@ -183,19 +193,29 @@ def build_ahmed_body_triangles(
         rings.append(_rect_ring_points(hx_inner + d, y_inner_lo - d, y_inner_hi + d, z, nx_seg, ny_seg))
 
     # 2. Constant cross-section middle body down to slant start (z = slant_run)
-    rings.append(_rect_ring_points(hx_outer, y_bot, y_top, slant_run, nx_seg, ny_seg))
+    for k in range(1, nz_mid + 1):
+        z = z_nose_base + (slant_run - z_nose_base) * (k / nz_mid)
+        rings.append(_rect_ring_points(hx_outer, y_bot, y_top, z, nx_seg, ny_seg))
 
     # 3. Rear slant down to rear base (z = 0.0)
-    rings.append(_rect_ring_points(hx_outer, y_bot, y_rear_top, 0.0, nx_seg, ny_seg))
+    for k in range(1, nz_slant + 1):
+        frac = k / nz_slant
+        z = slant_run * (1.0 - frac)
+        yt = y_top + (y_rear_top - y_top) * frac
+        rings.append(_rect_ring_points(hx_outer, y_bot, yt, z, nx_seg, ny_seg))
 
     tris: list[Triangle] = []
     # Front flat cap (+z normal)
-    tris.extend(_cap_ring_grid(rings[0], nx_seg, ny_seg, outward_pos_z=True))
+    tris.extend(
+        _cap_ring_grid(hx_inner, y_inner_lo, y_inner_hi, LENGTH, nx_seg, ny_seg, outward_pos_z=True)
+    )
     # Side skin rings from front to back
     for a, b in zip(rings, rings[1:]):
         tris.extend(_stitch_rings(a, b))
     # Rear vertical base cap (-z normal)
-    tris.extend(_cap_ring_grid(rings[-1], nx_seg, ny_seg, outward_pos_z=False))
+    tris.extend(
+        _cap_ring_grid(hx_outer, y_bot, y_rear_top, 0.0, nx_seg, ny_seg, outward_pos_z=False)
+    )
     return tris
 
 
