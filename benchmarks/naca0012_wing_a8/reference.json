@@ -10,7 +10,7 @@
     "aoa_deg": 8.0,
     "ride_height": null,
     "inverted": true,
-    "te_thickness": 0.0005,
+    "te_thickness": 0.0015,
     "endplate": null
   },
   "conditions": {
