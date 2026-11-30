@@ -1447,7 +1447,7 @@ test('override placeholders follow the study base preset in grid mode', async ()
   app.fidelityPresets = null;
   app.runMode = 'grid';
   app.updateOverridePlaceholders('standard');
-  assert.ok(app._window.document.getElementById('cfg-override-solver-endtime').placeholder.includes('1500'));
+  assert.ok(app._window.document.getElementById('cfg-override-solver-endtime').placeholder.includes('2500'));
   app._window.document.getElementById('cfg-study-base-preset').value = 'fast';
   app.updateOverridePlaceholders('standard');
   assert.ok(app._window.document.getElementById('cfg-override-solver-endtime').placeholder.includes('800'));
