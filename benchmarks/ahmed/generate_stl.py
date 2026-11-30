@@ -75,39 +75,6 @@ def _quad(v1: Vec3, v2: Vec3, v3: Vec3, v4: Vec3) -> list[Triangle]:
     return [_tri(v1, v2, v3), _tri(v1, v3, v4)]
 
 
-def _rect_ring_points(
-    hx: float,
-    y_lo: float,
-    y_hi: float,
-    z: float,
-    nx_seg: int,
-    ny_seg: int,
-) -> list[Vec3]:
-    """Return a CCW (viewed from +z) loop of points around [-hx, hx] x [y_lo, y_hi].
-
-    Order: bottom edge (-x -> +x), right edge (y_lo -> y_hi),
-           top edge (+x -> -x), left edge (y_hi -> y_lo).
-    """
-    pts: list[Vec3] = []
-    # Bottom edge: (-hx, y_lo) -> (+hx, y_lo)
-    for i in range(nx_seg):
-        u = i / nx_seg
-        pts.append((-hx + 2.0 * hx * u, y_lo, z))
-    # Right edge: (+hx, y_lo) -> (+hx, y_hi)
-    for j in range(ny_seg):
-        v = j / ny_seg
-        pts.append((hx, y_lo + (y_hi - y_lo) * v, z))
-    # Top edge: (+hx, y_hi) -> (-hx, y_hi)
-    for i in range(nx_seg):
-        u = i / nx_seg
-        pts.append((hx - 2.0 * hx * u, y_hi, z))
-    # Left edge: (-hx, y_hi) -> (-hx, y_lo)
-    for j in range(ny_seg):
-        v = j / ny_seg
-        pts.append((-hx, y_hi - (y_hi - y_lo) * v, z))
-    return pts
-
-
 def _stitch_rings(ring_a: list[Vec3], ring_b: list[Vec3]) -> list[Triangle]:
     """Stitch two equal-length CCW loops with outward normals (ring_a -> ring_b)."""
     n = len(ring_a)
@@ -121,46 +88,109 @@ def _stitch_rings(ring_a: list[Vec3], ring_b: list[Vec3]) -> list[Triangle]:
     return tris
 
 
-def _cap_ring_grid(
+def _rounded_rect_ring(
     hx: float,
     y_lo: float,
     y_hi: float,
     z: float,
-    nx_seg: int,
-    ny_seg: int,
-    outward_pos_z: bool,
-) -> list[Triangle]:
-    """Cap a rectangular ring with a structured ``nx_seg x ny_seg`` quad grid.
+    corner_r: float,
+    n_corner: int = 5,
+) -> list[Vec3]:
+    """Return a CCW (viewed from +z) rounded-rectangle loop in ``[-hx, hx] x [y_lo, y_hi]``.
 
-    Boundary vertices match :func:`_rect_ring_points` bit-for-bit so the mesh
-    stays strictly watertight while avoiding acute fan triangles at corners.
+    Using a single straight segment between adjacent corner arcs avoids
+    collinear vertices on flat faces while producing smooth spherical-like nose
+    corners that prevent artificial corner separation.
     """
-    xs = [-hx + 2.0 * hx * (i / nx_seg) for i in range(nx_seg + 1)]
-    ys = [y_lo + (y_hi - y_lo) * (j / ny_seg) for j in range(ny_seg + 1)]
+    r = max(1e-4, min(corner_r, hx - 1e-4, 0.5 * (y_hi - y_lo) - 1e-4))
+    # Corner arc centres in CCW order: bottom-right, top-right, top-left, bottom-left
+    corners = (
+        (hx - r, y_lo + r, -0.5 * math.pi, 0.0),
+        (hx - r, y_hi - r, 0.0, 0.5 * math.pi),
+        (-hx + r, y_hi - r, 0.5 * math.pi, math.pi),
+        (-hx + r, y_lo + r, math.pi, 1.5 * math.pi),
+    )
+    pts: list[Vec3] = []
+    for cx, cy, a0, a1 in corners:
+        for k in range(n_corner + 1):
+            ang = a0 + (a1 - a0) * (k / n_corner)
+            pts.append((cx + r * math.cos(ang), cy + r * math.sin(ang), z))
+    return pts
+
+
+def _rect4(hx: float, y_lo: float, y_hi: float, z: float) -> list[Vec3]:
+    """Return the 4 CCW (viewed from +z) corner points: BR, TR, TL, BL."""
+    return [
+        (hx, y_lo, z),
+        (hx, y_hi, z),
+        (-hx, y_hi, z),
+        (-hx, y_lo, z),
+    ]
+
+
+def _stitch_rect_to_rounded(
+    rect4: list[Vec3],
+    rounded: list[Vec3],
+    n_corner: int,
+    *,
+    rect_is_front: bool,
+) -> list[Triangle]:
+    """Watertightly stitch a 4-corner rectangle (BR, TR, TL, BL) to a rounded ring.
+
+    Each corner arc of ``rounded`` has ``m = n_corner + 1`` points in the same
+    BR, TR, TL, BL CCW order.  If ``rect_is_front`` is True, ``rect4`` is at
+    larger ``z`` than ``rounded``; otherwise ``rounded`` is at larger ``z``.
+    """
+    m = n_corner + 1
+    assert len(rect4) == 4 and len(rounded) == 4 * m
     tris: list[Triangle] = []
-    for i in range(nx_seg):
-        for j in range(ny_seg):
-            p00: Vec3 = (xs[i], ys[j], z)
-            p10: Vec3 = (xs[i + 1], ys[j], z)
-            p11: Vec3 = (xs[i + 1], ys[j + 1], z)
-            p01: Vec3 = (xs[i], ys[j + 1], z)
-            if outward_pos_z:
-                tris.extend(_quad(p00, p10, p11, p01))
-            else:
-                tris.extend(_quad(p00, p01, p11, p10))
+
+    def _emit_tri(a: Vec3, b: Vec3, c: Vec3) -> None:
+        tris.append(_tri(a, b, c) if rect_is_front else _tri(a, c, b))
+
+    def _emit_quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3) -> None:
+        tris.extend(_quad(a, b, c, d) if rect_is_front else _quad(a, d, c, b))
+
+    for corner_idx in range(4):
+        c_pt = rect4[corner_idx]
+        next_pt = rect4[(corner_idx + 1) % 4]
+        arc_start = corner_idx * m
+        # Fan from rect corner to the corner's rounded arc
+        for k in range(n_corner):
+            p0 = rounded[arc_start + k]
+            p1 = rounded[arc_start + k + 1]
+            # Outward (front=rect -> back=rounded): (c_pt, p0, p1)
+            _emit_tri(c_pt, p0, p1)
+        # Flat face quad between end of this corner arc and start of next corner arc
+        arc_end_pt = rounded[arc_start + n_corner]
+        next_arc_start_pt = rounded[((corner_idx + 1) % 4) * m]
+        # Outward (front=rect -> back=rounded): (c_pt, arc_end_pt, next_arc_start_pt, next_pt)
+        _emit_quad(c_pt, arc_end_pt, next_arc_start_pt, next_pt)
+
     return tris
+
+
+def _cap_rect4(rect4: list[Vec3], outward_pos_z: bool) -> list[Triangle]:
+    """Cap a 4-corner CCW rectangle (BR, TR, TL, BL) with two triangles."""
+    br, tr, tl, bl = rect4
+    if outward_pos_z:
+        return _quad(br, tr, tl, bl)
+    return _quad(br, bl, tl, tr)
 
 
 def build_ahmed_body_triangles(
     slant_deg: float,
     *,
-    n_nose_rings: int = 16,
-    nz_mid: int = 1,
-    nz_slant: int = 1,
-    nx_seg: int = 1,
-    ny_seg: int = 1,
+    n_nose_rings: int = 12,
+    n_corner: int = 4,
 ) -> list[Triangle]:
-    """Return watertight outward-facing triangles for the main Ahmed body."""
+    """Return watertight outward-facing triangles for the main Ahmed body.
+
+    The four front edges have the exact Ahmed (1984) 100 mm fillet radius with
+    smoothly rounded front corners that blend cleanly into the crisp rectangular
+    middle body and rear slant, avoiding both sharp nose-corner creases and
+    high-aspect-ratio sliver triangles on the straight body.
+    """
     if not (0.0 <= slant_deg <= 60.0):
         raise ValueError(f"slant_deg must be in [0, 60], got {slant_deg}")
 
@@ -180,42 +210,34 @@ def build_ahmed_body_triangles(
     y_inner_lo = y_bot + NOSE_RADIUS
     y_inner_hi = y_top - NOSE_RADIUS
 
-    # Build ordered rings from front flat face (z = LENGTH) back to rear base (z = 0).
-    rings: list[list[Vec3]] = []
-
-    # 1. Rounded nose: concentric rectangular rings from theta=pi/2 (flat front)
-    #    down to theta=0 (z = z_nose_base). Radius profile: d = R * cos(theta),
-    #    z = z_nose_base + R * sin(theta).
-    for k in range(n_nose_rings + 1):
+    # 1. Front flat face (z = LENGTH) and smooth interior rounded nose rings
+    front_rect = _rect4(hx_inner, y_inner_lo, y_inner_hi, LENGTH)
+    nose_rings: list[list[Vec3]] = []
+    for k in range(1, n_nose_rings):
         theta = (math.pi / 2.0) * (1.0 - k / n_nose_rings)
         d = NOSE_RADIUS * math.cos(theta)
         z = z_nose_base + NOSE_RADIUS * math.sin(theta)
-        rings.append(_rect_ring_points(hx_inner + d, y_inner_lo - d, y_inner_hi + d, z, nx_seg, ny_seg))
+        # Smooth corner radius peaking mid-nose and blending to 0 at both flat joins
+        c_r = d * math.sin(theta)
+        nose_rings.append(
+            _rounded_rect_ring(hx_inner + d, y_inner_lo - d, y_inner_hi + d, z, c_r, n_corner)
+        )
 
-    # 2. Constant cross-section middle body down to slant start (z = slant_run)
-    for k in range(1, nz_mid + 1):
-        z = z_nose_base + (slant_run - z_nose_base) * (k / nz_mid)
-        rings.append(_rect_ring_points(hx_outer, y_bot, y_top, z, nx_seg, ny_seg))
-
-    # 3. Rear slant down to rear base (z = 0.0)
-    for k in range(1, nz_slant + 1):
-        frac = k / nz_slant
-        z = slant_run * (1.0 - frac)
-        yt = y_top + (y_rear_top - y_top) * frac
-        rings.append(_rect_ring_points(hx_outer, y_bot, yt, z, nx_seg, ny_seg))
+    # 2. Crisp rectangular cross-sections along the body and rear slant
+    body_rects: list[list[Vec3]] = [_rect4(hx_outer, y_bot, y_top, z_nose_base)]
+    if slant_deg > 1e-6:
+        body_rects.append(_rect4(hx_outer, y_bot, y_top, slant_run))
+    body_rects.append(_rect4(hx_outer, y_bot, y_rear_top, 0.0))
 
     tris: list[Triangle] = []
-    # Front flat cap (+z normal)
-    tris.extend(
-        _cap_ring_grid(hx_inner, y_inner_lo, y_inner_hi, LENGTH, nx_seg, ny_seg, outward_pos_z=True)
-    )
-    # Side skin rings from front to back
-    for a, b in zip(rings, rings[1:]):
+    tris.extend(_cap_rect4(front_rect, outward_pos_z=True))
+    tris.extend(_stitch_rect_to_rounded(front_rect, nose_rings[0], n_corner, rect_is_front=True))
+    for a, b in zip(nose_rings, nose_rings[1:]):
         tris.extend(_stitch_rings(a, b))
-    # Rear vertical base cap (-z normal)
-    tris.extend(
-        _cap_ring_grid(hx_outer, y_bot, y_rear_top, 0.0, nx_seg, ny_seg, outward_pos_z=False)
-    )
+    tris.extend(_stitch_rect_to_rounded(body_rects[0], nose_rings[-1], n_corner, rect_is_front=False))
+    for a, b in zip(body_rects, body_rects[1:]):
+        tris.extend(_stitch_rings(a, b))
+    tris.extend(_cap_rect4(body_rects[-1], outward_pos_z=False))
     return tris
 
 

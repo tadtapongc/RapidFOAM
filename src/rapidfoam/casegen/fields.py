@@ -29,7 +29,11 @@ def write_fields(cfg: dict[str, Any], case_dir: Path) -> None:
     patches = cfg["patches"]
     stl_names = cfg["stl_names"]
     wing_re = _wing_regex(stl_names)
-    moving_ground = cfg["flow"]["ground"]
+    raw_mode = cfg["flow"].get("ground_mode")
+    if isinstance(raw_mode, str) and raw_mode.strip():
+        ground_mode = raw_mode.strip().lower()
+    else:
+        ground_mode = "moving" if cfg["flow"]["ground"] else "slip"
 
     wf = cfg["wall_functions"]
     nut_wf = wf["nut"]
@@ -40,13 +44,15 @@ def write_fields(cfg: dict[str, Any], case_dir: Path) -> None:
     ov = f"{omega_val:.6g}"
     nv = f"{nut_val:.6g}"
 
-    ground_U = (
-        f"fixedValue;\n        value           uniform {vel};"
-        if moving_ground else "slip;"
-    )
+    if ground_mode == "moving":
+        ground_U = f"fixedValue;\n        value           uniform {vel};"
+    elif ground_mode == "fixed":
+        ground_U = "noSlip;"
+    else:
+        ground_U = "slip;"
 
-    # Ground turbulence BCs: wall functions for moving ground, zeroGradient for slip
-    if moving_ground:
+    # Ground turbulence BCs: wall functions for no-slip/moving wall, zeroGradient for slip
+    if ground_mode in ("moving", "fixed"):
         ground_k = f"{k_wf};\n        value           uniform {kv};"
         ground_omega = f"{omega_wf};\n        value           uniform {ov};"
         ground_nut = f"{nut_wf};\n        value           uniform 0;"

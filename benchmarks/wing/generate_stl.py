@@ -240,6 +240,7 @@ def generate_wing_stls(
     aoa_deg: float = 8.0,
     ride_height: float | None = None,
     inverted: bool = True,
+    te_thickness: float = 0.0015,
     endplate: dict | None = None,
 ) -> dict[str, Path]:
     """Generate watertight wing (+ optional endplate) ASCII STLs into ``out_dir``."""
@@ -255,6 +256,7 @@ def generate_wing_stls(
         aoa_deg=aoa_deg,
         ride_height=ride_height,
         inverted=inverted,
+        te_thickness=te_thickness,
         full_span=True,
         tip_embed=tip_embed,
     )

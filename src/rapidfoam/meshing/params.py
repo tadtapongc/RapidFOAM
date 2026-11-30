@@ -191,7 +191,7 @@ def compute_mesh_params(
     elif user_mesh.get("near_wake_length_factor") is not None:
         near_length = max(extents[flow_idx] * float(user_mesh["near_wake_length_factor"]), 1e-3)
     else:
-        near_length = max(2.0, extents[flow_idx] * 1.2)
+        near_length = max(0.4, extents[flow_idx] * 1.2)
 
     near_min = list(smin)
     near_max = list(smax)
@@ -224,7 +224,7 @@ def compute_mesh_params(
     elif user_mesh.get("far_wake_length_factor") is not None:
         far_length = max(extents[flow_idx] * float(user_mesh["far_wake_length_factor"]), 1e-3)
     else:
-        far_length = max(4.0, extents[flow_idx] * 3.5)
+        far_length = max(1.0, extents[flow_idx] * 3.5)
 
     far_min = list(smin)
     far_max = list(smax)
@@ -292,6 +292,12 @@ def compute_mesh_params(
     result["grading_info"] = grading_info
     if auto_size_info is not None:
         result["auto_size"] = auto_size_info
+    if user_mesh.get("auto_gap"):
+        result["auto_gap"] = True
+        if "max_surface_level" in user_mesh:
+            result["max_surface_level"] = int(user_mesh["max_surface_level"])
+        else:
+            result["max_surface_level"] = int(preset.get("max_surface_level", 7))
     if feature_angle_info is not None:
         result["feature_angle"] = feature_angle_info
     for key in ("location_in_mesh", "locationInMesh", "maxLoadUnbalance"):

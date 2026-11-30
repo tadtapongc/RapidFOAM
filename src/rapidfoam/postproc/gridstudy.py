@@ -712,7 +712,7 @@ _PRESET_FALLBACK: dict[str, dict[str, Any]] = {
     "fast": {"y_plus_target": 50, "n_layers": 5, "expansion_ratio": 1.15,
              "end_time": 800, "surface_level": [3, 4], "edge_level": 5},
     "standard": {"y_plus_target": 30, "n_layers": 8, "expansion_ratio": 1.15,
-                 "end_time": 1500, "surface_level": [4, 5], "edge_level": 6},
+                 "end_time": 2500, "surface_level": [4, 5], "edge_level": 6},
     "fine": {"y_plus_target": 1, "n_layers": 20, "expansion_ratio": 1.1,
              "end_time": 2500, "surface_level": [4, 5], "edge_level": 7},
 }

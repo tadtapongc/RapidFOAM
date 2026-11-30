@@ -66,7 +66,7 @@ FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
                                        # cell unchanged); see the Aero_Base/test_exp11 A/B
         "y_plus_target": 30,
         "ground_layers": False,
-        "end_time": 1500,
+        "end_time": 2500,
         "write_interval": 500,
         "maxGlobalCells": 20_000_000,
         "nCellsBetweenLevels": 3,      # 3 buffer cells: smoother transitions, lower non-orthogonality

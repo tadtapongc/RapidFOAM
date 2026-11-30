@@ -20,7 +20,8 @@
         "_direction_comment": "Flow direction vector: +x, -x, +y, -y, +z, -z (direction the air travels)",
         "direction": "-z",
         "_ground_comment": "true = moving ground wall at freestream velocity; false = slip wall (free-air aero)",
-        "ground": true
+        "ground": true,
+        "_ground_mode_comment": "Optional explicit ground BC override: 'moving' (road), 'fixed' (stationary wind-tunnel floor with noSlip), or 'slip' (free-air). Omit or null to follow flow.ground."
     },
 
     "_section_outputs": "--- 3. Aerodynamic Force Reporting Axes ---",
@@ -133,7 +134,7 @@
             "_end_time": 800,
             "_write_interval": 400,
             "_purge_write": 2,
-            "_reconstruct": "all ('all' | 'latest' | 'none' — 'none' skips reconstructPar and preserves postProcessing/ for fast optimisation sweeps)"
+            "_reconstruct": "latest ('latest' | 'all' | 'none' — 'latest' saves disk on HPC, 'none' skips reconstructPar and preserves postProcessing/ for fast optimisation sweeps)"
         },
         "monitor": {
             "_threshold": 0.5,
@@ -153,6 +154,7 @@
             "_cells_per_length": "Auto base cell = longest STL extent / this number (fast 20, standard 30, fine 37.5)",
             "_base_cell_size": "Explicit metres; use 'auto' to derive from cells_per_length",
             "_auto_size": "false (default) = use the preset levels unchanged. true = feature-based auto-sizing: raise surface/edge refinement so the smallest geometry feature (robust low-percentile STL edge) is resolved. Never coarsens the preset.",
+            "_auto_gap": "false (default). true = automatically emit snappyHexMesh gapLevel (4 cells across narrow gaps, mode outside) on all surfaces without per-part mesh_regions; ideal for multi-element wings and tight underbody clearances.",
             "_feature_cells": "Target cells across the smallest feature (fast 3, standard 4, fine 5). Higher only affects the fine local refinement.",
             "_max_surface_level": "Hard cap on auto-sizing refinement level (fast 6, standard 7, fine 8) to bound the cell budget. Auto-sizing reports a warning when it clamps here.",
             "_feature_percentile": "Expert: edge-length percentile used as the small-feature estimate (default 25.0). Higher = ignore tessellation slivers / CAD noise and chase only real features; lower = more aggressive (chases tiny edges).",

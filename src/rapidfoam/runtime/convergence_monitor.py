@@ -154,8 +154,23 @@ def check_convergence(drags, downforces, window=WINDOW, threshold=THRESHOLD):
         return False, 100.0, 100.0, 0.0, 0.0
     d_avg = statistics.mean(d_win)
     f_avg = statistics.mean(f_win)
-    d_pct = (statistics.stdev(d_win) / abs(d_avg) * 100) if d_avg != 0 else 100.0
-    f_pct = (statistics.stdev(f_win) / abs(f_avg) * 100) if f_avg != 0 else 100.0
+    d_ref = abs(d_avg)
+    # Floor downforce reference by 25% of |drag| so near-zero-lift bodies
+    # (e.g. symmetric / bluff bodies) don't divide by ~0 and fail to auto-stop.
+    f_ref = max(abs(f_avg), 0.25 * d_ref)
+    half = window // 2
+    if d_ref > 0:
+        d_std_pct = statistics.stdev(d_win) / d_ref * 100.0
+        d_drift_pct = abs(statistics.mean(d_win[half:]) - statistics.mean(d_win[:half])) / d_ref * 100.0
+        d_pct = max(d_std_pct, d_drift_pct)
+    else:
+        d_pct = 100.0
+    if f_ref > 0:
+        f_std_pct = statistics.stdev(f_win) / f_ref * 100.0
+        f_drift_pct = abs(statistics.mean(f_win[half:]) - statistics.mean(f_win[:half])) / f_ref * 100.0
+        f_pct = max(f_std_pct, f_drift_pct)
+    else:
+        f_pct = 100.0
     return (d_pct < threshold and f_pct < threshold), d_pct, f_pct, d_avg, f_avg
 
 

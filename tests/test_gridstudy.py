@@ -409,7 +409,7 @@ class RefinementStudyConfigTest(unittest.TestCase):
             cfg = json.loads(Path(v["config_path"]).read_text())
             self.assertEqual(cfg["overrides"]["layers"]["y_plus_target"], 30)
             self.assertEqual(cfg["overrides"]["layers"]["n_layers"], 8)
-            self.assertEqual(cfg["overrides"]["solver"]["end_time"], 1500)
+            self.assertEqual(cfg["overrides"]["solver"]["end_time"], 2500)
 
     def test_fast_preset_pins_when_base_has_no_overrides(self):
         # Symmetrically, fidelity 'fast' must pin 5 layers / 800, not standard.

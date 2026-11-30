@@ -6,7 +6,8 @@
   "flow": {
     "velocity": 20.0,
     "direction": "-z",
-    "ground": true
+    "ground": true,
+    "ground_mode": null
   },
   "outputs": {
     "drag_axis": "-z",
@@ -56,10 +57,10 @@
     "openfoam_source": "$HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc"
   },
   "solver": {
-    "end_time": 1500,
+    "end_time": 2500,
     "write_interval": 500,
     "purge_write": 2,
-    "reconstruct": "all"
+    "reconstruct": "latest"
   },
   "monitor": {
     "threshold": 0.5,
@@ -72,8 +73,8 @@
   },
   "schemes": {
     "div_U": "bounded Gauss limitedLinear 1",
-    "div_k": "bounded Gauss upwind",
-    "div_omega": "bounded Gauss upwind",
+    "div_k": "bounded Gauss limitedLinear 1",
+    "div_omega": "bounded Gauss limitedLinear 1",
     "grad": "cellLimited Gauss linear 1",
     "laplacian": "Gauss linear limited corrected 0.5",
     "snGrad": "limited corrected 0.5",

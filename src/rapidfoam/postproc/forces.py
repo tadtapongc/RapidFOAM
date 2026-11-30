@@ -467,8 +467,19 @@ def check_convergence(
     d_std = statistics.stdev(d_win)
     f_std = statistics.stdev(f_win)
 
-    d_pct = (d_std / abs(d_avg) * 100) if d_avg != 0 else 100.0
-    f_pct = (f_std / abs(f_avg) * 100) if f_avg != 0 else 100.0
+    d_ref = abs(d_avg)
+    f_ref = max(abs(f_avg), 0.25 * d_ref)
+    half = window // 2
+    if d_ref > 0:
+        d_drift = abs(statistics.mean(d_win[half:]) - statistics.mean(d_win[:half])) / d_ref * 100.0
+        d_pct = max(d_std / d_ref * 100.0, d_drift)
+    else:
+        d_pct = 100.0
+    if f_ref > 0:
+        f_drift = abs(statistics.mean(f_win[half:]) - statistics.mean(f_win[:half])) / f_ref * 100.0
+        f_pct = max(f_std / f_ref * 100.0, f_drift)
+    else:
+        f_pct = 100.0
 
     return (d_pct < threshold and f_pct < threshold), d_pct, f_pct, d_avg, f_avg
 

@@ -35,7 +35,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "flow": {
         "velocity": 16.67,       # m/s
         "direction": "-z",       # freestream direction
-        "ground": True,          # moving ground BC
+        "ground": True,          # moving ground BC (overridden by ground_mode if set)
+        # Optional explicit ground BC: "moving" | "fixed" (stationary no-slip tunnel floor) | "slip".
+        # null derives from flow.ground ("moving" if true else "slip").
+        "ground_mode": None,
     },
 
     # Output axes
@@ -103,16 +106,16 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "write_interval": 400,
         "purge_write": 2,
         # Parallel field reconstruction after simpleFoam:
-        #   "all"    — reconstruct all written time directories (default)
-        #   "latest" — reconstruct only the latest time directory (-latestTime)
+        #   "latest" — reconstruct only the latest time directory (default; halves disk & time)
+        #   "all"    — reconstruct all written time directories
         #   "none"   — skip reconstructPar (keeps postProcessing/ forces & logs;
         #              ideal for high-throughput optimization trials)
-        "reconstruct": "all",
+        "reconstruct": "latest",
     },
 
     # Background convergence auto-stop & divergence guard (convergence_monitor.py)
     "monitor": {
-        "threshold": 0.5,             # percent rolling stdev for auto-stop
+        "threshold": 0.5,             # percent rolling stdev / half-window drift for auto-stop
         "window": 200,                # iterations averaged
         "min_iters": 300,             # minimum iterations before checking convergence
         "interval": 10,               # polling interval (seconds)
@@ -121,11 +124,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "fail_on_divergence": False,  # exit 2 from Allrun/run.sh when divergence guard fires
     },
 
-    # Numerical schemes — stable second-order, no overshoot
+    # Numerical schemes — stable second-order bounded across U, k, and omega
     "schemes": {
         "div_U": "bounded Gauss limitedLinear 1",
-        "div_k": "bounded Gauss upwind",
-        "div_omega": "bounded Gauss upwind",
+        "div_k": "bounded Gauss limitedLinear 1",
+        "div_omega": "bounded Gauss limitedLinear 1",
         "grad": "cellLimited Gauss linear 1",
         "laplacian": "Gauss linear limited corrected 0.5",
         "snGrad": "limited corrected 0.5",
@@ -452,6 +455,11 @@ def validate(
     positive("flow", "velocity")
     if not isinstance(flow.get("ground"), bool):
         errors.append("flow.ground must be true or false")
+    ground_mode = flow.get("ground_mode")
+    if ground_mode is not None and (
+            not isinstance(ground_mode, str)
+            or ground_mode.strip().lower() not in ("moving", "fixed", "slip")):
+        errors.append("flow.ground_mode must be 'moving', 'fixed', 'slip', or null")
 
     try:
         parse_axis(flow.get("direction", ""))
@@ -701,6 +709,9 @@ def validate(
     auto_size = cfg.get("mesh_params", {}).get("auto_size")
     if auto_size is not None and not isinstance(auto_size, bool):
         errors.append("mesh_params.auto_size must be true or false")
+    auto_gap = cfg.get("mesh_params", {}).get("auto_gap")
+    if auto_gap is not None and not isinstance(auto_gap, bool):
+        errors.append("mesh_params.auto_gap must be true or false")
     feature_percentile = cfg.get("mesh_params", {}).get("feature_percentile")
     if feature_percentile is not None and (
             not finite(feature_percentile) or not (0.0 < feature_percentile <= 100.0)):

@@ -250,6 +250,7 @@ Key settings available in `configs/config.json`:
 | `flow.velocity` | `float` | Freestream velocity in m/s | `16.67` (~60 km/h) |
 | `flow.direction` | `string` | Flow direction vector (`"-z"`, `"+x"`, `"-x"`, etc.) | `"-z"` |
 | `flow.ground` | `bool` | Enable moving ground wall at freestream speed | `true` |
+| `flow.ground_mode` | `string` / `null` | Explicit ground BC override: `"moving"` (road), `"fixed"` (stationary wind-tunnel floor, `noSlip`), or `"slip"` (free-air); `null` derives from `flow.ground` | `null` |
 | `fluid.nu` | `float` | Kinematic viscosity [m²/s] (air at 20 °C) | `1.516e-5` |
 | `fluid.rho` | `float` | Density [kg/m³] used for force reporting | `1.225` |
 | `turbulence.model` | `string` | RAS model; the default wall functions and y+ presets assume k-omega | `"kOmegaSST"` |
@@ -275,11 +276,12 @@ Key settings available in `configs/config.json`:
 | `field_outputs.y_plus` | `bool` | Write the `yPlus` field (`fieldMinMax` also reports its max + location) | `true` |
 | `field_outputs.field_min_max` | `bool` | `fieldMinMax` reduction for `yPlus` (max value + coordinate) | `true` |
 | `field_outputs.vorticity` | `bool` | Write the `vorticity` volume field (~5–6 MB/write per million cells) | `false` |
-| `solver.reconstruct` | `string` | Post-solve parallel reconstruction: `"all"`, `"latest"`, or `"none"` (skips `reconstructPar`, keeps `postProcessing/`) | `"all"` |
-| `monitor.threshold` / `window` / `min_iters` | `float` / `int` | Auto-stop convergence monitor rolling band (%), window, and minimum iterations | `0.5` / `200` / `300` |
+| `solver.reconstruct` | `string` | Post-solve parallel reconstruction: `"latest"`, `"all"`, or `"none"` (skips `reconstructPar`, keeps `postProcessing/`) | `"latest"` |
+| `monitor.threshold` / `window` / `min_iters` | `float` / `int` | Auto-stop convergence monitor rolling band (%), window, and minimum iterations (uses near-zero downforce floor + half-window drift check) | `0.5` / `200` / `300` |
 | `monitor.fail_on_divergence` | `bool` | Exit `Allrun`/`run.sh` with code `2` when the divergence guard writes `monitor_status.json` | `false` |
+| `mesh_params.auto_gap` | `bool` | Automatically emit `snappyHexMesh` `gapLevel` (4 cells across narrow gaps, `outside` mode) on all surfaces without per-part `mesh_regions` | `false` |
 | `mesh_params.extra_refinement_regions` | `list` | Additional `searchableBox` refinement regions appended alongside `nearWakeBox`/`farWakeBox` (supports optional `gap_level`/`gap_mode`) | `[]` |
-| `mesh_params.near_wake_length` / `far_wake_length` | `float` | Explicit wake box lengths in metres (or `*_factor` without the full-car 2 m / 4 m floor) | auto |
+| `mesh_params.near_wake_length` / `far_wake_length` | `float` | Explicit wake box lengths in metres (or `*_factor` overriding the proportional `1.2L` / `3.5L` wake defaults) | auto |
 | `mesh_regions.<stem>.gap_level` / `gap_mode` | `list` / `string` | Per-surface `snappyHexMesh` gap refinement `[nCellsMin, levelMin, levelMax]` and `"inside"`/`"outside"`/`"mixed"` | — |
 
 Expert numeric sections that are deliberately not shown in the shipped config
@@ -295,7 +297,7 @@ OpenFOAM failures into immediate config errors.
 | Preset | Base Cell* | Surface Levels | Edge Level | Boundary Layers | y+ Target | Max Iterations | Target Cells | Estimated Runtime** |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `fast` | 0.15 m | [3, 4] | 5 | 5 | ~50 | 800 | ~3–5 M | ~10–20 min |
-| `standard` | 0.10 m | [4, 5] | 6 | 8 | ~30 | 1500 | ~9–13 M | ~1–2 hrs |
+| `standard` | 0.10 m | [4, 5] | 6 | 8 | ~30 | 2500 | ~9–13 M | ~1–2 hrs |
 | `fine` | 0.08 m | [4, 5] | 7 | 20 | ~1 | 2500 | ~20–28 M | ~4–6 hrs |
 
 *\* The base cell is derived at generation time as the longest STL extent divided by the preset's `cells_per_length` (20 / 30 / 37.5); the values shown are for a ~3 m model. Surface and edge levels are raised further only when `mesh_params.auto_size` is enabled (off by default).*

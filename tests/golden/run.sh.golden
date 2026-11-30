@@ -153,9 +153,9 @@ mpirun -np $SLURM_NTASKS simpleFoam -parallel > log.simpleFoam 2>&1 || SOLVER_ST
 # Stop monitor
 stop_monitor
 
-echo ">>> Reconstructing results"
+echo ">>> Reconstructing latest time"
 RECONSTRUCTION_ATTEMPTED=1
-if reconstructPar > log.reconstructPar 2>&1; then
+if reconstructPar -latestTime > log.reconstructPar 2>&1; then
     rm -rf processor*
 else
     echo ">>> Reconstruction failed; preserving processor results." >&2

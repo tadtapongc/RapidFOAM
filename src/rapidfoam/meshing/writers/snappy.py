@@ -162,10 +162,27 @@ def write_snappy_hex_mesh_dict(plan: MeshPlan, ctx: MeshContext, case_dir: Path)
             parts.append(f"gapMode {gm.strip().lower()};")
         return (" " + " ".join(parts)) if parts else ""
 
+    auto_gap = bool(mesh.get("auto_gap", False))
+    max_gap_level = int(mesh.get("max_surface_level", 7))
+
     ref_surf_lines = []
     for name in stl_names:
         level = _surface_level_for(name)
-        gap_txt = _gap_clauses(per_surface.get(name))
+        surf_spec = per_surface.get(name)
+        if auto_gap and (not isinstance(surf_spec, Mapping) or "gap_level" not in surf_spec):
+            derived_max = min(int(level[1]) + 1, max_gap_level)
+            derived_spec = {
+                **(dict(surf_spec) if isinstance(surf_spec, Mapping) else {}),
+                "gap_level": [4, int(level[0]), max(int(level[0]), derived_max)],
+                "gap_mode": (
+                    surf_spec.get("gap_mode", "outside")
+                    if isinstance(surf_spec, Mapping)
+                    else "outside"
+                ),
+            }
+            gap_txt = _gap_clauses(derived_spec)
+        else:
+            gap_txt = _gap_clauses(surf_spec)
         ref_surf_lines.append(
             f"        {name} {{ level ({level[0]} {level[1]});{gap_txt}"
             f" patchInfo {{ type wall; }} }}")

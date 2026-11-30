@@ -78,6 +78,7 @@ def _build_stls_for_benchmark(ref: dict[str, Any], bench_dir: Path, stl_out_dir:
                 float(gen["ride_height"]) if gen.get("ride_height") is not None else None
             ),
             inverted=bool(gen.get("inverted", True)),
+            te_thickness=float(gen.get("te_thickness", 0.0015)),
             endplate=gen.get("endplate") if isinstance(gen.get("endplate"), dict) else None,
         )
     # Fallback: use pre-existing STL files located inside the benchmark folder

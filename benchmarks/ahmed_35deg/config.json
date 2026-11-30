@@ -5,7 +5,8 @@
   "flow": {
     "velocity": 40.0,
     "direction": "-z",
-    "ground": true
+    "ground": true,
+    "ground_mode": "fixed"
   },
   "outputs": {
     "drag_axis": "-z",
@@ -39,8 +40,8 @@
     "far_wake_length_factor": 4.0
   },
   "solver": {
-    "end_time": 2500,
-    "write_interval": 1250,
+    "end_time": 3500,
+    "write_interval": 1750,
     "purge_write": 1,
     "reconstruct": "none"
   },

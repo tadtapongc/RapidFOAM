@@ -27,8 +27,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from rapidfoam.casegen.builder import CaseGenerationError, build_case, build_case_from_dict
-from rapidfoam.config import effective_config, validate
+from rapidfoam.config import DEFAULT_CONFIG, effective_config, validate
 from rapidfoam.geometry.stl import write_stl
+from rapidfoam.meshing.presets import FIDELITY_PRESETS
+from rapidfoam.postproc import forces as pf
 from rapidfoam.postproc.summary import evaluate_case, read_monitor_status
 from rapidfoam.runtime import convergence_monitor as mon
 
@@ -426,6 +428,159 @@ class OptimizationHooksTest(unittest.TestCase):
         ev_bad = evaluate_case(case_dir)
         self.assertFalse(ev_bad["mesh"]["solver_usable"])
         self.assertFalse(ev_bad["usable"])
+
+    # ---- 8. Universal zero-config robustness upgrades ----
+
+    def test_convergence_handles_near_zero_downforce_and_rejects_monotonic_drift(self):
+        # Near-zero downforce oscillating slightly while drag is rock-solid
+        nz_drags = [30.0 + (0.01 if i % 2 else -0.01) for i in range(1, 201)]
+        nz_dfs = [-1.0 + (0.015 if i % 2 else -0.015) for i in range(1, 201)]
+        # Linear drift: stdev is ~0.40% (<0.5%), but half-window mean shift is ~0.70% (>0.5%)
+        drift_drags = [100.0 + 1.4 * (i / 200.0) for i in range(1, 201)]
+        drift_dfs = [500.0 for _ in range(1, 201)]
+        zeros = [0.0] * 200
+
+        for fn in (mon.check_convergence, pf.check_convergence):
+            ok_nz, d_pct, f_pct, _, _ = fn(nz_drags, nz_dfs, window=200, threshold=0.5)
+            self.assertTrue(ok_nz)
+            self.assertLess(d_pct, 0.5)
+            self.assertLess(f_pct, 0.5)
+
+            ok_drift, d_drift, _, _, _ = fn(drift_drags, drift_dfs, window=200, threshold=0.5)
+            self.assertFalse(ok_drift)
+            self.assertGreater(d_drift, 0.5)
+
+            ok_zero, _, _, _, _ = fn(zeros, zeros, window=200, threshold=0.5)
+            self.assertFalse(ok_zero)
+
+    def test_ground_mode_fixed_moving_slip_and_validation(self):
+        write_stl(self.root / "stl" / "body.stl", "body", _tri(0, 0.1, 0, 0.4, 0.2, 0.6))
+
+        # Fixed wind-tunnel floor: noSlip + wall functions
+        fixed_dir = build_case_from_dict(
+            {
+                "case_name": "g_fixed",
+                "stl_files": ["body.stl"],
+                "fidelity": "fast",
+                "flow": {"velocity": 40.0, "direction": "-z", "ground": True, "ground_mode": "fixed"},
+                "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+            },
+            self.root,
+            reporter=lambda _: None,
+        )
+        u_fixed = (fixed_dir / "0" / "U").read_text(encoding="utf-8")
+        nut_fixed = (fixed_dir / "0" / "nut").read_text(encoding="utf-8")
+        self.assertIn("ground\n    {\n        type            noSlip;", u_fixed)
+        self.assertIn("ground\n    {\n        type            nutUSpaldingWallFunction;", nut_fixed)
+
+        # Slip floor override even when ground=True
+        slip_dir = build_case_from_dict(
+            {
+                "case_name": "g_slip",
+                "stl_files": ["body.stl"],
+                "fidelity": "fast",
+                "flow": {"velocity": 40.0, "direction": "-z", "ground": True, "ground_mode": "slip"},
+                "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+            },
+            self.root,
+            reporter=lambda _: None,
+        )
+        u_slip = (slip_dir / "0" / "U").read_text(encoding="utf-8")
+        k_slip = (slip_dir / "0" / "k").read_text(encoding="utf-8")
+        nut_slip = (slip_dir / "0" / "nut").read_text(encoding="utf-8")
+        self.assertIn("ground\n    {\n        type            slip;", u_slip)
+        self.assertIn("ground\n    {\n        type            zeroGradient;", k_slip)
+        self.assertIn("ground\n    {\n        type            calculated;", nut_slip)
+
+        # Invalid ground_mode fails validation
+        bad_cfg = effective_config({
+            "case_name": "g_bad",
+            "stl_files": ["body.stl"],
+            "flow": {"velocity": 40.0, "direction": "-z", "ground": True, "ground_mode": "treadmill"},
+            "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+        })
+        errors, _ = validate(bad_cfg, self.root)
+        self.assertTrue(any("ground_mode" in e for e in errors))
+
+    def test_auto_gap_emits_gap_level_without_per_part_regions_and_respects_override(self):
+        write_stl(self.root / "stl" / "main.stl", "main", _tri())
+        write_stl(self.root / "stl" / "flap.stl", "flap", _tri(0, 0.15, -0.3, 0.5, 0.15, 0.2))
+        raw = {
+            "case_name": "auto_gap_case",
+            "stl_files": ["main.stl", "flap.stl"],
+            "fidelity": "fast",
+            "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+            "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+            "mesh_params": {
+                "surface_level": [3, 4],
+                "auto_gap": True,
+            },
+            "mesh_regions": {
+                "flap": {"gap_level": [6, 4, 7], "gap_mode": "mixed"},
+            },
+        }
+        errors, _ = validate(effective_config(raw), self.root)
+        self.assertEqual(errors, [])
+
+        case_dir = build_case_from_dict(raw, self.root, reporter=lambda _: None)
+        snappy = (case_dir / "system" / "snappyHexMeshDict").read_text(encoding="utf-8")
+        # main has no mesh_regions entry -> auto_gap injects gapLevel (4 3 5); gapMode outside;
+        self.assertIn("main { level (3 4); gapLevel (4 3 5); gapMode outside; patchInfo { type wall; } }", snappy)
+        # flap has explicit mesh_regions override -> explicit values win
+        self.assertIn("flap { level (3 4); gapLevel (6 4 7); gapMode mixed; patchInfo { type wall; } }", snappy)
+
+        bad_cfg = effective_config({
+            "case_name": "bad_auto_gap",
+            "stl_files": ["main.stl"],
+            "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+            "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+            "mesh_params": {"auto_gap": "yes"},
+        })
+        errs, _ = validate(bad_cfg, self.root)
+        self.assertTrue(any("auto_gap" in e for e in errs))
+
+    def test_proportional_wake_boxes_scale_for_small_and_full_geometries(self):
+        # Small 0.6 m wing -> near = 1.2 * 0.6 = 0.72 m, far = 3.5 * 0.6 = 2.10 m
+        write_stl(self.root / "stl" / "small.stl", "small", _tri(0, 0, 0, 0.5, 0.2, 0.6))
+        small_dir = build_case_from_dict(
+            {
+                "case_name": "small_wake",
+                "stl_files": ["small.stl"],
+                "fidelity": "fast",
+                "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+                "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+            },
+            self.root,
+            reporter=lambda _: None,
+        )
+        small_cfg = json.loads((small_dir / "case_config.json").read_text(encoding="utf-8"))
+        small_regs = {r["name"]: r for r in small_cfg["mesh_params"]["refinement_regions"]}
+        self.assertAlmostEqual(small_regs["nearWakeBox"]["min"][2], -0.72, places=4)
+        self.assertAlmostEqual(small_regs["farWakeBox"]["min"][2], -2.10, places=4)
+
+        # Full 3.0 m car -> near = 1.2 * 3.0 = 3.60 m, far = 3.5 * 3.0 = 10.50 m
+        write_stl(self.root / "stl" / "car.stl", "car", _tri(0, 0, 0, 0.7, 1.0, 3.0))
+        car_dir = build_case_from_dict(
+            {
+                "case_name": "car_wake",
+                "stl_files": ["car.stl"],
+                "fidelity": "fast",
+                "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+                "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+            },
+            self.root,
+            reporter=lambda _: None,
+        )
+        car_cfg = json.loads((car_dir / "case_config.json").read_text(encoding="utf-8"))
+        car_regs = {r["name"]: r for r in car_cfg["mesh_params"]["refinement_regions"]}
+        self.assertAlmostEqual(car_regs["nearWakeBox"]["min"][2], -3.60, places=4)
+        self.assertAlmostEqual(car_regs["farWakeBox"]["min"][2], -10.50, places=4)
+
+    def test_robust_defaults_reconstruct_latest_2nd_order_turb_and_standard_iters(self):
+        self.assertEqual(DEFAULT_CONFIG["solver"]["reconstruct"], "latest")
+        self.assertEqual(DEFAULT_CONFIG["schemes"]["div_k"], "bounded Gauss limitedLinear 1")
+        self.assertEqual(DEFAULT_CONFIG["schemes"]["div_omega"], "bounded Gauss limitedLinear 1")
+        self.assertEqual(FIDELITY_PRESETS["standard"]["end_time"], 2500)
 
 
 if __name__ == "__main__":

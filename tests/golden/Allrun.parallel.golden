@@ -14,7 +14,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 
-echo "Case: $(basename "$PWD") | Cores: 10 | Iters: 1500"
+echo "Case: $(basename "$PWD") | Cores: 10 | Iters: 2500"
 
 # Restore stopAt in case convergence monitor changed it on a previous run
 if [ -f system/controlDict ]; then
@@ -80,8 +80,8 @@ runParallel simpleFoam || SOLVER_STATUS=$?
 # Stop monitor if still running
 stop_monitor
 
-# Always reconstruct (even if solver was interrupted)
-if runApplication reconstructPar; then
+# Reconstruct latest time only (solver.reconstruct = "latest")
+if runApplication reconstructPar -latestTime; then
     rm -rf processor*
 else
     echo "Reconstruction failed; processor results have been preserved." >&2
