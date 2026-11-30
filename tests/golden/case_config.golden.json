@@ -69,7 +69,7 @@
     "interval": 10,
     "blowup_factor": 50.0,
     "blowup_window": 50,
-    "fail_on_divergence": false
+    "fail_on_divergence": true
   },
   "schemes": {
     "div_U": "bounded Gauss limitedLinear 1",

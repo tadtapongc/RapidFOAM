@@ -121,7 +121,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "interval": 10,               # polling interval (seconds)
         "blowup_factor": 50.0,        # divergence guard multiplier (<= 0 disables)
         "blowup_window": 50,          # rolling reference window for divergence guard
-        "fail_on_divergence": False,  # exit 2 from Allrun/run.sh when divergence guard fires
+        "fail_on_divergence": True,   # exit 2 from Allrun/run.sh when divergence guard fires
     },
 
     # Numerical schemes — stable second-order bounded across U, k, and omega

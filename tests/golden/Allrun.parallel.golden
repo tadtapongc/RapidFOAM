@@ -80,6 +80,11 @@ runParallel simpleFoam || SOLVER_STATUS=$?
 # Stop monitor if still running
 stop_monitor
 
+if [ "$SOLVER_STATUS" -eq 0 ] && [ -f monitor_status.json ] && grep -q '"diverged"' monitor_status.json; then
+    echo "ERROR: Divergence guard stopped the solve (see monitor_status.json and log.convergenceMonitor)." >&2
+    SOLVER_STATUS=2
+fi
+
 # Reconstruct latest time only (solver.reconstruct = "latest")
 if runApplication reconstructPar -latestTime; then
     rm -rf processor*

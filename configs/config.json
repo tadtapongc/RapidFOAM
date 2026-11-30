@@ -145,7 +145,7 @@
             "_interval": 10,
             "_blowup_factor": 50.0,
             "_blowup_window": 50,
-            "_fail_on_divergence": false
+            "_fail_on_divergence": true
         },
         "force_refs": {
             "_Aref": 1.0,

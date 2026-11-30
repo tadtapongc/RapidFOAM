@@ -153,6 +153,11 @@ mpirun -np $SLURM_NTASKS simpleFoam -parallel > log.simpleFoam 2>&1 || SOLVER_ST
 # Stop monitor
 stop_monitor
 
+if [ "$SOLVER_STATUS" -eq 0 ] && [ -f monitor_status.json ] && grep -q '"diverged"' monitor_status.json; then
+    echo "ERROR: Divergence guard stopped the solve (see monitor_status.json and log.convergenceMonitor)." >&2
+    SOLVER_STATUS=2
+fi
+
 echo ">>> Reconstructing latest time"
 RECONSTRUCTION_ATTEMPTED=1
 if reconstructPar -latestTime > log.reconstructPar 2>&1; then

@@ -170,9 +170,9 @@ for stl in constant/triSurface/*.stl; do
 done{surface_tail}
 """
 
-    reconstruct_mode = str(cfg.get("solver", {}).get("reconstruct", "all") or "all").strip().lower()
+    reconstruct_mode = str(cfg.get("solver", {}).get("reconstruct", "latest") or "latest").strip().lower()
     mon_cfg = cfg.get("monitor", {})
-    fail_on_divergence = bool(mon_cfg.get("fail_on_divergence", False)) if isinstance(mon_cfg, dict) else False
+    fail_on_divergence = bool(mon_cfg.get("fail_on_divergence", True)) if isinstance(mon_cfg, dict) else True
 
     divergence_check_block = "" if not fail_on_divergence else """\
 if [ "$SOLVER_STATUS" -eq 0 ] && [ -f monitor_status.json ] && grep -q '"diverged"' monitor_status.json; then
