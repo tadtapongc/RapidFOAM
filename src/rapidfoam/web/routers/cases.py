@@ -151,16 +151,42 @@ def _scan_local_cases() -> dict[str, dict[str, Any]]:
         # Check mesher stage if still generated
         if status == "Generated":
             log_snappy = d / "log.snappyHexMesh"
-            if log_snappy.is_file():
+            log_layering = d / "log.snappyHexMesh.layering"
+            two_pass = (d / "system" / "snappyHexMeshDict_layering").is_file()
+            has_post_mesh_log = any(
+                (d / name).is_file()
+                for name in ("log.checkMesh", "log.reconstructParMesh", "log.potentialFoam")
+            )
+            fatal_markers = ("FOAM FATAL", "Fatal error", "FOAM aborting",
+                             "sigFpe", "SIGFPE", "Floating point exception")
+            if log_layering.is_file():
+                # Two-pass meshing Pass 2 is authoritative once it starts.
+                tail = read_file_tail(log_layering)
+                try:
+                    layer_mtime = log_layering.stat().st_mtime
+                except OSError:
+                    layer_mtime = st.st_mtime
+                if "End" in tail or "Finalising parallel run" in tail:
+                    status = "Meshed"
+                elif any(err in tail for err in fatal_markers):
+                    status = "Failed"
+                elif (datetime.now().timestamp() - layer_mtime) < 180:
+                    status = "Meshing"
+                else:
+                    status = "Failed"
+            elif log_snappy.is_file():
                 tail = read_file_tail(log_snappy)
                 try:
                     snappy_mtime = log_snappy.stat().st_mtime
                 except OSError:
                     snappy_mtime = st.st_mtime
-                if "End" in tail or "Finalising parallel run" in tail:
-                    status = "Meshed"
-                elif any(err in tail for err in ["FOAM FATAL", "Fatal error", "FOAM aborting", "sigFpe", "SIGFPE"]):
+                if any(err in tail for err in fatal_markers):
                     status = "Failed"
+                elif "End" in tail or "Finalising parallel run" in tail:
+                    if two_pass and not has_post_mesh_log:
+                        status = "Meshing" if (datetime.now().timestamp() - snappy_mtime) < 180 else "Failed"
+                    else:
+                        status = "Meshed"
                 elif (datetime.now().timestamp() - snappy_mtime) < 180:
                     status = "Meshing"
                 else:
@@ -249,7 +275,17 @@ async def api_list_cases() -> list[dict[str, Any]]:
                     if st in ("PENDING", "CONFIGURING"):
                         slurm_status = "Queued"
                     elif st in ("RUNNING",):
-                        slurm_status = rc.get("status") if rc.get("status") in ("Meshing", "Solving") else "Solving"
+                        rc_status = rc.get("status")
+                        if rc_status == "Meshing":
+                            slurm_status = "Meshing"
+                        elif rc_status == "Solving" or rc.get("has_residuals"):
+                            slurm_status = "Solving"
+                        elif rc_status in ("Generated", "Meshed"):
+                            # Job is running on cluster before log.simpleFoam has started
+                            # (blockMesh / snappyHexMesh pass 1->2 / checkMesh / reconstructParMesh).
+                            slurm_status = "Meshing"
+                        else:
+                            slurm_status = "Solving"
                     elif st in ("COMPLETING",):
                         slurm_status = "Completing"
                     elif st in ("FAILED", "NODE_FAIL", "TIMEOUT", "CANCELLED"):

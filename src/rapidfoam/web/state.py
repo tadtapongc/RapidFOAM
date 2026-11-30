@@ -38,9 +38,11 @@ ALLOWED_LOG_TYPES = {
     "simpleFoam",
     "convergenceMonitor",
     "snappyHexMesh",
+    "snappyHexMesh.layering",
     "surfaceFeatureExtract",
     "blockMesh",
     "checkMesh",
+    "reconstructParMesh",
     "renumberMesh",
     "potentialFoam",
 }

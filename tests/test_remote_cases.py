@@ -77,6 +77,40 @@ class RemoteCasesParityTest(unittest.TestCase):
         self.assertAlmostEqual(result["drag"], round(d_avg, 2), places=2)
         self.assertAlmostEqual(result["downforce"], round(f_avg, 2), places=2)
 
+    def test_two_pass_meshing_status_tracks_pass2_layering(self):
+        # 1. Pass 1 finished, Pass 2 actively running -> Meshing (NOT Meshed)
+        c_running = self.repo / "cases" / "two_pass_running"
+        (c_running / "system").mkdir(parents=True)
+        (c_running / "system" / "snappyHexMeshDict_layering").write_text("// dict\n", encoding="utf-8")
+        (c_running / "log.snappyHexMesh").write_text("Snapping...\nEnd\n", encoding="utf-8")
+        (c_running / "log.snappyHexMesh.layering").write_text("Adding layers...\n", encoding="utf-8")
+
+        # 2. Pass 1 finished, Pass 2 crashed -> Failed (NOT Meshed)
+        c_failed = self.repo / "cases" / "two_pass_failed"
+        (c_failed / "system").mkdir(parents=True)
+        (c_failed / "system" / "snappyHexMeshDict_layering").write_text("// dict\n", encoding="utf-8")
+        (c_failed / "log.snappyHexMesh").write_text("Snapping...\nEnd\n", encoding="utf-8")
+        (c_failed / "log.snappyHexMesh.layering").write_text("--> FOAM FATAL ERROR\n", encoding="utf-8")
+
+        # 3. Pass 1 finished, Pass 2 finished -> Meshed
+        c_done = self.repo / "cases" / "two_pass_done"
+        (c_done / "system").mkdir(parents=True)
+        (c_done / "system" / "snappyHexMeshDict_layering").write_text("// dict\n", encoding="utf-8")
+        (c_done / "log.snappyHexMesh").write_text("Snapping...\nEnd\n", encoding="utf-8")
+        (c_done / "log.snappyHexMesh.layering").write_text("Layers done\nEnd\n", encoding="utf-8")
+
+        # 4. Pass 1 finished, Pass 2 hasn't written log yet (transition gap) -> Meshing
+        c_gap = self.repo / "cases" / "two_pass_gap"
+        (c_gap / "system").mkdir(parents=True)
+        (c_gap / "system" / "snappyHexMeshDict_layering").write_text("// dict\n", encoding="utf-8")
+        (c_gap / "log.snappyHexMesh").write_text("Snapping...\nEnd\n", encoding="utf-8")
+
+        by_name = {c["name"]: c for c in run_inventory(self.repo)}
+        self.assertEqual(by_name["two_pass_running"]["status"], "Meshing")
+        self.assertEqual(by_name["two_pass_failed"]["status"], "Failed")
+        self.assertEqual(by_name["two_pass_done"]["status"], "Meshed")
+        self.assertEqual(by_name["two_pass_gap"]["status"], "Meshing")
+
 
 if __name__ == "__main__":
     unittest.main()

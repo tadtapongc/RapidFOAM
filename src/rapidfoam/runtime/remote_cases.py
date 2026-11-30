@@ -159,8 +159,19 @@ if cases_dir.is_dir():
                     f_avg = statistics.mean(f_win)
                     d_std = statistics.stdev(d_win)
                     f_std = statistics.stdev(f_win)
-                    d_pct = (d_std / abs(d_avg) * 100) if d_avg != 0 else 100.0
-                    f_pct = (f_std / abs(f_avg) * 100) if f_avg != 0 else 100.0
+                    d_ref = abs(d_avg)
+                    f_ref = max(abs(f_avg), 0.25 * d_ref)
+                    half = window // 2
+                    if d_ref > 0:
+                        d_drift = abs(statistics.mean(d_win[half:]) - statistics.mean(d_win[:half])) / d_ref * 100.0
+                        d_pct = max(d_std / d_ref * 100.0, d_drift)
+                    else:
+                        d_pct = 100.0
+                    if f_ref > 0:
+                        f_drift = abs(statistics.mean(f_win[half:]) - statistics.mean(f_win[:half])) / f_ref * 100.0
+                        f_pct = max(f_std / f_ref * 100.0, f_drift)
+                    else:
+                        f_pct = 100.0
                     converged = (d_pct < 0.5 and f_pct < 0.5)
                 else:
                     d_avg = statistics.mean(drags) if drags else 0.0
@@ -174,24 +185,43 @@ if cases_dir.is_dir():
         # Check logs and status
         status = "Generated"
         log_simple = d / "log.simpleFoam"
+        log_snappy = d / "log.snappyHexMesh"
+        log_layering = d / "log.snappyHexMesh.layering"
+        two_pass = (d / "system" / "snappyHexMeshDict_layering").is_file()
+        has_post_mesh_log = any(
+            (d / name).is_file()
+            for name in ("log.checkMesh", "log.reconstructParMesh", "log.potentialFoam")
+        )
         has_residuals = log_simple.is_file()
         has_mesh = (d / "constant" / "polyMesh" / "points").is_file()
+        fatal_markers = ("FOAM FATAL", "Fatal error", "FOAM aborting",
+                         "sigFpe", "SIGFPE", "Floating point exception")
 
         if log_simple.is_file():
             tail = read_tail(log_simple)
             if "End" in tail or "Finalising parallel run" in tail:
                 status = "Converged" if converged else "Completed"
-            elif any(err in tail for err in ["FOAM FATAL", "Fatal error", "FOAM aborting",
-                                             "sigFpe", "SIGFPE", "Floating point exception"]):
+            elif any(err in tail for err in fatal_markers):
                 status = "Failed"
             else:
                 status = "Solving"
-        elif (d / "log.snappyHexMesh").is_file():
-            tail = read_tail(d / "log.snappyHexMesh")
+        elif log_layering.is_file():
+            # Two-pass meshing Pass 2 is authoritative once it starts.
+            tail = read_tail(log_layering)
             if "End" in tail or "Finalising parallel run" in tail:
                 status = "Meshed"
-            elif any(err in tail for err in ["FOAM FATAL", "Fatal error", "FOAM aborting", "sigFpe", "SIGFPE"]):
+            elif any(err in tail for err in fatal_markers):
                 status = "Failed"
+            else:
+                status = "Meshing"
+        elif log_snappy.is_file():
+            tail = read_tail(log_snappy)
+            if any(err in tail for err in fatal_markers):
+                status = "Failed"
+            elif "End" in tail or "Finalising parallel run" in tail:
+                # In two-pass mode, Pass 1 finishing before Pass 2 / post-mesh starts
+                # means meshing is still in progress rather than complete.
+                status = "Meshing" if (two_pass and not has_post_mesh_log) else "Meshed"
             else:
                 status = "Meshing"
         elif has_mesh:
@@ -204,7 +234,14 @@ if cases_dir.is_dir():
         # stalled one even though the directory mtime does not change while
         # an existing log file is being appended to.
         activity = st.st_mtime
-        for lf in (d / "log.simpleFoam", d / "log.snappyHexMesh"):
+        for lf in (
+            log_simple,
+            log_snappy,
+            log_layering,
+            d / "log.checkMesh",
+            d / "log.reconstructParMesh",
+            d / "log.potentialFoam",
+        ):
             try:
                 if lf.is_file():
                     activity = max(activity, lf.stat().st_mtime)

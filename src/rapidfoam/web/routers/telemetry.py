@@ -290,14 +290,59 @@ async def api_telemetry_forces(
     if not times:
         case_stage = "Generated"
         has_mesh = False
-        if local_case.is_dir():
-            if (local_case / "constant" / "polyMesh" / "points").is_file():
-                has_mesh = True
+        remote_simple = next(
+            (v for p, v in remote_bundle.items() if p.endswith("/log.simpleFoam")), None
+        )
+        remote_layering = next(
+            (v for p, v in remote_bundle.items() if p.endswith("/log.snappyHexMesh.layering")), None
+        )
+        remote_snappy = next(
+            (v for p, v in remote_bundle.items() if p.endswith("/log.snappyHexMesh")), None
+        )
+        remote_checkmesh = next(
+            (v for p, v in remote_bundle.items() if p.endswith("/log.checkMesh")), None
+        )
+        local_simple = local_case / "log.simpleFoam"
+        local_layering = local_case / "log.snappyHexMesh.layering"
+        local_snappy = local_case / "log.snappyHexMesh"
+        two_pass_cfg = bool(
+            (local_case / "system" / "snappyHexMeshDict_layering").is_file()
+            or (
+                isinstance(bundled_cfg, dict)
+                and isinstance(bundled_cfg.get("layers"), dict)
+                and bundled_cfg["layers"].get("two_pass") is True
+            )
+        )
+        if (local_case / "constant" / "polyMesh" / "points").is_file() or remote_checkmesh:
+            has_mesh = True
+            case_stage = "Meshed"
+        if remote_simple is not None or local_simple.is_file():
+            case_stage = "Solving"
+        elif remote_layering is not None or local_layering.is_file():
+            layer_tail = (
+                remote_layering
+                if remote_layering is not None
+                else _read_text_tail_lines(local_layering, max_lines=60)
+            )
+            if "End" in layer_tail or "Finalising parallel run" in layer_tail:
                 case_stage = "Meshed"
-            if (local_case / "log.simpleFoam").is_file():
-                case_stage = "Solving"
-            elif (local_case / "log.snappyHexMesh").is_file():
-                case_stage = "Meshing"
+                has_mesh = True
+            else:
+                case_stage = "Meshing (Pass 2: Layers)"
+        elif remote_snappy is not None or local_snappy.is_file():
+            snappy_tail = (
+                remote_snappy
+                if remote_snappy is not None
+                else _read_text_tail_lines(local_snappy, max_lines=60)
+            )
+            if "End" in snappy_tail or "Finalising parallel run" in snappy_tail:
+                if two_pass_cfg and not (remote_checkmesh or (local_case / "log.checkMesh").is_file()):
+                    case_stage = "Meshing (Pass 2 Pending)"
+                else:
+                    case_stage = "Meshed"
+                    has_mesh = True
+            else:
+                case_stage = "Meshing (Pass 1)" if two_pass_cfg else "Meshing"
 
         message = f"No force.dat found yet for case '{case_name}'. Current stage: {case_stage}."
         if ssh_client.is_connected and not remote_bundle and remote_status.get("reason"):
@@ -776,7 +821,7 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
             (value for path, value in bundle.items() if path.endswith("/log.checkMesh")), ""
         )
         snappy_text = "\n".join(
-            value for path, value in bundle.items() if "/log.snappyHexMesh" in path
+            value for path, value in sorted(bundle.items()) if "/log.snappyHexMesh" in path
         )
         yplus_data = _read_yplus_texts(_sorted_segments(bundle, "/yPlus.dat"))
         for path, text in bundle.items():

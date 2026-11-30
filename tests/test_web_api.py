@@ -2532,6 +2532,73 @@ class TestWebAPI(unittest.TestCase):
         # The internal bookkeeping timestamp never leaks into API snapshots.
         self.assertNotIn("_updated", web_state._get_download_progress("fresh_done"))
 
+    def test_two_pass_meshing_local_status_stage_logs_and_slurm_merge(self):
+        """Two-pass meshing must track log.snappyHexMesh.layering in status, stage, and log tail."""
+        import shutil
+
+        from rapidfoam.web.routers.cases import _invalidate_local_cases_cache, _scan_local_cases
+        from rapidfoam.web.state import PROJECT_ROOT
+
+        case_name = "test_two_pass_status_probe"
+        case_dir = PROJECT_ROOT / "cases" / case_name
+        self.addCleanup(lambda: (shutil.rmtree(case_dir, ignore_errors=True), _invalidate_local_cases_cache()))
+        (case_dir / "system").mkdir(parents=True, exist_ok=True)
+        (case_dir / "system" / "snappyHexMeshDict_layering").write_text("// pass 2\n", encoding="utf-8")
+        (case_dir / "log.snappyHexMesh").write_text("Pass 1 snap\nEnd\n", encoding="utf-8")
+        (case_dir / "log.snappyHexMesh.layering").write_text("Adding prism layers iter 1\n", encoding="utf-8")
+
+        # 1. Local status must stay Meshing while Pass 2 is active (not Meshed from Pass 1 End)
+        _invalidate_local_cases_cache()
+        local_cases = _scan_local_cases()
+        self.assertEqual(local_cases[case_name]["status"], "Meshing")
+
+        # 2. Telemetry empty-state stage reports Pass 2 explicitly
+        forces_res = asyncio.run(api_telemetry_forces(case_name))
+        self.assertFalse(forces_res["has_data"])
+        self.assertEqual(forces_res["stage"], "Meshing (Pass 2: Layers)")
+
+        # 3. Log console API allows tailing snappyHexMesh.layering directly
+        log_res = asyncio.run(api_telemetry_logs(case_name, log_type="snappyHexMesh.layering"))
+        self.assertEqual(log_res["log_file"], "log.snappyHexMesh.layering")
+        self.assertIn("Adding prism layers iter 1", log_res["content"])
+
+        # 4. Pass 2 fatal error marks case Failed (not Meshed)
+        (case_dir / "log.snappyHexMesh.layering").write_text("--> FOAM FATAL ERROR\n", encoding="utf-8")
+        self.assertEqual(_scan_local_cases()[case_name]["status"], "Failed")
+
+        # 5. Pass 2 completion transitions to Meshed
+        (case_dir / "log.snappyHexMesh.layering").write_text("Layers done\nEnd\n", encoding="utf-8")
+        self.assertEqual(_scan_local_cases()[case_name]["status"], "Meshed")
+        forces_done = asyncio.run(api_telemetry_forces(case_name))
+        self.assertEqual(forces_done["stage"], "Meshed")
+
+        # 6. SLURM RUNNING job before log.simpleFoam starts stays Meshing (not prematurely Solving)
+        remote_meshing = {
+            "name": "cluster_two_pass_job",
+            "status": "Meshed",
+            "has_residuals": False,
+            "has_forces": False,
+            "has_mesh": False,
+            "latest_iter": None,
+            "modified": "2026-11-30 19:00:00",
+            "modified_ts": 1900000000.0,
+            "fidelity": "standard",
+            "velocity": "20.0",
+            "direction": "-z",
+            "n_procs": 32,
+            "stl_name": "wing.stl",
+            "converged": False,
+            "downforce": None,
+            "drag": None,
+            "ld_ratio": None,
+        }
+        slurm_queue = [{"job_id": "999001", "name": "cluster_two_pass_job", "state": "RUNNING"}]
+        with patch.object(ClusterSSHClient, "is_connected", new_callable=PropertyMock, return_value=True):
+            with patch.object(ClusterSSHClient, "get_slurm_queue", return_value=slurm_queue):
+                with patch.object(ClusterSSHClient, "list_remote_cases_detailed", return_value=[remote_meshing]):
+                    merged = {c["name"]: c for c in asyncio.run(api_list_cases())}
+                    self.assertEqual(merged["cluster_two_pass_job"]["status"], "Meshing")
+
 
 if __name__ == "__main__":
     unittest.main()
