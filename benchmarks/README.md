@@ -4,16 +4,20 @@ Canonical external-aerodynamics benchmarks comparing RapidFOAM (`snappyHexMesh` 
 
 ---
 
+## Validation Overview
+
+![RapidFOAM OpenFOAM v2606 Validation Summary](validation_summary.png)
+
 ## Available Benchmarks
 
-| Benchmark | Category | Published Reference | Ref $C_d$ | Ref $C_l$ | Recorded (OpenFOAM v2606) |
-| :--- | :--- | :--- | :---: | :---: | :--- |
-| `ahmed_0deg` | Bluff body | Ahmed et al. (1984) | `0.250` *(±12%)* | — | `0.303` (body `0.276`, 8h cap @ 1710 iters) |
-| `ahmed_12_5deg` | Bluff body | Ahmed et al. (1984) | `0.230` *(±12%)* | — | `0.287` (body `0.261`, 8h cap @ 1800 iters) |
-| `ahmed_25deg` | Bluff body | Ahmed (1984) / Meile (2011) | `0.292` *(±15%)* | — | **PASS** — `0.323` (`+10.6%`, body `0.297`, `Cl=+0.382`) |
-| `ahmed_35deg` | Bluff body | Ahmed (1984) / Meile (2011) | `0.260` *(±10%)* | — | `0.330` (body `0.304`, detached `Cl=+0.04`, 8h cap @ 3004 iters) |
-| `naca0012_wing_a8` | 3D Wing (free air) | Abbott & von Doenhoff / AR=6 lifting-line | `0.044` *(±20%)* | `0.625` *(±10%)* | **PASS** — `Cd=0.0395` (`-10.2%`), `Cl=0.5785` (`-7.4%`) |
-| `naca4412_ground_h015` | Ground-effect wing | FSAE / RapidWing sanity case ($h/c=0.15$) | — | `1.25` *(±25%)* | **PASS** — `Cl=1.0191` (`-18.5%`), `Cd=0.0661`, `L/D=15.43` |
+| Benchmark | Category | Published Reference | Ref $C_d$ | Ref $C_l$ | Recorded (OpenFOAM v2606) | Evidence |
+| :--- | :--- | :--- | :---: | :---: | :--- | :---: |
+| `ahmed_0deg` | Bluff body | Ahmed et al. (1984) | `0.250` *(±12%)* | — | `0.303` (body `0.276`, 8h cap @ 1710 iters) | [results](ahmed_0deg/results.json) · [plot](ahmed_0deg/convergence.png) |
+| `ahmed_12_5deg` | Bluff body | Ahmed et al. (1984) | `0.230` *(±12%)* | — | `0.287` (body `0.261`, 8h cap @ 1800 iters) | [results](ahmed_12_5deg/results.json) · [plot](ahmed_12_5deg/convergence.png) |
+| `ahmed_25deg` | Bluff body | Ahmed (1984) / Meile (2011) | `0.292` *(±15%)* | — | **PASS** — `0.323` (`+10.6%`, body `0.297`, `Cl=+0.382`) | [results](ahmed_25deg/results.json) · [plot](ahmed_25deg/convergence.png) |
+| `ahmed_35deg` | Bluff body | Ahmed (1984) / Meile (2011) | `0.260` *(±10%)* | — | `0.330` (body `0.304`, detached `Cl=+0.04`, 8h cap @ 3004 iters) | [results](ahmed_35deg/results.json) · [plot](ahmed_35deg/convergence.png) |
+| `naca0012_wing_a8` | 3D Wing (free air) | Abbott & von Doenhoff / AR=6 lifting-line | `0.044` *(±20%)* | `0.625` *(±10%)* | **PASS** — `Cd=0.0395` (`-10.2%`), `Cl=0.5785` (`-7.4%`) | [results](naca0012_wing_a8/results.json) · [plot](naca0012_wing_a8/convergence.png) |
+| `naca4412_ground_h015` | Ground-effect wing | FSAE / RapidWing sanity case ($h/c=0.15$) | — | `1.25` *(±25%)* | **PASS** — `Cl=1.0191` (`-18.5%`), `Cd=0.0661`, `L/D=15.43` | [results](naca4412_ground_h015/results.json) · [plot](naca4412_ground_h015/convergence.png) |
 
 ---
 
