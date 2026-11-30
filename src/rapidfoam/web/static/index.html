@@ -240,7 +240,7 @@
                       <label for="cfg-study-base-preset">Base Preset</label>
                       <select id="cfg-study-base-preset" class="input">
                         <option value="fast">Fast (y+ ~50, 5 layers, 800 iters)</option>
-                        <option value="standard" selected>Standard (y+ ~30, 8 layers, 1500 iters)</option>
+                        <option value="standard" selected>Standard (y+ ~30, 8 layers, 2500 iters)</option>
                         <option value="fine">Fine (y+ ~1, 20 layers, 2500 iters)</option>
                       </select>
                       <span class="field-hint">Sets the pinned near-wall y+/layers and end time shared by all three cases.</span>
@@ -308,6 +308,17 @@
                     <span class="switch-label">Moving Ground Wall</span>
                   </label>
                   <span class="field-hint">Applies freestream velocity matching road motion.</span>
+                </div>
+
+                <div class="form-group">
+                  <label for="cfg-flow-ground-mode">Ground BC Override (Optional)</label>
+                  <select id="cfg-flow-ground-mode" class="input">
+                    <option value="auto" selected>Auto (follow Moving Ground switch)</option>
+                    <option value="moving">Moving (freestream road)</option>
+                    <option value="fixed">Fixed (stationary wind-tunnel floor / noSlip)</option>
+                    <option value="slip">Slip (free-air)</option>
+                  </select>
+                  <span class="field-hint">Use Fixed for stationary wind-tunnel benchmarks (e.g. Ahmed body).</span>
                 </div>
 
                 <div class="form-group">
@@ -581,7 +592,7 @@
                   <div class="form-group">
                     <label for="cfg-override-solver-endtime">End Time (Iterations)</label>
                     <div class="input-with-unit">
-                      <input type="number" id="cfg-override-solver-endtime" class="input" step="1" min="1" placeholder="Auto / Preset (1500)">
+                      <input type="number" id="cfg-override-solver-endtime" class="input" step="1" min="1" placeholder="Auto / Preset (2500)">
                       <span class="unit-label">iters</span>
                     </div>
                     <span class="field-hint">Max simpleFoam iterations</span>
@@ -600,6 +611,17 @@
                     <label for="cfg-override-solver-purgewrite">Purge Write</label>
                     <input type="number" id="cfg-override-solver-purgewrite" class="input" step="1" min="0" placeholder="Auto (2)">
                     <span class="field-hint">Retain last N timesteps on disk (0 = keep all)</span>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="cfg-override-solver-reconstruct">Parallel Reconstruction</label>
+                    <select id="cfg-override-solver-reconstruct" class="input">
+                      <option value="auto" selected>Auto (default: latest)</option>
+                      <option value="latest">Latest Time (-latestTime)</option>
+                      <option value="all">All Written Times</option>
+                      <option value="none">None (forces &amp; logs only)</option>
+                    </select>
+                    <span class="field-hint">Latest saves disk &amp; time on HPC; None skips reconstructPar for sweeps.</span>
                   </div>
 
                   <!-- 2. Aerodynamic Force References Overrides -->
@@ -827,6 +849,15 @@
                       <option value="off">Off</option>
                     </select>
                     <span class="field-hint">On: derive each STL's surface/edge level from its own feature size (large parts coarse, small parts fine). Never coarsens the preset.</span>
+                  </div>
+                  <div class="form-group">
+                    <label for="cfg-override-autogap">Automatic Gap Refinement</label>
+                    <select id="cfg-override-autogap" class="input">
+                      <option value="auto" selected>Auto (default: off)</option>
+                      <option value="on">On (4 cells across narrow gaps)</option>
+                      <option value="off">Off</option>
+                    </select>
+                    <span class="field-hint">On: automatically refine tight slots/clearances (e.g. multi-element wings, underbody gaps) without per-part naming.</span>
                   </div>
                   <div class="form-group col-span-2 table-responsive">
                     <table class="data-table mini-table" id="cfg-per-surface-table">

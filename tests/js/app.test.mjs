@@ -298,7 +298,7 @@ function installFormStubs(app) {
 }
 
 const CONFIG_STUB_IDS = [
-  'cfg-case-name', 'cfg-flow-velocity-ms', 'cfg-flow-direction', 'cfg-flow-ground',
+  'cfg-case-name', 'cfg-flow-velocity-ms', 'cfg-flow-direction', 'cfg-flow-ground', 'cfg-flow-ground-mode',
   'cfg-outputs-drag', 'cfg-outputs-downforce', 'cfg-domain-box', 'cfg-symmetry-plane',
   'cfg-ground-style', 'cfg-ground-clearance', 'cfg-ground-plane',
   'cfg-face-neg-x', 'cfg-face-pos-x', 'cfg-face-neg-y', 'cfg-face-pos-y',
@@ -312,6 +312,8 @@ const CONFIG_STUB_IDS = [
   'cfg-surface-maxillegal', 'cfg-surface-maxparts',
   'cfg-vehicle-wheelbase', 'cfg-vehicle-frontpct',
   'cfg-override-grading', 'cfg-override-grading-ratio',
+  'cfg-override-solver-endtime', 'cfg-override-solver-reconstruct',
+  'cfg-override-autosize', 'cfg-override-autogap',
 ];
 
 function buildStubBody() {
@@ -1696,4 +1698,37 @@ test('updateComponentHistory maps force and moment series onto datasets', async 
   assert.deepEqual(byLabel['M viscous x'], [7, 8]);
   // Not provided: left empty (cross-realm array, compare by length).
   assert.equal(byLabel['F pressure y'].length, 0);
+});
+
+// ---------------------------------------------- New robustness form controls
+
+test('Studio form round-trips flow.ground_mode, solver.reconstruct, mesh_params.auto_gap, and standard 2500 placeholder', async () => {
+  const app = await makeApp(buildStubBody());
+  installFormStubs(app);
+  seedForm(app);
+  const doc = app._window.document;
+
+  // Placeholder fallback reflects standard 2500 iterations
+  app.updateOverridePlaceholders('standard');
+  assert.equal(doc.getElementById('cfg-override-solver-endtime').placeholder, 'Auto / Preset (2500)');
+
+  // Populate from form -> activeConfig
+  doc.getElementById('cfg-flow-ground-mode').value = 'fixed';
+  doc.getElementById('cfg-override-solver-reconstruct').value = 'none';
+  doc.getElementById('cfg-override-autogap').value = 'on';
+  app.buildConfigFromVisualForm();
+
+  assert.equal(app.activeConfig.flow.ground_mode, 'fixed');
+  assert.equal(app.activeConfig.overrides.solver.reconstruct, 'none');
+  assert.equal(app.activeConfig.overrides.mesh_params.auto_gap, true);
+
+  // Returning to 'auto' removes the explicit overrides cleanly
+  doc.getElementById('cfg-flow-ground-mode').value = 'auto';
+  doc.getElementById('cfg-override-solver-reconstruct').value = 'auto';
+  doc.getElementById('cfg-override-autogap').value = 'auto';
+  app.buildConfigFromVisualForm();
+
+  assert.equal(app.activeConfig.flow.ground_mode, undefined);
+  assert.equal(app.activeConfig.overrides?.solver?.reconstruct, undefined);
+  assert.equal(app.activeConfig.overrides?.mesh_params?.auto_gap, undefined);
 });

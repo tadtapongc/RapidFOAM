@@ -210,9 +210,10 @@ class CFDApp {
       _comment_overrides: "Expert overrides — all fields below have built-in defaults in fidelity presets. Uncomment only if manual tuning is needed.",
       _optional_overrides_example: {
         solver: {
-          _end_time: 800,
-          _write_interval: 400,
+          _end_time: 2500,
+          _write_interval: 500,
           _purge_write: 2,
+          _reconstruct: "latest",
         },
         force_refs: {
           _Aref: 1.0,
@@ -226,6 +227,7 @@ class CFDApp {
           _near_wake_level: 3,
           _far_wake_level: 1,
           _auto_size: false,
+          _auto_gap: false,
           _feature_cells: 4,
           _max_surface_level: 7,
         },
@@ -550,6 +552,10 @@ class CFDApp {
     this.setVal('slider-velocity', Math.min(Math.max(kmh, 5), 150));
     this.setSelectValue('cfg-flow-direction', flow.direction || '-z');
     this.setCheck('cfg-flow-ground', flow.ground !== false);
+    const groundMode = (typeof flow.ground_mode === 'string' && flow.ground_mode.trim())
+      ? flow.ground_mode.trim().toLowerCase()
+      : 'auto';
+    this.setSelectValue('cfg-flow-ground-mode', groundMode);
 
     // Outputs
     const outputs = cfg.outputs || {};
@@ -661,6 +667,10 @@ class CFDApp {
     this.setVal('cfg-override-solver-endtime', solver?.end_time ?? '');
     this.setVal('cfg-override-solver-writeinterval', solver?.write_interval ?? '');
     this.setVal('cfg-override-solver-purgewrite', solver?.purge_write ?? '');
+    const reconstructMode = (typeof solver?.reconstruct === 'string' && solver.reconstruct.trim())
+      ? solver.reconstruct.trim().toLowerCase()
+      : 'auto';
+    this.setSelectValue('cfg-override-solver-reconstruct', reconstructMode);
 
     // 2. Force References (Priority 2: Geometry scale & moment centers)
     this.setVal('cfg-override-ref-aref', refs?.Aref ?? '');
@@ -689,6 +699,8 @@ class CFDApp {
     this.setVal('cfg-override-farwake', meshParams?.far_wake_level ?? '');
     const autoSizeMode = meshParams?.auto_size === true ? 'on' : (meshParams?.auto_size === false ? 'off' : 'auto');
     this.setSelectValue('cfg-override-autosize', autoSizeMode);
+    const autoGapMode = meshParams?.auto_gap === true ? 'on' : (meshParams?.auto_gap === false ? 'off' : 'auto');
+    this.setSelectValue('cfg-override-autogap', autoGapMode);
     this.setVal('cfg-override-featurecells', meshParams?.feature_cells ?? '');
     this.setVal('cfg-override-maxsurflevel', meshParams?.max_surface_level ?? '');
     const gradingMode = meshParams?.grading === 'auto' || Array.isArray(meshParams?.grading)
@@ -793,11 +805,15 @@ class CFDApp {
     cfg.fidelity = studyPreset || (selectedFidelityCard ? selectedFidelityCard.dataset.fidelity : 'standard');
 
     // Flow
+    const flowGroundMode = (this.getVal('cfg-flow-ground-mode') || 'auto').trim().toLowerCase();
     cfg.flow = {
       velocity: parseFloat(this.getVal('cfg-flow-velocity-ms')) || 16.67,
       direction: this.getVal('cfg-flow-direction') || '-z',
       ground: this.getCheck('cfg-flow-ground'),
     };
+    if (flowGroundMode === 'moving' || flowGroundMode === 'fixed' || flowGroundMode === 'slip') {
+      cfg.flow.ground_mode = flowGroundMode;
+    }
 
     // Outputs
     cfg.outputs = {
@@ -921,6 +937,12 @@ class CFDApp {
     if (writeInterval !== null) solverOverrides.write_interval = writeInterval; else delete solverOverrides.write_interval;
     const purgeWrite = getOptionalInt('cfg-override-solver-purgewrite');
     if (purgeWrite !== null) solverOverrides.purge_write = purgeWrite; else delete solverOverrides.purge_write;
+    const reconstructVal = (this.getVal('cfg-override-solver-reconstruct') || 'auto').trim().toLowerCase();
+    if (reconstructVal === 'latest' || reconstructVal === 'all' || reconstructVal === 'none') {
+      solverOverrides.reconstruct = reconstructVal;
+    } else {
+      delete solverOverrides.reconstruct;
+    }
     if (Object.keys(solverOverrides).length > 0) overrides.solver = solverOverrides;
     else delete overrides.solver;
 
@@ -960,6 +982,10 @@ class CFDApp {
     if (autoSizeMode === 'on') meshOverrides.auto_size = true;
     else if (autoSizeMode === 'off') meshOverrides.auto_size = false;
     else delete meshOverrides.auto_size;
+    const autoGapMode = this.getVal('cfg-override-autogap') || 'auto';
+    if (autoGapMode === 'on') meshOverrides.auto_gap = true;
+    else if (autoGapMode === 'off') meshOverrides.auto_gap = false;
+    else delete meshOverrides.auto_gap;
     const featureCells = getOptionalFloat('cfg-override-featurecells');
     if (featureCells !== null) meshOverrides.feature_cells = featureCells; else delete meshOverrides.feature_cells;
     const maxSurfLevel = getOptionalInt('cfg-override-maxsurflevel');
@@ -1287,7 +1313,7 @@ class CFDApp {
     }
     const fallback = {
       fast: { base_cell: 'L/20', surf_min: '3', surf_max: '4', edge: '5', nearwake: '2', farwake: '1', featurecells: '3', maxsurflevel: '6', endtime: '800', writeint: '400', n_layers: '5', expansion: '1.15', yplus: '50' },
-      standard: { base_cell: 'L/30', surf_min: '4', surf_max: '5', edge: '6', nearwake: '3', farwake: '1', featurecells: '4', maxsurflevel: '7', endtime: '1500', writeint: '500', n_layers: '8', expansion: '1.10', yplus: '30' },
+      standard: { base_cell: 'L/30', surf_min: '4', surf_max: '5', edge: '6', nearwake: '3', farwake: '1', featurecells: '4', maxsurflevel: '7', endtime: '2500', writeint: '500', n_layers: '8', expansion: '1.10', yplus: '30' },
       fine: { base_cell: 'L/37.5', surf_min: '4', surf_max: '5', edge: '7', nearwake: '4', farwake: '2', featurecells: '5', maxsurflevel: '8', endtime: '2500', writeint: '500', n_layers: '20', expansion: '1.10', yplus: '1' },
     };
     const p = { ...(fallback[fidelity] || fallback.standard) };
@@ -1578,6 +1604,8 @@ class CFDApp {
     this.setSelectValue('cfg-override-layer-twopass', 'auto');
     this.setSelectValue('cfg-override-layer-yplusfit', 'auto');
     this.setSelectValue('cfg-override-autosize', 'auto');
+    this.setSelectValue('cfg-override-autogap', 'auto');
+    this.setSelectValue('cfg-override-solver-reconstruct', 'auto');
     ['cfg-field-wall-shear', 'cfg-field-yplus', 'cfg-field-minmax'].forEach(
       (id) => this.setCheck(id, true),
     );

@@ -282,6 +282,9 @@ def build_case(
             report(f"    ⚠  capped at max_surface_level {sizing['max_surface_level']} — "
                    f"smallest features may be under-resolved")
 
+    if mesh.get("auto_gap"):
+        report("    Auto-gap:       on (4 cells across narrow gaps, mode outside)")
+
     per_surface = mesh.get("surface_levels")
     if per_surface:
         report("  Per-surface levels (geometry-derived):")
@@ -341,12 +344,20 @@ def build_case(
             report("    WARNING: min_thickness exceeds the layer stack — snappyHexMesh will add 0 layers")
 
     div_u_scheme = cfg.get("schemes", {}).get("div_U", "bounded Gauss limitedLinear 1")
+    raw_ground_mode = cfg["flow"].get("ground_mode")
+    ground_mode_label = (
+        raw_ground_mode.strip().lower()
+        if isinstance(raw_ground_mode, str) and raw_ground_mode.strip()
+        else None
+    )
 
     target_case_dir = Path(case_dir) if case_dir is not None else (project_dir / CASE_DIR / cfg["case_name"])
     # Dry run — stop here
     if dry_run:
         report(f"\n  DRY RUN — would generate: {target_case_dir}")
         report(f"    Velocity:   {cfg['flow']['velocity']:.2f} m/s  U={vec_str(vel)}")
+        if ground_mode_label:
+            report(f"    Ground BC:  {ground_mode_label}")
         report(f"    k={k:.5g}  ω={omega:.5g}  νt={nut:.5g}")
         report(f"    Surfaces:   {', '.join(stl_names)}")
         report(f"    Pipeline:   potentialFoam → simpleFoam ({end_time} iters, {div_u_scheme})")
@@ -356,6 +367,8 @@ def build_case(
     report(f"\n{'='*60}")
     report(f"  Generating: {target_case_dir}")
     report(f"  Velocity: {cfg['flow']['velocity']:.2f} m/s | Cell: {mesh['base_cell_size']} m")
+    if ground_mode_label:
+        report(f"  Ground BC: {ground_mode_label}")
     report(f"  Surfaces: {', '.join(stl_names)}")
     report(f"  Pipeline: potentialFoam → simpleFoam ({end_time} iters, {div_u_scheme})")
     report(f"{'='*60}")

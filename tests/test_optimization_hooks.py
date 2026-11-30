@@ -457,6 +457,7 @@ class OptimizationHooksTest(unittest.TestCase):
         write_stl(self.root / "stl" / "body.stl", "body", _tri(0, 0.1, 0, 0.4, 0.2, 0.6))
 
         # Fixed wind-tunnel floor: noSlip + wall functions
+        fixed_lines: list[str] = []
         fixed_dir = build_case_from_dict(
             {
                 "case_name": "g_fixed",
@@ -466,8 +467,9 @@ class OptimizationHooksTest(unittest.TestCase):
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             },
             self.root,
-            reporter=lambda _: None,
+            reporter=fixed_lines.append,
         )
+        self.assertTrue(any("Ground BC: fixed" in ln for ln in fixed_lines))
         u_fixed = (fixed_dir / "0" / "U").read_text(encoding="utf-8")
         nut_fixed = (fixed_dir / "0" / "nut").read_text(encoding="utf-8")
         self.assertIn("ground\n    {\n        type            noSlip;", u_fixed)
@@ -522,7 +524,9 @@ class OptimizationHooksTest(unittest.TestCase):
         errors, _ = validate(effective_config(raw), self.root)
         self.assertEqual(errors, [])
 
-        case_dir = build_case_from_dict(raw, self.root, reporter=lambda _: None)
+        lines: list[str] = []
+        case_dir = build_case_from_dict(raw, self.root, reporter=lines.append)
+        self.assertTrue(any("Auto-gap:" in ln for ln in lines))
         snappy = (case_dir / "system" / "snappyHexMeshDict").read_text(encoding="utf-8")
         # main has no mesh_regions entry -> auto_gap injects gapLevel (4 3 5); gapMode outside;
         self.assertIn("main { level (3 4); gapLevel (4 3 5); gapMode outside; patchInfo { type wall; } }", snappy)
