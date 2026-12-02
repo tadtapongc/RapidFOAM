@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""Draw the benchmark convergence plots and the validation summary chart.
+
+Reads each benchmark's recorded ``results.json`` and ``reference.json`` plus the
+force histories of its finished case (``<cases-root>/bench_<name>/postProcessing``
+and ``case_config.json`` are enough), and writes:
+
+- ``benchmarks/<name>/convergence.png`` — Cd / Cl history on the scored basis
+  (body-only for the Ahmed cases, with the total drawn for comparison);
+- ``benchmarks/validation_summary.png`` — Ahmed slant-angle polar and wing bars.
+
+The coefficients use the same force reading, symmetry scaling and averaging
+window as ``run_benchmark.py evaluate``, so the plotted means match the recorded
+``cd_sim`` / ``cl_sim``.
+
+Needs matplotlib (``pip install rapidfoam[plot]``). Example:
+    python benchmarks/plot_benchmarks.py --cases-root cases
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import statistics
+import sys
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+BENCHMARKS_DIR = Path(__file__).resolve().parent
+if str(REPO_ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from rapidfoam.core import caseconfig  # noqa: E402
+from rapidfoam.postproc.forces import (  # noqa: E402
+    axis_config_from_dict,
+    find_force_files,
+    find_per_part_force_files,
+    is_symmetry_case,
+    read_forces,
+)
+
+WINDOW = 200
+AHMED = ("ahmed_0deg", "ahmed_12_5deg", "ahmed_25deg", "ahmed_35deg")
+AHMED_LABELS = ("0°", "12.5°\n(min drag)", "25°\n(peak)", "35°\n(detached)")
+WINGS = (
+    ("naca0012_wing_a8", "cl", "NACA 0012\n$C_l$ (AR=6, 8°)"),
+    ("naca0012_wing_a8", "cd", "NACA 0012\n$C_d$ (AR=6, 8°)"),
+    ("naca4412_ground_h015", "cl", "NACA 4412 Ground\n$C_l$ (h/c=0.15)"),
+)
+
+BLUE, GREEN, RED, GREY = "#1f77b4", "#2ca02c", "#d62728", "#7f7f7f"
+
+
+def _load(name: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    bdir = BENCHMARKS_DIR / name
+    ref = json.loads((bdir / "reference.json").read_text(encoding="utf-8"))
+    res = json.loads((bdir / "results.json").read_text(encoding="utf-8"))
+    return ref, res
+
+
+def _q_area(ref: dict[str, Any]) -> float:
+    cond = ref["conditions"]
+    return 0.5 * float(cond["rho_kg_m3"]) * float(cond["velocity_m_s"]) ** 2 * float(cond["aref_full_m2"])
+
+
+def coefficient_history(case_dir: Path, ref: dict[str, Any]) -> dict[str, Any]:
+    """Full-model Cd/Cl histories: total and on the scored basis (``force_parts``)."""
+    cfg = caseconfig.read_case_config(case_dir=case_dir)
+    drag_idx, drag_sign, df_idx, df_sign, _da, _fa = axis_config_from_dict(cfg)
+    scale = (2.0 if is_symmetry_case(case_dir=case_dir) else 1.0) / _q_area(ref)
+
+    times, drags, dfs = read_forces(find_force_files(case_dir), drag_idx, drag_sign, df_idx, df_sign)
+    total_cd = [d * scale for d in drags]
+    total_cl = [f * scale for f in dfs]
+    parts = ref["reference"].get("force_parts") or []
+    if not parts:
+        return {"times": times, "cd": total_cd, "cl": total_cl, "total_cd": None}
+
+    part_files = find_per_part_force_files(case_dir)
+    missing = [p for p in parts if p not in part_files]
+    if missing:
+        raise SystemExit(f"{case_dir}: no per-part force files for {', '.join(missing)}")
+    cd = [0.0] * len(times)
+    cl = [0.0] * len(times)
+    for part in parts:
+        ptimes, pdrags, pdfs = read_forces(part_files[part], drag_idx, drag_sign, df_idx, df_sign)
+        if len(ptimes) != len(times):
+            raise SystemExit(f"{case_dir}: {part} has {len(ptimes)} samples, total has {len(times)}")
+        cd = [a + d * scale for a, d in zip(cd, pdrags)]
+        cl = [a + f * scale for a, f in zip(cl, pdfs)]
+    return {"times": times, "cd": cd, "cl": cl, "total_cd": total_cd}
+
+
+def _status_tag(res: dict[str, Any]) -> str:
+    converged = res.get("status") == "converged"
+    if not res.get("passed"):
+        return "FAIL" if converged else "FAIL, NOT CONVERGED"
+    return "PASS" if converged else "WITHIN TOLERANCE, NOT CONVERGED"
+
+
+def _yplus(res: dict[str, Any], ref: dict[str, Any]) -> float | None:
+    patches = ((res.get("yplus") or {}).get("patches") or {})
+    for name in list(ref["reference"].get("force_parts") or []) + [p for p in patches if p != "ground"]:
+        avg = (patches.get(name) or {}).get("average")
+        if avg is not None:
+            return float(avg)
+    return None
+
+
+def plot_convergence(name: str, case_dir: Path, out: Path) -> None:
+    import matplotlib.pyplot as plt
+
+    ref, res = _load(name)
+    hist = coefficient_history(case_dir, ref)
+    times = hist["times"]
+    if not times:
+        raise SystemExit(f"{case_dir}: no force history")
+    rv = ref["reference"]
+    basis = "body only" if rv.get("force_parts") else "total"
+    w0 = times[max(0, len(times) - WINDOW)]
+    n_iter = int(times[-1])
+    state = "converged" if res.get("status") == "converged" else "endTime, not converged"
+    cells = res.get("mesh_cells")
+    yp = _yplus(res, ref)
+    sub = " | ".join(
+        s for s in (
+            "OpenFOAM v2606",
+            f"{cells / 1e6:.2f}M cells" if cells else None,
+            f"y+={yp:.1f}" if yp is not None else None,
+            f"{n_iter} iters ({state})",
+            f"mesh {res.get('mesh_verdict')}",
+        ) if s
+    )
+
+    fig, axes = plt.subplots(2, 1, figsize=(10, 6.6), sharex=True)
+    fig.suptitle(f"{ref['title']}  [{_status_tag(res)}]\n{sub}", fontsize=12, fontweight="bold")
+
+    panels = (
+        (axes[0], "cd", BLUE, f"Simulated $C_d$ ({basis})", "Drag Coefficient ($C_d$)"),
+        (axes[1], "cl", GREEN, "Simulated $C_l$ (downforce +)", "Downforce Coeff ($C_l$)"),
+    )
+    for ax, key, color, label, ylabel in panels:
+        series = hist[key]
+        mean = statistics.mean(series[-WINDOW:])
+        ax.plot(times, series, color=color, lw=1.5, label=label)
+        if key == "cd" and hist["total_cd"] is not None:
+            ax.plot(times, hist["total_cd"], color=GREY, lw=1.0, alpha=0.7, label="Total $C_d$ (with stilts)")
+        ax.axvspan(w0, times[-1], color=color, alpha=0.10, label=f"Avg window ({WINDOW} iters)")
+        ax.axhline(mean, color=color, ls=":", lw=1.3, label=f"Mean {'$C_d$' if key == 'cd' else '$C_l$'} = {mean:.4f}")
+        ref_val, tol = rv.get(key), rv.get(f"{key}_tolerance_pct")
+        if ref_val is not None:
+            ax.axhline(ref_val, color=RED, ls="--", lw=1.5,
+                       label=f"Ref {'$C_d$' if key == 'cd' else '$C_l$'} = {ref_val:.3f}"
+                       + (f" (±{tol:g}%)" if tol else ""))
+            if tol:
+                band = abs(ref_val) * tol / 100.0
+                ax.axhspan(ref_val - band, ref_val + band, color=RED, alpha=0.08)
+        # Zoom past the start-up transient: the last 60 % of the run plus the reference band.
+        tail = series[int(len(series) * 0.4):]
+        lo, hi = min(tail), max(tail)
+        if ref_val is not None:
+            band = abs(ref_val) * (tol or 0) / 100.0
+            lo, hi = min(lo, ref_val - band), max(hi, ref_val + band)
+        if hist["total_cd"] is not None and key == "cd":
+            total_tail = hist["total_cd"][int(len(series) * 0.4):]
+            lo, hi = min(lo, min(total_tail)), max(hi, max(total_tail))
+        pad = 0.15 * (hi - lo or abs(hi) or 1.0)
+        ax.set_ylim(lo - pad, hi + pad)
+        ax.set_ylabel(ylabel)
+        ax.grid(True, ls="--", alpha=0.4)
+        ax.set_facecolor("#f9f9f9")
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=5, fontsize=8.5, frameon=False)
+    axes[1].set_xlabel("SIMPLEC Iteration")
+    fig.tight_layout()
+    fig.savefig(out, dpi=130, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_summary(out: Path) -> None:
+    import matplotlib.pyplot as plt
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5.6))
+    fig.suptitle("RapidFOAM OpenFOAM v2606 Validation Summary (SIMPLEC, k-ω SST, Two-Pass Meshing)",
+                 fontsize=13, fontweight="bold")
+
+    # Ahmed polar: reference, scored body-only Cd, total with stilts.
+    refs, body, total, results = [], [], [], []
+    for name in AHMED:
+        ref, res = _load(name)
+        refs.append(ref["reference"]["cd"])
+        body.append(res["cd_sim"])
+        total.append(res.get("cd_total"))
+        results.append(res)
+    x = list(range(len(AHMED)))
+    ax1.plot(x, refs, "o--", color=RED, lw=2, label="Published wind-tunnel ref (Ahmed 1984 / Meile 2011)")
+    ax1.plot(x, body, "s-", color=GREEN, lw=2.2, label="RapidFOAM body-only $C_d$ (scored)")
+    ax1.plot(x, total, "^-", color=BLUE, lw=1.4, alpha=0.8, label="RapidFOAM total $C_d$ (body + 4 stilts)")
+    label_box = {"boxstyle": "round,pad=0.2", "fc": "white", "ec": "none", "alpha": 0.85}
+    for i, res in enumerate(results):
+        tag = "PASS" if res["passed"] else "FAIL"
+        conv = "" if res["status"] == "converged" else "\nnot conv."
+        ax1.annotate(f"{body[i]:.3f}\n{res['cd_error_pct']:+.1f}% {tag}{conv}", (i, body[i]),
+                     textcoords="offset points", xytext=(9, 5), ha="left", va="bottom", fontsize=8.5,
+                     color=GREEN, bbox=label_box, zorder=5)
+        ax1.annotate(f"{refs[i]:.3f}", (i, refs[i]), textcoords="offset points", xytext=(9, -6),
+                     ha="left", va="top", fontsize=8.5, color=RED, bbox=label_box, zorder=5)
+    ax1.set_xticks(x)
+    ax1.set_xlim(-0.3, len(AHMED) - 0.35)
+    ax1.set_xticklabels(AHMED_LABELS)
+    ax1.set_xlabel("Rear Slant Angle")
+    ax1.set_ylabel("Drag Coefficient ($C_d$)")
+    ax1.set_ylim(0.20, 0.38)
+    ax1.set_title("Ahmed Bluff-Body Slant-Angle Polar", fontweight="bold")
+    ax1.legend(loc="upper left", fontsize=8.5)
+
+    # Wing bars: simulated as % of reference with the acceptance band.
+    for i, (name, key, _label) in enumerate(WINGS):
+        ref, res = _load(name)
+        rv = ref["reference"][key]
+        tol = ref["reference"][f"{key}_tolerance_pct"]
+        sim = res[f"{key}_sim"]
+        pct = sim / rv * 100.0
+        ax2.bar(i, 2 * tol, bottom=100 - tol, width=0.6, color=GREEN, alpha=0.15, ls="--", ec=GREEN,
+                label="Acceptance band" if i == 0 else None)
+        ax2.bar(i, pct - 55, bottom=55, width=0.4, color=BLUE, alpha=0.9,
+                label="RapidFOAM simulated (% of ref)" if i == 0 else None)
+        tag = "PASS" if res[f"{key}_ok"] else "FAIL"
+        ax2.text(i, pct - 4, f"{sim:.4g}\n({pct - 100:+.1f}%)\n{tag}", ha="center", va="top",
+                 color="white", fontweight="bold", fontsize=9.5)
+        ax2.text(i, 100 + tol + 1.5, f"tol ±{tol:g}%", ha="center", color=GREEN, fontweight="bold", fontsize=9.5)
+    ax2.axhline(100, color=RED, ls="--", lw=1.5, label="Reference target (100%)")
+    ax2.set_xticks(range(len(WINGS)))
+    ax2.set_xticklabels([w[2] for w in WINGS])
+    ax2.set_ylim(55, 135)
+    ax2.set_ylabel("Simulated / Reference (%)")
+    ax2.set_title("3D Wing Validation", fontweight="bold")
+    ax2.legend(loc="upper left", fontsize=8.5)
+
+    for ax in (ax1, ax2):
+        ax.grid(True, ls="--", alpha=0.4)
+        ax.set_facecolor("#f9f9f9")
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(out, dpi=130, bbox_inches="tight")
+    plt.close(fig)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Draw benchmark convergence plots and the summary chart.")
+    parser.add_argument("--cases-root", type=Path, default=REPO_ROOT / "cases",
+                        help="Folder holding the finished bench_<name> cases (default: ./cases)")
+    parser.add_argument("names", nargs="*", help="Benchmarks to plot (default: all with results.json)")
+    parser.add_argument("--no-summary", action="store_true", help="Skip validation_summary.png")
+    args = parser.parse_args()
+
+    try:
+        import matplotlib
+    except ImportError:
+        sys.exit("ERROR: pip install matplotlib (or: pip install rapidfoam[plot])")
+    matplotlib.use("Agg")
+
+    names = args.names or sorted(
+        p.name for p in BENCHMARKS_DIR.iterdir() if (p / "results.json").is_file() and (p / "reference.json").is_file()
+    )
+    for name in names:
+        out = BENCHMARKS_DIR / name / "convergence.png"
+        plot_convergence(name, args.cases_root / f"bench_{name}", out)
+        print(f"  Saved: {out.relative_to(REPO_ROOT)}")
+    if not args.no_summary:
+        out = BENCHMARKS_DIR / "validation_summary.png"
+        plot_summary(out)
+        print(f"  Saved: {out.relative_to(REPO_ROOT)}")
+
+
+if __name__ == "__main__":
+    main()
