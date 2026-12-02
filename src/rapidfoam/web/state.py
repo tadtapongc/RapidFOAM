@@ -7,6 +7,7 @@ the routers/services can share them without importing the server module.
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import os
@@ -88,13 +89,88 @@ def _list_download_progress(active_only: bool = False) -> list[dict[str, Any]]:
         return items
 
 
+# --- Saved-password protection -------------------------------------------------
+# On Windows the saved SSH password is encrypted with DPAPI (tied to the current
+# Windows user) and stored base64-encoded under ``password_dpapi``; elsewhere it
+# stays a plain ``password`` in the owner-only file. RapidWing's Studio decodes
+# the same ``password_dpapi`` field when it falls back to this file, so keep the
+# key name and encoding in step with ``rapidwing.web.credentials``.
+_PASSWORD_DPAPI_KEY = "password_dpapi"
+_CRYPTPROTECT_UI_FORBIDDEN = 0x1
+
+
+def _dpapi_available() -> bool:
+    return os.name == "nt"
+
+
+def _dpapi(data: bytes, protect: bool) -> bytes:
+    """Encrypt (``protect``) or decrypt ``data`` with the Windows user's DPAPI key."""
+    import ctypes
+    from ctypes import wintypes
+
+    class _Blob(ctypes.Structure):
+        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+    crypt32 = ctypes.windll.crypt32  # type: ignore[attr-defined]
+    kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
+
+    buf = ctypes.create_string_buffer(data, len(data))
+    blob_in = _Blob(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char)))
+    blob_out = _Blob()
+    fn = crypt32.CryptProtectData if protect else crypt32.CryptUnprotectData
+    ok = fn(
+        ctypes.byref(blob_in), None, None, None, None,
+        _CRYPTPROTECT_UI_FORBIDDEN, ctypes.byref(blob_out),
+    )
+    if not ok:
+        raise OSError("DPAPI %s failed" % ("encrypt" if protect else "decrypt"))
+    try:
+        return ctypes.string_at(blob_out.pbData, blob_out.cbData)
+    finally:
+        kernel32.LocalFree(ctypes.cast(blob_out.pbData, ctypes.c_void_p))
+
+
+def _encode_password(password: str) -> dict[str, str]:
+    """Fields that store ``password`` at rest (encrypted on Windows)."""
+    if _dpapi_available():
+        token = _dpapi(password.encode("utf-8"), protect=True)
+        return {_PASSWORD_DPAPI_KEY: base64.b64encode(token).decode("ascii")}
+    return {"password": password}
+
+
+def _decode_password(stored: dict[str, Any]) -> str | None:
+    """The saved password in either form, or None if absent or undecryptable."""
+    token = stored.get(_PASSWORD_DPAPI_KEY)
+    if isinstance(token, str) and token and _dpapi_available():
+        try:
+            return _dpapi(base64.b64decode(token), protect=False).decode("utf-8")
+        except (OSError, ValueError):
+            log.warning("Saved cluster password could not be decrypted (another user or machine?)")
+            return None
+    plain = stored.get("password")
+    return plain if isinstance(plain, str) and plain else None
+
+
 def get_saved_cluster_config() -> dict[str, Any]:
-    """Load cached cluster credentials if available."""
+    """Load cached cluster credentials if available.
+
+    The returned dict carries the decrypted password under ``password`` (in
+    memory only) whether it was saved encrypted or, by an older version, in
+    plain text; :func:`save_cluster_config` re-encrypts it on the next save.
+    """
     if CREDENTIALS_FILE.exists():
         try:
-            return json.loads(CREDENTIALS_FILE.read_text(encoding="utf-8"))
+            stored = json.loads(CREDENTIALS_FILE.read_text(encoding="utf-8"))
         except Exception:
-            pass
+            stored = None
+        if isinstance(stored, dict):
+            cfg = {k: v for k, v in stored.items() if k not in ("password", _PASSWORD_DPAPI_KEY)}
+            password = _decode_password(stored)
+            if password:
+                cfg["password"] = password
+            return cfg
     return {
         "host": "",
         "port": 22,
@@ -129,9 +205,14 @@ def save_cluster_config(cfg: dict[str, Any]) -> None:
     """Save cluster credentials safely on user machine."""
     try:
         CREDENTIALS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        to_save = dict(cfg)
-        if not to_save.get("save_password"):
-            to_save.pop("password", None)
+        to_save = {k: v for k, v in cfg.items() if k not in ("password", _PASSWORD_DPAPI_KEY)}
+        password = cfg.get("password")
+        if to_save.get("save_password") and isinstance(password, str) and password:
+            try:
+                to_save.update(_encode_password(password))
+            except Exception as exc:
+                # Never fall back to plain text where encryption is expected.
+                log.warning("Could not encrypt the cluster password; not saving it: %s", exc)
         CREDENTIALS_FILE.write_text(json.dumps(to_save, indent=2), encoding="utf-8")
         _restrict_file_access(CREDENTIALS_FILE)
     except Exception as exc:

@@ -230,7 +230,10 @@ Files that run **outside** this package, on the cluster:
 - `state.py` — process-wide state: the `ClusterSSHClient` singleton,
   `PROJECT_ROOT = Path.cwd()`, `CASE_NAME_REGEX`, `JOB_ID_REGEX`,
   `ALLOWED_LOG_TYPES`, download-progress registry. Saved cluster credentials
-  live in `~/.rapidfoam_cluster.json`.
+  live in `~/.rapidfoam_cluster.json` (owner-only); on Windows the password is
+  DPAPI-encrypted under `password_dpapi` (no plain `password` key), a format
+  RapidWing's Studio also reads. A legacy plain `password` is still read and
+  re-encrypted on the next save.
 - `ssh_client.py` — Paramiko wrapper; every method is serialised by a lock
   (Paramiko is not thread-safe). SLURM submit / graceful cancel
   (`stopAt writeNow`, then wait) / atomic directory download.

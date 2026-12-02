@@ -1,8 +1,11 @@
 """Automated tests for Web API endpoints and Cluster SSH client using standard unittest."""
 
 import asyncio
+import base64
 import json
+import os
 import shutil
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import PropertyMock, patch
@@ -11,6 +14,7 @@ from fastapi import HTTPException
 
 from rapidfoam.config import effective_config as merge_config_with_defaults
 from rapidfoam.postproc.forces import is_symmetry_case
+from rapidfoam.web import state as web_state
 from rapidfoam.web.routers.case import (
     api_case_cancel,
     api_case_check_exists,
@@ -84,7 +88,9 @@ class TestWebAPI(unittest.TestCase):
 
     def test_saved_cluster_config(self):
         """Test retrieving cached cluster config with password redacted."""
-        res = asyncio.run(api_get_saved_config())
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(web_state, "CREDENTIALS_FILE", Path(tmp) / "cluster.json"):
+            res = asyncio.run(api_get_saved_config())
         self.assertIn("host", res)
         self.assertIn("username", res)
         self.assertIn("remote_repo_path", res)
@@ -2598,6 +2604,107 @@ class TestWebAPI(unittest.TestCase):
                 with patch.object(ClusterSSHClient, "list_remote_cases_detailed", return_value=[remote_meshing]):
                     merged = {c["name"]: c for c in asyncio.run(api_list_cases())}
                     self.assertEqual(merged["cluster_two_pass_job"]["status"], "Meshing")
+
+
+def _fake_dpapi(data, protect):
+    """Reversible stand-in for DPAPI so the storage format is testable on any OS."""
+    return (b"ENC:" + data) if protect else data[len(b"ENC:"):]
+
+
+class TestSavedClusterPassword(unittest.TestCase):
+    """The saved SSH password is DPAPI-encrypted at rest on Windows (password_dpapi)."""
+
+    FAKE_PASSWORD = "not-a-real-pw-é!"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.creds = Path(tmp.name) / "rapidfoam_cluster.json"
+        file_patch = patch.object(web_state, "CREDENTIALS_FILE", self.creds)
+        file_patch.start()
+        self.addCleanup(file_patch.stop)
+
+    def _save(self, **extra):
+        cfg = {"host": "cluster.example", "port": 22, "username": "tester",
+               "password": self.FAKE_PASSWORD, "save_password": True}
+        cfg.update(extra)
+        web_state.save_cluster_config(cfg)
+        return json.loads(self.creds.read_text(encoding="utf-8"))
+
+    def test_windows_format_has_no_plain_password(self):
+        with patch.object(web_state, "_dpapi_available", return_value=True), \
+                patch.object(web_state, "_dpapi", side_effect=_fake_dpapi):
+            stored = self._save()
+            self.assertNotIn("password", stored)
+            self.assertEqual(base64.b64decode(stored["password_dpapi"]),
+                             b"ENC:" + self.FAKE_PASSWORD.encode("utf-8"))
+            self.assertNotIn(self.FAKE_PASSWORD, self.creds.read_text(encoding="utf-8"))
+            loaded = web_state.get_saved_cluster_config()
+        self.assertEqual(loaded["password"], self.FAKE_PASSWORD)
+        self.assertNotIn("password_dpapi", loaded)
+        self.assertEqual(loaded["host"], "cluster.example")
+
+    def test_legacy_plain_password_is_read_and_migrated(self):
+        self.creds.write_text(json.dumps({"host": "h", "username": "u", "save_password": True,
+                                          "password": self.FAKE_PASSWORD}), encoding="utf-8")
+        with patch.object(web_state, "_dpapi_available", return_value=True), \
+                patch.object(web_state, "_dpapi", side_effect=_fake_dpapi):
+            loaded = web_state.get_saved_cluster_config()
+            self.assertEqual(loaded["password"], self.FAKE_PASSWORD)
+            web_state.save_cluster_config(loaded)
+        stored = json.loads(self.creds.read_text(encoding="utf-8"))
+        self.assertNotIn("password", stored)
+        self.assertIn("password_dpapi", stored)
+
+    def test_non_windows_keeps_plain_password(self):
+        with patch.object(web_state, "_dpapi_available", return_value=False):
+            stored = self._save()
+            self.assertEqual(stored["password"], self.FAKE_PASSWORD)
+            self.assertNotIn("password_dpapi", stored)
+            self.assertEqual(web_state.get_saved_cluster_config()["password"], self.FAKE_PASSWORD)
+
+    def test_unchecked_save_password_drops_both_forms(self):
+        with patch.object(web_state, "_dpapi_available", return_value=True), \
+                patch.object(web_state, "_dpapi", side_effect=_fake_dpapi):
+            stored = self._save(save_password=False, password_dpapi="stale")
+        self.assertNotIn("password", stored)
+        self.assertNotIn("password_dpapi", stored)
+
+    def test_encryption_failure_never_writes_plain_text(self):
+        with patch.object(web_state, "_dpapi_available", return_value=True), \
+                patch.object(web_state, "_dpapi", side_effect=OSError("boom")), \
+                self.assertLogs("rapidfoam.web", level="WARNING"):
+            stored = self._save()
+        self.assertNotIn("password", stored)
+        self.assertNotIn("password_dpapi", stored)
+        self.assertEqual(stored["host"], "cluster.example")
+
+    def test_undecryptable_token_means_no_saved_password(self):
+        self.creds.write_text(json.dumps({"host": "h", "password_dpapi": "AAAA"}), encoding="utf-8")
+        with patch.object(web_state, "_dpapi_available", return_value=True), \
+                patch.object(web_state, "_dpapi", side_effect=OSError("other user")), \
+                self.assertLogs("rapidfoam.web", level="WARNING"):
+            self.assertNotIn("password", web_state.get_saved_cluster_config())
+            res = asyncio.run(api_get_saved_config())
+        self.assertFalse(res["has_saved_password"])
+
+    def test_saved_config_endpoint_exposes_only_a_flag(self):
+        with patch.object(web_state, "_dpapi_available", return_value=True), \
+                patch.object(web_state, "_dpapi", side_effect=_fake_dpapi):
+            self._save()
+            res = asyncio.run(api_get_saved_config())
+        self.assertTrue(res["has_saved_password"])
+        self.assertNotIn("password", res)
+        self.assertNotIn("password_dpapi", res)
+        self.assertNotIn(self.FAKE_PASSWORD, json.dumps(res))
+
+    @unittest.skipUnless(os.name == "nt", "DPAPI is Windows-only")
+    def test_real_dpapi_round_trip(self):
+        stored = self._save()
+        self.assertNotIn("password", stored)
+        token = base64.b64decode(stored["password_dpapi"])
+        self.assertNotIn(self.FAKE_PASSWORD.encode("utf-8"), token)
+        self.assertEqual(web_state.get_saved_cluster_config()["password"], self.FAKE_PASSWORD)
 
 
 if __name__ == "__main__":

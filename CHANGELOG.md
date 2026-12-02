@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Saved cluster password is encrypted at rest on Windows.** The Studio's
+  `~/.rapidfoam_cluster.json` now stores the SSH password DPAPI-encrypted (current Windows
+  user, `CRYPTPROTECT_UI_FORBIDDEN`) as base64 under `password_dpapi`, with no plain
+  `password` key; RapidWing's Studio reads the same field. Existing plain passwords are still
+  read and are re-encrypted on the next save (next successful connect). Other platforms keep
+  the plain field in the owner-only file. `/api/cluster/saved-config` still exposes only
+  `has_saved_password`.
+
 ### Changed
 - **Convergence monitor reports full-model forces.** On symmetry-plane cases the monitor used to
   print and save the raw half-model `force.dat` averages (e.g. downforce 211.0 N where the
