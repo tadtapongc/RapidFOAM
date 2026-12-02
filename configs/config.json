@@ -186,7 +186,7 @@
                 "_min_determinant": "Cell wellposedness; higher is better (default good 0.05, caution 0.001).",
                 "_min_interp_weight": "Face interpolation weight; ideal ~0.5 (default good 0.1, caution 0.01).",
                 "_min_volume_ratio": "Neighbour cell volume ratio; smoother is better (default good 0.05, caution 0.01).",
-                "_concave_cells": "Any concave cell is a concern (default good 0, caution 0).",
+                "_concave_cells": "Fraction of all cells (default good 0.03, caution 0.10). snappyHexMesh's refinement transitions always create some concave cells; only a large share is a concern.",
                 "_override_example": {
                     "max_non_ortho": { "good": 55.0, "caution": 65.0 }
                 }

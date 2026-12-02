@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Mesh-quality verdict no longer rates normal snappyHexMesh meshes "Bad".** Concave cells
+  are now judged as a fraction of all cells (`mesh_quality.verdict_bands.concave_cells`
+  default `good 0.03`, `caution 0.10`; previously any concave cell was a concern), because
+  `checkMesh -allGeometry` always flags snappy's 2:1 refinement-transition cells. A
+  "Failed N mesh checks" count only forces "Bad" when it is not explained by graded metrics
+  (concave cells, small determinant / interpolation weight / volume ratio, highly skew faces);
+  listed face-pyramid, decomposition-tet and non-orthogonality errors still do. Calibrated on
+  48 real RapidFOAM meshes (3-element wing, ~4.1 M cells): 2.2–2.5 % concave cells on every one;
+  verdicts went from 48 "Bad" to 44 "Marginal" (near-zero determinant in 11–92 cells, skewness
+  just over 4) and 4 "Bad" (negative-volume decomposition tets). The checkMesh parser now also
+  reports "highly skew face(s)" among the failure reasons. A config that set
+  `concave_cells` as a count should be re-expressed as a fraction (`{good: 0, caution: 0}`
+  keeps the old strict behaviour).
+
 ## [1.7.1] - 2026-10-25
 
 ### Changed

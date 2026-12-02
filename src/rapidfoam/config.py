@@ -284,7 +284,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "min_determinant": {"good": 0.05, "caution": 0.001},
             "min_interp_weight": {"good": 0.1, "caution": 0.01},
             "min_volume_ratio": {"good": 0.05, "caution": 0.01},
-            "concave_cells": {"good": 0.0, "caution": 0.0},
+            # Fraction of all cells. snappy's 2:1 refinement transitions always
+            # produce some concave cells (typically ~0.5-3%); only a large share
+            # indicates a geometry/snapping problem.
+            "concave_cells": {"good": 0.03, "caution": 0.10},
             # Fraction of the requested layer stack actually built per patch.
             # Partial stacks (0.5-0.9) are normal on complex geometry and warn;
             # below 0.5 is real dropout. The realised y+ is authoritative.

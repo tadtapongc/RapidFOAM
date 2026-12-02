@@ -83,8 +83,9 @@ def _mesh_fatal_issues(mesh: dict[str, Any]) -> list[str]:
     ``checkMesh -allGeometry -allTopology`` routinely flags snapped 2:1 octree
     refinement transition cells as ``concave_cells`` (and tiny counts of
     ``determinant < 0.001``) even on healthy ``snappyHexMesh`` grids that
-    converge accurately. Those stay visible in ``mesh["verdict"]`` and
-    ``mesh["issues"]``, while ``usable`` only rejects genuinely invalid meshes
+    converge accurately. Those are graded by their bands in ``mesh["verdict"]``
+    (see ``checkmesh._GRADED_CHECK_THRESHOLDS``), while ``usable`` only rejects
+    genuinely invalid meshes
     (negative/zero cell volume, leaking open patches, bad face pyramids, or
     extreme non-orthogonality / skewness).
     """

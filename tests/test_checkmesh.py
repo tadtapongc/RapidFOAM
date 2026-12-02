@@ -295,8 +295,10 @@ class TestCheckMeshQuality(unittest.TestCase):
         result = check_mesh_quality(parse_checkmesh(FAILING_CHECKMESH))
         self.assertFalse(result["ok"])
         self.assertTrue(any("non-orthogonality" in i for i in result["issues"]))
-        self.assertTrue(any("concave cells" in i for i in result["issues"]))
-        self.assertTrue(any("failed mesh check" in i for i in result["issues"]))
+        # 61471 / 9008844 = 0.68% concave cells: normal snappy refinement
+        # transitions, and the only "Failed 1 mesh checks" — not an issue.
+        self.assertFalse(any("concave cells" in i for i in result["issues"]))
+        self.assertFalse(any("failed mesh check" in i for i in result["issues"]))
 
     def test_negative_volume_flagged(self):
         stats = dict(parse_checkmesh(GOOD_CHECKMESH))
@@ -407,9 +409,11 @@ class TestClassifyValue(unittest.TestCase):
         self.assertEqual(classify_value("min_determinant", 0.005), "usable")
         self.assertEqual(classify_value("min_determinant", 0.0001), "marginal")
 
-    def test_zero_kind(self):
+    def test_concave_cells_judged_as_fraction(self):
         self.assertEqual(classify_value("concave_cells", 0.0), "good")
-        self.assertEqual(classify_value("concave_cells", 5.0), "marginal")
+        self.assertEqual(classify_value("concave_cells", 0.02), "good")
+        self.assertEqual(classify_value("concave_cells", 0.06), "usable")
+        self.assertEqual(classify_value("concave_cells", 0.2), "marginal")
 
     def test_unknown_key_is_good(self):
         self.assertEqual(classify_value("not_a_metric", 9999.0), "good")
@@ -432,9 +436,77 @@ class TestVerdict(unittest.TestCase):
         self.assertEqual(result["verdict"], "usable")
 
     def test_hard_failure_is_bad(self):
-        result = check_mesh_quality(parse_checkmesh(FAILING_CHECKMESH))
+        result = check_mesh_quality(parse_checkmesh(TestFailureReasons.LOG))
         self.assertEqual(result["verdict"], "bad")
         self.assertTrue(result["note"].startswith("[Bad]"))
+
+    def test_normal_snappy_concave_cells_are_not_bad(self):
+        # Only failed check: 0.68% octree-transition concave cells. Verdict is
+        # driven by the graded metrics (non-ortho 68.3 -> usable), not "bad".
+        result = check_mesh_quality(parse_checkmesh(FAILING_CHECKMESH))
+        self.assertEqual(result["verdict"], "usable")
+        concave = {m["key"]: m for m in result["metrics"]}["concave_cells"]
+        self.assertEqual(concave["level"], "good")
+        self.assertAlmostEqual(concave["fraction"], 61471 / 9008844, places=5)
+        self.assertEqual(concave["limit_text"], "<= 10% of cells")
+
+    def test_clean_snappy_mesh_with_only_concave_cells_is_good(self):
+        text = FAILING_CHECKMESH.replace(
+            "Mesh non-orthogonality Max: 68.343121", "Mesh non-orthogonality Max: 55.0"
+        ).replace("Max skewness = 2.3305211", "Max skewness = 1.5")
+        result = check_mesh_quality(parse_checkmesh(text))
+        self.assertEqual(result["verdict"], "good")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["issues"], [])
+
+    def test_large_concave_share_is_flagged(self):
+        stats = parse_checkmesh(FAILING_CHECKMESH)
+        stats["concave_cells"] = 2_000_000  # 22% of 9M cells
+        result = check_mesh_quality(stats)
+        concave = {m["key"]: m for m in result["metrics"]}["concave_cells"]
+        self.assertEqual(concave["level"], "marginal")
+        self.assertIn(result["verdict"], ("marginal", "bad"))
+        self.assertTrue(any("concave cells" in i for i in result["issues"]))
+
+    def test_moderate_concave_share_warns(self):
+        stats = parse_checkmesh(FAILING_CHECKMESH)
+        stats["concave_cells"] = 540_000  # 6% of 9M cells
+        result = check_mesh_quality(stats)
+        concave = {m["key"]: m for m in result["metrics"]}["concave_cells"]
+        self.assertEqual(concave["level"], "usable")
+        self.assertTrue(any("concave cells" in w for w in result["warnings"]))
+
+    def test_concave_without_cell_count_is_not_condemned(self):
+        stats = parse_checkmesh(FAILING_CHECKMESH)
+        del stats["cells"]
+        concave = {m["key"]: m for m in check_mesh_quality(stats)["metrics"]}["concave_cells"]
+        self.assertEqual(concave["level"], "usable")
+
+    def test_unexplained_failed_check_is_still_bad(self):
+        # Failed 2 but only one is explained by concave cells -> hard failure.
+        text = FAILING_CHECKMESH.replace("Failed 1 mesh checks.", "Failed 2 mesh checks.")
+        result = check_mesh_quality(parse_checkmesh(text))
+        self.assertEqual(result["verdict"], "bad")
+        self.assertTrue(any("failed mesh check" in i for i in result["issues"]))
+
+    def test_listed_ungraded_failure_is_bad_even_if_count_is_explained(self):
+        # A small determinant below checkMesh's 0.001 would "explain" one failed
+        # check, but the listed face-pyramid error must still be a hard failure.
+        text = (
+            "    cells:            2000000\n"
+            "    Cell determinant (wellposedness) : minimum: 0.0005 average: 1.0\n"
+            "***Error in face pyramids: 3 faces are incorrectly oriented.\n"
+            "Failed 1 mesh checks.\n"
+        )
+        self.assertEqual(check_mesh_quality(parse_checkmesh(text))["verdict"], "bad")
+
+    def test_concave_band_override(self):
+        strict = check_mesh_quality(
+            parse_checkmesh(FAILING_CHECKMESH),
+            bands={"concave_cells": {"good": 0.0, "caution": 0.0}},
+        )
+        concave = {m["key"]: m for m in strict["metrics"]}["concave_cells"]
+        self.assertEqual(concave["level"], "marginal")
 
     def test_open_patch_forces_bad(self):
         result = check_mesh_quality(parse_checkmesh(OPEN_PATCH_CHECKMESH))
@@ -635,6 +707,49 @@ class TestMeshQualityReport(unittest.TestCase):
             self.assertTrue(report["ok"])
             self.assertEqual(report["layers"]["geometry"]["layers"], 2)
             self.assertAlmostEqual(report["layers"]["geometry"]["coverage"], 1.0)
+
+
+# Summary lines of a real RapidFOAM `fast` mesh (3-element wing, cluster run):
+# every one of 48 such meshes fails checkMesh on concave cells (2.2-2.5%) and a
+# handful of small-determinant cells; some also on skewness just above 4.
+REAL_SNAPPY_CHECKMESH = """\
+    cells:            4075718
+    hexahedra:     3892781
+    prisms:        20603
+    polyhedra:     161951
+    Min volume = 1.1905022e-10. Max volume = 9.3179938e-05.  Total volume = 51.990697.  Cell volumes OK.
+    Mesh non-orthogonality Max: 64.961605 average: 7.6368845
+ ***Max skewness = 4.145696, 265 highly skew faces detected which may impair the quality of the results
+    Cell determinant (wellposedness) : minimum: 3.469447e-18 average: 1.1176176
+ ***Cells with small determinant (< 0.001) found, number of cells: 8
+ ***Concave cells (using face planes) found, number of cells: 95519
+    Face interpolation weight : minimum: 0.051950285 average: 0.48491319
+    Face interpolation weight check OK.
+    Face volume ratio : minimum: 0.013570745 average: 0.9323185
+    Face volume ratio check OK.
+Failed 3 mesh checks.
+"""
+
+
+class TestRealSnappyMesh(unittest.TestCase):
+    def test_all_failed_checks_graded_gives_marginal_not_bad(self):
+        stats = parse_checkmesh(REAL_SNAPPY_CHECKMESH)
+        self.assertIn("265 highly skew face(s)", stats["failures"])
+        result = check_mesh_quality(stats)
+        # Skewness 4.15 and a near-zero determinant are graded "marginal";
+        # 2.3% concave cells are "good". No ungraded failure -> not "bad".
+        self.assertEqual(result["verdict"], "marginal")
+        self.assertFalse(any("failed mesh check" in i for i in result["issues"]))
+        concave = {m["key"]: m for m in result["metrics"]}["concave_cells"]
+        self.assertEqual(concave["level"], "good")
+
+    def test_decomposition_tets_on_real_mesh_stay_bad(self):
+        text = REAL_SNAPPY_CHECKMESH.replace(
+            "Failed 3 mesh checks.",
+            " ***Error in face tets: 2 faces with low quality or negative volume decomposition tets.\n"
+            "Failed 4 mesh checks.",
+        )
+        self.assertEqual(check_mesh_quality(parse_checkmesh(text))["verdict"], "bad")
 
 
 class TestFailureReasons(unittest.TestCase):

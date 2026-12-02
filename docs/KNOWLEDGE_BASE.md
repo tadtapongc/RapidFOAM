@@ -267,6 +267,18 @@ remote paths with `shlex.quote`; never widen CORS or the default bind host.
   against that gate, not the stricter main gate.
 - **Layer coverage tiers:** ≥ 90 % healthy, 50–90 % partial (normal on
   complex geometry), < 50 % dropout.
+- **Mesh verdict = worst graded metric, plus hard failures.** Concave cells are
+  graded as a *fraction* of cells (default good ≤ 3 %, caution ≤ 10 %)
+  because snappy's 2:1 refinement transitions always create some. A
+  "Failed N mesh checks" count only forces *Bad* when it is not explained by
+  graded metrics (concave cells, small determinant / interpolation weight /
+  volume ratio, highly skew faces — `_GRADED_CHECK_THRESHOLDS` in
+  `postproc/checkmesh.py`); a listed face-pyramid, decomposition-tet or
+  non-orthogonality error always does. Calibration data: 48 real cluster
+  meshes (3-element wing, ~4.1 M cells) all had 2.2–2.5 % concave cells and a
+  near-zero min determinant in 11–92 cells, so a typical real mesh is
+  *Marginal*, not *Good*. `postproc.summary`'s `usable` flag is a separate, coarser
+  "is this mesh solvable at all" check.
 - **Defaults policy:** heuristics that change the mesh (`auto_size`,
   `auto_feature_angle`, `grading`, `y_plus_fit`) are **off by default** so the
   mesh is predictable; `auto_gap`, `two_pass` and `fail_on_divergence` are on.

@@ -233,8 +233,8 @@
         "caution": 0.01
       },
       "concave_cells": {
-        "good": 0.0,
-        "caution": 0.0
+        "good": 0.03,
+        "caution": 0.1
       },
       "layer_coverage": {
         "good": 0.9,

@@ -413,7 +413,9 @@ class OptimizationHooksTest(unittest.TestCase):
             encoding="utf-8",
         )
         ev_ok = evaluate_case(case_dir)
-        self.assertEqual(ev_ok["mesh"]["verdict"], "bad")
+        # Both failed checks are graded metrics (2.5% concave cells -> good;
+        # min determinant 0.0006 -> marginal), so the verdict is not "bad".
+        self.assertEqual(ev_ok["mesh"]["verdict"], "marginal")
         self.assertTrue(ev_ok["mesh"]["solver_usable"])
         self.assertTrue(ev_ok["usable"])
 

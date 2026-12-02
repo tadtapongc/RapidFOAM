@@ -65,11 +65,13 @@ _FACE_TETS_RE = re.compile(r"(\d+) faces with low quality or negative volume dec
 _SMALL_DET_RE = re.compile(r"Cells with small determinant.*?number of cells:\s*(\d+)")
 _SMALL_WEIGHT_RE = re.compile(r"Faces with small interpolation weight.*?number of faces:\s*(\d+)")
 _SMALL_VOLRATIO_RE = re.compile(r"Faces with small volume ratio.*?number of faces:\s*(\d+)")
+_HIGH_SKEW_RE = re.compile(r"(\d+) highly skew faces detected")
 
 _FAILURE_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (_NONORTHO_ERRORS_RE, "non-orthogonality error(s)"),
     (_FACE_PYRAMIDS_RE, "face(s) incorrectly oriented"),
     (_FACE_TETS_RE, "face(s) with low-quality/negative-volume decomposition tets"),
+    (_HIGH_SKEW_RE, "highly skew face(s)"),
     (_SMALL_DET_RE, "cell(s) with small determinant"),
     (_SMALL_WEIGHT_RE, "face(s) with small interpolation weight"),
     (_SMALL_VOLRATIO_RE, "face(s) with small volume ratio"),
@@ -112,6 +114,12 @@ LAYER_COVERAGE_MIN = 0.5
 #   kind "zero": good == 0 ; caution when positive (counts)
 # The checkMesh *configured* limits still trigger the hard ``ok`` failure; these
 # bands drive the good/usable/marginal verdict shown to the user.
+#
+# ``concave_cells`` is judged as a FRACTION of all cells, not a count:
+# ``checkMesh -allGeometry`` flags the split-face hexes snappyHexMesh creates at
+# every 2:1 octree refinement transition as concave, so a healthy snappy mesh
+# always has some (typically ~0.5-3% of cells). Only an unusually large share
+# points at a real geometry or snapping problem.
 QUALITY_TIERS: dict[str, tuple[float, float, str, str]] = {
     "max_non_ortho": (60.0, 70.0, "max", "Max non-orthogonality"),
     "max_skewness": (2.0, 4.0, "max", "Max skewness"),
@@ -119,9 +127,26 @@ QUALITY_TIERS: dict[str, tuple[float, float, str, str]] = {
     "min_determinant": (0.05, 0.001, "min", "Min cell determinant"),
     "min_interp_weight": (0.1, 0.01, "min", "Min face interpolation weight"),
     "min_volume_ratio": (0.05, 0.01, "min", "Min face volume ratio"),
-    "concave_cells": (0.0, 0.0, "zero", "Concave cells"),
+    "concave_cells": (0.03, 0.10, "max", "Concave cells"),
     "layer_coverage": (LAYER_COVERAGE_GOOD, LAYER_COVERAGE_MIN, "min", "Boundary-layer coverage"),
 }
+
+# checkMesh's own fixed thresholds for the "***" checks that the bands above
+# already grade. A "Failed N mesh checks" count fully explained by these is
+# not a hard failure: the metric's band decides how bad it is. Anything else
+# (face pyramids, decomposition tets, non-orthogonality errors, …) is.
+# Entries: (stats key, checkMesh threshold or None, failure label). A ``None``
+# threshold counts the check only when checkMesh listed it (skewness is also
+# compared against snappy's configured limit, so the value alone is ambiguous).
+# Calibrated on 48 real RapidFOAM meshes (3-element wing, ~4.1 M cells): every
+# one fails checkMesh on 2.2-2.5% concave cells and 11-92 small-determinant
+# cells, and some on skewness just above 4 — all graded, none fatal.
+_GRADED_CHECK_THRESHOLDS: tuple[tuple[str, float | None, str], ...] = (
+    ("min_determinant", 0.001, "small determinant"),
+    ("min_interp_weight", 0.05, "small interpolation weight"),
+    ("min_volume_ratio", 0.01, "small volume ratio"),
+    ("max_skewness", None, "highly skew face"),
+)
 
 # Verdict ordering, worst last: index is severity.
 _VERDICT_ORDER = ["good", "usable", "marginal", "bad"]
@@ -583,24 +608,65 @@ def check_mesh_quality(
     _metric("Min face interpolation weight", "min_interp_weight", 0.05, "min")
     _metric("Min face volume ratio", "min_volume_ratio", 0.01, "min")
 
+    # Failed checks that a graded metric already accounts for (see
+    # _GRADED_CHECK_THRESHOLDS); only the remainder is a hard failure.
+    graded_failures = 0
     concave_cells = stats.get("concave_cells")
     if isinstance(concave_cells, int) and not isinstance(concave_cells, bool):
-        metrics.append({
+        total_cells = stats.get("cells")
+        good_frac, caution_frac = tiers["concave_cells"][:2]
+        entry = {
             "key": "concave_cells",
             "label": "Concave cells",
             "value": float(concave_cells),
-            "limit": 0.0,
-            "limit_text": "== 0",
-            "pass": concave_cells == 0,
-            "level": classify_value("concave_cells", float(concave_cells), tiers),
+            "limit": caution_frac,
+            "limit_text": f"<= {caution_frac * 100:g}% of cells",
+            "good": good_frac,
+            "caution": caution_frac,
             "integer": True,
-        })
+        }
+        if isinstance(total_cells, int) and not isinstance(total_cells, bool) and total_cells > 0:
+            fraction = concave_cells / total_cells
+            entry["fraction"] = round(fraction, 6)
+            entry["level"] = classify_value("concave_cells", fraction, tiers)
+            share = f"{fraction * 100:.2g}% of cells"
+        else:
+            # Without a cell count the share is unknown: flag for a look, but
+            # do not condemn the mesh on a count that is normal for snappy.
+            entry["level"] = "good" if concave_cells == 0 else "usable"
+            share = "share of cells unknown"
+        entry["pass"] = entry["level"] != "marginal"
+        metrics.append(entry)
         if concave_cells > 0:
-            issues.append(f"{concave_cells} concave cells")
+            graded_failures += 1
+            if entry["level"] == "marginal":
+                issues.append(f"{concave_cells} concave cells ({share})")
+            elif entry["level"] == "usable":
+                warnings.append(
+                    f"{concave_cells} concave cells ({share}); expected at "
+                    f"snappyHexMesh refinement transitions in moderation"
+                )
 
+    for key, threshold, label in _GRADED_CHECK_THRESHOLDS:
+        value = _finite(stats.get(key))
+        listed = any(label in str(f) for f in stats.get("failures", []) or [])
+        below = threshold is not None and value is not None and value < threshold
+        if listed or below:
+            graded_failures += 1
+
+    # A listed failure no band grades (face pyramids, decomposition tets,
+    # non-orthogonality errors) is always hard, whatever the count arithmetic.
+    graded_labels = tuple(label for _, _, label in _GRADED_CHECK_THRESHOLDS)
+    ungraded_listed = [
+        f for f in stats.get("failures", []) or []
+        if not any(label in str(f) for label in graded_labels)
+    ]
     failed = stats.get("failed_checks")
+    hard_failed = len(ungraded_listed)
     if isinstance(failed, int) and not isinstance(failed, bool) and failed > 0:
-        issues.append(f"{failed} failed mesh check(s)")
+        hard_failed = max(hard_failed, failed - graded_failures)
+        if hard_failed:
+            issues.append(f"{failed} failed mesh check(s)")
 
     # Open (non-closed) body patches are leaking geometry — the highest
     # severity meshing defect, but only a FULL model can leak: a half model cut
@@ -679,17 +745,15 @@ def check_mesh_quality(
     ok = not issues and bool(stats or layers)
 
     # Overall verdict: the worst tier across every metric, downgraded to "bad"
-    # when a hard checkMesh failure, an open patch or layer dropout occurred.
+    # when an ungraded checkMesh failure, an open patch or layer dropout
+    # occurred. Failed checks that a graded metric explains (concave cells,
+    # small determinant/weight/volume ratio) are judged by that metric's band.
     verdict = "good"
     for entry in metrics:
         level = entry.get("level", "good")
         if _VERDICT_ORDER.index(level) > _VERDICT_ORDER.index(verdict):
             verdict = level
-    hard_fail = (
-        bool(open_patches)
-        or layer_dropout
-        or (isinstance(stats.get("failed_checks"), int) and stats["failed_checks"] > 0)
-    )
+    hard_fail = bool(open_patches) or layer_dropout or hard_failed > 0
     if hard_fail:
         verdict = "bad"
     elif warnings and verdict == "good":
