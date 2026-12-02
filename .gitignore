@@ -84,6 +84,8 @@ npm-debug.log*
 .vscode/
 .idea/
 .agents/
+# Personal Claude session handoff note (/handoff skill)
+.claude/HANDOFF.md
 *.swp
 *.swo
 *~
