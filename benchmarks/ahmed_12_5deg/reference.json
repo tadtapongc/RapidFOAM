@@ -22,7 +22,9 @@
     "cd_range": [0.225, 0.245],
     "cd_tolerance_pct": 12.0,
     "cl": null,
-    "cl_tolerance_pct": null
+    "cl_tolerance_pct": null,
+    "force_parts": ["ahmed_body"],
+    "force_parts_note": "Scored on body-only forces: Ahmed et al. (1984) and Meile et al. (2011) corrected their measured drag for the tare drag of the stilts. The stilts are still meshed and solved (they shape the underbody flow) and the total-model Cd is reported as cd_total."
   },
   "sources": [
     {

@@ -72,6 +72,16 @@ def _mesh_manifold_stats(tris):
     return signed_vol, zero_area, len(unmatched), bbox
 
 
+def _write_force_dat(fdir: Path, half_drag: float) -> None:
+    """Write 50 identical iterations of an OpenFOAM force.dat with drag along -z."""
+    header = "# Time total_x total_y total_z pressure_x pressure_y pressure_z viscous_x viscous_y viscous_z"
+    fdir.mkdir(parents=True)
+    lines = [header] + [
+        f"{i} 0.0 0.0 {-half_drag} 0.0 0.0 {-half_drag} 0.0 0.0 0.0" for i in range(1, 51)
+    ]
+    (fdir / "force.dat").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 class BenchmarkSuiteTest(unittest.TestCase):
     def test_ahmed_stls_are_watertight_and_dimensionally_exact(self):
         for slant in (25.0, 35.0):
@@ -227,18 +237,17 @@ class BenchmarkSuiteTest(unittest.TestCase):
             # Half-body drag that yields Cd_full = 0.265 (within 10% of 0.260):
             # q = 0.5 * 1.225 * 40^2 = 980 Pa; Aref = 0.112032 m^2 -> q*Aref = 109.79136 N
             # F_full = 0.265 * 109.79136 = 29.09471 N -> F_half = 14.547355 N
-            header = "# Time total_x total_y total_z pressure_x pressure_y pressure_z viscous_x viscous_y viscous_z"
-            fdir = case_dir / "postProcessing" / "forces" / "0"
-            fdir.mkdir(parents=True)
-            lines = [header] + [
-                f"{i} 0.0 0.0 -14.547355 0.0 0.0 -14.547355 0.0 0.0 0.0"
-                for i in range(1, 51)
-            ]
-            (fdir / "force.dat").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            # Stilts add F_half = 1.45 N (Cd_full 0.02641), so the total is 0.29141.
+            _write_force_dat(case_dir / "postProcessing" / "forces" / "0", 14.547355 + 1.45)
+            _write_force_dat(case_dir / "postProcessing" / "forces_ahmed_body" / "0", 14.547355)
+            _write_force_dat(case_dir / "postProcessing" / "forces_ahmed_stilts" / "0", 1.45)
 
             report = evaluate_benchmark("ahmed_35deg", case_dir)
             self.assertTrue(report["passed"])
+            self.assertEqual(report["force_basis"], "parts: ahmed_body")
+            self.assertIsNone(report["force_basis_error"])
             self.assertAlmostEqual(report["cd_sim"], 0.265, places=3)
+            self.assertAlmostEqual(report["cd_total"], 0.29141, places=3)
             self.assertLess(report["cd_error_pct"], 2.5)
 
             # Diverged monitor status must fail benchmark even with plausible force numbers
@@ -249,6 +258,36 @@ class BenchmarkSuiteTest(unittest.TestCase):
             self.assertFalse(div_report["passed"])
             self.assertEqual(div_report["status"], "diverged")
 
+    def test_ahmed_references_score_body_only_forces(self):
+        # Ahmed 1984 and Meile 2011 subtract the stilts' tare drag from their data.
+        for name in ("ahmed_0deg", "ahmed_12_5deg", "ahmed_25deg", "ahmed_35deg"):
+            with self.subTest(benchmark=name):
+                ref, _cfg, _ = load_benchmark_spec(name)
+                self.assertEqual(ref["reference"].get("force_parts"), ["ahmed_body"])
+        for name in ("naca0012_wing_a8", "naca4412_ground_h015"):
+            with self.subTest(benchmark=name):
+                ref, _cfg, _ = load_benchmark_spec(name)
+                self.assertFalse(ref["reference"].get("force_parts"))
+
+    def test_missing_part_forces_fail_instead_of_falling_back_to_total(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            case_dir = generate_benchmark_case(
+                "ahmed_35deg",
+                project_dir=tmp_root,
+                case_dir=tmp_root / "ahmed_35deg",
+                fidelity="fast",
+                reporter=lambda _: None,
+            )
+            # The total alone would pass (Cd 0.265), but the body part is not available.
+            _write_force_dat(case_dir / "postProcessing" / "forces" / "0", 14.547355)
+            _write_force_dat(case_dir / "postProcessing" / "forces_ahmed_stilts" / "0", 1.45)
+
+            report = evaluate_benchmark("ahmed_35deg", case_dir)
+            self.assertFalse(report["passed"])
+            self.assertIsNone(report["cd_sim"])
+            self.assertIn("ahmed_body", report["force_basis_error"])
+            self.assertAlmostEqual(report["cd_total"], 0.265, places=3)
 
 if __name__ == "__main__":
     unittest.main()

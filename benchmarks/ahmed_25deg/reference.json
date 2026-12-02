@@ -22,7 +22,9 @@
     "cd_range": [0.285, 0.299],
     "cd_tolerance_pct": 15.0,
     "cl": null,
-    "cl_tolerance_pct": null
+    "cl_tolerance_pct": null,
+    "force_parts": ["ahmed_body"],
+    "force_parts_note": "Scored on body-only forces: Ahmed et al. (1984) and Meile et al. (2011) corrected their measured drag for the tare drag of the stilts. The stilts are still meshed and solved (they shape the underbody flow) and the total-model Cd is reported as cd_total."
   },
   "sources": [
     {
@@ -34,7 +36,7 @@
       "citation": "Meile, W., Brenn, G., Reppenhagen, A., Lechner, B., & Fuchs, A. (2011). Experiments and numerical simulations on the aerodynamics of the Ahmed body. CFD Letters, 3(1), 32-39.",
       "cd": 0.299,
       "cl_lift_up": 0.345,
-      "notes": "Measured at U = 40 m/s with stilts (note: positive lift upward; RapidFOAM downforce_axis=-y reports opposite sign)."
+      "notes": "Measured at U = 40 m/s; stilt tare loads measured separately and subtracted (note: positive lift upward; RapidFOAM downforce_axis=-y reports opposite sign)."
     }
   ],
   "notes": "Critical slant angle (near 30 deg drag peak). Steady-state linear RANS (k-omega SST) is well-known in literature to scatter by ~8-15% at 25 deg depending on whether slant reattachment is predicted; pair with ahmed_35deg to verify both absolute drag and the 25->35 deg drag drop."

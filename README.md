@@ -79,24 +79,28 @@ sources and convergence plots: [benchmarks/README.md](benchmarks/README.md).
 | Benchmark | Reference type | Reference | RapidFOAM | Error | Result |
 | :--- | :--- | :---: | :---: | :---: | :---: |
 | NACA 0012 wing, AR 6, α = 8°, free air | Airfoil data + lifting-line theory | Cl 0.625, Cd 0.044 | Cl 0.578, Cd 0.0395 | −7.4 %, −10.2 % | ✅ Pass |
-| Ahmed body, 25° slant | Wind tunnel (Ahmed 1984, Meile 2011) | Cd 0.292 | Cd 0.323 | +10.6 % | ✅ Pass |
+| Ahmed body, 25° slant | Wind tunnel (Ahmed 1984, Meile 2011) | Cd 0.292 | Cd 0.297 | +1.6 % | ✅ Pass |
 | NACA 4412 in ground effect, h/c = 0.15 | Engineering estimate (not a measurement) | Cl 1.25 | Cl 1.019 | −18.5 % | ✅ Pass (±25 %) |
-| Ahmed body, 0° slant | Wind tunnel (Ahmed 1984) | Cd 0.250 | Cd 0.303 | +21.1 % | ❌ Not converged* |
-| Ahmed body, 12.5° slant | Wind tunnel (Ahmed 1984) | Cd 0.230 | Cd 0.287 | +24.7 % | ❌ Not converged* |
-| Ahmed body, 35° slant | Wind tunnel (Ahmed 1984, Meile 2011) | Cd 0.260 | Cd 0.330 | +27.0 % | ❌ Not converged* |
+| Ahmed body, 0° slant | Wind tunnel (Ahmed 1984) | Cd 0.250 | Cd 0.276 | +10.5 % | ❌ Not converged* |
+| Ahmed body, 12.5° slant | Wind tunnel (Ahmed 1984) | Cd 0.230 | Cd 0.261 | +13.3 % | ❌ Not converged* |
+| Ahmed body, 35° slant | Wind tunnel (Ahmed 1984, Meile 2011) | Cd 0.260 | Cd 0.304 | +16.7 % | ❌ Not converged* |
 
 \* These runs hit the 8-hour cluster time limit before the convergence monitor stopped them.
+
+Ahmed Cd is **body only**: both wind-tunnel sources measured the stilts' drag separately and
+subtracted it, so RapidFOAM still meshes and solves the four stilts (they shape the underbody
+flow) but scores only the body's forces. With the stilts the Cd values are about 0.026 higher
+(0.303, 0.287, 0.323, 0.330); each `results.json` keeps that as `cd_total`.
 
 **What this means:**
 
 - **Wings (what FSAE aero is mostly about) are in good agreement**: lift within 7.5 % and drag within
   about 10 % of reference on the free-air wing.
-- **Bluff-body drag is over-predicted.** Total drag includes the four support stilts
-  (ΔCd ≈ +0.027). Body-only drag is closer (0.276, 0.261, 0.297, 0.304 for 0°, 12.5°, 25°, 35°), but
-  still high. That is a known limit of steady RANS with k-ω SST on separated bluff-body wakes,
-  not something more mesh alone fixes.
+- **Bluff-body drag is over-predicted** by about 10–17 % where the wake separates (0°, 12.5°, 35°),
+  and matches at 25°. That is a known limit of steady RANS with k-ω SST on separated bluff-body
+  wakes, not something more mesh alone fixes.
 - **Use RapidFOAM for comparing designs**, for example "does this wing change add downforce?". Treat
-  absolute drag on bluff shapes with ±20–30 % caution.
+  absolute drag on bluff shapes with ±20 % caution.
 
 Reproduce any row yourself:
 

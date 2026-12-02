@@ -179,6 +179,28 @@ def evaluate_benchmark(
         cd_sim = float(forces["drag_N"]) / q_area
     if cl_sim is None and forces.get("downforce_N") is not None and q_area > 0:
         cl_sim = float(forces["downforce_N"]) / q_area
+    cd_total = cd_sim
+
+    # Some references exclude part of the model (Ahmed 1984 / Meile 2011 subtract the
+    # stilts' tare drag), so score only the listed per-part force objects. A missing
+    # part leaves Cd/Cl unset, which fails the benchmark rather than silently falling
+    # back to the total.
+    force_parts = ref_vals.get("force_parts") or []
+    force_basis = "total"
+    basis_error: str | None = None
+    if force_parts:
+        force_basis = "parts: " + ", ".join(force_parts)
+        parts = forces.get("parts") or {}
+        missing = [
+            p for p in force_parts
+            if (parts.get(p) or {}).get("drag_N") is None or (parts.get(p) or {}).get("downforce_N") is None
+        ]
+        cd_sim = cl_sim = None
+        if missing:
+            basis_error = "missing per-part forces for: " + ", ".join(missing)
+        elif q_area > 0:
+            cd_sim = sum(float(parts[p]["drag_N"]) for p in force_parts) / q_area
+            cl_sim = sum(float(parts[p]["downforce_N"]) for p in force_parts) / q_area
 
     cd_ref = ref_vals.get("cd")
     cd_tol = ref_vals.get("cd_tolerance_pct")
@@ -206,6 +228,9 @@ def evaluate_benchmark(
         "passed": passed,
         "usable": summary["usable"],
         "status": summary["status"],
+        "force_basis": force_basis,
+        "force_basis_error": basis_error,
+        "cd_total": round(cd_total, 5) if cd_total is not None else None,
         "cd_ref": cd_ref,
         "cd_sim": round(cd_sim, 5) if cd_sim is not None else None,
         "cd_error_pct": round(cd_err_pct, 2) if cd_err_pct is not None else None,
@@ -301,6 +326,10 @@ def main() -> None:
             verdict = "PASS" if report["passed"] else "FAIL"
             print(f"\nBenchmark: {report['title']} [{verdict}]")
             print(f"  Status:   {report['status']} (usable={report['usable']})")
+            if report["force_basis"] != "total":
+                print(f"  Forces:   {report['force_basis']} (total-model Cd={report['cd_total']})")
+            if report["force_basis_error"]:
+                print(f"  ERROR:    {report['force_basis_error']}")
             if report["cd_ref"] is not None:
                 print(f"  Cd:       sim={report['cd_sim']} vs ref={report['cd_ref']} "
                       f"(err={report['cd_error_pct']}%, tol=±{report['cd_tolerance_pct']}%)")

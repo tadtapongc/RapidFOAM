@@ -17,6 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `has_saved_password`.
 
 ### Changed
+- **Ahmed benchmarks are scored on body-only forces.** Ahmed et al. (1984) and Meile et al.
+  (2011) both subtracted the stilts' tare drag from their measurements, but `evaluate` compared
+  them with the total (body + stilts), over-stating Cd by ≈ 0.026 (9–11 %). `reference.json`
+  gains `reference.force_parts` (Ahmed: `["ahmed_body"]`); `evaluate_benchmark` then sums those
+  per-part force objects for `cd_sim` / `cl_sim`, reports the total as `cd_total` and the basis as
+  `force_basis`, and fails with `force_basis_error` if a listed part is missing instead of
+  falling back to the total. The stilts are still meshed and solved. Corrected the Meile notes
+  ("with stilts") and the 35° ground-plane note (the configs use a fixed floor).
 - **Convergence monitor reports full-model forces.** On symmetry-plane cases the monitor used to
   print and save the raw half-model `force.dat` averages (e.g. downforce 211.0 N where the
   summary said 422.1 N). Its CONVERGED / DIVERGING / progress lines and `monitor_status.json`

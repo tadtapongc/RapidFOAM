@@ -22,7 +22,9 @@
     "cd_range": [0.257, 0.279],
     "cd_tolerance_pct": 10.0,
     "cl": null,
-    "cl_tolerance_pct": null
+    "cl_tolerance_pct": null,
+    "force_parts": ["ahmed_body"],
+    "force_parts_note": "Scored on body-only forces: Ahmed et al. (1984) and Meile et al. (2011) corrected their measured drag for the tare drag of the stilts. The stilts are still meshed and solved (they shape the underbody flow) and the total-model Cd is reported as cd_total."
   },
   "sources": [
     {
@@ -33,12 +35,12 @@
     {
       "citation": "Meile, W., Brenn, G., Reppenhagen, A., Lechner, B., & Fuchs, A. (2011). Experiments and numerical simulations on the aerodynamics of the Ahmed body. CFD Letters, 3(1), 32-39.",
       "cd": 0.279,
-      "notes": "Measured at U = 40 m/s in wind tunnel with stilts."
+      "notes": "Measured at U = 40 m/s; stilt tare loads measured separately and subtracted."
     },
     {
       "citation": "Lienhart, H., & Becker, S. (2003). Flow and Turbulence Structure in the Wake of a Simplified Car Model. SAE Technical Paper 2003-01-0656 (ERCOFTAC dataset).",
       "notes": "LDA wake velocity profiles at U = 40 m/s for 25-deg and 35-deg slant angles."
     }
   ],
-  "notes": "Primary bluff-body benchmark for steady-state k-omega SST (simpleFoam). At 35 deg the flow separates cleanly off the slant top edge, making RANS drag predictions substantially more consistent than at the critical 25 deg angle. RapidFOAM uses a moving ground plane (flow.ground=true) while original tunnel tests used a stationary floor with boundary-layer bleed."
+  "notes": "Primary bluff-body benchmark for steady-state k-omega SST (simpleFoam). At 35 deg the flow separates cleanly off the slant top edge, making RANS drag predictions substantially more consistent than at the critical 25 deg angle. The benchmark uses a stationary noSlip floor (flow.ground_mode = \"fixed\"), matching the stationary ground board of the original tunnel tests."
 }
