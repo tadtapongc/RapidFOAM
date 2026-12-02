@@ -18,9 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   48 real RapidFOAM meshes (3-element wing, ~4.1 M cells): 2.2–2.5 % concave cells on every one;
   verdicts went from 48 "Bad" to 44 "Marginal" (near-zero determinant in 11–92 cells, skewness
   just over 4) and 4 "Bad" (negative-volume decomposition tets). The checkMesh parser now also
-  reports "highly skew face(s)" among the failure reasons. A config that set
-  `concave_cells` as a count should be re-expressed as a fraction (`{good: 0, caution: 0}`
-  keeps the old strict behaviour).
+  reports "highly skew face(s)" among the failure reasons. The old default band
+  `{good: 0, caution: 0}` — present in every previously generated `case_config.json` — is
+  treated as legacy and replaced by the fraction default, so existing cases are re-judged
+  correctly; for a strict gate set a tiny positive caution, e.g. `{good: 0, caution: 1e-6}`.
 
 ## [1.7.1] - 2026-10-25
 

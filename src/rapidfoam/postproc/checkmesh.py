@@ -186,6 +186,13 @@ def resolve_bands(
         if isinstance(good, (int, float)) and isinstance(caution, (int, float)) \
                 and not isinstance(good, bool) and not isinstance(caution, bool) \
                 and math.isfinite(good) and math.isfinite(caution):
+            if key == "concave_cells" and good == 0 and caution == 0:
+                # The pre-fraction default (a count band "any concave cell is a
+                # concern"). Every case_config.json generated before the change
+                # carries it, so honouring it would re-condemn normal snappy
+                # meshes. Use the fraction default; for a strict gate set a tiny
+                # positive caution, e.g. {"good": 0, "caution": 1e-6}.
+                continue
             resolved[key] = (float(good), float(caution), tier[2], tier[3])
     return resolved
 

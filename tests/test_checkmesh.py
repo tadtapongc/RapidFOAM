@@ -503,10 +503,21 @@ class TestVerdict(unittest.TestCase):
     def test_concave_band_override(self):
         strict = check_mesh_quality(
             parse_checkmesh(FAILING_CHECKMESH),
-            bands={"concave_cells": {"good": 0.0, "caution": 0.0}},
+            bands={"concave_cells": {"good": 0.0, "caution": 1e-6}},
         )
         concave = {m["key"]: m for m in strict["metrics"]}["concave_cells"]
         self.assertEqual(concave["level"], "marginal")
+
+    def test_legacy_zero_concave_band_uses_fraction_default(self):
+        # case_config.json snapshots generated before the fraction change carry
+        # {good: 0, caution: 0}; it must not re-condemn a normal snappy mesh.
+        legacy = check_mesh_quality(
+            parse_checkmesh(FAILING_CHECKMESH),
+            bands={"concave_cells": {"good": 0.0, "caution": 0.0}},
+        )
+        concave = {m["key"]: m for m in legacy["metrics"]}["concave_cells"]
+        self.assertEqual(concave["level"], "good")
+        self.assertEqual(concave["limit_text"], "<= 10% of cells")
 
     def test_open_patch_forces_bad(self):
         result = check_mesh_quality(parse_checkmesh(OPEN_PATCH_CHECKMESH))
