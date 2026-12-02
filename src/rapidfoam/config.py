@@ -785,6 +785,10 @@ def validate(
     y_plus_fit = cfg.get("layers", {}).get("y_plus_fit")
     if y_plus_fit is not None and not isinstance(y_plus_fit, bool):
         errors.append("layers.y_plus_fit must be true or false")
+    max_stack_m = cfg.get("layers", {}).get("max_stack_m")
+    if max_stack_m is not None:
+        if not isinstance(max_stack_m, (int, float)) or isinstance(max_stack_m, bool) or not math.isfinite(max_stack_m) or max_stack_m <= 0:
+            errors.append("layers.max_stack_m must be a positive finite number (metres)")
     if cfg.get("layers", {}).get("two_pass") is True:
         warnings.append(
             "layers.two_pass is enabled: the layering pass uses a bounded relaxed "

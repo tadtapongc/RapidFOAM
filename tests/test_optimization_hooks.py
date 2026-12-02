@@ -504,6 +504,33 @@ class OptimizationHooksTest(unittest.TestCase):
         errors, _ = validate(bad_cfg, self.root)
         self.assertTrue(any("ground_mode" in e for e in errors))
 
+    def test_free_air_slip_wake_box_and_gap_safe_max_stack(self):
+        # Free-air wing elevated at y=0.6..1.1m with ground=False and domain_box='auto'
+        write_stl(self.root / "stl" / "wing.stl", "wing", _tri(0.0, 0.6, -0.3, 0.5, 1.1, 0.3))
+        case_dir = build_case_from_dict(
+            {
+                "case_name": "free_air_wing",
+                "stl_files": ["wing.stl"],
+                "fidelity": "fast",
+                "domain_box": "auto",
+                "flow": {"velocity": 20.0, "direction": "-z", "ground": False, "ground_mode": "slip"},
+                "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+                "layers": {"n_layers": 4, "expansion_ratio": 1.15, "y_plus_target": 50, "max_stack_m": 0.0025},
+            },
+            self.root,
+            reporter=lambda _: None,
+        )
+        cc = json.loads((case_dir / "case_config.json").read_text(encoding="utf-8"))
+        # Auto domain opens atmosphere below elevated free-air wing (not slammed at y=0.6)
+        self.assertLess(cc["domain_box"]["min"][1], 0.0)
+        # Wake boxes wrap around the wing vertically rather than stretching down to domain_box.min[1]
+        near_box = next(r for r in cc["mesh_params"]["refinement_regions"] if r["name"] == "nearWakeBox")
+        self.assertGreater(near_box["min"][1], 0.2)
+        # Gap-safe max_stack_m caps total prism stack cleanly
+        res = cc["layers"]["_resolved"]
+        self.assertTrue(res.get("gap_clamped"))
+        self.assertLessEqual(res["stack"], 0.0025 + 1e-9)
+
     def test_auto_gap_enabled_by_default_respects_override_and_opt_out(self):
         write_stl(self.root / "stl" / "main.stl", "main", _tri())
         write_stl(self.root / "stl" / "flap.stl", "flap", _tri(0, 0.15, -0.3, 0.5, 0.15, 0.2))

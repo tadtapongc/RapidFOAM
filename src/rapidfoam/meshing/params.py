@@ -150,10 +150,13 @@ def compute_mesh_params(
     up_idx = up_axis_index(cfg)
     lateral_idx = next(i for i in range(3) if i != flow_idx and i != up_idx)
 
-    # Vertical alignment (ground for vehicles, or symmetric padding for airplanes)
+    # Vertical alignment (ground for vehicles, or symmetric padding for free-air wings/airplanes)
     domain_faces = {d: face_role(cfg, name) for d, name in face_assignments(cfg).items()}
     up_min_key = f"-{'xyz'[up_idx]}"
-    is_ground = "ground" in domain_faces.get(up_min_key, "").lower()
+    flow_cfg = cfg.get("flow") or {}
+    ground_mode = str(flow_cfg.get("ground_mode") or "").lower()
+    has_physical_ground = bool(flow_cfg.get("ground", True)) and ground_mode != "slip"
+    is_ground = has_physical_ground and ("ground" in domain_faces.get(up_min_key, "").lower())
 
     # Centerline / symmetry coordinate
     lateral_min_key = f"-{'xyz'[lateral_idx]}"

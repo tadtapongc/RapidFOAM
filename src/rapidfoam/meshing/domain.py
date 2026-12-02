@@ -64,7 +64,10 @@ def compute_domain_box(cfg: dict[str, Any], combined_bounds: BBox) -> dict[str, 
     up_extent = max(extents[up_idx], 0.1)
     domain_faces = {d: face_role(cfg, name) for d, name in face_assignments(cfg).items()}
     up_min_key = f"-{'xyz'[up_idx]}"
-    is_ground = "ground" in domain_faces.get(up_min_key, "").lower()
+    flow_cfg = cfg.get("flow") or {}
+    ground_mode = str(flow_cfg.get("ground_mode") or "").lower()
+    has_physical_ground = bool(flow_cfg.get("ground", True)) and ground_mode != "slip"
+    is_ground = has_physical_ground and ("ground" in domain_faces.get(up_min_key, "").lower())
 
     ground_coord = cfg.get("ground_plane")
     if ground_coord is not None:

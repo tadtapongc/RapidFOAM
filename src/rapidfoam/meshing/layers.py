@@ -321,6 +321,23 @@ def resolve_layers(
                         thickness = thickness_max
                         resolved["clamped"] = True
 
+            # Optional gap-safe total prism stack cap (prevents multi-element
+            # boundary layers from colliding inside tight slot gaps).
+            max_stack_raw = layers.get("max_stack_m")
+            if max_stack_raw is not None:
+                try:
+                    max_stack = float(max_stack_raw)
+                except (TypeError, ValueError):
+                    max_stack = 0.0
+                if math.isfinite(max_stack) and max_stack > 0.0:
+                    cur_stack = _stack(thickness)
+                    if cur_stack > max_stack:
+                        scale = max_stack / cur_stack
+                        thickness = thickness * scale
+                        resolved["clamped"] = True
+                        resolved["gap_clamped"] = True
+                        resolved["max_stack_m"] = max_stack
+
             layers["relativeSizes"] = False
             layers["first_layer_thickness"] = thickness
             if not explicit_min_thickness:
