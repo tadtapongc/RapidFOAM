@@ -1,0 +1,52 @@
+# RapidFOAM — guide for Claude
+
+STL + JSON config → runnable OpenFOAM **v2606** external-aero case (snappyHexMesh +
+simpleFoam, k-ω SST), plus post-processing and a FastAPI/JS Web Studio. Built for an
+FSAE team. Architecture, data flow and how-tos: **[docs/KNOWLEDGE_BASE.md](docs/KNOWLEDGE_BASE.md)**
+— read the relevant section before non-trivial changes. User docs: README.md.
+
+## Commands (Windows dev box; use the project venv)
+
+```bash
+.venv/Scripts/python.exe -m unittest discover -s tests          # full suite, seconds
+.venv/Scripts/python.exe -m unittest tests.test_layers          # one module
+.venv/Scripts/python.exe -m ruff check src tests                # CI lint gate (pip install ruff if missing)
+.venv/Scripts/python.exe setup_case.py configs/config.json -n   # dry-run generation
+.venv/Scripts/python.exe tests/golden/regenerate.py             # ONLY after an intended output change
+npm ci && npm test                                              # JSDOM front-end tests (needs Node >= 18)
+```
+
+- 20 shell-script tests skip on Windows ("Requires Linux bash") — CI runs them on Ubuntu.
+- OpenFOAM is not installed locally; nothing here can run a real mesh/solve. Verify
+  generation with tests, dry runs and goldens; real runs happen on the SLURM cluster.
+
+## Rules
+
+- **Import boundaries are enforced** by `tests/test_architecture.py`: generation
+  (`meshing`, `casegen`) never imports `postproc`, `postproc` never imports `meshing`,
+  `core` imports nothing internal except `config`. Fix the dependency (move shared code
+  to `core/`); never add entries to `KNOWN_DEBT`/`CONTEXT_DEBT`.
+- **Single sources of truth** — change values only here:
+  defaults → `config.DEFAULT_CONFIG`; presets → `meshing/presets.py`;
+  snappy quality limits → `meshing/quality.py`; case-config reading →
+  `core/caseconfig.py` (never parse `case_config.json` ad hoc);
+  monitor logic → `runtime/convergence_monitor.py`.
+- **Golden files** (`tests/golden/`) pin generated output. A golden diff is a behaviour
+  decision: say so, regenerate deliberately, and show the diff — never regenerate just to
+  make a test pass.
+- **Python 3.9 compatible** everywhere; `runtime/*.py` must also run on the cluster's
+  Python 3.6 (no annotations, stdlib only). Core package has zero runtime dependencies.
+- Ruff: E/W/F/I/B, line length 120. Keep imports sorted.
+- Mesh-changing heuristics stay **off by default** unless the user decides otherwise.
+- Web: validate `case_name`/job ids with the regexes in `web/state.py`, `shlex.quote`
+  remote paths, keep CORS and the bind host local-only.
+- Every bug fix gets a regression test (`tests/test_regressions.py` or the module's test).
+- New config option checklist: default + `validate()` + consumer + test + README table +
+  commented entry in `configs/config.json` + CHANGELOG `[Unreleased]`.
+
+## Conventions
+
+- Default frame: flow `-z`, downforce `-y` (up `+y`), symmetry at `x = 0`. Derive axes via
+  `core.axes`; never hard-code indices.
+- STL must be ASCII, in metres; the STL stem is the OpenFOAM patch name.
+- Commits: conventional style (`feat(meshing): …`, `fix(postproc): …`, `docs: …`).
