@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 from rapidfoam.core import caseconfig
+from rapidfoam.postproc.forces import is_symmetry_case
 from rapidfoam.runtime.convergence_monitor import check_convergence as check_convergence
 from rapidfoam.runtime.convergence_monitor import detect_blowup as detect_blowup
 from rapidfoam.runtime.convergence_monitor import find_force_files as find_force_files
@@ -71,6 +72,8 @@ def monitor(
         df_sign=axes.downforce_sign,
         drag_axis=axes.drag_axis,
         df_axis=axes.downforce_axis,
+        # Same full-model rule as evaluate_case, so the monitor's N values match it.
+        symmetry_factor=2.0 if is_symmetry_case(config_path=config_path, case_dir=base) else 1.0,
     )
 
 

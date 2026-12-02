@@ -19,6 +19,7 @@ waste walltime and lose every result to a floating-point exception.
 import json
 import math
 import os
+import re
 import statistics
 import sys
 import time
@@ -58,6 +59,67 @@ def _write_status(base, payload):
             target.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         except OSError:
             pass
+
+
+def _case_config_is_symmetric(cfg):
+    """Return True/False from a case config dict, or None when it cannot tell.
+
+    Mirrors ``rapidfoam.postproc.forces.is_symmetry_case`` (which this
+    stdlib-only file cannot import): an explicit ``domain_faces`` assignment is
+    authoritative; a config without one still generates a half model, because
+    the generator assigns the lateral-min face to the symmetry patch. A face
+    list without a symmetry face returns None so the mesh boundary decides.
+    """
+    if not isinstance(cfg, dict) or not cfg:
+        return None
+    cfg = dict(cfg)
+    overrides = cfg.pop("overrides", None)
+    if isinstance(overrides, dict):
+        for key, value in overrides.items():
+            if isinstance(value, dict) and isinstance(cfg.get(key), dict):
+                merged = dict(cfg[key])
+                merged.update(value)
+                cfg[key] = merged
+            else:
+                cfg[key] = value
+    faces = cfg.get("domain_faces")
+    if not (isinstance(faces, dict) and faces):
+        return True
+    patches = cfg.get("patches")
+    sym_name = "symmetry"
+    if isinstance(patches, dict) and isinstance(patches.get("symmetry"), str):
+        sym_name = patches["symmetry"]
+    if any(str(v) == sym_name or "symmetry" in str(v).lower() for v in faces.values()):
+        return True
+    return None
+
+
+def detect_symmetry_factor(case_dir=None):
+    """Return 2.0 for a symmetry-plane (half-model) case, else 1.0.
+
+    force.dat holds the forces on the simulated half only; multiplying by this
+    factor gives the full-model values ``rapidfoam.postproc.summary`` reports.
+    Reads ``<case>/case_config.json`` and falls back to the mesh boundary; when
+    neither says the case is a half model, the factor is 1.0.
+    """
+    base = Path(case_dir) if case_dir else Path(".")
+    cfg_path = base / "case_config.json"
+    if cfg_path.is_file():
+        try:
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            cfg = None
+        if _case_config_is_symmetric(cfg):
+            return 2.0
+    boundary = base / "constant" / "polyMesh" / "boundary"
+    if boundary.is_file():
+        try:
+            content = boundary.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            content = ""
+        if re.search(r"\btype\s+symmetry(?:Plane)?\s*;", content):
+            return 2.0
+    return 1.0
 
 
 def _dir_time(path):
@@ -214,7 +276,7 @@ def detect_blowup(drags, downforces, factor=BLOWUP_FACTOR, window=BLOWUP_WINDOW)
 def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THRESHOLD,
             window=WINDOW, blowup_factor=BLOWUP_FACTOR, blowup_window=BLOWUP_WINDOW,
             drag_idx=2, drag_sign=-1.0, df_idx=1, df_sign=-1.0,
-            drag_axis=None, df_axis=None):
+            drag_axis=None, df_axis=None, symmetry_factor=None):
     """Poll forces until convergence, divergence, or Ctrl-C.
 
     Returns True on convergence and False when the divergence guard fired.
@@ -222,6 +284,11 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
     convention (drag -z, downforce -y); the generated case script and the
     postproc CLI both pass explicit values. ``drag_axis``/``df_axis`` are only
     used for the banner. A ``blowup_factor`` <= 0 disables the divergence guard.
+
+    Forces are reported (log lines and ``monitor_status.json``) for the full
+    model: the half-model force.dat values times ``symmetry_factor``, which is
+    detected from the case (:func:`detect_symmetry_factor`) when None. The
+    convergence/divergence decisions use relative values and do not depend on it.
     """
     base = Path(case_dir) if case_dir else Path(".")
     if interval <= 0 or not math.isfinite(interval) or min_iters < 1 or window < 2:
@@ -232,6 +299,11 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
         raise ValueError("blowup_factor must be finite")
     if blowup_window < 2:
         raise ValueError("blowup_window must be >= 2")
+    if symmetry_factor is None:
+        symmetry_factor = detect_symmetry_factor(base)
+    symmetry_factor = float(symmetry_factor)
+    if not math.isfinite(symmetry_factor) or symmetry_factor <= 0:
+        raise ValueError("symmetry_factor must be finite and > 0")
 
     # Clear any stale outcome sentinel from an earlier run in this case directory.
     try:
@@ -247,6 +319,8 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
         print("    Drag axis: %s | Downforce axis: %s" % (drag_axis, df_axis))
     if blowup_factor > 0:
         print("    Divergence guard: |force| > %sx rolling median" % blowup_factor)
+    if symmetry_factor != 1.0:
+        print("    Symmetry plane: forces reported for the full model (x%g)" % symmetry_factor)
     print()
     sys.stdout.flush()
 
@@ -266,7 +340,7 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
             name, value, reference = blowup
             print()
             print("  DIVERGING at iteration %d: %s = %.4g N (rolling median %.4g N)"
-                  % (len(times), name, value, reference))
+                  % (len(times), name, value * symmetry_factor, reference * symmetry_factor))
             print("  -> Triggering solver stop (writeNow) to preserve the state...")
             print("     Next: check the mesh (read_forces.py --mesh) and the y+ tail;")
             print("     if quality is fine, try simple.nNonOrthogonalCorrectors 3,")
@@ -276,8 +350,9 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
                 "status": "diverged",
                 "iteration": len(times),
                 "trigger": name,
-                "value": _json_num(value),
-                "reference": _json_num(reference),
+                "value": _json_num(value * symmetry_factor),
+                "reference": _json_num(reference * symmetry_factor),
+                "symmetry_factor": symmetry_factor,
                 "blowup_factor": _json_num(blowup_factor),
                 "blowup_window": int(blowup_window),
             })
@@ -294,6 +369,9 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
         )
 
         n = len(times)
+        # Full-model values for reporting only; the decision above used raw data.
+        d_avg = d_avg * symmetry_factor
+        f_avg = f_avg * symmetry_factor
         status = "OK" if converged else ".."
         print("  [%s] iter %5d | drag: %8.3f N (+/-%.3f%%) | df: %8.3f N (+/-%.3f%%)"
               % (status, n, d_avg, d_pct, f_avg, f_pct))
@@ -314,6 +392,7 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
                 "iteration": n,
                 "drag_N": _json_num(d_avg),
                 "downforce_N": _json_num(f_avg),
+                "symmetry_factor": symmetry_factor,
                 "drag_pct": _json_num(d_pct),
                 "downforce_pct": _json_num(f_pct),
                 "threshold": _json_num(threshold),

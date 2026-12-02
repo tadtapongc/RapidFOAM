@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Convergence monitor reports full-model forces.** On symmetry-plane cases the monitor used to
+  print and save the raw half-model `force.dat` averages (e.g. downforce 211.0 N where the
+  summary said 422.1 N). Its CONVERGED / DIVERGING / progress lines and `monitor_status.json`
+  (`drag_N`, `downforce_N`, divergence `value` / `reference`) are now scaled with the same rule
+  as `evaluate_case`, and the file gains `symmetry_factor`. Detection reads the case's
+  `case_config.json` (mesh boundary fallback; 1.0 when unknown). Convergence and divergence
+  decisions are unchanged. Only newly generated cases get the new monitor script.
 - **Mesh-quality verdict no longer rates normal snappyHexMesh meshes "Bad".** Concave cells
   are now judged as a fraction of all cells (`mesh_quality.verdict_bands.concave_cells`
   default `good 0.03`, `caution 0.10`; previously any concave cell was a concern), because

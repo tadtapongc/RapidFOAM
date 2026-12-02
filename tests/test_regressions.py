@@ -324,6 +324,87 @@ class ProjectTest(unittest.TestCase):
             self.assertTrue(monitor(case_dir=case))
         self.assertIn("writeNow", (case / "system/controlDict").read_text())
 
+    def _converging_case(self, name, case_config=None, boundary=None):
+        case = self.root / name
+        (case / "system").mkdir(parents=True)
+        (case / "system/controlDict").write_text("stopAt endTime;\n")
+        if case_config is not None:
+            (case / "case_config.json").write_text(json.dumps(case_config))
+        if boundary is not None:
+            (case / "constant/polyMesh").mkdir(parents=True)
+            (case / "constant/polyMesh/boundary").write_text(boundary)
+        path = case / "postProcessing/forces/0/force.dat"
+        path.parent.mkdir(parents=True)
+        path.write_text("".join(force_row(t, 10, 100) for t in range(300)))
+        return case
+
+    def _run_generated_monitor(self, case):
+        """Run the generated cluster script's monitor() on ``case`` for one poll."""
+        namespace = {"__name__": "standalone_symmetry_test"}
+        exec(_convergence_monitor_script(load_config(self.config())), namespace)
+        out = io.StringIO()
+        with patch("time.sleep", side_effect=[None, RuntimeError("second poll")]), \
+                contextlib.redirect_stdout(out):
+            self.assertTrue(namespace["monitor"](case_dir=case, min_iters=300))
+        status = json.loads((case / "monitor_status.json").read_text())
+        return status, out.getvalue()
+
+    def test_monitor_reports_full_model_forces_on_symmetry_case(self):
+        """Regression: monitor printed/saved half-model N while evaluate_case doubled them."""
+        from rapidfoam.postproc.summary import evaluate_case
+        case = self.generate()  # default config -> half model with a symmetry face
+        path = case / "postProcessing/forces/0/force.dat"
+        path.parent.mkdir(parents=True)
+        path.write_text("".join(force_row(t, 10, 100) for t in range(300)))
+        status, log = self._run_generated_monitor(case)
+        self.assertEqual(status["symmetry_factor"], 2.0)
+        self.assertAlmostEqual(status["drag_N"], 20.0)
+        self.assertAlmostEqual(status["downforce_N"], 200.0)
+        self.assertIn("Downforce: 200.000 N", log)
+        self.assertEqual(status["downforce_pct"], 0.0)
+        summary = evaluate_case(case)
+        self.assertAlmostEqual(summary["forces"]["downforce_N"], status["downforce_N"])
+        self.assertAlmostEqual(summary["forces"]["drag_N"], status["drag_N"])
+
+    def test_monitor_symmetry_factor_detection(self):
+        full_faces = {"-x": "farField", "+x": "farField", "-y": "ground", "+y": "farField",
+                      "-z": "outlet", "+z": "inlet"}
+        full = self._converging_case("full_car", {"domain_faces": full_faces})
+        status, _ = self._run_generated_monitor(full)
+        self.assertEqual(status["symmetry_factor"], 1.0)
+        self.assertAlmostEqual(status["downforce_N"], 100.0)
+        self.assertFalse(is_symmetry_case(case_dir=full))
+
+        unknown = self._converging_case("no_config")
+        status, _ = self._run_generated_monitor(unknown)
+        self.assertEqual(status["symmetry_factor"], 1.0)
+
+        renamed = self._converging_case("renamed_patch", {
+            "domain_faces": dict(full_faces, **{"-x": "midPlane"}),
+            "patches": {"symmetry": "midPlane"},
+        })
+        meshed = self._converging_case(
+            "mesh_only", boundary="midPlane\n{\n    type            symmetryPlane;\n}\n")
+        for case in (renamed, meshed):
+            status, _ = self._run_generated_monitor(case)
+            self.assertEqual(status["symmetry_factor"], 2.0, case.name)
+            self.assertAlmostEqual(status["downforce_N"], 200.0)
+            self.assertTrue(is_symmetry_case(case_dir=case), case.name)
+
+    def test_monitor_divergence_status_is_full_model(self):
+        case = self._converging_case("sym_diverge", {})  # no face list -> half model
+        path = case / "postProcessing/forces/0/force.dat"
+        with path.open("a") as fh:
+            fh.write(force_row(300, 1.0e9, 100))
+        with patch("rapidfoam.runtime.convergence_monitor.time.sleep",
+                   side_effect=[None, RuntimeError("second poll")]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(monitor(case_dir=case))
+        status = json.loads((case / "monitor_status.json").read_text())
+        self.assertEqual(status["symmetry_factor"], 2.0)
+        self.assertAlmostEqual(status["value"], 2.0e9)
+        self.assertAlmostEqual(status["reference"], 20.0)
+
     def test_stl_utf8_encoding_and_replacement(self):
         path = self.root / "stl/utf8_wing.stl"
         path.parent.mkdir(parents=True, exist_ok=True)

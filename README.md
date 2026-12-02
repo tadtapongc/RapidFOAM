@@ -488,6 +488,9 @@ also write `forces_<part>`, shown as the per-component build-up table in the Stu
   downforce stay within ±0.5 % over a 200-iteration window (after at least 300 iterations).
 - **Divergence guard:** a force above 50× the median of its last 50 iterations stops the solver
   the same way and writes `monitor_status.json`.
+- **Monitor forces are full-model:** on a symmetry (half-model) case the monitor's log lines and
+  the N values in `monitor_status.json` are doubled to match the summaries; the file records the
+  basis as `symmetry_factor` (2 for a half model, 1 otherwise). Percentages are unaffected.
 
 ---
 
