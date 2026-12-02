@@ -185,6 +185,35 @@ class BenchmarkSuiteTest(unittest.TestCase):
             self.assertIn("module load GCC/11.3.0", run_sh)
             self.assertIn("module load OpenMPI/4.1.4-GCC-11.3.0", run_sh)
 
+    def test_benchmark_slurm_keys_merge_over_project_config(self):
+        # A benchmark's own slurm.time must not drop the project's cluster
+        # modules (the whole block used to be replaced).
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            (tmp_root / "configs").mkdir()
+            (tmp_root / "configs" / "config.json").write_text(
+                json.dumps({"slurm": {
+                    "openfoam_module": ["GCC/11.3.0"],
+                    "exclude": "cpu-dx360m4-[01-02]",
+                    "time": "02:00:00",
+                }}),
+                encoding="utf-8",
+            )
+            _, cfg, _ = load_benchmark_spec("ahmed_35deg")
+            self.assertEqual(cfg["slurm"]["time"], "16:00:00")
+            case_dir = generate_benchmark_case(
+                "ahmed_35deg",
+                project_dir=tmp_root,
+                case_dir=tmp_root / "out",
+                fidelity="fast",
+                reporter=lambda _: None,
+            )
+            run_sh = (case_dir / "run.sh").read_text(encoding="utf-8")
+            self.assertIn("module load GCC/11.3.0", run_sh)
+            self.assertIn("cpu-dx360m4-[01-02]", run_sh)
+            self.assertIn("16:00:00", run_sh)
+            self.assertNotIn("02:00:00", run_sh)
+
     def test_evaluate_benchmark_scores_pass_fail_and_divergence(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)

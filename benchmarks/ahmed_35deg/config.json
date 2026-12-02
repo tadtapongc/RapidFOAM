@@ -47,5 +47,8 @@
   },
   "parallel": {
     "n_procs": 16
+  },
+  "slurm": {
+    "time": "16:00:00"
   }
 }

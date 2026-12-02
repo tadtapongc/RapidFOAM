@@ -118,10 +118,13 @@ def generate_benchmark_case(
 ) -> Path | None:
     """Generate a ready-to-run OpenFOAM case for benchmark ``name``."""
     ref, cfg, bench_dir = load_benchmark_spec(name, root=root)
-    if "slurm" not in cfg:
-        project_slurm = _default_slurm_from_project(project_dir)
-        if project_slurm:
-            cfg["slurm"] = project_slurm
+    # Cluster settings (modules, OpenFOAM env, excluded nodes) come from the
+    # project config; a benchmark's own slurm keys (e.g. a longer walltime)
+    # override them key by key instead of replacing the whole block.
+    project_slurm = _default_slurm_from_project(project_dir)
+    if project_slurm:
+        bench_slurm = cfg.get("slurm") if isinstance(cfg.get("slurm"), dict) else {}
+        cfg["slurm"] = {**project_slurm, **bench_slurm}
     if fidelity is not None:
         cfg["fidelity"] = fidelity
     if n_procs is not None:
