@@ -5,6 +5,9 @@
   "passed": true,
   "usable": true,
   "status": "converged",
+  "force_basis": "total",
+  "force_basis_error": null,
+  "cd_total": 0.06606,
   "cd_ref": null,
   "cd_sim": 0.06606,
   "cd_error_pct": null,
@@ -23,7 +26,7 @@
       "endplate": {
         "drag_N": 0.88222938736,
         "downforce_N": 1.76274223545,
-        "drag_variation_pct": 1.327760206903743,
+        "drag_variation_pct": 1.3277602069037429,
         "downforce_variation_pct": 0.6750877240921253
       },
       "wing": {
@@ -70,6 +73,6 @@
     "worst_patch": null,
     "note": "y+ target 30 met on all 3 patch(es)"
   },
-  "git_sha": "e80de00",
-  "recorded_utc": "2026-11-30T23:41:37Z"
+  "git_sha": "31450a0",
+  "recorded_utc": "2026-12-02T23:06:12Z"
 }

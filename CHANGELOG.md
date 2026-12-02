@@ -16,7 +16,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the plain field in the owner-only file. `/api/cluster/saved-config` still exposes only
   `has_saved_password`.
 
+### Added
+- **`benchmarks/plot_benchmarks.py`** redraws each benchmark's `convergence.png` and
+  `validation_summary.png` from the recorded `results.json` files and the cases' force histories,
+  using the same reading, symmetry scaling, scored basis (`force_parts`) and averaging window as
+  `evaluate`. The plots were previously drawn by a script outside the repository.
+
 ### Changed
+- **Benchmarks re-run** at `31450a0` (16 h walltime) and re-recorded: NACA 0012, Ahmed 25° and
+  NACA 4412 pass and converge; Ahmed 0° is within tolerance (+9.3 %), 12.5° (+12.4 %, ±12 %) and
+  35° (+10.6 %, ±10 %) narrowly fail; all three stopped at `endTime` with settled drag but an
+  oscillating downforce. Five of six meshes are rated Bad for local defects (thin-appendage layers,
+  near-zero determinants); the README limitation now says so.
 - **Ahmed benchmarks are scored on body-only forces.** Ahmed et al. (1984) and Meile et al.
   (2011) both subtracted the stilts' tare drag from their measurements, but `evaluate` compared
   them with the total (body + stilts), over-stating Cd by ≈ 0.026 (9–11 %). `reference.json`

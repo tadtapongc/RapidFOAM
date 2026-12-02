@@ -12,12 +12,14 @@ Canonical external-aerodynamics benchmarks comparing RapidFOAM (`snappyHexMesh` 
 
 | Benchmark | Category | Published Reference | Ref $C_d$ | Ref $C_l$ | Recorded (OpenFOAM v2606) | Evidence |
 | :--- | :--- | :--- | :---: | :---: | :--- | :---: |
-| `ahmed_0deg` | Bluff body | Ahmed et al. (1984) | `0.250` *(±12%)* | — | body `0.276` (`+10.5%`; with stilts `0.303`), 8h cap @ 1710 iters | [results](ahmed_0deg/results.json) · [plot](ahmed_0deg/convergence.png) |
-| `ahmed_12_5deg` | Bluff body | Ahmed et al. (1984) | `0.230` *(±12%)* | — | body `0.261` (`+13.3%`; with stilts `0.287`), 8h cap @ 1800 iters | [results](ahmed_12_5deg/results.json) · [plot](ahmed_12_5deg/convergence.png) |
-| `ahmed_25deg` | Bluff body | Ahmed (1984) / Meile (2011) | `0.292` *(±15%)* | — | **PASS** — body `0.297` (`+1.6%`; with stilts `0.323`), `Cl=+0.382` | [results](ahmed_25deg/results.json) · [plot](ahmed_25deg/convergence.png) |
-| `ahmed_35deg` | Bluff body | Ahmed (1984) / Meile (2011) | `0.260` *(±10%)* | — | body `0.304` (`+16.7%`; with stilts `0.330`), detached `Cl=+0.04`, 8h cap @ 3004 iters | [results](ahmed_35deg/results.json) · [plot](ahmed_35deg/convergence.png) |
+| `ahmed_0deg` | Bluff body | Ahmed et al. (1984) | `0.250` *(±12%)* | — | Within tolerance, **not converged** — body `0.273` (`+9.3%`; with stilts `0.300`), stopped at endTime 2500 iters | [results](ahmed_0deg/results.json) · [plot](ahmed_0deg/convergence.png) |
+| `ahmed_12_5deg` | Bluff body | Ahmed et al. (1984) | `0.230` *(±12%)* | — | **FAIL**, not converged — body `0.259` (`+12.4%`; with stilts `0.285`), stopped at endTime 2500 iters | [results](ahmed_12_5deg/results.json) · [plot](ahmed_12_5deg/convergence.png) |
+| `ahmed_25deg` | Bluff body | Ahmed (1984) / Meile (2011) | `0.292` *(±15%)* | — | **PASS** — body `0.297` (`+1.6%`; with stilts `0.323`), `Cl=+0.382`, converged @ 1646 iters | [results](ahmed_25deg/results.json) · [plot](ahmed_25deg/convergence.png) |
+| `ahmed_35deg` | Bluff body | Ahmed (1984) / Meile (2011) | `0.260` *(±10%)* | — | **FAIL**, not converged — body `0.288` (`+10.6%`; with stilts `0.314`), detached `Cl=+0.04`, stopped at endTime 3500 iters | [results](ahmed_35deg/results.json) · [plot](ahmed_35deg/convergence.png) |
 
-Ahmed $C_d$ is scored on the **body only** (`reference.force_parts: ["ahmed_body"]`): Ahmed et al. (1984) and Meile et al. (2011) both measured the stilts' tare drag separately and subtracted it. The recorded `results.json` files above predate this and still hold the total as `cd_sim`; the next `--record` writes the body value as `cd_sim` and the total as `cd_total`.
+Ahmed $C_d$ is scored on the **body only** (`reference.force_parts: ["ahmed_body"]`): Ahmed et al. (1984) and Meile et al. (2011) both measured the stilts' tare drag separately and subtracted it. Each `results.json` holds the body value as `cd_sim` and the total as `cd_total`.
+
+All six were re-run on 2026-12-02/03 at commit `31450a0` (16 h walltime). Not converged means the run reached its `endTime` before the monitor's ±0.5 % criterion: drag had settled (under 0.1 % over the last 200 iterations at 0° and 12.5°, 0.5 % at 35°), but downforce kept a steady oscillation of about ±0.9 % (±1.7 % at 35°). `evaluate` scores tolerance on the averaged forces, so 0° counts as `passed` in its `results.json` with status `completed`. Mesh verdicts: NACA 0012 *Marginal*, the other five *Bad* for local defects (partial boundary layers on the Ahmed stilts and the 4412 endplate, a few near-zero-determinant cells, Ahmed max non-orthogonality 66.7°). The convergence plots and `validation_summary.png` are drawn from these runs by `plot_benchmarks.py` (see step 5 below) and show $C_d$ on the scored basis, with the Ahmed total for comparison.
 | `naca0012_wing_a8` | 3D Wing (free air) | Abbott & von Doenhoff / AR=6 lifting-line | `0.044` *(±20%)* | `0.625` *(±10%)* | **PASS** — `Cd=0.0395` (`-10.2%`), `Cl=0.5785` (`-7.4%`) | [results](naca0012_wing_a8/results.json) · [plot](naca0012_wing_a8/convergence.png) |
 | `naca4412_ground_h015` | Ground-effect wing | FSAE / RapidWing sanity case ($h/c=0.15$) | — | `1.25` *(±25%)* | **PASS** — `Cl=1.0191` (`-18.5%`), `Cd=0.0661`, `L/D=15.43` | [results](naca4412_ground_h015/results.json) · [plot](naca4412_ground_h015/convergence.png) |
 
@@ -56,6 +58,14 @@ Once the solve finishes, compare against `reference.json` and optionally record 
 
 ```bash
 python benchmarks/run_benchmark.py evaluate ahmed_35deg cases/bench_ahmed_35deg --record
+```
+
+### 5. Redraw the plots
+After recording, redraw `<name>/convergence.png` and `validation_summary.png` from the recorded `results.json` files and the cases' force histories. It needs matplotlib (`pip install rapidfoam[plot]`). Only `case_config.json` and `postProcessing/forces*/` of each `bench_<name>` case are read, so copying those from the cluster is enough:
+
+```bash
+python benchmarks/plot_benchmarks.py --cases-root cases            # all benchmarks + summary
+python benchmarks/plot_benchmarks.py --cases-root cases ahmed_35deg --no-summary
 ```
 
 ---

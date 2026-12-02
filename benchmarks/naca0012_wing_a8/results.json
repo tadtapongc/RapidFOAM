@@ -5,23 +5,26 @@
   "passed": true,
   "usable": true,
   "status": "converged",
+  "force_basis": "total",
+  "force_basis_error": null,
+  "cd_total": 0.0395,
   "cd_ref": 0.044,
   "cd_sim": 0.0395,
-  "cd_error_pct": 10.23,
+  "cd_error_pct": 10.22,
   "cd_tolerance_pct": 20.0,
   "cd_ok": true,
   "cl_ref": 0.625,
-  "cl_sim": 0.57847,
-  "cl_error_pct": 7.44,
+  "cl_sim": 0.57856,
+  "cl_error_pct": 7.43,
   "cl_tolerance_pct": 10.0,
   "cl_ok": true,
   "forces": {
-    "drag_N": 32.660071058,
-    "downforce_N": 478.32361685,
-    "iterations": 531,
+    "drag_N": 32.663447851,
+    "downforce_N": 478.40082933,
+    "iterations": 534,
     "parts": {}
   },
-  "mesh_verdict": "bad",
+  "mesh_verdict": "marginal",
   "mesh_cells": 2266430,
   "yplus": {
     "available": true,
@@ -32,10 +35,10 @@
     ],
     "patches": {
       "wing": {
-        "min": 1.79649722,
-        "max": 383.239848,
-        "average": 33.4978267,
-        "time": 531.0,
+        "min": 1.95103118,
+        "max": 383.260993,
+        "average": 33.4975001,
+        "time": 534.0,
         "status": "on_target"
       }
     },
@@ -43,6 +46,6 @@
     "worst_patch": null,
     "note": "y+ target 30 met on all 1 patch(es)"
   },
-  "git_sha": "e80de00",
-  "recorded_utc": "2026-11-30T23:41:37Z"
+  "git_sha": "31450a0",
+  "recorded_utc": "2026-12-02T23:06:11Z"
 }

@@ -4,33 +4,36 @@
   "case_dir": "cases/bench_ahmed_35deg",
   "passed": false,
   "usable": true,
-  "status": "incomplete",
+  "status": "completed",
+  "force_basis": "parts: ahmed_body",
+  "force_basis_error": null,
+  "cd_total": 0.31411,
   "cd_ref": 0.26,
-  "cd_sim": 0.33024,
-  "cd_error_pct": 27.01,
+  "cd_sim": 0.28755,
+  "cd_error_pct": 10.59,
   "cd_tolerance_pct": 10.0,
   "cd_ok": false,
   "cl_ref": null,
-  "cl_sim": -0.04439,
+  "cl_sim": -0.03742,
   "cl_error_pct": null,
   "cl_tolerance_pct": null,
   "cl_ok": null,
   "forces": {
-    "drag_N": 36.257057983,
-    "downforce_N": -4.8739732192,
-    "iterations": 3004,
+    "drag_N": 34.486684074,
+    "downforce_N": -4.0645322882,
+    "iterations": 3500,
     "parts": {
       "ahmed_body": {
-        "drag_N": 33.319201237,
-        "downforce_N": -4.9182038386,
-        "drag_variation_pct": 2.02221014005516,
-        "downforce_variation_pct": 2.5471513040281257
+        "drag_N": 31.570102525,
+        "downforce_N": -4.1083380561,
+        "drag_variation_pct": 0.5137208847249412,
+        "downforce_variation_pct": 1.8309318120949243
       },
       "ahmed_stilts": {
-        "drag_N": 2.9378567398,
-        "downforce_N": 0.044230619398,
-        "drag_variation_pct": 0.174281079565083,
-        "downforce_variation_pct": 0.023782142942180572
+        "drag_N": 2.916581556,
+        "downforce_N": 0.043805768661,
+        "drag_variation_pct": 0.14950604266673442,
+        "downforce_variation_pct": 0.013623703580060487
       }
     }
   },
@@ -45,24 +48,24 @@
     ],
     "patches": {
       "ground": {
-        "min": 4.40585138,
-        "max": 1896.44091,
-        "average": 555.429125,
-        "time": 1750.0,
+        "min": 4.89465821,
+        "max": 1896.44063,
+        "average": 519.832185,
+        "time": 3500.0,
         "status": "off_target"
       },
       "ahmed_body": {
-        "min": 1.30695875,
-        "max": 292.87287,
-        "average": 30.3244942,
-        "time": 1750.0,
+        "min": 0.990603924,
+        "max": 293.852123,
+        "average": 29.7962297,
+        "time": 3500.0,
         "status": "on_target"
       },
       "ahmed_stilts": {
-        "min": 1.29816434,
-        "max": 217.95668,
-        "average": 40.8308993,
-        "time": 1750.0,
+        "min": 1.28172326,
+        "max": 218.474487,
+        "average": 40.9426996,
+        "time": 3500.0,
         "status": "on_target"
       }
     },
@@ -70,8 +73,8 @@
       "ground"
     ],
     "worst_patch": "ground",
-    "note": "y+ target 30 missed on 1 patch(es): ground avg 555.4 (target band 15.0-45.0)"
+    "note": "y+ target 30 missed on 1 patch(es): ground avg 519.8 (target band 15.0-45.0)"
   },
-  "git_sha": "e80de00",
-  "recorded_utc": "2026-11-30T23:41:37Z"
+  "git_sha": "31450a0",
+  "recorded_utc": "2026-12-02T23:06:10Z"
 }

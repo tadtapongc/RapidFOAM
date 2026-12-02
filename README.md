@@ -81,24 +81,28 @@ sources and convergence plots: [benchmarks/README.md](benchmarks/README.md).
 | NACA 0012 wing, AR 6, α = 8°, free air | Airfoil data + lifting-line theory | Cl 0.625, Cd 0.044 | Cl 0.578, Cd 0.0395 | −7.4 %, −10.2 % | ✅ Pass |
 | Ahmed body, 25° slant | Wind tunnel (Ahmed 1984, Meile 2011) | Cd 0.292 | Cd 0.297 | +1.6 % | ✅ Pass |
 | NACA 4412 in ground effect, h/c = 0.15 | Engineering estimate (not a measurement) | Cl 1.25 | Cl 1.019 | −18.5 % | ✅ Pass (±25 %) |
-| Ahmed body, 0° slant | Wind tunnel (Ahmed 1984) | Cd 0.250 | Cd 0.276 | +10.5 % | ❌ Not converged* |
-| Ahmed body, 12.5° slant | Wind tunnel (Ahmed 1984) | Cd 0.230 | Cd 0.261 | +13.3 % | ❌ Not converged* |
-| Ahmed body, 35° slant | Wind tunnel (Ahmed 1984, Meile 2011) | Cd 0.260 | Cd 0.304 | +16.7 % | ❌ Not converged* |
+| Ahmed body, 0° slant | Wind tunnel (Ahmed 1984) | Cd 0.250 | Cd 0.273 | +9.3 % | ⚠️ Within ±12 %, not converged* |
+| Ahmed body, 12.5° slant | Wind tunnel (Ahmed 1984) | Cd 0.230 | Cd 0.259 | +12.4 % | ❌ Fail (±12 %), not converged* |
+| Ahmed body, 35° slant | Wind tunnel (Ahmed 1984, Meile 2011) | Cd 0.260 | Cd 0.288 | +10.6 % | ❌ Fail (±10 %), not converged* |
 
-\* These runs hit the 8-hour cluster time limit before the convergence monitor stopped them.
+\* These runs reached their iteration limit (2500; 3500 at 35°) without meeting the monitor's
+±0.5 % criterion. Drag had settled (it varied by under 0.1 % over the last 200 iterations at 0° and 12.5°,
+and 0.5 % at 35°). Downforce kept a steady oscillation of about ±0.9 % (±1.7 % at 35°), which is
+typical of a steady solver on an unsteady separated wake. The 25° case and both wings converged
+(at 1646, 532 and 550 iterations).
 
 Ahmed Cd is **body only**: both wind-tunnel sources measured the stilts' drag separately and
 subtracted it, so RapidFOAM still meshes and solves the four stilts (they shape the underbody
 flow) but scores only the body's forces. With the stilts the Cd values are about 0.026 higher
-(0.303, 0.287, 0.323, 0.330); each `results.json` keeps that as `cd_total`.
+(0.300, 0.285, 0.323, 0.314 for 0°, 12.5°, 25°, 35°); each `results.json` keeps that as `cd_total`.
 
 **What this means:**
 
 - **Wings (what FSAE aero is mostly about) are in good agreement**: lift within 7.5 % and drag within
   about 10 % of reference on the free-air wing.
-- **Bluff-body drag is over-predicted** by about 10–17 % where the wake separates (0°, 12.5°, 35°),
+- **Bluff-body drag is over-predicted** by about 9–12 % where the wake separates (0°, 12.5°, 35°),
   and matches at 25°. That is a known limit of steady RANS with k-ω SST on separated bluff-body
-  wakes, not something more mesh alone fixes.
+  wakes, not something more mesh alone fixes. Two of these miss their tolerance by under 1 %.
 - **Use RapidFOAM for comparing designs**, for example "does this wing change add downforce?". Treat
   absolute drag on bluff shapes with ±20 % caution.
 
@@ -153,12 +157,14 @@ Being honest about these is part of trusting the results:
 - **ASCII STL in metres only.** Binary STL is rejected; convert in CAD.
 - **y+ sizing is an estimate.** The flat-plate friction-velocity correlation is typically 30–40 %
   off on a real car; always check the realised values with `read_forces.py --yplus`.
-- **The recorded benchmark results predate the current mesh verdict.** Their `results.json` files
-  say *Bad* because the old verdict treated any concave cell as a failure, including the ones that
-  normal `snappyHexMesh` refinement creates. All six still passed the separate solver-usability check. The
-  verdict now judges concave cells as a share of the mesh (see
-  [Mesh quality](#mesh-quality-and-remediation)). The benchmark cases have to be re-run to update the
-  recorded verdicts, because their case folders are no longer on the cluster.
+- **Five of the six benchmark meshes are rated *Bad* for real, local defects** (see
+  [Mesh quality](#mesh-quality-and-remediation)). Boundary layers only partly form on thin
+  appendages: 30–36 % of the target layers on the Ahmed stilts and 46 % on the NACA 4412 endplate.
+  There are also a few near-zero-determinant cells, and on the Ahmed cases a max non-orthogonality
+  of 66.7°, just over the 65° limit. The free-air NACA 0012 mesh is *Marginal*. All six pass the
+  solver-usability check. The Ahmed scores use body forces only, so the stilt layers do not affect
+  them. The 4412 endplate is part of the scored model. Treat layer growth around thin parts as a
+  known meshing weakness.
 - **CI does not run OpenFOAM.** It checks case generation and the parsers; real solves are run on HPC
   and recorded in `benchmarks/`.
 - Runtime estimates in the preset table are rough guidance, not benchmarks.

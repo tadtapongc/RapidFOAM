@@ -5,13 +5,16 @@
   "passed": true,
   "usable": true,
   "status": "converged",
+  "force_basis": "parts: ahmed_body",
+  "force_basis_error": null,
+  "cd_total": 0.323,
   "cd_ref": 0.292,
-  "cd_sim": 0.323,
-  "cd_error_pct": 10.62,
+  "cd_sim": 0.29659,
+  "cd_error_pct": 1.57,
   "cd_tolerance_pct": 15.0,
   "cd_ok": true,
   "cl_ref": null,
-  "cl_sim": -0.38183,
+  "cl_sim": -0.38222,
   "cl_error_pct": null,
   "cl_tolerance_pct": null,
   "cl_ok": null,
@@ -30,7 +33,7 @@
         "drag_N": 2.9004309323,
         "downforce_N": 0.042588547297,
         "drag_variation_pct": 0.1582527392355492,
-        "downforce_variation_pct": 0.010070348008030736
+        "downforce_variation_pct": 0.010070348008030737
       }
     }
   },
@@ -72,6 +75,6 @@
     "worst_patch": "ground",
     "note": "y+ target 30 missed on 1 patch(es): ground avg 542.2 (target band 15.0-45.0)"
   },
-  "git_sha": "e80de00",
-  "recorded_utc": "2026-11-30T23:41:37Z"
+  "git_sha": "31450a0",
+  "recorded_utc": "2026-12-02T23:06:08Z"
 }
