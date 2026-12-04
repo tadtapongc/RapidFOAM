@@ -30,7 +30,8 @@
     {
       "citation": "Ahmed, S. R., Ramm, G., & Faltin, G. (1984). Some Salient Features of the Time-Averaged Ground Vehicle Wake. SAE Technical Paper 840300.",
       "cd": 0.23,
-      "notes": "Table 1 (c_W = 0.230 at 12.5 deg, also labelled on Fig. 4). Measured at 60 m/s (Re_L = 4.29e6) over a fixed ground board in 3 m x 3 m open-test-section wind tunnels at Goettingen; 'Total drag value has been corrected for tare drag of stilts' (Section 3)."
+      "notes": "Table 1 (c_W = 0.230 at 12.5 deg, also labelled on Fig. 4). Measured at 60 m/s (Re_L = 4.29e6) over a fixed ground board in 3 m x 3 m open-test-section wind tunnels at Goettingen; 'Total drag value has been corrected for tare drag of stilts' (Section 3).",
+      "doi": "10.4271/840300"
     }
   ],
   "notes": "Minimum-drag point of the Ahmed (1984) slant-angle curve. Reference measured at 60 m/s; this benchmark runs at 40 m/s (see ahmed_0deg notes on Reynolds number)."

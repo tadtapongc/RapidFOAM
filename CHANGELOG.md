@@ -42,6 +42,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   re-checked against the thesis's Figure 21.
 
 ### Changed
+- **Benchmark README rewritten as a validation report** (`benchmarks/README.md`): scope and
+  case classes (validation / theory estimate / regression check), a test matrix citing the figure
+  or table behind each reference value, the experimental facilities and their stated measurement
+  uncertainty, the numerical method as generated (schemes, solvers, boundary conditions, mesh), the
+  convergence and scoring definitions, a results table, limitations (no grid study yet), and
+  numbered references with DOIs checked against Crossref. Added `benchmarks/references.bib`
+  and DOIs in the `reference.json` sources.
 - **`naca4412_ground_h015` relabelled as a regression check.** Its reference (CL 1.25, ±25 %) is an
   estimate, not a measurement; `reference.json` no longer cites Zerihan & Zhang (2000), whose data
   is for a different wing, and the README says a pass does not show accuracy.

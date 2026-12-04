@@ -1,88 +1,215 @@
 # RapidFOAM Validation Benchmarks
 
-Canonical external-aerodynamics benchmarks comparing RapidFOAM (`snappyHexMesh` + `simpleFoam`, SIMPLEC, k-ω SST) against published experimental wind-tunnel datasets.
+This suite compares RapidFOAM's automated pipeline (`snappyHexMesh` + `simpleFoam`, steady incompressible RANS, k-ω SST, OpenFOAM v2606) against published wind-tunnel measurements of two standard external-aerodynamics cases: the Ahmed body [1–3] and a race-car front wing in ground effect [4, 5]. Every reference value is traced to a numbered figure, table or section of its source, and every case is generated from a script in this directory, so the whole comparison can be reproduced.
+
+> **Status (2026-12-04).** The four Ahmed results below are **superseded**. The Ahmed geometry used before 2026-12-04 placed the rear stilts 200 mm from the base instead of 372 mm. The cases have been resubmitted with the corrected geometry, and the table will be updated when they finish. The three Tyrrell 026 cases are running. See [§6](#6-results).
+
+**Contents:** [1 Scope](#1-scope-and-terminology) · [2 Test matrix](#2-test-matrix) · [3 Reference data](#3-reference-data) · [4 Numerical method](#4-numerical-method) · [5 Evaluation procedure](#5-evaluation-procedure) · [6 Results](#6-results) · [7 Limitations](#7-limitations-and-open-issues) · [8 Reproducing](#8-reproducing-a-benchmark) · [References](#references)
 
 ---
 
-## Validation Overview
+## 1. Scope and terminology
 
-![RapidFOAM OpenFOAM v2606 Validation Summary](validation_summary.png)
+Each case belongs to one of three classes, and only the first one is evidence of accuracy:
 
-## Available Benchmarks
+| Class | Meaning |
+| :--- | :--- |
+| **Validation** | Compared with a published wind-tunnel measurement of the same geometry at matching flow conditions. |
+| **Theory estimate** | Compared with a value derived from theory and 2D section data, not a 3D measurement. This only checks plausibility. |
+| **Regression check** | Compared with an engineering estimate. A pass shows the workflow (meshing, boundary conditions, per-part forces) still runs as before, not that the result is accurate. |
 
-| Benchmark | Category | Published Reference | Ref $C_d$ | Ref $C_l$ | Recorded (OpenFOAM v2606) | Evidence |
-| :--- | :--- | :--- | :---: | :---: | :--- | :---: |
-| `ahmed_0deg` | Bluff body | Ahmed et al. (1984), Fig. 4 | `0.250` *(±12%)* | — | **Re-run pending** — old run had the rear stilts 172 mm out of place (body `0.273`, not converged) | [old results](ahmed_0deg/results.json) |
-| `ahmed_12_5deg` | Bluff body | Ahmed et al. (1984), Table 1 | `0.230` *(±12%)* | — | **Re-run pending** — old run had the rear stilts 172 mm out of place (body `0.259`, not converged) | [old results](ahmed_12_5deg/results.json) |
-| `ahmed_25deg` | Bluff body | Meile et al. (2011), Fig. 4 (Ahmed 1984 Fig. 4: ≈ 0.285) | `0.299` *(±15%)* | `0.345` (lift, not scored) | **Re-run pending** — old run had the rear stilts 172 mm out of place (body `0.297`) | [old results](ahmed_25deg/results.json) |
-| `ahmed_35deg` | Bluff body | Meile et al. (2011), Fig. 4 (Ahmed 1984 Fig. 4: ≈ 0.258) | `0.279` *(±10%)* | `0.004` (lift, not scored) | **Re-run pending** — old run had the rear stilts 172 mm out of place (body `0.288`, not converged) | [old results](ahmed_35deg/results.json) |
-| `naca0012_wing_a8` | 3D Wing (free air) | Theory estimate, not measured: Abbott & von Doenhoff 2D data + AR=6 lifting-line | `0.044` *(±20%)* | `0.625` *(±10%)* | **PASS** — `Cd=0.0395` (`-10.2%`), `Cl=0.5785` (`-7.4%`) | [results](naca0012_wing_a8/results.json) · [plot](naca0012_wing_a8/convergence.png) |
-| `naca4412_ground_h015` | Regression check (ground-effect wing) | None — estimated reference, not measured data ($h/c=0.15$) | — | `1.25` *(±25%, estimate)* | **PASS** (regression only) — `Cl=1.0191` (`-18.5%`), `Cd=0.0661`, `L/D=15.43` | [results](naca4412_ground_h015/results.json) · [plot](naca4412_ground_h015/convergence.png) |
-| `tyrrell026_ground_h0448` | Ground-effect wing | Zerihan (2001) / Zerihan & Zhang (2000) | `0.037` *(±20%)* | `0.91` *(±10%)* | Not yet run | — |
-| `tyrrell026_ground_h0224` | Ground-effect wing | Zerihan (2001) / Zerihan & Zhang (2000) | `0.047` *(±20%)* | `1.19` *(±10%)* | Not yet run | — |
-| `tyrrell026_ground_h0112` | Ground-effect wing | Zerihan (2001), downforce peak | `0.066` *(±20%)* | `1.39` *(±10%)* | Not yet run | — |
+The pass/fail tolerances are **our own choice**, not taken from the sources (see [§5.3](#53-tolerances)). A "pass" means the result lies within a stated band around the measurement. It is not a formal validation metric in the sense of ASME V&V 20 [12], because no numerical-uncertainty estimate has been made yet ([§7](#7-limitations-and-open-issues)).
 
-Ahmed $C_d$ is scored on the **body only** (`reference.force_parts: ["ahmed_body"]`): Ahmed et al. (1984) and Meile et al. (2011) both measured the stilts' tare drag separately and subtracted it. Each `results.json` holds the body value as `cd_sim` and the total as `cd_total`.
+## 2. Test matrix
 
-**Ahmed results are being re-run.** The Ahmed geometry before 2026-12-04 put the rear stilts 200 mm from the base instead of 372 mm (Ahmed et al. 1984 Fig. 1 and Meile et al. 2011 Fig. 1 both place them 202 mm and 672 mm behind the nose), so the four recorded Ahmed `results.json` files and their plots come from the wrong geometry and are kept only until the re-run replaces them. The two NACA benchmarks were run on 2026-12-02/03 at commit `31450a0` (16 h walltime) and are unaffected.
+| Case | Class | Geometry | Re | Scored quantity | Reference | Source | Tolerance |
+| :--- | :--- | :--- | :---: | :--- | :---: | :--- | :---: |
+| `ahmed_0deg` | Validation | Ahmed body, 0° (squareback) | 2.75 × 10⁶ (L) | C<sub>D</sub>, body only | 0.250 | [1] Fig. 4 | ±12 % |
+| `ahmed_12_5deg` | Validation | Ahmed body, 12.5° slant | 2.75 × 10⁶ (L) | C<sub>D</sub>, body only | 0.230 | [1] Table 1 | ±12 % |
+| `ahmed_25deg` | Validation | Ahmed body, 25° slant | 2.75 × 10⁶ (L) | C<sub>D</sub>, body only | 0.299 | [2] Fig. 4 | ±15 % |
+| `ahmed_35deg` | Validation | Ahmed body, 35° slant | 2.75 × 10⁶ (L) | C<sub>D</sub>, body only | 0.279 | [2] Fig. 4 | ±10 % |
+| `tyrrell026_ground_h0448` | Validation | Tyrrell 026 wing + endplates, h/c = 0.448 | 4.42 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 0.91, 0.037 | [4] Fig. 21 | ±10 %, ±20 % |
+| `tyrrell026_ground_h0224` | Validation | as above, h/c = 0.224 | 4.42 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 1.19, 0.047 | [4] Fig. 21 | ±10 %, ±20 % |
+| `tyrrell026_ground_h0112` | Validation | as above, h/c = 0.112 (downforce peak) | 4.42 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 1.39, 0.066 | [4] Fig. 21, §6.3 | ±10 %, ±20 % |
+| `naca0012_wing_a8` | Theory estimate | NACA 0012 rectangular wing, AR = 6, α = 8°, free air | 9.9 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 0.625, 0.044 | [6] + lifting line | ±10 %, ±20 % |
+| `naca4412_ground_h015` | Regression check | Inverted NACA 4412 + endplates, h/c = 0.15 | 4.9 × 10⁵ (c) | C<sub>L</sub> | 1.25 | estimate (no source) | ±25 % |
 
-How to read "not converged": the run reached its `endTime` before the monitor's ±0.5 % window criterion was met. In the old Ahmed runs drag had settled (under 0.1 % change over the last 200 iterations at 0° and 12.5°, 0.5 % at 35°), but downforce had not: its swing over the last 200 iterations was about ±2 % at 0° and 12.5°, and about ±8 % with a 12 % drift at 35°. `evaluate` scores the averaged forces, so a not-converged run can still be marked `passed`; treat such a pass as weaker evidence. Mesh verdicts of those runs: NACA 0012 *Marginal*, the others *Bad* for local defects (partial boundary layers on the Ahmed stilts and the 4412 endplate, a few near-zero-determinant cells, Ahmed max non-orthogonality 66.7°). The convergence plots and `validation_summary.png` are drawn by `plot_benchmarks.py` (step 5 below) and show $C_d$ on the scored basis, with the Ahmed total for comparison.
+Re is based on body length L or wing chord c. Each case's full provenance (citation, figure or table, extraction method, assumptions) is in its `reference.json`, under `sources` and `notes`.
 
-**Tolerances are our own choice**, not taken from the papers: they are set from the scatter between published measurements of the same case where there is one (e.g. Ahmed 0.285 vs Meile 0.299 at 25°) and from typical steady-RANS accuracy, and are listed in each `reference.json`.
+## 3. Reference data
 
----
+### 3.1 Ahmed body: Ahmed, Ramm & Faltin (1984) [1]
 
-## How to Run a Benchmark
+- **Model and facility:** 1.044 m model on four cylindrical stilts, measured at 60 m/s (Re<sub>L</sub> = 4.29 × 10⁶) over a fixed ground board in the 3 m × 3 m open-test-section wind tunnels at Göttingen.
+- **Tare correction:** the drag is "corrected for tare drag of stilts" (§3), so the benchmarks score the body force alone ([§5.2](#52-scored-force-basis)).
+- **How the values were taken:**
+  - Values printed in the paper: C<sub>D</sub> 0.250 (0°, labelled on Fig. 4), 0.230 (12.5°, Table 1), 0.378 and 0.260 (30°, high-drag and low-drag states, Table 1).
+  - Values read off the plot by us: 25° ≈ 0.285 and 35° ≈ 0.258, from unlabelled points on Fig. 4, to about ±0.003.
+- **Caution:** the 0.260 often quoted for "35°" is the 30° low-drag value.
+- **Stilt positions:** Fig. 1 places the stilts 202 mm and 672 mm behind the nose, 163.5 mm either side of the centreline.
 
-### 1. List available benchmarks
+### 3.2 Ahmed body: Meile et al. (2011) [2]
+
+- **Model and facility:** the same geometry, measured at 25° and 35° in the 2 m × 1.46 m closed tunnel of TU Graz (fixed floor, blockage 3.8 %) at Reynolds numbers up to 2.78 × 10⁶ (40 m/s), which is **the same speed as these benchmarks**.
+- **Tare correction:** tare loads of the stilts were "determined in separate measurements and subtracted" (§2).
+- **Scored values,** printed on the bars of Fig. 4:
+  - 25°: C<sub>D</sub> 0.299, C<sub>L</sub> 0.345 (positive up)
+  - 35°: C<sub>D</sub> 0.279, C<sub>L</sub> 0.004
+- **Reynolds-number sensitivity:** at 25° the drag coefficient varies by about 13 % over Re<sub>L</sub> = 0.7–2.7 × 10⁶ (Fig. 3).
+- **Why Meile is scored at 25° and 35°:** it was measured at our Reynolds number and its values are printed. Ahmed's read-off values are kept in `cd_range`. The difference between the two sources (0.285 vs 0.299 at 25°, 0.258 vs 0.279 at 35°) is a useful measure of how much measurements of the same case scatter.
+
+### 3.3 Ahmed body: Lienhart & Becker (2003) [3]
+
+LDA and hot-wire measurements of the 25° and 35° wakes at 40 m/s. They report no force data, so they are cited only as the standard velocity-field dataset for a later comparison of wake profiles.
+
+### 3.4 Tyrrell 026 wing in ground effect: Zerihan (2001) [4], Zerihan & Zhang (2000) [5]
+
+- **Model:** the main element of the 1998 Tyrrell 026 F1 front wing, at 80 % scale:
+  - chord 223.4 mm, span 1100 mm
+  - 250 × 100 × 4 mm endplates
+  - profile from the coordinates in thesis Table 2, with its 0.0073c blunt trailing edge (`wing/profiles/tyrrell026.json`)
+  - incidence: the 1° reference incidence (3.45° true incidence)
+- **Facility:** the University of Southampton 2.1 m × 1.7 m closed-jet tunnel with a moving belt, at 30 m/s (Re<sub>c</sub> = 0.430–0.462 × 10⁶). Free-stream turbulence intensity is 0.2 %, and h is measured to the wing's lowest point.
+- **Transition state:** the benchmarks use the **transition-fixed** data (trip strips at x/c = 0.1, thesis §6, Fig. 21), because steady k-ω SST treats the boundary layer as turbulent everywhere. The free-transition wing [5] peaks higher (C<sub>L</sub> 1.72 at h/c 0.082).
+- **How the values were taken:** read off Fig. 21 by fitting rings to the plotted markers, to about ±0.01 C<sub>L</sub> and ±0.001 C<sub>D</sub>. The peak value C<sub>L</sub> = 1.39 at h/c = 0.112 is also stated in the text (§6.3). The whole measured curve is stored in each `reference.json` under `reference_curve`.
+- **Measurement uncertainty (thesis Appendix C, free-transition wing):**
+  - C<sub>L</sub> ±0.0028 on average, ±0.0052 at worst (Moffat root-sum-square, 95 %)
+  - short-term repeatability ±0.0012
+  - medium-term repeatability ±0.004
+- **Drag caveat:** for the transition-fixed drag the thesis states that problems with the balance's drag component made the results "not as repeatable as found in other tests" (§6.3). This is why C<sub>D</sub> has a wider tolerance.
+
+### 3.5 NACA 0012 wing (theory estimate) [6]
+
+- **Lift:** 2D NACA 0012 section data from Abbott & von Doenhoff [6] at Re ≈ 10⁶, corrected to a rectangular AR = 6 wing with Prandtl lifting-line theory. The estimate C<sub>L</sub> ≈ 0.60–0.65 is sound for an AR = 6 wing below stall.
+- **Drag:** the C<sub>D</sub> reference of 0.044 is probably high. Induced drag $C_L^2/(\pi \, AR \, e)$ ≈ 0.021 (e ≈ 0.95) plus fully-turbulent profile drag ≈ 0.012–0.014 gives about 0.030–0.035. A C<sub>D</sub> below 0.044 therefore does not by itself show under-prediction.
+
+### 3.6 NACA 4412 in ground effect (regression check)
+
+C<sub>L</sub> = 1.25 (accepted range 1.0–1.6) is an engineering estimate for an inverted NACA 4412 with endplates at h/c = 0.15. It has no published source. The case exists to exercise the moving-ground, wing + endplate meshing and per-part force paths.
+
+## 4. Numerical method
+
+Every case is generated by the same pipeline as user cases (`build_case_from_dict`). Only the geometry, flow conditions and reference values differ. The settings below were read from the generated case files.
+
+| Item | Setting |
+| :--- | :--- |
+| Solver | `simpleFoam` (steady, incompressible), SIMPLEC (`consistent true`), 2 non-orthogonal correctors; potential-flow initialisation |
+| Turbulence model | k-ω SST [7, 8] (`kOmegaSST`, OpenFOAM v2606) |
+| Convection | `bounded Gauss limitedLinear 1` for U, k, ω (second-order, TVD-limited) |
+| Gradients | `cellLimited Gauss linear 1` for U, k, ω; `Gauss linear` otherwise |
+| Laplacian / snGrad | `Gauss linear limited corrected 0.5` |
+| Linear solvers | p: GAMG (DIC-Gauss-Seidel), tolerance 10⁻⁷, relTol 0.01; U, k, ω: PBiCGStab + DILU, tolerance 10⁻⁸, relTol 0.01 |
+| Under-relaxation | U 0.7, k 0.5, ω 0.5; p 0.7 |
+| Walls | `noSlip`; wall functions `nutUSpaldingWallFunction` [9], `kqRWallFunction`, `omegaWallFunction` |
+| Inlet | uniform velocity; turbulence intensity 0.5 % (Ahmed), 0.2 % (Tyrrell, matching [4]); ν<sub>t</sub>/ν = 10 |
+| Outlet | p = 0; `pressureInletOutletVelocity`, `inletOutlet` for k, ω |
+| Ground | Ahmed: stationary `noSlip` floor (fixed ground board, as in [1, 2]). Wings: moving ground at free-stream speed (moving belt, as in [4]) |
+| Side and top | `slip`. The wind-tunnel walls are **not** modelled |
+| Symmetry | half model, mirrored about the centre plane x = 0. Forces are doubled |
+| Fluid | ρ = 1.225 kg/m³, ν = 1.516 × 10⁻⁵ m²/s |
+
+**Mesh** (snappyHexMesh, `standard` fidelity):
+
+| | Ahmed | Tyrrell 026 |
+| :--- | :--- | :--- |
+| Domain (half model, x × y × z) | 0.97 × 1.69 × 13.6 m; inlet 4.2 m (≈ 4 L) upstream of the nose, outlet 8.4 m (≈ 8 L) behind the base | 2.0 × 1.5 × 5.0 m |
+| Background cell | 34.7 mm | 40 mm |
+| Surface cells (level 4–5) | 2.2–1.1 mm | 2.5–1.25 mm |
+| Refinement regions | distance-based shells around the body; near-wake (level 3) and far-wake (level 1) boxes | same |
+| Prism layers | 8 layers, expansion 1.1, first layer 0.54 mm (target y⁺ ≈ 30), two-pass layering | 8 layers, expansion 1.1, first layer 0.63 mm |
+| Cells | ≈ 6.1–6.2 × 10⁶ (old Ahmed runs) | — |
+
+The wall treatment uses Spalding's law of the wall [9], which is valid across the viscous sublayer, buffer layer and log layer, so the solution does not depend on y⁺ falling in a narrow band. Mesh quality is checked by `checkMesh` and reported in each `results.json` as `mesh_verdict`.
+
+## 5. Evaluation procedure
+
+### 5.1 Force averaging and convergence
+
+Forces are taken from OpenFOAM `forces` function objects (total and per part) and averaged over the **last 200 iterations**. The convergence monitor, `rapidfoam.postproc.forces.check_convergence`, computes for drag and for downforce
+
+$$\varepsilon = \max\left(\frac{\sigma_{200}}{|\bar F|},\ \frac{|\bar F_{\text{2nd half}} - \bar F_{\text{1st half}}|}{|\bar F|}\right)$$
+
+over the same 200-iteration window. Here σ₂₀₀ is the standard deviation over the window and the second term is the change in the mean between its two halves. The downforce reference is floored at 0.25 × the drag, to avoid dividing by a near-zero lift. A run is **converged** when ε < 0.5 % for both forces. A run that reaches `endTime` first is reported as `completed` (not converged). It is still scored on the averaged forces, but such a pass is weaker evidence.
+
+### 5.2 Scored force basis
+
+Both Ahmed sources subtract the stilts' tare loads [1, 2]. The stilts are still meshed and solved, because they shape the underbody flow, but only the body force object is scored (`reference.force_parts: ["ahmed_body"]`). The total including stilts is reported as `cd_total`. If a listed part is missing from the output, the benchmark fails rather than silently falling back to the total. The wing cases score wing + endplates, matching the balance measurement in [4].
+
+### 5.3 Tolerances
+
+The error is $E = |S - D| / |D|$, with S the simulated and D the reference value. A case passes when every scored quantity satisfies E ≤ tolerance. The tolerances were set by us from two things:
+
+- the scatter between independent measurements of the same case, where there is more than one (Ahmed 25°: 0.285 [1] vs 0.299 [2], 4.8 %; 35°: 0.258 vs 0.279, 7.8 %), plus the extra Reynolds-number difference for the 0° and 12.5° cases, which are only available at 60 m/s;
+- the stated repeatability of the measurement (Tyrrell C<sub>D</sub>, [§3.4](#34-tyrrell-026-wing-in-ground-effect-zerihan-2001-4-zerihan--zhang-2000-5)).
+
+They are not taken from the sources, and they are not derived from a quantified numerical uncertainty.
+
+## 6. Results
+
+| Case | Status | C<sub>D</sub> sim | C<sub>D</sub> ref | E<sub>D</sub> | C<sub>L</sub> sim | C<sub>L</sub> ref | E<sub>L</sub> | Converged | Mesh | Result |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `ahmed_0deg` | **superseded**, re-run pending | (0.273) | 0.250 | — | — | — | — | no | Bad | — |
+| `ahmed_12_5deg` | **superseded**, re-run pending | (0.259) | 0.230 | — | — | — | — | no | Bad | — |
+| `ahmed_25deg` | **superseded**, re-run pending | (0.297) | 0.299 | — | — | — | — | yes | Bad | — |
+| `ahmed_35deg` | **superseded**, re-run pending | (0.288) | 0.279 | — | — | — | — | no | Bad | — |
+| `tyrrell026_ground_h0448` | running | — | 0.037 | — | — | 0.91 | — | — | — | — |
+| `tyrrell026_ground_h0224` | running | — | 0.047 | — | — | 1.19 | — | — | — | — |
+| `tyrrell026_ground_h0112` | queued | — | 0.066 | — | — | 1.39 | — | — | — | — |
+| `naca0012_wing_a8` | recorded | 0.0395 | 0.044 | 10.2 % | 0.579 | 0.625 | 7.4 % | yes | Marginal | PASS (theory estimate) |
+| `naca4412_ground_h015` | recorded | 0.0661 | — | — | 1.019 | 1.25 | 18.5 % | yes | Bad | PASS (regression only) |
+
+Values in brackets come from the old Ahmed geometry (rear stilts misplaced). They are shown only for transparency, are not scored, and will be replaced. The NACA cases were run on 2026-12-02/03 at commit `31450a0` (16 cores, 16 h walltime). Raw output for each case is in `<case>/results.json`, and the force histories are in `<case>/convergence.png`.
+
+In the old Ahmed runs that did not converge, drag had settled (under 0.1 % change over the last 200 iterations at 0° and 12.5°, 0.5 % at 35°). Downforce had not: it swung by about ±2 % at 0° and 12.5°, and by about ±8 % with a 12 % drift at 35°. Their meshes were rated *Bad* for local defects: partial prism layers on the stilts, a few near-zero-determinant cells, and maximum non-orthogonality 66.7°.
+
+![RapidFOAM OpenFOAM v2606 validation summary (Ahmed bars are from the superseded runs)](validation_summary.png)
+
+*The summary figure still shows the superseded Ahmed runs. It will be redrawn after the re-run (`plot_benchmarks.py`, [§8](#8-reproducing-a-benchmark)).*
+
+## 7. Limitations and open issues
+
+1. **No grid-convergence study yet.** Each case is run on one mesh, so the discretisation uncertainty is not quantified and the differences in §6 cannot be split into modelling error and numerical error. RapidFOAM already supports a three-mesh study (`setup_case.py … --grid-refine`, then `read_forces.py --grid`, which reports Richardson extrapolation and the GCI [10, 11]). Running it on at least one Ahmed and one Tyrrell case is the next step.
+2. **Steady RANS of unsteady wakes.** The Ahmed wake at 25°–35° is unsteady, and the 25° slant flow is close to the drag crisis at about 30° [1]. Steady k-ω SST gives a time-averaged answer at best. Oscillating forces at `endTime` (§6) are a symptom of this.
+3. **Fully turbulent boundary layers.** k-ω SST has no transition model. The Tyrrell cases are therefore compared with the tripped data. The NACA 0012 estimate and the 4412 check do not account for laminar flow.
+4. **Wind-tunnel walls and supports are not modelled.** Blockage was 3.8 % in [2]. The Tyrrell support struts and the tunnel walls are omitted, and the CFD domain is wider than the 2.1 m tunnel.
+5. **Reynolds-number mismatch for Ahmed 0° and 12.5°.** These are only available at 60 m/s [1], while the benchmarks run at 40 m/s. At 25°, [2] reports about 13 % change in C<sub>D</sub> over a fourfold range of Re.
+6. **Values read off figures.** Ahmed 25°/35° from [1] and all Tyrrell points from [4] were read from plots. The estimated read-off error is given in each `reference.json`.
+7. **Geometric assumptions.** The Tyrrell endplate's exact placement is not given in [4]. We set its lower edge 2 mm below the wing's lowest point, with the chord centred on the endplate. The Ahmed stilts follow Fig. 1 of [1, 2].
+8. **Mesh quality.** Five of the six recorded meshes were rated *Bad* for local defects. The influence of these defects on the forces has not been isolated.
+
+## 8. Reproducing a benchmark
+
+STLs are generated analytically in pure Python as watertight meshes and passed to RapidFOAM's `build_case_from_dict()`. CI (`tests/test_benchmarks.py`) checks:
+
+- STL watertightness and the stilt positions;
+- the `reference.json` schema;
+- full case generation;
+- the scoring logic.
+
+The 3D solves themselves run on HPC.
+
 ```bash
-python benchmarks/run_benchmark.py list
-```
-
-### 2. Generate a benchmark case
-STLs are generated analytically in pure Python (strictly watertight manifold meshes) and passed directly into RapidFOAM's `build_case_from_dict()`:
-
-```bash
-# Default (standard fidelity, 16 cores):
-python benchmarks/run_benchmark.py generate ahmed_35deg
-
-# Quick test at fast fidelity:
-python benchmarks/run_benchmark.py generate ahmed_35deg --fidelity fast --n-procs 8
-```
-
-This creates `cases/bench_ahmed_35deg/` with `Allrun.parallel`, `run.sh` (SLURM), and exact reference area (`Aref = 0.112032 m²`, full-body convention).
-
-### 3. Solve locally or on HPC
-```bash
-cd cases/bench_ahmed_35deg
-./Allrun.parallel
-# or on SLURM:
-sbatch run.sh
-```
-
-### 4. Evaluate & record results
-Once the solve finishes, compare against `reference.json` and optionally record `results.json`:
-
-```bash
+python benchmarks/run_benchmark.py list                                   # list cases
+python benchmarks/run_benchmark.py generate ahmed_35deg                   # standard fidelity, 16 cores
+python benchmarks/run_benchmark.py generate ahmed_35deg --fidelity fast --n-procs 8   # quick test
+cd cases/bench_ahmed_35deg && sbatch run.sh                               # or ./Allrun.parallel
 python benchmarks/run_benchmark.py evaluate ahmed_35deg cases/bench_ahmed_35deg --record
+python benchmarks/plot_benchmarks.py --cases-root cases                   # redraw plots (needs matplotlib)
 ```
 
-### 5. Redraw the plots
-After recording, redraw `<name>/convergence.png` and `validation_summary.png` from the recorded `results.json` files and the cases' force histories. It needs matplotlib (`pip install rapidfoam[plot]`). Only `case_config.json` and `postProcessing/forces*/` of each `bench_<name>` case are read, so copying those from the cluster is enough:
+`plot_benchmarks.py` reads only `case_config.json` and `postProcessing/forces*/` from each `bench_<name>` case, so copying those files from the cluster is enough. It draws C<sub>D</sub> on the scored basis, with the Ahmed total shown for comparison. Machine-readable citations are in [`references.bib`](references.bib).
 
-```bash
-python benchmarks/plot_benchmarks.py --cases-root cases            # all benchmarks + summary
-python benchmarks/plot_benchmarks.py --cases-root cases ahmed_35deg --no-summary
-```
+## References
 
----
-
-## Modeling Notes & Honest RANS Caveats
-
-- **25° and 35° Ahmed references:** both are scored on Meile et al. (2011), measured at the same 40 m/s as the simulation (Cd 0.299 / CL 0.345 at 25°, Cd 0.279 / CL 0.004 at 35°, read from the labels on their Fig. 4). Ahmed et al. (1984) give 25° and 35° only as unlabelled points on their Fig. 4 (read as ≈ 0.285 and ≈ 0.258); these are kept in `cd_range` for comparison. The often-quoted 0.260 is Ahmed's 30° low-drag value (Table 1), not 35°. 25° lies just below the 30° drag peak, where the slant flow is sensitive to small changes, so it has the widest tolerance.
-- **Ground boundary condition & stilts:** The Ahmed benchmark configs use `flow.ground_mode: "fixed"` (`noSlip` stationary wind-tunnel floor, matching Ahmed 1984 / Lienhart) and include the four cylindrical stilts (`ΔCd ≈ +0.0265`), because they shape the underbody flow. The references exclude the stilts — Ahmed et al. (1984): total drag "corrected for tare drag of stilts"; Meile et al. (2011): stilt tare loads measured with the model on a separate suspension and subtracted — so `evaluate` scores the body-only force object (`forces_ahmed_body`) via `reference.force_parts` and reports the total as `cd_total`. A missing part fails the benchmark instead of silently falling back to the total. The stilts are centred 31 mm inside the side edges (x = ±163.5 mm), 202 mm and 672 mm behind the nose, as in both papers' Fig. 1.
-- **Reynolds number:** the benchmarks run at 40 m/s (Re<sub>L</sub> = 2.75 × 10⁶), the speed of Meile et al. (2011); Ahmed et al. (1984) measured at 60 m/s (Re<sub>L</sub> = 4.29 × 10⁶). Meile et al. report the 25° drag coefficient varying by about 13 % over 0.7–2.7 × 10⁶, so a few per cent of the Ahmed-only gap can be Reynolds-number effect.
-- **`naca0012_wing_a8` reference is a theory estimate:** 2D section data (Abbott & von Doenhoff) corrected to the AR = 6 wing with lifting-line theory, not a 3D wind-tunnel measurement. The C<sub>L</sub> estimate is sound for an AR = 6 wing below stall. The C<sub>D</sub> estimate (0.044) is probably high: induced drag ≈ 0.021 plus fully-turbulent profile drag ≈ 0.012–0.014 gives ≈ 0.030–0.035, so the −10 % C<sub>D</sub> result may say more about the reference than about RapidFOAM.
-- **`naca4412_ground_h015` is a regression check, not validation:** its reference (C<sub>L</sub> 1.25, accepted 1.0–1.6) is an estimate, not a published measurement, so a pass shows that moving-ground, wing + endplate meshing and per-part forces still work, not that the result is accurate. Validation against wind-tunnel data in ground effect is the `tyrrell026_ground_*` cases.
-- **Tyrrell 026 wing in ground effect:** the single-element race-car front wing of Zerihan (2001, PhD thesis, University of Southampton; journal version Zerihan & Zhang, *J. Aircraft* 37(6), 2000): the 1998 Tyrrell 026 F1 main element at 80 % scale (chord 223.4 mm, span 1100 mm, 250 × 100 × 4 mm endplates) at the 1° reference incidence, 30 m/s over a moving belt (Re<sub>c</sub> ≈ 4.4 × 10⁵). The profile is the published coordinate table (`wing/profiles/tyrrell026.json`, thesis Table 2), with its 0.0073c blunt trailing edge. The three heights sample the downforce curve on its rise (h/c 0.448, 0.224) and at its peak (0.112). The cases are scored on the **transition-fixed** results (trip strips at x/c = 0.1), since steady `kOmegaSST` is fully turbulent; the free-transition wing peaks higher (C<sub>L</sub> 1.72 at h/c 0.082). Reference values are read from the thesis's Figure 21 to about ±0.01 C<sub>L</sub> and ±0.001 C<sub>D</sub>; the peak is also stated in its text (C<sub>L</sub> 1.39 at h/c 0.112). The whole curve is in each `reference.json` under `reference_curve`. Not fixed by the source: the endplate's exact placement (lower edge set 2 mm below the wing's lowest point, chord centred on the endplate). The tunnel walls and struts are not modelled. The thesis notes its tripped drag readings were less repeatable, hence the ±20 % C<sub>D</sub> tolerance.
-- **CI vs. HPC:** GitHub Actions runs fast dry checks (`tests/test_benchmarks.py`) verifying watertight STL generation, `reference.json` provenance/schema, full OpenFOAM case dictionary generation, and evaluation scoring; full 3D RANS solves are run locally or on HPC and recorded via `--record`.
+1. Ahmed, S. R., Ramm, G. & Faltin, G. (1984). Some salient features of the time-averaged ground vehicle wake. *SAE Technical Paper* 840300. doi:[10.4271/840300](https://doi.org/10.4271/840300)
+2. Meile, W., Brenn, G., Reppenhagen, A., Lechner, B. & Fuchs, A. (2011). Experiments and numerical simulations on the aerodynamics of the Ahmed body. *CFD Letters*, 3(1), 32–39.
+3. Lienhart, H. & Becker, S. (2003). Flow and turbulence structure in the wake of a simplified car model. *SAE Technical Paper* 2003-01-0656. doi:[10.4271/2003-01-0656](https://doi.org/10.4271/2003-01-0656)
+4. Zerihan, J. (2001). *An Investigation into the Aerodynamics of Wings in Ground Effect*. PhD thesis, School of Engineering Sciences, University of Southampton. [eprints.soton.ac.uk/426058](https://eprints.soton.ac.uk/426058)
+5. Zerihan, J. & Zhang, X. (2000). Aerodynamics of a single element wing in ground effect. *Journal of Aircraft*, 37(6), 1058–1064. doi:[10.2514/2.2711](https://doi.org/10.2514/2.2711)
+6. Abbott, I. H. & von Doenhoff, A. E. (1959). *Theory of Wing Sections, Including a Summary of Airfoil Data*. Dover, New York.
+7. Menter, F. R. (1994). Two-equation eddy-viscosity turbulence models for engineering applications. *AIAA Journal*, 32(8), 1598–1605. doi:[10.2514/3.12149](https://doi.org/10.2514/3.12149)
+8. Menter, F. R., Kuntz, M. & Langtry, R. (2003). Ten years of industrial experience with the SST turbulence model. In *Turbulence, Heat and Mass Transfer 4*, Begell House, 625–632.
+9. Spalding, D. B. (1961). A single formula for the "law of the wall". *Journal of Applied Mechanics*, 28(3), 455–458.
+10. Roache, P. J. (1994). Perspective: a method for uniform reporting of grid refinement studies. *Journal of Fluids Engineering*, 116(3), 405–413. doi:[10.1115/1.2910291](https://doi.org/10.1115/1.2910291)
+11. Celik, I. B., Ghia, U., Roache, P. J., Freitas, C. J., Coleman, H. & Raad, P. E. (2008). Procedure for estimation and reporting of uncertainty due to discretization in CFD applications. *Journal of Fluids Engineering*, 130(7), 078001. doi:[10.1115/1.2960953](https://doi.org/10.1115/1.2960953)
+12. ASME (2009). *V&V 20-2009: Standard for Verification and Validation in Computational Fluid Dynamics and Heat Transfer*. American Society of Mechanical Engineers, New York.

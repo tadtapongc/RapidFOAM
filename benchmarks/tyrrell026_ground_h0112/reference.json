@@ -89,7 +89,8 @@
     },
     {
       "citation": "Zerihan, J. & Zhang, X. (2000). Aerodynamics of a single element wing in ground effect. Journal of Aircraft 37(6), 1058-1064.",
-      "notes": "Journal version of the transition-free results; same model and tunnel."
+      "notes": "Journal version of the transition-free results; same model and tunnel.",
+      "doi": "10.2514/2.2711"
     }
   ],
   "notes": "Scored against the transition-fixed results because steady kOmegaSST is fully turbulent; the free-transition wing peaks higher (CL = 1.72 at h/c = 0.082). Assumptions not fixed by the source: the endplate's lower edge sits 2 mm below the wing's lowest point and the chord is centred on the 250 mm endplate (Figure 1a is a sketch); h is set at the 1 deg reference incidence, while the thesis sets it at 0 deg before pitching about the quarter chord (difference under 0.001c). Tunnel walls (2.1 m x 1.7 m) and the support struts are not modelled. The thesis notes the tripped drag balance readings were less repeatable, hence the wider CD tolerance."

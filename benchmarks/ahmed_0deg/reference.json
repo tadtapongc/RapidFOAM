@@ -30,7 +30,8 @@
     {
       "citation": "Ahmed, S. R., Ramm, G., & Faltin, G. (1984). Some Salient Features of the Time-Averaged Ground Vehicle Wake. SAE Technical Paper 840300.",
       "cd": 0.25,
-      "notes": "Fig. 4, labelled point at 0 deg (squareback). Measured at 60 m/s (Re_L = 4.29e6) over a fixed ground board in 3 m x 3 m open-test-section wind tunnels at Goettingen; 'Total drag value has been corrected for tare drag of stilts' (Section 3)."
+      "notes": "Fig. 4, labelled point at 0 deg (squareback). Measured at 60 m/s (Re_L = 4.29e6) over a fixed ground board in 3 m x 3 m open-test-section wind tunnels at Goettingen; 'Total drag value has been corrected for tare drag of stilts' (Section 3).",
+      "doi": "10.4271/840300"
     }
   ],
   "notes": "Squareback point of the Ahmed (1984) slant-angle curve. The only published reference is at 60 m/s while this benchmark runs at 40 m/s; Meile et al. (2011) found the 25 deg drag coefficient varies by about 13% over Re_L 0.7-2.7e6, so part of any difference can be Reynolds-number effect."

@@ -36,11 +36,13 @@
     {
       "citation": "Ahmed, S. R., Ramm, G., & Faltin, G. (1984). Some Salient Features of the Time-Averaged Ground Vehicle Wake. SAE Technical Paper 840300.",
       "cd": 0.258,
-      "notes": "Fig. 4, unlabelled point at 35 deg read from the plot (about +-0.003). The labelled 0.260 in Fig. 4 and Table 1 is the 30 deg low-drag value, not 35 deg. Measured at 60 m/s (Re_L = 4.29e6) over a fixed ground board in 3 m x 3 m open-test-section wind tunnels at Goettingen; 'Total drag value has been corrected for tare drag of stilts' (Section 3)."
+      "notes": "Fig. 4, unlabelled point at 35 deg read from the plot (about +-0.003). The labelled 0.260 in Fig. 4 and Table 1 is the 30 deg low-drag value, not 35 deg. Measured at 60 m/s (Re_L = 4.29e6) over a fixed ground board in 3 m x 3 m open-test-section wind tunnels at Goettingen; 'Total drag value has been corrected for tare drag of stilts' (Section 3).",
+      "doi": "10.4271/840300"
     },
     {
       "citation": "Lienhart, H., & Becker, S. (2003). Flow and Turbulence Structure in the Wake of a Simplified Car Model. SAE Technical Paper 2003-01-0656 (ERCOFTAC dataset).",
-      "notes": "LDA wake velocity profiles at U = 40 m/s for 25-deg and 35-deg slant angles; no force data used here."
+      "notes": "LDA wake velocity profiles at U = 40 m/s for 25-deg and 35-deg slant angles; no force data used here.",
+      "doi": "10.4271/2003-01-0656"
     }
   ],
   "notes": "Scored against Meile et al. (2011), measured at the benchmark's own speed (40 m/s); Ahmed et al. (1984) gives about 0.258 at 60 m/s. The benchmark uses a stationary noSlip floor (flow.ground_mode = \"fixed\"), matching the stationary floors of both experiments."
