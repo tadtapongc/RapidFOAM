@@ -196,6 +196,7 @@ class BenchmarkSuiteTest(unittest.TestCase):
             "tyrrell026_ground_h0448",
             "tyrrell026_ground_h0224",
             "tyrrell026_ground_h0112",
+            "tyrrell026_freestream",
         ):
             self.assertIn(expected, benches)
 

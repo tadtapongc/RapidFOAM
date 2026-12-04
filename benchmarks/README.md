@@ -1,8 +1,8 @@
 # RapidFOAM Validation Benchmarks
 
-This suite compares RapidFOAM's automated pipeline (`snappyHexMesh` + `simpleFoam`, steady incompressible RANS, k-ω SST, OpenFOAM v2606) against published wind-tunnel measurements of two standard external-aerodynamics cases: the Ahmed body [1–3] and a race-car front wing in ground effect [4, 5]. Every reference value is traced to a numbered figure, table or section of its source, and every case is generated from a script in this directory, so the whole comparison can be reproduced.
+This suite compares RapidFOAM's automated pipeline (`snappyHexMesh` + `simpleFoam`, steady incompressible RANS, k-ω SST, OpenFOAM v2606) against published wind-tunnel measurements of two standard external-aerodynamics cases: the Ahmed body [1–3] and a race-car front wing in free air and in ground effect [4, 5]. Every reference value is traced to a numbered figure, table or section of its source, and every case is generated from a script in this directory, so the whole comparison can be reproduced.
 
-> **Status (2026-12-04).** The four Ahmed results below are **superseded**. The Ahmed geometry used before 2026-12-04 placed the rear stilts 200 mm from the base instead of 372 mm. The cases have been resubmitted with the corrected geometry, and the table will be updated when they finish. The three Tyrrell 026 cases are running. See [§6](#6-results).
+> **Status (2026-12-04).** The four Ahmed results below are **superseded**. The Ahmed geometry used before 2026-12-04 placed the rear stilts 200 mm from the base instead of 372 mm. The cases have been resubmitted with the corrected geometry, and the table will be updated when they finish. The three Tyrrell 026 ground-effect cases are running; the free-air case is set up but not yet run. See [§6](#6-results).
 
 **Contents:** [1 Scope](#1-scope-and-terminology) · [2 Test matrix](#2-test-matrix) · [3 Reference data](#3-reference-data) · [4 Numerical method](#4-numerical-method) · [5 Evaluation procedure](#5-evaluation-procedure) · [6 Results](#6-results) · [7 Limitations](#7-limitations-and-open-issues) · [8 Reproducing](#8-reproducing-a-benchmark) · [References](#references)
 
@@ -31,6 +31,7 @@ The pass/fail tolerances are **our own choice**, not taken from the sources (see
 | `tyrrell026_ground_h0448` | Validation | Tyrrell 026 wing + endplates, h/c = 0.448 | 4.42 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 0.91, 0.037 | [4] Fig. 21 | ±10 %, ±20 % |
 | `tyrrell026_ground_h0224` | Validation | as above, h/c = 0.224 | 4.42 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 1.19, 0.047 | [4] Fig. 21 | ±10 %, ±20 % |
 | `tyrrell026_ground_h0112` | Validation | as above, h/c = 0.112 (downforce peak) | 4.42 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 1.39, 0.066 | [4] Fig. 21, §6.3 | ±10 %, ±20 % |
+| `tyrrell026_freestream` | Validation | as above, free air (h/c = 3.36) | 4.42 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 0.69, 0.0285 | [4] Fig. 20 | ±10 %, ±20 % |
 | `naca0012_wing_a8` | Theory estimate | NACA 0012 rectangular wing, AR = 6, α = 8°, free air | 9.9 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 0.625, 0.044 | [6] + lifting line | ±10 %, ±20 % |
 | `naca4412_ground_h015` | Regression check | Inverted NACA 4412 + endplates, h/c = 0.15 | 4.9 × 10⁵ (c) | C<sub>L</sub> | 1.25 | estimate (no source) | ±25 % |
 
@@ -72,6 +73,8 @@ LDA and hot-wire measurements of the 25° and 35° wakes at 40 m/s. They report 
 - **Facility:** the University of Southampton 2.1 m × 1.7 m closed-jet tunnel with a moving belt, at 30 m/s (Re<sub>c</sub> = 0.430–0.462 × 10⁶). Free-stream turbulence intensity is 0.2 %, and h is measured to the wing's lowest point.
 - **Transition state:** the benchmarks use the **transition-fixed** data (trip strips at x/c = 0.1, thesis §6, Fig. 21), because steady k-ω SST treats the boundary layer as turbulent everywhere. The free-transition wing [5] peaks higher (C<sub>L</sub> 1.72 at h/c 0.082).
 - **How the values were taken:** read off Fig. 21 by fitting rings to the plotted markers, to about ±0.01 C<sub>L</sub> and ±0.001 C<sub>D</sub>. The peak value C<sub>L</sub> = 1.39 at h/c = 0.112 is also stated in the text (§6.3). The whole measured curve is stored in each `reference.json` under `reference_curve`.
+- **Free air:** the thesis's free-air ("freestream") tests put the wing 750 mm above the floor (h/c = 3.36), near the centre of the tunnel (§2.7). The `tyrrell026_freestream` case models this height. Its reference is the transition-fixed lift curve and drag polar (Fig. 20): C<sub>L</sub> = 0.69 and C<sub>D</sub> = 0.0285 at the reference incidence, read the same way as Fig. 21. Together with the three ground heights, this tests the *change* in downforce from free air into ground effect, not just single values. The transition-fixed C<sub>L,max</sub> in free air is 1.22 at α = 9° (§6.2).
+- **Incidence and height definitions:** quoted incidences are measured from a line at 2.45° to the chord line, so the reference incidence α = 1° is a true incidence of 3.45°, with the endplates parallel to the ground (§2.7). The height is set first, at quoted incidence 0°, and the wing is then rotated about the quarter chord. Its lowest point (x/c ≈ 0.2) moves by less than 0.001c (0.2 mm) for 1°, which is within the stated ±0.2 mm height-setting accuracy, so the benchmarks apply h directly at the reference incidence.
 - **Measurement uncertainty (thesis Appendix C, free-transition wing):**
   - C<sub>L</sub> ±0.0028 on average, ±0.0052 at worst (Moffat root-sum-square, 95 %)
   - short-term repeatability ±0.0012
@@ -112,7 +115,7 @@ Every case is generated by the same pipeline as user cases (`build_case_from_dic
 
 | | Ahmed | Tyrrell 026 |
 | :--- | :--- | :--- |
-| Domain (half model, x × y × z) | 0.97 × 1.69 × 13.6 m; inlet 4.2 m (≈ 4 L) upstream of the nose, outlet 8.4 m (≈ 8 L) behind the base | 2.0 × 1.5 × 5.0 m |
+| Domain (half model, x × y × z) | 0.97 × 1.69 × 13.6 m; inlet 4.2 m (≈ 4 L) upstream of the nose, outlet 8.4 m (≈ 8 L) behind the base | 2.0 × 1.5 × 5.0 m (free air: 2.25 m tall, 1.5 m above the wing) |
 | Background cell | 34.7 mm | 40 mm |
 | Surface cells (level 4–5) | 2.2–1.1 mm | 2.5–1.25 mm |
 | Refinement regions | distance-based shells around the body; near-wake (level 3) and far-wake (level 1) boxes | same |
@@ -155,6 +158,7 @@ They are not taken from the sources, and they are not derived from a quantified 
 | `tyrrell026_ground_h0448` | running | — | 0.037 | — | — | 0.91 | — | — | — | — |
 | `tyrrell026_ground_h0224` | running | — | 0.047 | — | — | 1.19 | — | — | — | — |
 | `tyrrell026_ground_h0112` | queued | — | 0.066 | — | — | 1.39 | — | — | — | — |
+| `tyrrell026_freestream` | not yet run | — | 0.0285 | — | — | 0.69 | — | — | — | — |
 | `naca0012_wing_a8` | recorded | 0.0395 | 0.044 | 10.2 % | 0.579 | 0.625 | 7.4 % | yes | Marginal | PASS (theory estimate) |
 | `naca4412_ground_h015` | recorded | 0.0661 | — | — | 1.019 | 1.25 | 18.5 % | yes | Bad | PASS (regression only) |
 
@@ -171,7 +175,7 @@ In the old Ahmed runs that did not converge, drag had settled (under 0.1 % chang
 1. **No grid-convergence study yet.** Each case is run on one mesh, so the discretisation uncertainty is not quantified and the differences in §6 cannot be split into modelling error and numerical error. RapidFOAM already supports a three-mesh study (`setup_case.py … --grid-refine`, then `read_forces.py --grid`, which reports Richardson extrapolation and the GCI [10, 11]). Running it on at least one Ahmed and one Tyrrell case is the next step.
 2. **Steady RANS of unsteady wakes.** The Ahmed wake at 25°–35° is unsteady, and the 25° slant flow is close to the drag crisis at about 30° [1]. Steady k-ω SST gives a time-averaged answer at best. Oscillating forces at `endTime` (§6) are a symptom of this.
 3. **Fully turbulent boundary layers.** k-ω SST has no transition model. The Tyrrell cases are therefore compared with the tripped data. The NACA 0012 estimate and the 4412 check do not account for laminar flow.
-4. **Wind-tunnel walls and supports are not modelled.** Blockage was 3.8 % in [2]. The Tyrrell support struts and the tunnel walls are omitted, and the CFD domain is wider than the 2.1 m tunnel.
+4. **Wind-tunnel walls and supports are not modelled.** Blockage was 3.8 % in [2]. The Tyrrell support struts and the tunnel walls are omitted, and the CFD domain is wider than the 2.1 m tunnel. The thesis does not say whether the moving belt ran during the free-air tests. The free-air case keeps it moving, which matters little at h/c = 3.36.
 5. **Reynolds-number mismatch for Ahmed 0° and 12.5°.** These are only available at 60 m/s [1], while the benchmarks run at 40 m/s. At 25°, [2] reports about 13 % change in C<sub>D</sub> over a fourfold range of Re.
 6. **Values read off figures.** Ahmed 25°/35° from [1] and all Tyrrell points from [4] were read from plots. The estimated read-off error is given in each `reference.json`.
 7. **Geometric assumptions.** The Tyrrell endplate's exact placement is not given in [4]. We set its lower edge 2 mm below the wing's lowest point, with the chord centred on the endplate. The Ahmed stilts follow Fig. 1 of [1, 2].

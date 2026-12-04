@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   heights up to the downforce peak, scored against the measured transition-fixed CL and CD. The wing generator (`benchmarks/wing/generate_stl.py`) now also builds wings from
   tabulated profiles in `benchmarks/wing/profiles/`, spline-smoothed through the published points
   with a ladder-triangulated end cap. Not yet run on the cluster.
+- **`tyrrell026_freestream` benchmark:** the same Tyrrell 026 wing in free air (750 mm above the floor,
+  h/c = 3.36, as tested), scored against the thesis's transition-fixed lift curve and drag polar (Fig. 20):
+  CL 0.69, CD 0.0285 at the reference incidence. It is the measured free-air partner of the ground-effect
+  cases and is meant to replace the theory-estimate `naca0012_wing_a8`. Not yet run.
 - **`benchmarks/plot_benchmarks.py`** redraws each benchmark's `convergence.png` and
   `validation_summary.png` from the recorded `results.json` files and the cases' force histories,
   using the same reading, symmetry scaling, scored basis (`force_parts`) and averaging window as

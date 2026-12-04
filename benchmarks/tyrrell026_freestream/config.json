@@ -1,0 +1,51 @@
+{
+  "case_name": "bench_tyrrell026_freestream",
+  "stl_files": ["wing.stl", "endplate.stl"],
+  "fidelity": "standard",
+  "flow": {
+    "velocity": 30.0,
+    "direction": "-z",
+    "ground": true
+  },
+  "outputs": {
+    "drag_axis": "-z",
+    "downforce_axis": "-y"
+  },
+  "fluid": {
+    "nu": 1.516e-05,
+    "rho": 1.225
+  },
+  "turbulence": {
+    "model": "kOmegaSST",
+    "intensity": 0.002,
+    "nut_ratio": 10
+  },
+  "force_refs": {
+    "lRef": 0.2234,
+    "Aref": 0.24574,
+    "CofR": [0.0, 0.770748, 0.05585]
+  },
+  "domain_box": {
+    "min": [0.0, 0.0, -3.5],
+    "max": [2.0, 2.25, 1.5]
+  },
+  "symmetry_plane": 0.0,
+  "ground_plane": 0.0,
+  "snap": {
+    "multiRegionFeatureSnap": true
+  },
+  "mesh_params": {
+    "base_cell_size": 0.04,
+    "surface_level": [4, 5],
+    "edge_level": 6,
+    "near_wake_length_factor": 3.0,
+    "far_wake_length_factor": 7.0
+  },
+  "solver": {
+    "purge_write": 1,
+    "reconstruct": "none"
+  },
+  "parallel": {
+    "n_procs": 16
+  }
+}

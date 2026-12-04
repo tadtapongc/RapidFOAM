@@ -1,0 +1,85 @@
+{
+  "name": "tyrrell026_freestream",
+  "title": "Tyrrell 026 Front-Wing Element + Endplates in Freestream (h/c = 3.36, transition fixed)",
+  "category": "wing_freestream",
+  "generator": {
+    "module": "benchmarks.wing.generate_stl",
+    "code": "tyrrell026",
+    "chord": 0.2234,
+    "half_span": 0.55,
+    "aoa_deg": 0.0,
+    "ride_height": 0.75,
+    "endplate": {
+      "thickness": 0.004,
+      "z_min": -0.125,
+      "z_max": 0.125,
+      "y_min": 0.748,
+      "y_max": 0.848
+    }
+  },
+  "conditions": {
+    "velocity_m_s": 30.0,
+    "nu_m2_s": 1.516e-05,
+    "rho_kg_m3": 1.225,
+    "chord_m": 0.2234,
+    "span_m": 1.1,
+    "aspect_ratio": 4.92,
+    "incidence_deg": 1.0,
+    "true_incidence_deg": 3.45,
+    "h_over_c": 3.36,
+    "ground_clearance_m": 0.75,
+    "reynolds_chord": 442084,
+    "aref_full_m2": 0.24574
+  },
+  "reference": {
+    "cl": 0.69,
+    "cl_tolerance_pct": 10.0,
+    "cd": 0.0285,
+    "cd_tolerance_pct": 20.0
+  },
+  "reference_curve": {
+    "description": "Zerihan (2001) Fig. 20, single-element wing in freestream, transition fixed (trip strips at x/c = 0.1), Re_c ~ 4.5e5. Incidence is the thesis's quoted incidence (true incidence = quoted + 2.45 deg); the scored point is the reference incidence alpha = 1 deg, the same incidence as the tyrrell026_ground_* cases. CL from the lift curve (Fig. 20a), CD from the drag polar (Fig. 20b) at the matching CL; read by fitting rings to the plotted markers, about +-0.01 CL and +-0.001 CD.",
+    "points": [
+      {
+        "alpha_deg": -2.0,
+        "cl": 0.47,
+        "cd": 0.02
+      },
+      {
+        "alpha_deg": -1.0,
+        "cl": 0.54,
+        "cd": 0.022
+      },
+      {
+        "alpha_deg": 0.0,
+        "cl": 0.62,
+        "cd": 0.025
+      },
+      {
+        "alpha_deg": 1.0,
+        "cl": 0.69,
+        "cd": 0.0285
+      },
+      {
+        "alpha_deg": 2.0,
+        "cl": 0.76
+      },
+      {
+        "alpha_deg": 3.0,
+        "cl": 0.84
+      }
+    ],
+    "cl_max": {
+      "cl": 1.22,
+      "alpha_deg": 9.0,
+      "source": "thesis Section 6.2 text"
+    }
+  },
+  "sources": [
+    {
+      "citation": "Zerihan, J. (2001). An investigation into the aerodynamics of wings in ground effect. PhD thesis, University of Southampton. https://eprints.soton.ac.uk/426058",
+      "notes": "Geometry: Table 2 (coordinates), Section 2.2.1 (chord 223.4 mm, span 1100 mm, endplates 250 x 100 x 4 mm). Freestream tests: Section 2.7, wing at 750 mm above the moving-belt floor (h/c = 3.36), close to the centre of the 2.1 m x 1.7 m tunnel; incidence varied by rotation about the quarter chord. Forces: Figure 20 (transition fixed, freestream), read from the plot to about +-0.01 CL and +-0.001 CD; the transition-fixed CLmax of 1.22 at alpha = 9 deg is stated in Section 6.2."
+    }
+  ],
+  "notes": "Free-air partner of the tyrrell026_ground_* cases: same wing, endplates, incidence, speed and transition state, so the three ground heights and this case together test the change in downforce from free air into ground effect. Modelled as in the test: wing 750 mm above a moving ground (the thesis does not say whether the belt ran for freestream runs; at h/c = 3.36 the ground's influence is small). Tunnel walls (2.1 m x 1.7 m) and the support struts are not modelled; the top of the domain is 1.5 m above the wing. Endplate placement follows the ground cases (lower edge 2 mm below the wing's lowest point, chord centred). Height definition: the thesis sets the height at quoted incidence 0 deg and then rotates about the quarter chord; the wing's lowest point (x/c ~ 0.2) moves under 0.001c (0.2 mm) for 1 deg, within the stated +-0.2 mm height-setting accuracy, so h is applied at the reference incidence directly. Drag tolerance is wider because the thesis reports the transition-fixed drag readings were 'not as repeatable as found in other tests' (Section 6.3)."
+}
