@@ -31,6 +31,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from rapidfoam.casegen.builder import build_case_from_dict
+from rapidfoam.core.caseconfig import read_case_config  # noqa: E402
 from rapidfoam.postproc.summary import evaluate_case
 
 
@@ -156,6 +157,29 @@ def _git_sha() -> str | None:
         return None
 
 
+def _check_case_matches_conditions(name: str, case_dir: str | Path, cond: dict[str, Any]) -> None:
+    """Refuse to score a case that ran at a different speed or viscosity than the reference.
+
+    Coefficients are formed with the reference's dynamic pressure, so a case run at
+    another speed (for example one generated before the benchmark's conditions changed)
+    would otherwise be mis-scored silently.
+    """
+    case_cfg = read_case_config(case_dir=case_dir)
+    checks = (
+        ("velocity", case_cfg.get("flow", {}).get("velocity"), cond.get("velocity_m_s"), "m/s"),
+        ("viscosity", case_cfg.get("fluid", {}).get("nu"), cond.get("nu_m2_s"), "m2/s"),
+    )
+    for label, ran, expected, unit in checks:
+        if ran is None or expected is None:
+            continue
+        if abs(float(ran) - float(expected)) > 1e-6 * max(abs(float(expected)), 1e-12):
+            raise ValueError(
+                f"{name}: the case in {case_dir} ran with {label} {float(ran):g} {unit}, but the "
+                f"benchmark's reference conditions are {float(expected):g} {unit}. Regenerate the "
+                "case from the current benchmark spec, or score it against the spec it was made from."
+            )
+
+
 def evaluate_benchmark(
     name: str,
     case_dir: str | Path,
@@ -164,8 +188,9 @@ def evaluate_benchmark(
 ) -> dict[str, Any]:
     """Compare a finished benchmark run in ``case_dir`` against ``reference.json``."""
     ref, _cfg, _bench_dir = load_benchmark_spec(name, root=root)
-    summary = evaluate_case(case_dir)
     cond = ref["conditions"]
+    _check_case_matches_conditions(name, case_dir, cond)
+    summary = evaluate_case(case_dir)
     ref_vals = ref["reference"]
 
     forces = summary["forces"]
@@ -315,7 +340,11 @@ def main() -> None:
         return
 
     if args.command == "evaluate":
-        report = evaluate_benchmark(args.name, args.case_dir)
+        try:
+            report = evaluate_benchmark(args.name, args.case_dir)
+        except ValueError as exc:
+            print(f"  ERROR: {exc}", file=sys.stderr)
+            sys.exit(2)
         if args.record:
             _, _, bench_dir = load_benchmark_spec(args.name)
             out_path = bench_dir / "results.json"
