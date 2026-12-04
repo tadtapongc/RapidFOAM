@@ -316,7 +316,7 @@ class BenchmarkSuiteTest(unittest.TestCase):
                 encoding="utf-8",
             )
             _, cfg, _ = load_benchmark_spec("ahmed_35deg")
-            self.assertEqual(cfg["slurm"]["time"], "16:00:00")
+            self.assertEqual(cfg["slurm"]["time"], "20:00:00")
             case_dir = generate_benchmark_case(
                 "ahmed_35deg",
                 project_dir=tmp_root,
@@ -327,7 +327,7 @@ class BenchmarkSuiteTest(unittest.TestCase):
             run_sh = (case_dir / "run.sh").read_text(encoding="utf-8")
             self.assertIn("module load GCC/11.3.0", run_sh)
             self.assertIn("cpu-dx360m4-[01-02]", run_sh)
-            self.assertIn("16:00:00", run_sh)
+            self.assertIn("20:00:00", run_sh)
             self.assertNotIn("02:00:00", run_sh)
 
     def test_evaluate_benchmark_scores_pass_fail_and_divergence(self):
