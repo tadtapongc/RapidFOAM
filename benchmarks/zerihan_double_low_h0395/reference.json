@@ -1,0 +1,90 @@
+{
+  "name": "zerihan_double_low_h0395",
+  "title": "Zerihan Double-Element Wing (Tyrrell 026 main + flap), flap -8.5 deg (low flap angle), in Ground Effect (h/c = 0.395, transition free)",
+  "category": "wing_ground_effect_multi_element",
+  "generator": {
+    "module": "benchmarks.wing.generate_stl",
+    "chord": 0.38,
+    "half_span": 0.55,
+    "aoa_deg": 0.0,
+    "ride_height": 0.1501,
+    "elements": [
+      {
+        "name": "wing",
+        "code": "zerihan_de_main"
+      },
+      {
+        "name": "flap",
+        "code": "zerihan_de_flap",
+        "deflection_deg": -8.5,
+        "pivot": [0.567, 0.076]
+      }
+    ],
+    "endplate": {
+      "thickness": 0.004,
+      "z_min": -0.1937,
+      "z_max": 0.2063,
+      "y_min": 0.1481,
+      "y_max": 0.3181
+    }
+  },
+  "conditions": {
+    "velocity_m_s": 30.0,
+    "nu_m2_s": 1.516e-05,
+    "rho_kg_m3": 1.225,
+    "chord_m": 0.38,
+    "span_m": 1.1,
+    "aspect_ratio": 2.89,
+    "main_element_chord_m": 0.2234,
+    "flap_chord_m": 0.1657,
+    "incidence_deg": 1.0,
+    "true_incidence_deg": 14.1,
+    "flap_deflection_deg": -8.5,
+    "h_over_c": 0.395,
+    "ground_clearance_m": 0.1501,
+    "reynolds_chord": 751979,
+    "aref_full_m2": 0.418
+  },
+  "reference": {
+    "cl": 1.46,
+    "cl_tolerance_pct": 10.0,
+    "cd": 0.102,
+    "cd_tolerance_pct": 20.0
+  },
+  "reference_curve": {
+    "description": "Zerihan (2001) Fig. 36b (downforce) and Fig. 38a (drag) with height, double-element wing, flap -8.5 deg (low flap angle), free transition, alpha = 1 deg, moving ground, c = 380 mm, Re_c ~ 7.5e5. CL and CD of the whole model (main element + flap + endplates) from the overhead balance. Read by locating the plotted markers after calibrating the axes from their tick marks (about +-0.01 CL, +-0.002 CD); lift and drag markers line up at the same heights to within 0.001 h/c.",
+    "points": [
+      {
+        "h_over_c": 0.263,
+        "cl": 1.74,
+        "cd": 0.118
+      },
+      {
+        "h_over_c": 0.395,
+        "cl": 1.46,
+        "cd": 0.102
+      },
+      {
+        "h_over_c": 0.592,
+        "cl": 1.29,
+        "cd": 0.091
+      }
+    ],
+    "peak": {
+      "h_over_c": 0.066,
+      "cl": 2.588,
+      "source": "thesis Section 8.2 text"
+    },
+    "flow_regions": {
+      "boundary_h_over_c": 0.171,
+      "note": "Section 8.2: discontinuity at h/c = 0.171 for the -8.5 deg flap; this case sits well above it."
+    }
+  },
+  "sources": [
+    {
+      "citation": "Zerihan, J. (2001). An investigation into the aerodynamics of wings in ground effect. PhD thesis, University of Southampton. https://eprints.soton.ac.uk/426058",
+      "notes": "Geometry: Tables 3 and 4 (main element and flap coordinates in the combined-chord frame, datum flap), Section 2.2.2 (combined chord 380 mm used to non-dimensionalise all double-element results, flap chord 165.7 mm, span 1100 mm, aspect ratio 2.89, endplates 400 x 170 x 4 mm). Flap deflections rotate the flap about x/c = 0.567, y/c = 0.076 (Section 8.1); the -8.5 deg flap reproduces the stated 381.5 mm main-LE-to-flap-TE length and the datum the stated 378.9 mm. Forces: Figures 36b and 38a, transition free (Section 8.1: all double-element tests used free transition)."
+    }
+  ],
+  "notes": "Two-element wing in ground effect: tests slot flow between the elements, the main-element wake over the flap and per-element meshing of a narrow gap (narrowest clearance 8.6 mm datum, 7.6 mm at -8.5 deg). TRANSITION: the experiment had free transition and kOmegaSST is fully turbulent; the single-element data show what this can do near the downforce peak (tripped CL 1.39 vs free 1.72), so these cases test trends with height and flap angle more than absolute accuracy, and the tolerances do not allow for a transition effect. GAP: measured on the published coordinates by the thesis's definition (main-element TE to the lowest point of the flap suction surface) the gap is 0.026c, not the 0.032c stated in Section 8.2; the coordinates are used as published. Endplate placement is not given: lower edge 2 mm below the wing's lowest point, centred on the combined chord, as for the single-element cases. The flap's aft 35 mm is 1 mm thick, so the main element and flap are refined one level finer than the single-element wing (mesh_regions). Tunnel walls and struts are not modelled. Drag tolerance is wider because drag is read less precisely and is more sensitive to transition."
+}

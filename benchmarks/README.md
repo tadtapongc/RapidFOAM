@@ -1,8 +1,8 @@
 # RapidFOAM Validation Benchmarks
 
-This suite compares RapidFOAM's automated pipeline (`snappyHexMesh` + `simpleFoam`, steady incompressible RANS, k-ω SST, OpenFOAM v2606) against published wind-tunnel measurements of two standard external-aerodynamics cases: the Ahmed body [1–3] and a race-car front wing in free air and in ground effect [4, 5]. Every reference value is traced to a numbered figure, table or section of its source, and every case is generated from a script in this directory, so the whole comparison can be reproduced.
+This suite compares RapidFOAM's automated pipeline (`snappyHexMesh` + `simpleFoam`, steady incompressible RANS, k-ω SST, OpenFOAM v2606) against published wind-tunnel measurements of two standard external-aerodynamics cases: the Ahmed body [1–3] and a race-car front wing in free air and in ground effect, as a single element and with a flap [4, 5]. Every reference value is traced to a numbered figure, table or section of its source, and every case is generated from a script in this directory, so the whole comparison can be reproduced.
 
-> **Status (2026-12-04).** The four Ahmed results below are **superseded**. The Ahmed geometry used before 2026-12-04 placed the rear stilts 200 mm from the base instead of 372 mm. The cases have been resubmitted with the corrected geometry, and the table will be updated when they finish. The three Tyrrell 026 ground-effect cases are running; the free-air case is set up but not yet run. See [§6](#6-results).
+> **Status (2026-12-04).** The four Ahmed results below are **superseded**. The Ahmed geometry used before 2026-12-04 placed the rear stilts 200 mm from the base instead of 372 mm. The cases have been resubmitted with the corrected geometry, and the table will be updated when they finish. The three Tyrrell 026 ground-effect cases are running; the free-air case and the three double-element cases are set up but not yet run. See [§6](#6-results).
 
 **Contents:** [1 Scope](#1-scope-and-terminology) · [2 Test matrix](#2-test-matrix) · [3 Reference data](#3-reference-data) · [4 Numerical method](#4-numerical-method) · [5 Evaluation procedure](#5-evaluation-procedure) · [6 Results](#6-results) · [7 Limitations](#7-limitations-and-open-issues) · [8 Reproducing](#8-reproducing-a-benchmark) · [References](#references)
 
@@ -32,10 +32,13 @@ The pass/fail tolerances are **our own choice**, not taken from the sources (see
 | `tyrrell026_ground_h0224` | Validation | as above, h/c = 0.224 | 4.42 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 1.19, 0.047 | [4] Fig. 21 | ±10 %, ±20 % |
 | `tyrrell026_ground_h0112` | Validation | as above, h/c = 0.112 (downforce peak) | 4.42 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 1.39, 0.066 | [4] Fig. 21, §6.3 | ±10 %, ±20 % |
 | `tyrrell026_freestream` | Validation | as above, free air (h/c = 3.36) | 4.42 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 0.69, 0.0285 | [4] Fig. 20 | ±10 %, ±20 % |
+| `zerihan_double_datum_h0395` | Validation (free transition) | Tyrrell 026 main element + flap, datum flap, h/c = 0.395 | 7.5 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 2.12, 0.198 | [4] Figs. 36b, 38a | ±10 %, ±20 % |
+| `zerihan_double_datum_h0158` | Validation (free transition) | as above, h/c = 0.158 | 7.5 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 2.80, 0.253 | [4] Figs. 36b, 38a | ±10 %, ±20 % |
+| `zerihan_double_low_h0395` | Validation (free transition) | as above, flap −8.5°, h/c = 0.395 | 7.5 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 1.46, 0.102 | [4] Figs. 36b, 38a | ±10 %, ±20 % |
 | `naca0012_wing_a8` | Theory estimate | NACA 0012 rectangular wing, AR = 6, α = 8°, free air | 9.9 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 0.625, 0.044 | [6] + lifting line | ±10 %, ±20 % |
 | `naca4412_ground_h015` | Regression check | Inverted NACA 4412 + endplates, h/c = 0.15 | 4.9 × 10⁵ (c) | C<sub>L</sub> | 1.25 | estimate (no source) | ±25 % |
 
-Re is based on body length L or wing chord c. Each case's full provenance (citation, figure or table, extraction method, assumptions) is in its `reference.json`, under `sources` and `notes`.
+Re is based on body length L or wing chord c (for the double-element wing, the combined chord of 380 mm). Each case's full provenance (citation, figure or table, extraction method, assumptions) is in its `reference.json`, under `sources` and `notes`.
 
 ## 3. Reference data
 
@@ -81,12 +84,27 @@ LDA and hot-wire measurements of the 25° and 35° wakes at 40 m/s. They report 
   - medium-term repeatability ±0.004
 - **Drag caveat:** for the transition-fixed drag the thesis states that problems with the balance's drag component made the results "not as repeatable as found in other tests" (§6.3). This is why C<sub>D</sub> has a wider tolerance.
 
-### 3.5 NACA 0012 wing (theory estimate) [6]
+### 3.5 Double-element wing in ground effect: Zerihan (2001) [4]
+
+- **Model:** the Tyrrell 026 main element of §3.4 plus a flap, both at 80 % scale and spanning the full 1100 mm:
+  - flap chord 165.7 mm, whose rear 35 mm is only 1 mm thick
+  - 400 × 170 × 4 mm endplates
+  - all results use a combined chord c = 380 mm (aspect ratio 2.89, §2.2.2)
+- **Geometry source:** the coordinates of both elements are published in one shared frame at the datum flap angle (Tables 3 and 4), so the slot is reproduced exactly as published (`wing/profiles/zerihan_de_*.json`). Table 3 is Table 2 rescaled to the combined chord, to within the printed rounding.
+- **Flap angles:** other angles are rotations about x/c = 0.567, y/c = 0.076 (§8.1). The generator reproduces the stated main-element leading edge to flap trailing edge distances exactly: 378.9 mm at the datum, 381.5 mm at −8.5°.
+- **Data:** forces from the same tunnel and balance, at 30 m/s (Re<sub>c</sub> ≈ 7.5 × 10⁵), with the main element at the reference incidence (α = 1°, 14.1° true incidence for the whole wing). Downforce comes from Fig. 36b and drag from Fig. 38a, read by the same marker-centring method. The lift peaks given in the text check the calibration: C<sub>L</sub> 3.028 at h/c 0.079 (datum) is read from the plot as 3.02 at 0.081.
+- **Choice of cases:**
+  - The datum-flap curve has a discontinuity at h/c = 0.237, a change of flow regime (§8.2). The datum cases therefore sit on smooth stretches on either side of it: 0.395 above, 0.158 below.
+  - The −8.5° case uses the same height as the datum case at 0.395, to test the effect of flap angle (C<sub>L</sub> 2.12 vs 1.46). Its own discontinuity is at h/c = 0.171.
+- **Transition caveat:** all double-element tests were run with **free transition** (§8.1); no tripped data exist. Because k-ω SST is fully turbulent, these cases test the trends with height and flap angle more than absolute accuracy. The single-element data show how large the transition effect can be near the downforce peak (C<sub>L</sub> 1.39 tripped vs 1.72 free), and the tolerances do **not** allow for it.
+- **Gap discrepancy:** on the published coordinates, the gap by the text's definition is 0.026c, not the 0.032c stated in §8.2. The coordinates are used as published.
+
+### 3.6 NACA 0012 wing (theory estimate) [6]
 
 - **Lift:** 2D NACA 0012 section data from Abbott & von Doenhoff [6] at Re ≈ 10⁶, corrected to a rectangular AR = 6 wing with Prandtl lifting-line theory. The estimate C<sub>L</sub> ≈ 0.60–0.65 is sound for an AR = 6 wing below stall.
 - **Drag:** the C<sub>D</sub> reference of 0.044 is probably high. Induced drag $C_L^2/(\pi \, AR \, e)$ ≈ 0.021 (e ≈ 0.95) plus fully-turbulent profile drag ≈ 0.012–0.014 gives about 0.030–0.035. A C<sub>D</sub> below 0.044 therefore does not by itself show under-prediction.
 
-### 3.6 NACA 4412 in ground effect (regression check)
+### 3.7 NACA 4412 in ground effect (regression check)
 
 C<sub>L</sub> = 1.25 (accepted range 1.0–1.6) is an engineering estimate for an inverted NACA 4412 with endplates at h/c = 0.15. It has no published source. The case exists to exercise the moving-ground, wing + endplate meshing and per-part force paths.
 
@@ -121,6 +139,7 @@ Every case is generated by the same pipeline as user cases (`build_case_from_dic
 | Refinement regions | distance-based shells around the body; near-wake (level 3) and far-wake (level 1) boxes | same |
 | Prism layers | 8 layers, expansion 1.1, first layer 0.54 mm (target y⁺ ≈ 30), two-pass layering | 8 layers, expansion 1.1, first layer 0.63 mm |
 | Cells | ≈ 6.1–6.2 × 10⁶ (old Ahmed runs) | — |
+| Double-element wing | — | main element and flap refined one level finer (surface level 5–6, 0.63–1.25 mm; edges level 7) through `mesh_regions`, for the 1 mm thick flap and the 7.6–8.6 mm slot |
 
 The wall treatment uses Spalding's law of the wall [9], which is valid across the viscous sublayer, buffer layer and log layer, so the solution does not depend on y⁺ falling in a narrow band. Mesh quality is checked by `checkMesh` and reported in each `results.json` as `mesh_verdict`.
 
@@ -159,6 +178,9 @@ They are not taken from the sources, and they are not derived from a quantified 
 | `tyrrell026_ground_h0224` | running | — | 0.047 | — | — | 1.19 | — | — | — | — |
 | `tyrrell026_ground_h0112` | queued | — | 0.066 | — | — | 1.39 | — | — | — | — |
 | `tyrrell026_freestream` | not yet run | — | 0.0285 | — | — | 0.69 | — | — | — | — |
+| `zerihan_double_datum_h0395` | not yet run | — | 0.198 | — | — | 2.12 | — | — | — | — |
+| `zerihan_double_datum_h0158` | not yet run | — | 0.253 | — | — | 2.80 | — | — | — | — |
+| `zerihan_double_low_h0395` | not yet run | — | 0.102 | — | — | 1.46 | — | — | — | — |
 | `naca0012_wing_a8` | recorded | 0.0395 | 0.044 | 10.2 % | 0.579 | 0.625 | 7.4 % | yes | Marginal | PASS (theory estimate) |
 | `naca4412_ground_h015` | recorded | 0.0661 | — | — | 1.019 | 1.25 | 18.5 % | yes | Bad | PASS (regression only) |
 
@@ -174,11 +196,11 @@ In the old Ahmed runs that did not converge, drag had settled (under 0.1 % chang
 
 1. **No grid-convergence study yet.** Each case is run on one mesh, so the discretisation uncertainty is not quantified and the differences in §6 cannot be split into modelling error and numerical error. RapidFOAM already supports a three-mesh study (`setup_case.py … --grid-refine`, then `read_forces.py --grid`, which reports Richardson extrapolation and the GCI [10, 11]). Running it on at least one Ahmed and one Tyrrell case is the next step.
 2. **Steady RANS of unsteady wakes.** The Ahmed wake at 25°–35° is unsteady, and the 25° slant flow is close to the drag crisis at about 30° [1]. Steady k-ω SST gives a time-averaged answer at best. Oscillating forces at `endTime` (§6) are a symptom of this.
-3. **Fully turbulent boundary layers.** k-ω SST has no transition model. The Tyrrell cases are therefore compared with the tripped data. The NACA 0012 estimate and the 4412 check do not account for laminar flow.
+3. **Fully turbulent boundary layers.** k-ω SST has no transition model. The single-element Tyrrell cases are therefore compared with the tripped data. The double-element data were measured with free transition only, so laminar regions in the test are a known source of difference there (§3.5). The NACA 0012 estimate and the 4412 check do not account for laminar flow.
 4. **Wind-tunnel walls and supports are not modelled.** Blockage was 3.8 % in [2]. The Tyrrell support struts and the tunnel walls are omitted, and the CFD domain is wider than the 2.1 m tunnel. The thesis does not say whether the moving belt ran during the free-air tests. The free-air case keeps it moving, which matters little at h/c = 3.36.
 5. **Reynolds-number mismatch for Ahmed 0° and 12.5°.** These are only available at 60 m/s [1], while the benchmarks run at 40 m/s. At 25°, [2] reports about 13 % change in C<sub>D</sub> over a fourfold range of Re.
 6. **Values read off figures.** Ahmed 25°/35° from [1] and all Tyrrell points from [4] were read from plots. The estimated read-off error is given in each `reference.json`.
-7. **Geometric assumptions.** The Tyrrell endplate's exact placement is not given in [4]. We set its lower edge 2 mm below the wing's lowest point, with the chord centred on the endplate. The Ahmed stilts follow Fig. 1 of [1, 2].
+7. **Geometric assumptions.** The endplates' exact placement (single and double element) is not given in [4]. We set its lower edge 2 mm below the wing's lowest point, with the chord centred on the endplate. The Ahmed stilts follow Fig. 1 of [1, 2]. The double-element gap from the published coordinates (0.026c) differs from the gap stated in the text (0.032c).
 8. **Mesh quality.** Five of the six recorded meshes were rated *Bad* for local defects. The influence of these defects on the forces has not been isolated.
 
 ## 8. Reproducing a benchmark

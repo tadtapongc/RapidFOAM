@@ -39,8 +39,10 @@ from benchmarks.run_benchmark import (  # noqa: E402
 )
 from benchmarks.wing.generate_stl import (  # noqa: E402
     _box_triangles,
+    build_multi_element_triangles,
     build_wing_triangles,
     load_profile,
+    multi_element_sections,
     table_section,
 )
 
@@ -180,6 +182,49 @@ class BenchmarkSuiteTest(unittest.TestCase):
         # Blunt trailing edge of 0.0073c, as published.
         self.assertAlmostEqual(loop[-1][1] - loop[0][1], 0.0073 * chord, places=9)
 
+    def test_multi_element_wing_keeps_the_published_layout(self):
+        # Zerihan (2001) double-element wing: Tables 3 and 4 share one frame (c = 380 mm).
+        c, half_span, rh = 0.38, 0.55, 0.15
+        main = {"name": "wing", "code": "zerihan_de_main"}
+        datum = {"name": "flap", "code": "zerihan_de_flap"}
+        low = {**datum, "deflection_deg": -8.5, "pivot": [0.567, 0.076]}
+
+        # Table 3 is Table 2 (single element) scaled from 223.4 mm to the 380 mm chord.
+        single, double = load_profile("tyrrell026"), load_profile("zerihan_de_main")
+        for a, b in zip(single["suction"] + single["pressure"], double["suction"] + double["pressure"]):
+            self.assertAlmostEqual(a[0] * 223.4 / 380.0, b[0], delta=2e-4)
+            self.assertAlmostEqual(a[1] * 223.4 / 380.0, b[1], delta=2e-4)
+
+        def main_le_to_flap_te_mm(flap):
+            secs = multi_element_sections([main, flap], chord=c, ride_height=rh)
+            (le_z, le_y) = max(secs["wing"][0], key=lambda p: p[0])
+            te = secs["flap"][0]
+            te_mid = ((te[0][0] + te[-1][0]) / 2.0, (te[0][1] + te[-1][1]) / 2.0)
+            return 1000.0 * ((le_z - te_mid[0]) ** 2 + (le_y - te_mid[1]) ** 2) ** 0.5, secs
+
+        # Section 2.2.2: 378.9 mm at the datum flap, 381.5 mm at -8.5 deg (which fixes the
+        # pivot and the sign of the deflection).
+        length, secs = main_le_to_flap_te_mm(datum)
+        self.assertAlmostEqual(length, 378.9, delta=0.3)
+        self.assertAlmostEqual(main_le_to_flap_te_mm(low)[0], 381.5, delta=0.3)
+
+        # One body: the lowest point of the whole wing sits at the ride height, the flap
+        # stays above and behind the main element, and the slot stays open.
+        all_y = [y for sec, _ in secs.values() for _, y in sec]
+        self.assertAlmostEqual(min(all_y), rh, places=9)
+        self.assertGreater(min(y for _, y in secs["flap"][0]), rh)
+
+        parts = build_multi_element_triangles([main, low], chord=c, half_span=half_span, ride_height=rh)
+        self.assertEqual(set(parts), {"wing", "flap"})
+        for name, tris in parts.items():
+            vol, zero_area, unmatched, _ = _mesh_manifold_stats(tris)
+            self.assertEqual(zero_area, 0, name)
+            self.assertEqual(unmatched, 0, name)
+            self.assertGreater(vol, 0.0, name)
+
+        with self.assertRaises(ValueError):
+            multi_element_sections([main, {**datum, "deflection_deg": 5.0}], chord=c)  # no pivot
+
     def test_unknown_wing_profile_is_rejected(self):
         with self.assertRaises(ValueError):
             build_wing_triangles("no_such_profile", chord=0.2, half_span=0.5)
@@ -197,6 +242,9 @@ class BenchmarkSuiteTest(unittest.TestCase):
             "tyrrell026_ground_h0224",
             "tyrrell026_ground_h0112",
             "tyrrell026_freestream",
+            "zerihan_double_datum_h0395",
+            "zerihan_double_datum_h0158",
+            "zerihan_double_low_h0395",
         ):
             self.assertIn(expected, benches)
 

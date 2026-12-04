@@ -26,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   h/c = 3.36, as tested), scored against the thesis's transition-fixed lift curve and drag polar (Fig. 20):
   CL 0.69, CD 0.0285 at the reference incidence. It is the measured free-air partner of the ground-effect
   cases and is meant to replace the theory-estimate `naca0012_wing_a8`. Not yet run.
+- **Double-element wing benchmarks** (`zerihan_double_datum_h0395`, `_datum_h0158`, `_low_h0395`):
+  the Tyrrell 026 main element + flap of Zerihan (2001) in ground effect, from the published coordinates
+  (Tables 3 and 4), scored on the measured downforce and drag with height (Figs. 36b and 38a). They test
+  slot flow and narrow-gap meshing. The data are free-transition only, a known mismatch with fully
+  turbulent k-omega SST. The wing generator now builds multi-element wings (`generator.elements`: one
+  STL per element from profiles sharing one frame, optional flap deflection about a pivot, one
+  ride height for the whole wing). Single-element output is unchanged. Not yet run.
 - **`benchmarks/plot_benchmarks.py`** redraws each benchmark's `convergence.png` and
   `validation_summary.png` from the recorded `results.json` files and the cases' force histories,
   using the same reading, symmetry scaling, scored basis (`force_parts`) and averaging window as

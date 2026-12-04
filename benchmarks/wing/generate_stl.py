@@ -328,12 +328,99 @@ def _build_table_wing_triangles(
     """Extrude a tabulated section along span; cap the ends with a ladder triangulation."""
     loop, le = table_section(name, chord=chord, subdivisions=subdivisions)
     sec = _rotate_and_place_section(loop, aoa_deg=aoa_deg, ride_height=ride_height)
+    x_lo = -(half_span + tip_embed) if full_span else 0.0
+    return _extrude_table_section(sec, le, x_lo, half_span + tip_embed)
+
+
+def _deflect_section(
+    loop_zy: list[tuple[float, float]],
+    deflection_deg: float,
+    pivot_zy: tuple[float, float],
+) -> list[tuple[float, float]]:
+    """Rotate a section about ``pivot_zy``; positive ``deflection_deg`` raises the trailing edge (+y)."""
+    rad = math.radians(deflection_deg)
+    ca, sa = math.cos(rad), math.sin(rad)
+    pz, py = pivot_zy
+    return [
+        (pz + (z - pz) * ca + (y - py) * sa, py - (z - pz) * sa + (y - py) * ca)
+        for z, y in loop_zy
+    ]
+
+
+def multi_element_sections(
+    elements: list[dict],
+    *,
+    chord: float,
+    aoa_deg: float = 0.0,
+    ride_height: float | None = None,
+    subdivisions: int = 3,
+) -> dict[str, tuple[list[tuple[float, float]], int]]:
+    """Return ``{name: (section_zy, le_index)}`` for a multi-element wing.
+
+    Each element is ``{"name", "code", "deflection_deg"?, "pivot"?}``: ``code`` is a
+    tabulated profile whose x/c, y/c are given in one frame shared by all elements
+    (``chord`` is that frame's reference chord), so the published gaps and overlaps
+    are kept exactly. ``deflection_deg`` rotates an element about ``pivot`` (x/c, y/c in
+    the same frame); positive raises its trailing edge. The whole wing is then pitched
+    by ``aoa_deg`` and moved up as one body so its lowest point sits at ``ride_height``.
+    """
+    if not elements:
+        raise ValueError("multi-element wing needs at least one element")
+    sections: dict[str, tuple[list[tuple[float, float]], int]] = {}
+    for el in elements:
+        name = str(el["name"])
+        if name in sections:
+            raise ValueError(f"duplicate wing element name {name!r}")
+        code = str(el["code"])
+        if _is_naca4(code):
+            raise ValueError(f"wing element {name!r}: multi-element wings need tabulated profiles, not NACA {code}")
+        loop, le = table_section(code, chord=chord, subdivisions=subdivisions)
+        deflection = float(el.get("deflection_deg", 0.0))
+        if deflection:
+            if "pivot" not in el:
+                raise ValueError(f"wing element {name!r}: a deflection needs a pivot (x/c, y/c)")
+            px, py = (float(v) for v in el["pivot"])
+            loop = _deflect_section(loop, deflection, (0.5 * chord - px * chord, py * chord))
+        sections[name] = (_rotate_and_place_section(loop, aoa_deg=aoa_deg, ride_height=None), le)
+    if ride_height is not None:
+        shift = ride_height - min(y for sec, _ in sections.values() for _, y in sec)
+        sections = {n: ([(z, y + shift) for z, y in sec], le) for n, (sec, le) in sections.items()}
+    return sections
+
+
+def build_multi_element_triangles(
+    elements: list[dict],
+    *,
+    chord: float,
+    half_span: float,
+    aoa_deg: float = 0.0,
+    ride_height: float | None = None,
+    full_span: bool = True,
+    tip_embed: float = 0.0,
+    subdivisions: int = 3,
+) -> dict[str, list[Triangle]]:
+    """Return watertight triangles per element (see :func:`multi_element_sections`)."""
+    sections = multi_element_sections(
+        elements, chord=chord, aoa_deg=aoa_deg, ride_height=ride_height, subdivisions=subdivisions
+    )
+    x_lo = -(half_span + tip_embed) if full_span else 0.0
+    return {
+        name: _extrude_table_section(sec, le, x_lo, half_span + tip_embed)
+        for name, (sec, le) in sections.items()
+    }
+
+
+def _extrude_table_section(
+    sec: list[tuple[float, float]],
+    le: int,
+    x_lo: float,
+    x_hi: float,
+) -> list[Triangle]:
+    """Extrude a placed tabulated section from ``x_lo`` to ``x_hi`` with ladder end caps."""
     n = len(sec)
     area2 = sum(sec[i][0] * sec[(i + 1) % n][1] - sec[(i + 1) % n][0] * sec[i][1] for i in range(n))
     ccw = area2 > 0.0
 
-    x_lo = -(half_span + tip_embed) if full_span else 0.0
-    x_hi = half_span + tip_embed
     ring_lo: list[Vec3] = [(x_lo, y, z) for z, y in sec]
     ring_hi: list[Vec3] = [(x_hi, y, z) for z, y in sec]
 
@@ -396,27 +483,48 @@ def generate_wing_stls(
     inverted: bool = True,
     te_thickness: float = 0.0015,
     endplate: dict | None = None,
+    elements: list[dict] | None = None,
 ) -> dict[str, Path]:
-    """Generate watertight wing (+ optional endplate) ASCII STLs into ``out_dir``."""
+    """Generate watertight wing (+ optional endplate) ASCII STLs into ``out_dir``.
+
+    With ``elements`` (a multi-element wing, see :func:`multi_element_sections`) each
+    element is written to ``<name>.stl`` and ``code``, ``inverted`` and
+    ``te_thickness`` are ignored; otherwise the single wing goes to ``wing.stl``.
+    """
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     paths: dict[str, Path] = {}
 
     tip_embed = 0.002 if endplate else 0.0
-    wing_tris = build_wing_triangles(
-        code,
-        chord=chord,
-        half_span=half_span,
-        aoa_deg=aoa_deg,
-        ride_height=ride_height,
-        inverted=inverted,
-        te_thickness=te_thickness,
-        full_span=True,
-        tip_embed=tip_embed,
-    )
-    wing_path = out / "wing.stl"
-    write_stl(wing_path, "wing", wing_tris)
-    paths["wing"] = wing_path
+    if elements:
+        parts = build_multi_element_triangles(
+            elements,
+            chord=chord,
+            half_span=half_span,
+            aoa_deg=aoa_deg,
+            ride_height=ride_height,
+            full_span=True,
+            tip_embed=tip_embed,
+        )
+    else:
+        parts = {
+            "wing": build_wing_triangles(
+                code,
+                chord=chord,
+                half_span=half_span,
+                aoa_deg=aoa_deg,
+                ride_height=ride_height,
+                inverted=inverted,
+                te_thickness=te_thickness,
+                full_span=True,
+                tip_embed=tip_embed,
+            )
+        }
+    for name, tris in parts.items():
+        path = out / f"{name}.stl"
+        write_stl(path, name, tris)
+        paths[name] = path
+    wing_tris = [t for tris in parts.values() for t in tris]
 
     if endplate:
         ep_t = float(endplate.get("thickness", 0.005))
