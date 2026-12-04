@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `has_saved_password`.
 
 ### Added
+- **Tyrrell 026 ground-effect benchmarks** (`tyrrell026_ground_h0448`, `_h0224`, `_h0112`): the
+  race-car front wing of Zerihan (2001) / Zerihan & Zhang (2000) over a moving ground at three
+  heights up to the downforce peak, scored against the measured transition-fixed CL and CD. The wing generator (`benchmarks/wing/generate_stl.py`) now also builds wings from
+  tabulated profiles in `benchmarks/wing/profiles/`, spline-smoothed through the published points
+  with a ladder-triangulated end cap. Not yet run on the cluster.
 - **`benchmarks/plot_benchmarks.py`** redraws each benchmark's `convergence.png` and
   `validation_summary.png` from the recorded `results.json` files and the cases' force histories,
   using the same reading, symmetry scaling, scored basis (`force_parts`) and averaging window as

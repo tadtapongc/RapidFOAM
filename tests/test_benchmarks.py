@@ -40,6 +40,8 @@ from benchmarks.run_benchmark import (  # noqa: E402
 from benchmarks.wing.generate_stl import (  # noqa: E402
     _box_triangles,
     build_wing_triangles,
+    load_profile,
+    table_section,
 )
 
 
@@ -130,6 +132,46 @@ class BenchmarkSuiteTest(unittest.TestCase):
         self.assertEqual(unmatched, 0)
         self.assertGreater(vol, 0.0)
 
+    def test_tabulated_profile_wing_is_watertight_and_follows_the_table(self):
+        chord, span, rh = 0.2234, 0.55, 0.025
+        prof = load_profile("tyrrell026")
+        loop, le = table_section("tyrrell026", chord=chord)
+        self.assertEqual(len(loop), 2 * le + 1)
+
+        # The spline passes through every published point and keeps the section open.
+        pts = {(round(z, 9), round(y, 9)) for z, y in loop}
+        for x, y in prof["suction"] + prof["pressure"]:
+            self.assertIn((round(0.5 * chord - x * chord, 9), round(y * chord, 9)), pts)
+        for k in range(1, le + 1):
+            self.assertGreater(loop[le + k][1], loop[le - k][1])  # pressure above suction
+
+        tris = build_wing_triangles("tyrrell026", chord=chord, half_span=span, aoa_deg=0.0, ride_height=rh)
+        vol, zero_area, unmatched, (bmin, bmax) = _mesh_manifold_stats(tris)
+        self.assertEqual(zero_area, 0)
+        self.assertEqual(unmatched, 0)
+        self.assertAlmostEqual(bmin[1], rh, places=9)
+        self.assertAlmostEqual(bmin[2], -0.5 * chord, places=9)
+        self.assertAlmostEqual(bmax[2], 0.5 * chord, places=9)
+
+        # Caps do not fold over themselves: their total |area| equals the section area.
+        n = len(loop)
+        section_area = 0.5 * abs(sum(
+            loop[i][0] * loop[(i + 1) % n][1] - loop[(i + 1) % n][0] * loop[i][1] for i in range(n)
+        ))
+        self.assertAlmostEqual(vol, section_area * 2.0 * span, places=9)
+        cap_area = 0.0
+        for _normal, v1, v2, v3 in tris:
+            if v1[0] == v2[0] == v3[0] == span:
+                cap_area += 0.5 * abs((v2[2] - v1[2]) * (v3[1] - v1[1]) - (v3[2] - v1[2]) * (v2[1] - v1[1]))
+        self.assertAlmostEqual(cap_area, section_area, places=9)
+
+        # Blunt trailing edge of 0.0073c, as published.
+        self.assertAlmostEqual(loop[-1][1] - loop[0][1], 0.0073 * chord, places=9)
+
+    def test_unknown_wing_profile_is_rejected(self):
+        with self.assertRaises(ValueError):
+            build_wing_triangles("no_such_profile", chord=0.2, half_span=0.5)
+
     def test_all_benchmarks_have_valid_reference_and_generate_cleanly(self):
         benches = discover_benchmarks()
         for expected in (
@@ -139,6 +181,9 @@ class BenchmarkSuiteTest(unittest.TestCase):
             "ahmed_35deg",
             "naca0012_wing_a8",
             "naca4412_ground_h015",
+            "tyrrell026_ground_h0448",
+            "tyrrell026_ground_h0224",
+            "tyrrell026_ground_h0112",
         ):
             self.assertIn(expected, benches)
 

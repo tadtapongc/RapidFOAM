@@ -12,6 +12,13 @@ inverted for automotive downforce (camber bulges downward toward -y, positive
 ``aoa_deg`` pitches the leading edge downward toward -y so freestream along -z
 generates downforce in -y).
 
+Besides NACA 4-digit codes, ``code`` may name a tabulated profile in
+``benchmarks/wing/profiles/<name>.json`` (published x/c, y/c coordinates of the
+suction and pressure surfaces, already inverted and at the source's reference
+incidence). Those sections are smoothed with a centripetal Catmull-Rom spline
+through the published points and capped with a suction/pressure "ladder"
+triangulation, which stays valid for profiles that are not star-shaped.
+
 Optionally emits a separate watertight rectangular ``endplate.stl`` at the
 wingtip (x = half_span), with the wing extending slightly into the endplate
 inner face so ``snappyHexMesh`` resolves the junction cleanly with zero leaks.
@@ -20,6 +27,7 @@ inner face so ``snappyHexMesh`` resolves the junction cleanly with zero leaks.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import sys
 from pathlib import Path
@@ -31,6 +39,86 @@ if str(_REPO_ROOT / "src") not in sys.path:
 from rapidfoam.geometry.stl import Triangle, write_stl
 
 Vec3 = tuple[float, float, float]
+
+PROFILES_DIR = Path(__file__).resolve().parent / "profiles"
+
+
+def _is_naca4(code: str) -> bool:
+    return len(code) == 4 and code.isdigit()
+
+
+def load_profile(name: str) -> dict:
+    """Load tabulated profile ``name`` from ``benchmarks/wing/profiles/<name>.json``."""
+    path = PROFILES_DIR / f"{name}.json"
+    if not path.is_file():
+        raise ValueError(
+            f"Unknown wing profile {name!r}: expected a 4-digit NACA code or a file in {PROFILES_DIR}"
+        )
+    data = json.loads(path.read_text(encoding="utf-8"))
+    suction = [(float(x), float(y)) for x, y in data["suction"]]
+    pressure = [(float(x), float(y)) for x, y in data["pressure"]]
+    if len(suction) != len(pressure) or len(suction) < 3:
+        raise ValueError(f"Profile {name!r}: suction and pressure need the same number (>= 3) of points")
+    if suction[0] != pressure[0]:
+        raise ValueError(f"Profile {name!r}: both surfaces must start at the same leading-edge point")
+    return {**data, "suction": suction, "pressure": pressure}
+
+
+def _catmull_rom_open(points: list[tuple[float, float]], subdivisions: int) -> list[tuple[float, float]]:
+    """Insert ``subdivisions`` points per segment on a centripetal Catmull-Rom spline.
+
+    Every input point is kept exactly; the curve passes through all of them. End
+    segments use a mirrored phantom point, so the ends are not extrapolated wildly.
+    """
+    if subdivisions <= 0 or len(points) < 3:
+        return list(points)
+
+    def mirror(a: tuple[float, float], b: tuple[float, float]) -> tuple[float, float]:
+        return (2.0 * a[0] - b[0], 2.0 * a[1] - b[1])
+
+    ext = [mirror(points[0], points[1])] + list(points) + [mirror(points[-1], points[-2])]
+
+    def knot(t: float, a: tuple[float, float], b: tuple[float, float]) -> float:
+        return t + max(math.hypot(b[0] - a[0], b[1] - a[1]), 1e-12) ** 0.5
+
+    out: list[tuple[float, float]] = [points[0]]
+    for i in range(1, len(ext) - 2):
+        p0, p1, p2, p3 = ext[i - 1], ext[i], ext[i + 1], ext[i + 2]
+        t0 = 0.0
+        t1 = knot(t0, p0, p1)
+        t2 = knot(t1, p1, p2)
+        t3 = knot(t2, p2, p3)
+        for s in range(1, subdivisions + 1):
+            t = t1 + (t2 - t1) * s / (subdivisions + 1)
+            a1 = [((t1 - t) * p0[k] + (t - t0) * p1[k]) / (t1 - t0) for k in (0, 1)]
+            a2 = [((t2 - t) * p1[k] + (t - t1) * p2[k]) / (t2 - t1) for k in (0, 1)]
+            a3 = [((t3 - t) * p2[k] + (t - t2) * p3[k]) / (t3 - t2) for k in (0, 1)]
+            b1 = [((t2 - t) * a1[k] + (t - t0) * a2[k]) / (t2 - t0) for k in (0, 1)]
+            b2 = [((t3 - t) * a2[k] + (t - t1) * a3[k]) / (t3 - t1) for k in (0, 1)]
+            c = [((t2 - t) * b1[k] + (t - t1) * b2[k]) / (t2 - t1) for k in (0, 1)]
+            out.append((c[0], c[1]))
+        out.append(p2)
+    return out
+
+
+def table_section(
+    name: str,
+    *,
+    chord: float,
+    subdivisions: int = 3,
+) -> tuple[list[tuple[float, float]], int]:
+    """Return ``(loop_zy, le_index)`` for tabulated profile ``name``.
+
+    The loop runs suction TE -> LE -> pressure TE in RapidFOAM's (z, y) section
+    plane (LE at z = +chord/2, TE at z = -chord/2), so both surfaces have
+    ``le_index + 1`` points and the blunt trailing edge is the closing segment.
+    """
+    prof = load_profile(name)
+    curve = list(reversed(prof["suction"])) + prof["pressure"][1:]
+    curve = _catmull_rom_open(curve, subdivisions)
+    le_index = (len(curve) - 1) // 2
+    loop = [(0.5 * chord - x * chord, y * chord) for x, y in curve]
+    return loop, le_index
 
 
 def _normal(v1: Vec3, v2: Vec3, v3: Vec3) -> Vec3:
@@ -159,8 +247,25 @@ def build_wing_triangles(
     te_thickness: float = 0.0015,
     full_span: bool = True,
     tip_embed: float = 0.0,
+    subdivisions: int = 3,
 ) -> list[Triangle]:
-    """Return strictly watertight outward-facing triangles for a rectangular 3D wing."""
+    """Return strictly watertight outward-facing triangles for a rectangular 3D wing.
+
+    For a tabulated profile (``code`` not a NACA 4-digit code), ``aoa_deg`` is the
+    incidence added to the profile's own reference incidence, and ``inverted``,
+    ``n_pts`` and ``te_thickness`` are ignored: the table fixes those.
+    """
+    if not _is_naca4(code):
+        return _build_table_wing_triangles(
+            code,
+            chord=chord,
+            half_span=half_span,
+            aoa_deg=aoa_deg,
+            ride_height=ride_height,
+            full_span=full_span,
+            tip_embed=tip_embed,
+            subdivisions=subdivisions,
+        )
     base = naca4_section(
         code, chord=chord, n_pts=n_pts, te_thickness=te_thickness, inverted=inverted
     )
@@ -206,6 +311,55 @@ def build_wing_triangles(
         # x_lo cap needs -x normal:
         tris.append(_tri(c_lo, ring_lo[i], ring_lo[j]))
 
+    return tris
+
+
+def _build_table_wing_triangles(
+    name: str,
+    *,
+    chord: float,
+    half_span: float,
+    aoa_deg: float,
+    ride_height: float | None,
+    full_span: bool,
+    tip_embed: float,
+    subdivisions: int,
+) -> list[Triangle]:
+    """Extrude a tabulated section along span; cap the ends with a ladder triangulation."""
+    loop, le = table_section(name, chord=chord, subdivisions=subdivisions)
+    sec = _rotate_and_place_section(loop, aoa_deg=aoa_deg, ride_height=ride_height)
+    n = len(sec)
+    area2 = sum(sec[i][0] * sec[(i + 1) % n][1] - sec[(i + 1) % n][0] * sec[i][1] for i in range(n))
+    ccw = area2 > 0.0
+
+    x_lo = -(half_span + tip_embed) if full_span else 0.0
+    x_hi = half_span + tip_embed
+    ring_lo: list[Vec3] = [(x_lo, y, z) for z, y in sec]
+    ring_hi: list[Vec3] = [(x_hi, y, z) for z, y in sec]
+
+    tris: list[Triangle] = []
+    for i in range(n):
+        j = (i + 1) % n
+        if ccw:
+            tris.extend(_quad(ring_lo[i], ring_hi[i], ring_hi[j], ring_lo[j]))
+        else:
+            tris.extend(_quad(ring_lo[j], ring_hi[j], ring_hi[i], ring_lo[i]))
+
+    # Ladder caps: pair suction point le-k with pressure point le+k, from the LE
+    # (shared point, so the first cell is a triangle) to the blunt TE segment.
+    cells: list[tuple[int, int, int]] = []
+    for k in range(le):
+        s_a, s_b = le - k, le - k - 1
+        p_a, p_b = le + k, le + k + 1
+        cells.append((s_a, s_b, p_b))
+        if k > 0:
+            cells.append((s_a, p_b, p_a))
+    for ring, sign in ((ring_hi, 1.0), (ring_lo, -1.0)):
+        for a, b, c in cells:
+            tri = _tri(ring[a], ring[b], ring[c])
+            if tri[0][0] * sign < 0.0:
+                tri = _tri(ring[a], ring[c], ring[b])
+            tris.append(tri)
     return tris
 
 
@@ -280,8 +434,11 @@ def generate_wing_stls(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate watertight 3D NACA 4-digit wing STL.")
-    parser.add_argument("--code", default="0012", help="4-digit NACA code (e.g. 0012, 4412)")
+    parser = argparse.ArgumentParser(description="Generate watertight 3D wing STL (NACA 4-digit or tabulated).")
+    parser.add_argument(
+        "--code", default="0012",
+        help="4-digit NACA code (e.g. 0012, 4412) or a profile name in benchmarks/wing/profiles (e.g. tyrrell026)",
+    )
     parser.add_argument("--chord", type=float, default=0.30)
     parser.add_argument("--half-span", type=float, default=0.90)
     parser.add_argument("--aoa", type=float, default=8.0)

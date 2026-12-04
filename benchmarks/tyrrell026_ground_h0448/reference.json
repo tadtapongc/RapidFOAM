@@ -1,0 +1,96 @@
+{
+  "name": "tyrrell026_ground_h0448",
+  "title": "Tyrrell 026 Front-Wing Element + Endplates in Ground Effect (h/c = 0.448, transition fixed)",
+  "category": "wing_ground_effect",
+  "generator": {
+    "module": "benchmarks.wing.generate_stl",
+    "code": "tyrrell026",
+    "chord": 0.2234,
+    "half_span": 0.55,
+    "aoa_deg": 0.0,
+    "ride_height": 0.100083,
+    "endplate": {
+      "thickness": 0.004,
+      "z_min": -0.125,
+      "z_max": 0.125,
+      "y_min": 0.098083,
+      "y_max": 0.198083
+    }
+  },
+  "conditions": {
+    "velocity_m_s": 30.0,
+    "nu_m2_s": 1.516e-05,
+    "rho_kg_m3": 1.225,
+    "chord_m": 0.2234,
+    "span_m": 1.1,
+    "aspect_ratio": 4.92,
+    "incidence_deg": 1.0,
+    "true_incidence_deg": 3.45,
+    "h_over_c": 0.448,
+    "ground_clearance_m": 0.100083,
+    "reynolds_chord": 442084,
+    "aref_full_m2": 0.24574
+  },
+  "reference": {
+    "cl": 0.92,
+    "cl_tolerance_pct": 10.0,
+    "cd": 0.037,
+    "cd_tolerance_pct": 20.0
+  },
+  "reference_curve": {
+    "description": "Zerihan (2001) Fig. 21, single-element wing, transition fixed (trip strips at x/c = 0.1), alpha = 1 deg, moving ground, Re_c ~ 4.5e5. CL and CD of the whole model (wing + endplates) from the overhead balance; the scored point is this curve at the case height.",
+    "points": [
+      {
+        "h_over_c": 0.671,
+        "cl": 0.82,
+        "cd": 0.028
+      },
+      {
+        "h_over_c": 0.448,
+        "cl": 0.92,
+        "cd": 0.037
+      },
+      {
+        "h_over_c": 0.313,
+        "cl": 1.04,
+        "cd": 0.04
+      },
+      {
+        "h_over_c": 0.224,
+        "cl": 1.19,
+        "cd": 0.047
+      },
+      {
+        "h_over_c": 0.179,
+        "cl": 1.29,
+        "cd": 0.054
+      },
+      {
+        "h_over_c": 0.134,
+        "cl": 1.36,
+        "cd": 0.06
+      },
+      {
+        "h_over_c": 0.112,
+        "cl": 1.39,
+        "cd": 0.066
+      },
+      {
+        "h_over_c": 0.045,
+        "cl": 1.35,
+        "cd": 0.087
+      }
+    ]
+  },
+  "sources": [
+    {
+      "citation": "Zerihan, J. (2001). An investigation into the aerodynamics of wings in ground effect. PhD thesis, University of Southampton. https://eprints.soton.ac.uk/426058",
+      "notes": "Geometry: Table 2 (coordinates), Section 2.2.1 (chord 223.4 mm, span 1100 mm, endplates 250 x 100 x 4 mm). Forces: Figure 21 (transition fixed), read from the plot to about +-0.01 CL and +-0.001 CD; the text gives the peak exactly as CL = 1.39 at h/c = 0.112 (Section 6.3)."
+    },
+    {
+      "citation": "Zerihan, J. & Zhang, X. (2000). Aerodynamics of a single element wing in ground effect. Journal of Aircraft 37(6), 1058-1064.",
+      "notes": "Journal version of the transition-free results; same model and tunnel."
+    }
+  ],
+  "notes": "Scored against the transition-fixed results because steady kOmegaSST is fully turbulent; the free-transition wing peaks higher (CL = 1.72 at h/c = 0.082). Assumptions not fixed by the source: the endplate's lower edge sits 2 mm below the wing's lowest point and the chord is centred on the 250 mm endplate (Figure 1a is a sketch); h is set at the 1 deg reference incidence, while the thesis sets it at 0 deg before pitching about the quarter chord (difference under 0.001c). Tunnel walls (2.1 m x 1.7 m) and the support struts are not modelled. The thesis notes the tripped drag balance readings were less repeatable, hence the wider CD tolerance."
+}
