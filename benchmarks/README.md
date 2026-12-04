@@ -2,7 +2,7 @@
 
 This suite compares RapidFOAM's automated pipeline (`snappyHexMesh` + `simpleFoam`, steady incompressible RANS, k-ω SST, OpenFOAM v2606) against published wind-tunnel measurements of two standard external-aerodynamics cases: the Ahmed body [1–3] and a race-car front wing in free air and in ground effect, as a single element and with a flap [4, 5]. Every reference value is traced to a numbered figure, table or section of its source, and every case is generated from a script in this directory, so the whole comparison can be reproduced.
 
-> **Status (2026-12-04).** The Ahmed geometry used before 2026-12-04 placed the rear stilts 200 mm from the base instead of 372 mm. The four cases have been re-run with the corrected geometry: 25° passes and 12.5° narrowly fails; 0° and 35° are still running, and their rows still show the superseded values. 35° was restarted on a faster node with its iteration cap raised from 3500 to 4500. The Tyrrell 026 free-air case and all three ground-effect cases have run and **all four fail** (see [§6](#6-results)); diagnosis is under way. The three double-element cases are set up but not yet run; they will be run once the Tyrrell diagnosis settles the near-wall mesh. See [§6](#6-results).
+> **Status (2026-12-04).** The Ahmed geometry used before 2026-12-04 placed the rear stilts 200 mm from the base instead of 372 mm. The four cases have been re-run with the corrected geometry: 25° passes and 12.5° narrowly fails; 0° and 35° are still running, and their rows still show the superseded values. 35° was restarted on a faster node with its iteration cap raised from 3500 to 4500. The 0° and 12.5° runs used 40 m/s although their reference was measured at 60 m/s; both are being re-run at the reference's Reynolds number, and the 40 m/s values are kept as a data point. The Tyrrell 026 free-air case and all three ground-effect cases have run and **all four fail** (see [§6](#6-results)); diagnosis is under way. The three double-element cases are set up but not yet run; they will be run once the Tyrrell diagnosis settles the near-wall mesh. See [§6](#6-results).
 
 **Contents:** [1 Scope](#1-scope-and-terminology) · [2 Test matrix](#2-test-matrix) · [3 Reference data](#3-reference-data) · [4 Numerical method](#4-numerical-method) · [5 Evaluation procedure](#5-evaluation-procedure) · [6 Results](#6-results) · [7 Limitations](#7-limitations-and-open-issues) · [8 Reproducing](#8-reproducing-a-benchmark) · [References](#references)
 
@@ -24,8 +24,8 @@ The pass/fail tolerances are **our own choice**, not taken from the sources (see
 
 | Case | Class | Geometry | Re | Scored quantity | Reference | Source | Tolerance |
 | :--- | :--- | :--- | :---: | :--- | :---: | :--- | :---: |
-| `ahmed_0deg` | Validation | Ahmed body, 0° (squareback) | 2.75 × 10⁶ (L) | C<sub>D</sub>, body only | 0.250 | [1] Fig. 4 | ±12 % |
-| `ahmed_12_5deg` | Validation | Ahmed body, 12.5° slant | 2.75 × 10⁶ (L) | C<sub>D</sub>, body only | 0.230 | [1] Table 1 | ±12 % |
+| `ahmed_0deg` | Validation | Ahmed body, 0° (squareback) | 4.29 × 10⁶ (L) | C<sub>D</sub>, body only | 0.250 | [1] Fig. 4 | ±12 % |
+| `ahmed_12_5deg` | Validation | Ahmed body, 12.5° slant | 4.29 × 10⁶ (L) | C<sub>D</sub>, body only | 0.230 | [1] Table 1 | ±12 % |
 | `ahmed_25deg` | Validation | Ahmed body, 25° slant | 2.75 × 10⁶ (L) | C<sub>D</sub>, body only | 0.299 | [2] Fig. 4 | ±15 % |
 | `ahmed_35deg` | Validation | Ahmed body, 35° slant | 2.75 × 10⁶ (L) | C<sub>D</sub>, body only | 0.279 | [2] Fig. 4 | ±10 % |
 | `tyrrell026_ground_h0448` | Validation | Tyrrell 026 wing + endplates, h/c = 0.448 | 4.42 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 0.91, 0.037 | [4] Fig. 21 | ±10 %, ±20 % |
@@ -50,11 +50,12 @@ Re is based on body length L or wing chord c (for the double-element wing, the c
   - Values printed in the paper: C<sub>D</sub> 0.250 (0°, labelled on Fig. 4), 0.230 (12.5°, Table 1), 0.378 and 0.260 (30°, high-drag and low-drag states, Table 1).
   - Values read off the plot by us: 25° ≈ 0.285 and 35° ≈ 0.258, from unlabelled points on Fig. 4, to about ±0.003.
 - **Caution:** the 0.260 often quoted for "35°" is the 30° low-drag value.
+- **Scored at 0° and 12.5°,** where it is the only source. Those two benchmarks run at its conditions: 60 m/s with ν = 1.46 × 10⁻⁵ m²/s (ISA sea level, 15 °C), so Re<sub>L</sub> = 4.29 × 10⁶ as in the test.
 - **Stilt positions:** Fig. 1 places the stilts 202 mm and 672 mm behind the nose, 163.5 mm either side of the centreline.
 
 ### 3.2 Ahmed body: Meile et al. (2011) [2]
 
-- **Model and facility:** the same geometry, measured at 25° and 35° in the 2 m × 1.46 m closed tunnel of TU Graz (fixed floor, blockage 3.8 %) at Reynolds numbers up to 2.78 × 10⁶ (40 m/s), which is **the same speed as these benchmarks**.
+- **Model and facility:** the same geometry, measured at 25° and 35° in the 2 m × 1.46 m closed tunnel of TU Graz (fixed floor, blockage 3.8 %) at Reynolds numbers up to 2.78 × 10⁶ (40 m/s), which is **the same speed as the 25° and 35° benchmarks**.
 - **Tare correction:** tare loads of the stilts were "determined in separate measurements and subtracted" (§2).
 - **Scored values,** printed on the bars of Fig. 4:
   - 25°: C<sub>D</sub> 0.299, C<sub>L</sub> 0.345 (positive up)
@@ -127,7 +128,7 @@ Every case is generated by the same pipeline as user cases (`build_case_from_dic
 | Ground | Ahmed: stationary `noSlip` floor (fixed ground board, as in [1, 2]). Wings: moving ground at free-stream speed (moving belt, as in [4]) |
 | Side and top | `slip`. The wind-tunnel walls are **not** modelled |
 | Symmetry | half model, mirrored about the centre plane x = 0. Forces are doubled |
-| Fluid | ρ = 1.225 kg/m³, ν = 1.516 × 10⁻⁵ m²/s |
+| Fluid | ρ = 1.225 kg/m³; ν = 1.516 × 10⁻⁵ m²/s, except Ahmed 0° and 12.5° (ν = 1.46 × 10⁻⁵ m²/s at 60 m/s, to match the Reynolds number of [1]) |
 
 **Mesh** (snappyHexMesh, `standard` fidelity):
 
@@ -161,7 +162,7 @@ Both Ahmed sources subtract the stilts' tare loads [1, 2]. The stilts are still 
 
 The error is $E = |S - D| / |D|$, with S the simulated and D the reference value. A case passes when every scored quantity satisfies E ≤ tolerance. The tolerances were set by us from two things:
 
-- the scatter between independent measurements of the same case, where there is more than one (Ahmed 25°: 0.285 [1] vs 0.299 [2], 4.8 %; 35°: 0.258 vs 0.279, 7.8 %), plus the extra Reynolds-number difference for the 0° and 12.5° cases, which are only available at 60 m/s;
+- the scatter between independent measurements of the same case, where there is more than one (Ahmed 25°: 0.285 [1] vs 0.299 [2], 4.8 %; 35°: 0.258 vs 0.279, 7.8 %);
 - the stated repeatability of the measurement (Tyrrell C<sub>D</sub>, [§3.4](#34-tyrrell-026-wing-in-ground-effect-zerihan-2001-4-zerihan--zhang-2000-5)).
 
 They are not taken from the sources, and they are not derived from a quantified numerical uncertainty.
@@ -170,8 +171,8 @@ They are not taken from the sources, and they are not derived from a quantified 
 
 | Case | Status | C<sub>D</sub> sim | C<sub>D</sub> ref | E<sub>D</sub> | C<sub>L</sub> sim | C<sub>L</sub> ref | E<sub>L</sub> | Converged | Mesh | Result |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `ahmed_0deg` | **superseded**, re-run pending | (0.273) | 0.250 | — | — | — | — | no | Bad | — |
-| `ahmed_12_5deg` | recorded | 0.258 | 0.230 | 12.3 % | — | — | — | no | Bad | **FAIL** |
+| `ahmed_0deg` | **superseded**, 60 m/s run pending | (0.273) | 0.250 | — | — | — | — | no | Bad | — |
+| `ahmed_12_5deg` | recorded at 40 m/s; 60 m/s run pending | 0.258 | 0.230 | 12.3 % | — | — | — | no | Bad | **FAIL** (40 m/s) |
 | `ahmed_25deg` | recorded | 0.296 | 0.299 | 0.9 % | — | — | — | yes | Bad | PASS |
 | `ahmed_35deg` | **superseded**, re-run pending | (0.288) | 0.279 | — | — | — | — | no | Bad | — |
 | `tyrrell026_ground_h0448` | recorded | 0.0483 | 0.037 | 30.4 % | 0.824 | 0.91 | 9.4 % | yes | Marginal | **FAIL** (C<sub>D</sub>) |
@@ -192,7 +193,7 @@ They are not taken from the sources, and they are not derived from a quantified 
 
 **Ahmed 25°.** The re-run with the corrected stilt position converged in 1765 iterations and gives body-only C<sub>D</sub> = 0.296 (total model with stilts 0.323), within 0.9 % of Meile et al. [2]. The old geometry gave 0.297, so the stilt position has a negligible effect at this slant.
 
-**Ahmed 12.5°.** The re-run reached its 2500-iteration cap without meeting the stopping rule: body drag was steady (±0.07 % over the last 200 iterations) but downforce varied by ±0.58 %, just over the 0.5 % threshold. Body-only C<sub>D</sub> = 0.258 (total model 0.285) is 12.3 % above the 0.230 of Ahmed et al. [1], just outside the ±12 % tolerance, so the case is recorded as a fail; the tolerance has not been changed after the fact. The old geometry gave 0.259, so the over-prediction is repeatable and not caused by the stilts. The reference was measured at 60 m/s (Re<sub>L</sub> = 4.29 × 10⁶) and the benchmark runs at 40 m/s (2.75 × 10⁶), the speed of [2], which has no 12.5° data; part of the difference may be a Reynolds-number effect, which has not been quantified.
+**Ahmed 12.5°.** The re-run reached its 2500-iteration cap without meeting the stopping rule: body drag was steady (±0.07 % over the last 200 iterations) but downforce varied by ±0.58 %, just over the 0.5 % threshold. Body-only C<sub>D</sub> = 0.258 (total model 0.285) is 12.3 % above the 0.230 of Ahmed et al. [1], just outside the ±12 % tolerance, so the case is recorded as a fail; the tolerance has not been changed after the fact. The old geometry gave 0.259, so the over-prediction is repeatable and not caused by the stilts. The reference was measured at 60 m/s (Re<sub>L</sub> = 4.29 × 10⁶) and the benchmark runs at 40 m/s (2.75 × 10⁶), the speed of [2], which has no 12.5° data; part of the difference may be a Reynolds-number effect. The case therefore now runs at 60 m/s with the reference's Reynolds number; the 40 m/s value stays here as a data point, and the row in the table will show the 60 m/s result once it has run, whether it passes or not.
 
 Values in brackets come from the old Ahmed geometry (rear stilts misplaced). They are shown only for transparency, are not scored, and will be replaced. The NACA cases were run on 2026-12-02/03 at commit `31450a0` (16 cores, 16 h walltime). Raw output for each case is in `<case>/results.json`, and the force histories are in `<case>/convergence.png`.
 
@@ -208,7 +209,7 @@ In the old Ahmed runs that did not converge, drag had settled (under 0.1 % chang
 2. **Steady RANS of unsteady wakes.** The Ahmed wake at 25°–35° is unsteady, and the 25° slant flow is close to the drag crisis at about 30° [1]. Steady k-ω SST gives a time-averaged answer at best. Oscillating forces at `endTime` (§6) are a symptom of this.
 3. **Fully turbulent boundary layers.** k-ω SST has no transition model. The single-element Tyrrell cases are therefore compared with the tripped data. The double-element data were measured with free transition only, so laminar regions in the test are a known source of difference there (§3.5). The NACA 0012 estimate and the 4412 check do not account for laminar flow.
 4. **Wind-tunnel walls and supports are not modelled.** Blockage was 3.8 % in [2]. The Tyrrell support struts and the tunnel walls are omitted, and the CFD domain is wider than the 2.1 m tunnel. The thesis does not say whether the moving belt ran during the free-air tests. The free-air case keeps it moving, which matters little at h/c = 3.36.
-5. **Reynolds-number mismatch for Ahmed 0° and 12.5°.** These are only available at 60 m/s [1], while the benchmarks run at 40 m/s. At 25°, [2] reports about 13 % change in C<sub>D</sub> over a fourfold range of Re.
+5. **Ahmed 0° and 12.5° and the reference speed.** Until 2026-12-04 these two ran at 40 m/s (Re<sub>L</sub> = 2.75 × 10⁶) although their only reference [1] was measured at 60 m/s (4.29 × 10⁶). They now run at the reference's Reynolds number. At 25°, [2] reports about 13 % change in C<sub>D</sub> over a fourfold range of Re, so the change of speed is expected to move C<sub>D</sub> by a few per cent at most.
 6. **Values read off figures.** Ahmed 25°/35° from [1] and all Tyrrell points from [4] were read from plots. The estimated read-off error is given in each `reference.json`.
 7. **Geometric assumptions.** The endplates' exact placement (single and double element) is not given in [4]. We set its lower edge 2 mm below the wing's lowest point, with the chord centred on the endplate. The Ahmed stilts follow Fig. 1 of [1, 2]. The double-element gap from the published coordinates (0.026c) differs from the gap stated in the text (0.032c).
 8. **Mesh quality.** Five of the six recorded meshes were rated *Bad* for local defects. The influence of these defects on the forces has not been isolated.

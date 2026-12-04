@@ -3,7 +3,7 @@
   "stl_files": ["ahmed_body.stl", "ahmed_stilts.stl"],
   "fidelity": "standard",
   "flow": {
-    "velocity": 40.0,
+    "velocity": 60.0,
     "direction": "-z",
     "ground": true,
     "ground_mode": "fixed"
@@ -13,7 +13,7 @@
     "downforce_axis": "-y"
   },
   "fluid": {
-    "nu": 1.516e-5,
+    "nu": 1.46e-5,
     "rho": 1.225
   },
   "turbulence": {

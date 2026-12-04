@@ -395,5 +395,46 @@ class BenchmarkSuiteTest(unittest.TestCase):
             self.assertIn("ahmed_body", report["force_basis_error"])
             self.assertAlmostEqual(report["cd_total"], 0.265, places=3)
 
+    def test_case_run_at_another_speed_is_not_scored(self):
+        # Coefficients use the reference's dynamic pressure, so a case generated
+        # before the benchmark's speed changed must be refused, not mis-scored.
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            case_dir = generate_benchmark_case(
+                "ahmed_35deg",
+                project_dir=tmp_root,
+                case_dir=tmp_root / "ahmed_35deg",
+                fidelity="fast",
+                reporter=lambda _: None,
+            )
+            _write_force_dat(case_dir / "postProcessing" / "forces_ahmed_body" / "0", 14.0)
+            case_cfg_path = case_dir / "case_config.json"
+            case_cfg = json.loads(case_cfg_path.read_text(encoding="utf-8"))
+            case_cfg["flow"]["velocity"] = 60.0
+            case_cfg_path.write_text(json.dumps(case_cfg), encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "velocity 60 m/s"):
+                evaluate_benchmark("ahmed_35deg", case_dir)
+
+    def test_ahmed_runs_at_the_speed_of_its_scored_reference(self):
+        # 25 and 35 deg are scored against Meile et al. (40 m/s), 0 and 12.5 deg
+        # against Ahmed et al. (60 m/s, Re_L 4.29e6).
+        for name, speed, reynolds in (
+            ("ahmed_0deg", 60.0, 4.29e6),
+            ("ahmed_12_5deg", 60.0, 4.29e6),
+            ("ahmed_25deg", 40.0, 2.75e6),
+            ("ahmed_35deg", 40.0, 2.75e6),
+        ):
+            with self.subTest(benchmark=name):
+                ref, cfg, _ = load_benchmark_spec(name)
+                cond = ref["conditions"]
+                self.assertEqual(cfg["flow"]["velocity"], speed)
+                self.assertEqual(cond["velocity_m_s"], speed)
+                self.assertEqual(cfg["fluid"]["nu"], cond["nu_m2_s"])
+                re_l = speed * cond["length_m"] / cond["nu_m2_s"]
+                self.assertAlmostEqual(re_l / reynolds, 1.0, delta=0.005)
+                self.assertAlmostEqual(cond["reynolds_length"] / re_l, 1.0, delta=1e-4)
+
+
 if __name__ == "__main__":
     unittest.main()

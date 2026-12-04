@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `evaluate`. The plots were previously drawn by a script outside the repository.
 
 ### Fixed
+- **Benchmark scoring refuses a case run at other conditions.** `run_benchmark.py evaluate` forms
+  coefficients from the reference's dynamic pressure, so a case generated before a benchmark's speed or
+  viscosity changed would have been mis-scored silently. It now compares the case's `flow.velocity` and
+  `fluid.nu` with the reference conditions and stops with an error (exit 2) on a mismatch.
 - **Ahmed benchmark stilts were in the wrong place.** The rear pair sat 200 mm from the base instead
   of 372 mm (both Ahmed et al. 1984 and Meile et al. 2011, Fig. 1: 202 mm and 672 mm behind the nose),
   so the recorded Ahmed results came from the wrong geometry. `benchmarks/ahmed/generate_stl.py` now
@@ -53,6 +57,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   re-checked against the thesis's Figure 21.
 
 ### Changed
+- **Ahmed 0° and 12.5° benchmarks run at their reference's conditions:** 60 m/s with ν = 1.46 × 10⁻⁵ m²/s
+  (Re_L = 4.29 × 10⁶, as in Ahmed et al. 1984, their only source) instead of 40 m/s. 25° and 35° stay at
+  40 m/s, the speed of their scored reference (Meile et al. 2011).
+- **Ahmed 35° benchmark** may run up to 4500 iterations (was 3500) with a 20 h walltime.
 - **Benchmark README rewritten as a validation report** (`benchmarks/README.md`): scope and
   case classes (validation / theory estimate / regression check), a test matrix citing the figure
   or table behind each reference value, the experimental facilities and their stated measurement
