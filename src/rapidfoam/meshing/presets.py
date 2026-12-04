@@ -116,6 +116,11 @@ FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
         # with these values. Angle, skewness and volume-ratio limits are unchanged, and the
         # first meshing pass keeps the default gate. Values the user sets win.
         "layering_quality": {"minDeterminant": 1e-6, "minVol": 1e-20, "minTetQuality": -1e30},
+        # Mesh-verdict band for aspect ratio. The default (good 50, caution 100) assumes a
+        # wall-function first layer; a 15 um layer on a 1.25 mm face is already ~83, and y+ ~ 1
+        # stacks reach a few hundred. Caution at checkMesh's own limit (1000). Other bands keep
+        # their defaults. Skipped when the user sets mesh_quality.verdict_bands.
+        "verdict_bands": {"max_aspect_ratio": {"good": 500.0, "caution": 1000.0}},
         "end_time": 2500,
         "write_interval": 500,
         "maxGlobalCells": 32_000_000,
@@ -216,6 +221,15 @@ def apply_fidelity_preset(
         for key, value in layering_quality.items():
             layering.setdefault(key, value)
         quality["layering_relaxed"] = layering
+
+    preset_bands = preset.get("verdict_bands")
+    if preset_bands and not is_set("mesh_quality", "verdict_bands"):
+        quality = cfg.setdefault("mesh_quality", {})
+        current = quality.get("verdict_bands")
+        bands = dict(current) if isinstance(current, dict) else {}
+        for metric, band in preset_bands.items():
+            bands[metric] = dict(band)
+        quality["verdict_bands"] = bands
     return cfg
 
 

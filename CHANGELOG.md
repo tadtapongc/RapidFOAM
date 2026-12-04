@@ -61,6 +61,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (Re_L = 4.29 × 10⁶, as in Ahmed et al. 1984, their only source) instead of 40 m/s. 25° and 35° stay at
   40 m/s, the speed of their scored reference (Meile et al. 2011).
 - **Ahmed 35° benchmark** may run up to 4500 iterations (was 3500) with a 20 h walltime.
+- **`fine` preset grades aspect ratio for y+ ~ 1 stacks:** mesh-verdict band `max_aspect_ratio` good 500,
+  caution 1000 (checkMesh's own limit) instead of 50/100, which a 15 µm layer on a 1.25 mm face already
+  exceeds. Other bands are unchanged; a user-set `mesh_quality.verdict_bands` is left alone.
 - **`fine` preset relaxes the layer-pass gate for thin prisms:** `minDeterminant 1e-6`, `minVol 1e-20`
   and `minTetQuality -1e30` in `mesh_quality.layering_relaxed`. The default checks rejected the flat
   y+ ~ 1 prisms (55 % of faces layered on a wing in ground effect, none on the ground, against 92 %).

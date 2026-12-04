@@ -117,5 +117,39 @@ class FineLayerGateTest(unittest.TestCase):
         self.assertEqual(set(_quality_value(layering, "minVol")), {"1e-20"})
 
 
+class FineVerdictBandTest(unittest.TestCase):
+    """The fine preset grades aspect ratio for y+ ~ 1 stacks; other presets and bands are unchanged."""
+
+    setUp = PresetCoverageTest.setUp
+    _generate = PresetCoverageTest._generate
+    _case = FineLayerGateTest._case
+
+    def _bands(self, case: Path) -> dict:
+        cfg = json.loads((case / "case_config.json").read_text(encoding="utf-8"))
+        return cfg["mesh_quality"]["verdict_bands"]
+
+    def test_fine_raises_only_the_aspect_ratio_band(self):
+        bands = self._bands(self._case("fine"))
+        self.assertEqual(bands["max_aspect_ratio"], {"good": 500.0, "caution": 1000.0})
+        self.assertEqual(bands["min_determinant"], {"good": 0.05, "caution": 0.001})
+        self.assertEqual(bands["max_non_ortho"], {"good": 60.0, "caution": 70.0})
+
+    def test_standard_keeps_the_default_aspect_ratio_band(self):
+        bands = self._bands(self._case("standard"))
+        self.assertEqual(bands["max_aspect_ratio"], {"good": 50.0, "caution": 100.0})
+
+    def test_user_bands_are_left_alone(self):
+        case = self._case("fine", mesh_quality={"verdict_bands": {"max_aspect_ratio": {"good": 20, "caution": 40}}})
+        self.assertEqual(self._bands(case)["max_aspect_ratio"], {"good": 20, "caution": 40})
+
+    def test_fine_band_grades_a_y_plus_1_aspect_ratio_as_good(self):
+        from rapidfoam.postproc.checkmesh import classify_value, resolve_bands
+
+        fine = resolve_bands(self._bands(self._case("fine")))
+        self.assertEqual(classify_value("max_aspect_ratio", 432.0, fine), "good")
+        self.assertEqual(classify_value("max_aspect_ratio", 1500.0, fine), "marginal")
+        self.assertEqual(classify_value("max_aspect_ratio", 432.0, resolve_bands(None)), "marginal")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -345,7 +345,7 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `layers.y_plus_fit` | bool | raise `maxFaceThicknessRatio` (≤ 0.8) to reach the y+ target | `false` |
 | `layers.max_stack_m` | float | cap on total layer-stack thickness, m (stops layers colliding in slot gaps) | unset |
 | `mesh_quality.layering_relaxed` | object | quality gate for the layer pass | `maxNonOrtho 65`, `maxInternalSkewness 5`; `fine` also sets `minDeterminant 1e-6`, `minVol 1e-20`, `minTetQuality -1e30` |
-| `mesh_quality.verdict_bands` | object | good/caution thresholds for the verdict | see `config.py` |
+| `mesh_quality.verdict_bands` | object | good/caution thresholds for the verdict | see `config.py`; `fine` sets `max_aspect_ratio` good 500, caution 1000 unless you set any band |
 | `field_outputs.*` | bool | `wall_shear_stress`, `y_plus`, `field_min_max` (on), `vorticity` (off) | — |
 
 Expert sections (`schemes`, `relaxation`, `linear_solvers`, `simple`, `snap`, `mesh_quality`,
@@ -393,6 +393,15 @@ the relaxed checks. `fine` therefore sets `minDeterminant 1e-6`, `minVol 1e-20` 
 castellate/snap pass keeps the default gate, and the angle, skewness and concavity limits of the
 layer pass are unchanged. Any of these keys you set yourself wins. `checkMesh` will still report the
 flat prism cells as "small determinant"; that is expected for a y+ ~ 1 stack.
+`minTetQuality` is switched off, so checkMesh may also report faces with poor decomposition tets
+(4020 faces in a 5.2 M-cell Tyrrell wing mesh). `simpleFoam`'s finite-volume equations do not use the
+tet decomposition; keeping the check at `1e-30` removed those faces but thinned the stack (wing
+21 instead of 24 of 26 layers, endplates 11 instead of 13), so the preset trades them for layers.
+
+**Aspect-ratio band (`fine`).** The default verdict band (good 50, caution 100) assumes a
+wall-function first layer; a 15 µm layer on a 1.25 mm face is already ~83. `fine` grades aspect
+ratio with good 500 and caution 1000 (checkMesh's own limit). If you set any
+`mesh_quality.verdict_bands` yourself, the preset leaves all bands to you.
 
 **Clamping.** `snappyHexMesh` won't build a layer thicker than `maxFaceThicknessRatio` × the local
 face, so a thick (high-y+) first cell next to a fine surface cell gets clamped. The CLI and Studio
