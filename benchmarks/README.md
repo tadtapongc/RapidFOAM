@@ -2,7 +2,7 @@
 
 This suite compares RapidFOAM's automated pipeline (`snappyHexMesh` + `simpleFoam`, steady incompressible RANS, k-ω SST, OpenFOAM v2606) against published wind-tunnel measurements of two standard external-aerodynamics cases: the Ahmed body [1–3] and a race-car front wing in free air and in ground effect, as a single element and with a flap [4, 5]. Every reference value is traced to a numbered figure, table or section of its source, and every case is generated from a script in this directory, so the whole comparison can be reproduced.
 
-> **Status (2026-12-04).** The four Ahmed results below are **superseded**. The Ahmed geometry used before 2026-12-04 placed the rear stilts 200 mm from the base instead of 372 mm. The cases have been resubmitted with the corrected geometry, and the table will be updated when they finish. The three Tyrrell 026 ground-effect cases are running; the free-air case and the three double-element cases are set up but not yet run. See [§6](#6-results).
+> **Status (2026-12-04).** The Ahmed geometry used before 2026-12-04 placed the rear stilts 200 mm from the base instead of 372 mm. The four cases have been re-run with the corrected geometry: 25° is recorded and passes; 0°, 12.5° and 35° are still running, and their rows still show the superseded values. The Tyrrell 026 free-air case and all three ground-effect cases have run and **all four fail** (see [§6](#6-results)); diagnosis is under way. The three double-element cases are set up but not yet run; they will be run once the Tyrrell diagnosis settles the near-wall mesh. See [§6](#6-results).
 
 **Contents:** [1 Scope](#1-scope-and-terminology) · [2 Test matrix](#2-test-matrix) · [3 Reference data](#3-reference-data) · [4 Numerical method](#4-numerical-method) · [5 Evaluation procedure](#5-evaluation-procedure) · [6 Results](#6-results) · [7 Limitations](#7-limitations-and-open-issues) · [8 Reproducing](#8-reproducing-a-benchmark) · [References](#references)
 
@@ -172,17 +172,25 @@ They are not taken from the sources, and they are not derived from a quantified 
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `ahmed_0deg` | **superseded**, re-run pending | (0.273) | 0.250 | — | — | — | — | no | Bad | — |
 | `ahmed_12_5deg` | **superseded**, re-run pending | (0.259) | 0.230 | — | — | — | — | no | Bad | — |
-| `ahmed_25deg` | **superseded**, re-run pending | (0.297) | 0.299 | — | — | — | — | yes | Bad | — |
+| `ahmed_25deg` | recorded | 0.296 | 0.299 | 0.9 % | — | — | — | yes | Bad | PASS |
 | `ahmed_35deg` | **superseded**, re-run pending | (0.288) | 0.279 | — | — | — | — | no | Bad | — |
-| `tyrrell026_ground_h0448` | running | — | 0.037 | — | — | 0.91 | — | — | — | — |
-| `tyrrell026_ground_h0224` | running | — | 0.047 | — | — | 1.19 | — | — | — | — |
-| `tyrrell026_ground_h0112` | queued | — | 0.066 | — | — | 1.39 | — | — | — | — |
-| `tyrrell026_freestream` | not yet run | — | 0.0285 | — | — | 0.69 | — | — | — | — |
+| `tyrrell026_ground_h0448` | recorded | 0.0483 | 0.037 | 30.4 % | 0.824 | 0.91 | 9.4 % | yes | Marginal | **FAIL** (C<sub>D</sub>) |
+| `tyrrell026_ground_h0224` | recorded | 0.0587 | 0.047 | 24.9 % | 1.115 | 1.19 | 6.3 % | yes | Marginal | **FAIL** (C<sub>D</sub>) |
+| `tyrrell026_ground_h0112` | recorded | 0.0716 | 0.066 | 8.5 % | 1.097 | 1.39 | 21.1 % | yes | Marginal | **FAIL** (C<sub>L</sub>) |
+| `tyrrell026_freestream` | recorded | 0.0444 | 0.0285 | 55.8 % | 0.603 | 0.69 | 12.7 % | yes | Marginal | **FAIL** (C<sub>L</sub>, C<sub>D</sub>) |
 | `zerihan_double_datum_h0395` | not yet run | — | 0.198 | — | — | 2.12 | — | — | — | — |
 | `zerihan_double_datum_h0158` | not yet run | — | 0.253 | — | — | 2.80 | — | — | — | — |
 | `zerihan_double_low_h0395` | not yet run | — | 0.102 | — | — | 1.46 | — | — | — | — |
 | `naca0012_wing_a8` | recorded | 0.0395 | 0.044 | 10.2 % | 0.579 | 0.625 | 7.4 % | yes | Marginal | PASS (theory estimate) |
 | `naca4412_ground_h015` | recorded | 0.0661 | — | — | 1.019 | 1.25 | 18.5 % | yes | Bad | PASS (regression only) |
+
+**Tyrrell 026 in ground effect.** The three runs were generated at commit `2975794` and scored at `786f97c` (the `git_sha` in `results.json`); the geometry is the same at both. All three converged in 600–810 iterations (about 1–1.5 h on 16 cores, ≈ 3.0–3.3 × 10⁶ cells, mesh *Marginal*, 86–92 % prism-layer coverage on the wing). Lift is under-predicted, and the shortfall grows toward the ground (−9 %, −6 %, −21 %); drag is over-predicted at the two upper heights (+30 %, +25 %). The measured downforce keeps rising from h/c 0.224 to its peak at 0.112 (1.19 → 1.39). The simulation's does not (1.115 → 1.097), and the wing's own pressure drag grows over that step while its friction drag stays flat, which points to a loss of suction on the underside rather than a friction or endplate effect. The causes are being investigated with diagnostic runs that are not part of the suite: surface pressures compared with the thesis's Fig. 22b, a refined wing–ground gap, and prism layers on the ground.
+
+**Tyrrell 026 in free air.** Converged in 537 iterations (≈ 6.7 × 10⁶ cells, mesh *Marginal*; prism layers reach 82 % of the target thickness on the wing and 51 % on the endplates). Lift is 12.7 % low and drag 56 % high, so the shortfall is already present far from the ground. Relative to each run's own free-air lift, the simulated ground effect matches the measured one at h/c 0.448 (1.37 vs 1.32) and 0.224 (1.85 vs 1.72); only at h/c 0.112 does the simulation miss the final rise (1.82 vs 2.01). Most of the ground-effect lift error is therefore a baseline offset, not a ground-effect error. The measured C<sub>D</sub> of 0.0285 is low for a wing of aspect ratio 4.9 at C<sub>L</sub> 0.69, whose induced drag alone is of the order of 0.02–0.03, and the thesis reports the transition-fixed drag readings as not very repeatable (§6.3). The drag reading will be re-checked against Fig. 20b.
+
+**Diagnosis so far (not part of the suite).** Copies of the h/c 0.224 and 0.112 cases were re-run with surface sampling. At h/c 0.224 the mid-span pressure distribution agrees with Fig. 22b of [4] (suction peak −2.43 vs −2.53 at x/c ≈ 0.18; reversed flow only over the last 10 % of chord). At h/c 0.112 the suction is about 0.3–0.4 C<sub>p</sub> too weak from x/c 0.1 to 0.5, and the underside flow is reversed from x/c ≈ 0.72. Refining the wing–ground gap fourfold (12.8 × 10⁶ cells) changed C<sub>L</sub> by −0.9 %; five prism layers on the ground raised it by 6.8 % but left the separation in place. The leading hypothesis is that wall functions on the wing (mean y⁺ ≈ 26, maximum ≈ 226) predict the trailing-edge separation too early; a wall-resolved mesh (y⁺ ≈ 1) is being run at h/c 0.112 and 0.224.
+
+**Ahmed 25°.** The re-run with the corrected stilt position converged in 1765 iterations and gives body-only C<sub>D</sub> = 0.296 (total model with stilts 0.323), within 0.9 % of Meile et al. [2]. The old geometry gave 0.297, so the stilt position has a negligible effect at this slant.
 
 Values in brackets come from the old Ahmed geometry (rear stilts misplaced). They are shown only for transparency, are not scored, and will be replaced. The NACA cases were run on 2026-12-02/03 at commit `31450a0` (16 cores, 16 h walltime). Raw output for each case is in `<case>/results.json`, and the force histories are in `<case>/convergence.png`.
 

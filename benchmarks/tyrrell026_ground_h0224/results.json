@@ -1,0 +1,78 @@
+{
+  "benchmark": "tyrrell026_ground_h0224",
+  "title": "Tyrrell 026 Front-Wing Element + Endplates in Ground Effect (h/c = 0.224, transition fixed)",
+  "case_dir": "cases/bench_tyrrell026_ground_h0224",
+  "passed": false,
+  "usable": true,
+  "status": "converged",
+  "force_basis": "total",
+  "force_basis_error": null,
+  "cd_total": 0.05871,
+  "cd_ref": 0.047,
+  "cd_sim": 0.05871,
+  "cd_error_pct": 24.91,
+  "cd_tolerance_pct": 20.0,
+  "cd_ok": false,
+  "cl_ref": 1.19,
+  "cl_sim": 1.11511,
+  "cl_error_pct": 6.29,
+  "cl_tolerance_pct": 10.0,
+  "cl_ok": true,
+  "forces": {
+    "drag_N": 7.9526866048,
+    "downforce_N": 151.057834806,
+    "iterations": 811,
+    "parts": {
+      "endplate": {
+        "drag_N": 0.74314438975,
+        "downforce_N": 0.98156681108,
+        "drag_variation_pct": 0.21128547314045046,
+        "downforce_variation_pct": 0.5504685548663697
+      },
+      "wing": {
+        "drag_N": 7.2095422149,
+        "downforce_N": 150.076268001,
+        "drag_variation_pct": 0.050392078882510065,
+        "downforce_variation_pct": 0.4932299235979704
+      }
+    }
+  },
+  "mesh_verdict": "marginal",
+  "mesh_cells": 2959691,
+  "yplus": {
+    "available": true,
+    "target": 30.0,
+    "band": [
+      15.0,
+      45.0
+    ],
+    "patches": {
+      "ground": {
+        "min": 0.119091484,
+        "max": 529.578071,
+        "average": 54.8131178,
+        "time": 811.0,
+        "status": "acceptable"
+      },
+      "wing": {
+        "min": 0.275016739,
+        "max": 196.968307,
+        "average": 28.214907,
+        "time": 811.0,
+        "status": "on_target"
+      },
+      "endplate": {
+        "min": 0.523364525,
+        "max": 126.095565,
+        "average": 31.2070754,
+        "time": 811.0,
+        "status": "on_target"
+      }
+    },
+    "off_target": [],
+    "worst_patch": null,
+    "note": "y+ target 30 met on all 3 patch(es)"
+  },
+  "git_sha": "786f97c",
+  "recorded_utc": "2026-12-04T05:14:41Z"
+}
