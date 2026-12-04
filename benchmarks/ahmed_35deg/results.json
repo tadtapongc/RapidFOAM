@@ -2,43 +2,43 @@
   "benchmark": "ahmed_35deg",
   "title": "Ahmed Body \u2014 35\u00b0 Rear Slant",
   "case_dir": "cases/bench_ahmed_35deg",
-  "passed": false,
+  "passed": true,
   "usable": true,
   "status": "completed",
   "force_basis": "parts: ahmed_body",
   "force_basis_error": null,
-  "cd_total": 0.31411,
-  "cd_ref": 0.26,
-  "cd_sim": 0.28755,
-  "cd_error_pct": 10.59,
+  "cd_total": 0.30829,
+  "cd_ref": 0.279,
+  "cd_sim": 0.28181,
+  "cd_error_pct": 1.01,
   "cd_tolerance_pct": 10.0,
-  "cd_ok": false,
+  "cd_ok": true,
   "cl_ref": null,
-  "cl_sim": -0.03742,
+  "cl_sim": -0.04433,
   "cl_error_pct": null,
   "cl_tolerance_pct": null,
   "cl_ok": null,
   "forces": {
-    "drag_N": 34.486684074,
-    "downforce_N": -4.0645322882,
-    "iterations": 3500,
+    "drag_N": 33.848060662,
+    "downforce_N": -4.8210836707,
+    "iterations": 4500,
     "parts": {
       "ahmed_body": {
-        "drag_N": 31.570102525,
-        "downforce_N": -4.1083380561,
-        "drag_variation_pct": 0.5137208847249412,
-        "downforce_variation_pct": 1.8309318120949243
+        "drag_N": 30.940497986,
+        "downforce_N": -4.8671199616,
+        "drag_variation_pct": 0.08567351273816935,
+        "downforce_variation_pct": 1.1151843344200767
       },
       "ahmed_stilts": {
-        "drag_N": 2.916581556,
-        "downforce_N": 0.043805768661,
-        "drag_variation_pct": 0.14950604266673442,
-        "downforce_variation_pct": 0.013623703580060487
+        "drag_N": 2.907562676,
+        "downforce_N": 0.046036292161,
+        "drag_variation_pct": 0.14672715519477958,
+        "downforce_variation_pct": 0.0127866443612058
       }
     }
   },
   "mesh_verdict": "bad",
-  "mesh_cells": 6130797,
+  "mesh_cells": 6124054,
   "yplus": {
     "available": true,
     "target": 30.0,
@@ -48,24 +48,24 @@
     ],
     "patches": {
       "ground": {
-        "min": 4.89465821,
-        "max": 1896.44063,
-        "average": 519.832185,
-        "time": 3500.0,
+        "min": 2.94478361,
+        "max": 1896.43964,
+        "average": 508.258437,
+        "time": 4500.0,
         "status": "off_target"
       },
       "ahmed_body": {
-        "min": 0.990603924,
-        "max": 293.852123,
-        "average": 29.7962297,
-        "time": 3500.0,
+        "min": 0.579030577,
+        "max": 293.3363,
+        "average": 29.870551,
+        "time": 4500.0,
         "status": "on_target"
       },
       "ahmed_stilts": {
-        "min": 1.28172326,
-        "max": 218.474487,
-        "average": 40.9426996,
-        "time": 3500.0,
+        "min": 1.07205957,
+        "max": 244.176742,
+        "average": 39.0899304,
+        "time": 4500.0,
         "status": "on_target"
       }
     },
@@ -73,8 +73,8 @@
       "ground"
     ],
     "worst_patch": "ground",
-    "note": "y+ target 30 missed on 1 patch(es): ground avg 519.8 (target band 15.0-45.0)"
+    "note": "y+ target 30 missed on 1 patch(es): ground avg 508.3 (target band 15.0-45.0)"
   },
-  "git_sha": "31450a0",
-  "recorded_utc": "2026-12-02T23:06:10Z"
+  "git_sha": "2c66a80",
+  "recorded_utc": "2026-12-04T23:48:13Z"
 }

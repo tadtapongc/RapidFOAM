@@ -2,7 +2,7 @@
 
 This suite compares RapidFOAM's automated pipeline (`snappyHexMesh` + `simpleFoam`, steady incompressible RANS, k-ω SST, OpenFOAM v2606) against published wind-tunnel measurements of two standard external-aerodynamics cases: the Ahmed body [1–3] and a race-car front wing in free air and in ground effect, as a single element and with a flap [4, 5]. Every reference value is traced to a numbered figure, table or section of its source, and every case is generated from a script in this directory, so the whole comparison can be reproduced.
 
-> **Status (2026-12-05).** The Ahmed geometry used before 2026-12-04 placed the rear stilts 200 mm from the base instead of 372 mm. The four cases have been re-run with the corrected geometry: 25° passes and 12.5° narrowly fails; 0° and 35° are still running, and their rows still show the superseded values. 35° was restarted on a faster node with its iteration cap raised from 3500 to 4500. The 0° and 12.5° runs used 40 m/s although their reference was measured at 60 m/s; both are being re-run at the reference's Reynolds number, and the 40 m/s values are kept as a data point. The Tyrrell 026 free-air case and all three ground-effect cases failed on the wall-function mesh. On a wall-resolved (y⁺ ≈ 1) mesh they reproduce the measured ground effect within 1 %, but lift is 10–11 % low at every height including free air; one of the four (h/c 0.224) is within tolerance (see [§6](#6-results)). The three double-element cases are set up but not yet run; they will be run once the Tyrrell diagnosis settles the near-wall mesh. See [§6](#6-results).
+> **Status (2026-12-05).** The Ahmed geometry used before 2026-12-04 placed the rear stilts 200 mm from the base instead of 372 mm. All four cases have been re-run with the corrected geometry, 0° and 12.5° at the 60 m/s of their reference, and **all four pass** on body drag (errors 1–10 %). Only 25° met the convergence rule; the other three reached their iteration caps with drag settled and downforce still oscillating, so their passes are weaker evidence (§5.1). The Tyrrell 026 free-air case and all three ground-effect cases failed on the wall-function mesh. On a wall-resolved (y⁺ ≈ 1) mesh they reproduce the measured ground effect within 1 %, but lift is 10–11 % low at every height including free air; one of the four (h/c 0.224) is within tolerance (see [§6](#6-results)). The three double-element cases are set up but not yet run; they will be run once the Tyrrell diagnosis settles the near-wall mesh. See [§6](#6-results).
 
 **Contents:** [1 Scope](#1-scope-and-terminology) · [2 Test matrix](#2-test-matrix) · [3 Reference data](#3-reference-data) · [4 Numerical method](#4-numerical-method) · [5 Evaluation procedure](#5-evaluation-procedure) · [6 Results](#6-results) · [7 Limitations](#7-limitations-and-open-issues) · [8 Reproducing](#8-reproducing-a-benchmark) · [References](#references)
 
@@ -171,10 +171,10 @@ They are not taken from the sources, and they are not derived from a quantified 
 
 | Case | Status | C<sub>D</sub> sim | C<sub>D</sub> ref | E<sub>D</sub> | C<sub>L</sub> sim | C<sub>L</sub> ref | E<sub>L</sub> | Converged | Mesh | Result |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `ahmed_0deg` | **superseded**, 60 m/s run pending | (0.273) | 0.250 | — | — | — | — | no | Bad | — |
-| `ahmed_12_5deg` | recorded at 40 m/s; 60 m/s run pending | 0.258 | 0.230 | 12.3 % | — | — | — | no | Bad | **FAIL** (40 m/s) |
+| `ahmed_0deg` | recorded (60 m/s) | 0.268 | 0.250 | 7.3 % | — | — | — | no | Bad | PASS |
+| `ahmed_12_5deg` | recorded (60 m/s) | 0.252 | 0.230 | 9.7 % | — | — | — | no | Bad | PASS |
 | `ahmed_25deg` | recorded | 0.296 | 0.299 | 0.9 % | — | — | — | yes | Bad | PASS |
-| `ahmed_35deg` | **superseded**, re-run pending | (0.288) | 0.279 | — | — | — | — | no | Bad | — |
+| `ahmed_35deg` | recorded | 0.282 | 0.279 | 1.0 % | — | — | — | no | Bad | PASS |
 | `tyrrell026_ground_h0448` | recorded (y⁺ ≈ 1) | 0.0463 | 0.037 | 25.0 % | 0.812 | 0.91 | 10.8 % | yes | Bad | **FAIL** (C<sub>L</sub>, C<sub>D</sub>) |
 | `tyrrell026_ground_h0224` | recorded (y⁺ ≈ 1) | 0.0556 | 0.047 | 18.3 % | 1.072 | 1.19 | 9.9 % | yes | Bad | PASS |
 | `tyrrell026_ground_h0112` | recorded (y⁺ ≈ 1) | 0.0684 | 0.066 | 3.6 % | 1.240 | 1.39 | 10.8 % | yes | Bad | **FAIL** (C<sub>L</sub>) |
@@ -215,11 +215,17 @@ The rise in downforce from h/c 0.224 to 0.112 is now 1.157 against the measured 
 
 **Ahmed 25°.** The re-run with the corrected stilt position converged in 1765 iterations and gives body-only C<sub>D</sub> = 0.296 (total model with stilts 0.323), within 0.9 % of Meile et al. [2]. The old geometry gave 0.297, so the stilt position has a negligible effect at this slant.
 
-**Ahmed 0° at 40 m/s (data point).** Before the move to 60 m/s, the corrected-geometry 0° run at 40 m/s reached its 2500-iteration cap with body-only C<sub>D</sub> = 0.273, 9.1 % above the 0.250 of [1]. It would have passed the ±12 % tolerance, but it is not recorded: the case is scored at the reference's 60 m/s.
+**Ahmed 0°, 12.5° and 35° (corrected geometry).** All three reached their iteration caps (2500, 2500 and 4500) without meeting the stopping rule; they are recorded as `completed`, not converged. Over the last 200 iterations body drag was steady (ε 0.09–0.12 %) but downforce was not (ε 3.1 % at 0°, 4.2 % at 12.5°, 1.1 % at 35°). The 200-iteration mean of body drag was still falling slowly, by 1.1–1.5 % over the last 1000 iterations and 0.03–0.2 % over the last 200, which moves C<sub>D</sub> toward the reference; it does not change any result. The 0° and 12.5° cases were generated at commit `6c8ffd4` (60 m/s, ν = 1.46 × 10⁻⁵ m²/s) and 35° at `6ecf5a3`; all three were scored at `2c66a80`.
 
-**Ahmed 12.5°.** The re-run reached its 2500-iteration cap without meeting the stopping rule: body drag was steady (±0.07 % over the last 200 iterations) but downforce varied by ±0.58 %, just over the 0.5 % threshold. Body-only C<sub>D</sub> = 0.258 (total model 0.285) is 12.3 % above the 0.230 of Ahmed et al. [1], just outside the ±12 % tolerance, so the case is recorded as a fail; the tolerance has not been changed after the fact. The old geometry gave 0.259, so the over-prediction is repeatable and not caused by the stilts. The reference was measured at 60 m/s (Re<sub>L</sub> = 4.29 × 10⁶) and the benchmark runs at 40 m/s (2.75 × 10⁶), the speed of [2], which has no 12.5° data; part of the difference may be a Reynolds-number effect. The case therefore now runs at 60 m/s with the reference's Reynolds number; the 40 m/s value stays here as a data point, and the row in the table will show the 60 m/s result once it has run, whether it passes or not.
+| Case | Body C<sub>D</sub> | Reference | Error | Tolerance | Total model with stilts | Earlier value |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| 0°, 60 m/s | 0.268 | 0.250 [1] | +7.3 % | ±12 % | 0.292 | 0.273 at 40 m/s (+9.1 %, not scored) |
+| 12.5°, 60 m/s | 0.252 | 0.230 [1] | +9.7 % | ±12 % | 0.276 | 0.258 at 40 m/s (+12.3 %, recorded FAIL until now) |
+| 35° | 0.282 | 0.279 [2] | +1.0 % | ±10 % | 0.308 | (0.288, old stilt position) |
 
-Values in brackets come from the old Ahmed geometry (rear stilts misplaced). They are shown only for transparency, are not scored, and will be replaced. The NACA cases were run on 2026-12-02/03 at commit `31450a0` (16 cores, 16 h walltime). Raw output for each case is in `<case>/results.json`, and the force histories are in `<case>/convergence.png`.
+At 60 m/s drag fell by 2 % at 0° and 12.5° relative to 40 m/s, the direction expected from the higher Reynolds number. The 12.5° case therefore moves from a narrow fail to a pass. The change of speed was made because the reference was measured at 60 m/s, before the 60 m/s result was known, and the 40 m/s result is kept in this report. The tolerance is unchanged.
+
+The value in brackets comes from the old Ahmed geometry (rear stilts misplaced); it is shown only for transparency and is not scored. The NACA cases were run on 2026-12-02/03 at commit `31450a0` (16 cores, 16 h walltime). Raw output for each case is in `<case>/results.json`, and the force histories are in `<case>/convergence.png`.
 
 In the old Ahmed runs that did not converge, drag had settled (under 0.1 % change over the last 200 iterations at 0° and 12.5°, 0.5 % at 35°). Downforce had not: it swung by about ±2 % at 0° and 12.5°, and by about ±8 % with a 12 % drift at 35°. Their meshes were rated *Bad* for local defects: partial prism layers on the stilts, a few near-zero-determinant cells, and maximum non-orthogonality 66.7°.
 

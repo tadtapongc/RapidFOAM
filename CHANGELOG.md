@@ -79,6 +79,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   matches the measured ratios within 0.7 %; h/c 0.224 passes (CL −9.9 %), the other three fail.
   The profile, incidence, heights and coefficient definitions were checked against the thesis.
   The README test-matrix rows for these four cases, overwritten by mistake in `8cedbc8`, are restored.
+- **Ahmed 0°, 12.5° and 35° re-run and recorded** with the corrected stilt position (0° and 12.5° at
+  60 m/s): body CD +7.3 %, +9.7 % and +1.0 %, all within tolerance. None met the convergence rule
+  before its iteration cap (drag settled, downforce oscillating 1–4 %), so they are recorded as
+  `completed`. 12.5° was a narrow fail at 40 m/s (+12.3 %); that value stays in the README.
 - **Benchmark README rewritten as a validation report** (`benchmarks/README.md`): scope and
   case classes (validation / theory estimate / regression check), a test matrix citing the figure
   or table behind each reference value, the experimental facilities and their stated measurement
