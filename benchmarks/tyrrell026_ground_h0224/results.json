@@ -1,78 +1,77 @@
 {
   "benchmark": "tyrrell026_ground_h0224",
   "title": "Tyrrell 026 Front-Wing Element + Endplates in Ground Effect (h/c = 0.224, transition fixed)",
-  "case_dir": "cases/bench_tyrrell026_ground_h0224",
-  "passed": false,
+  "case_dir": "cases/bench_tyrrell026_ground_h0224_yplus1",
+  "passed": true,
   "usable": true,
   "status": "converged",
   "force_basis": "total",
   "force_basis_error": null,
-  "cd_total": 0.05871,
+  "cd_total": 0.05561,
   "cd_ref": 0.047,
-  "cd_sim": 0.05871,
-  "cd_error_pct": 24.91,
+  "cd_sim": 0.05561,
+  "cd_error_pct": 18.32,
   "cd_tolerance_pct": 20.0,
-  "cd_ok": false,
+  "cd_ok": true,
   "cl_ref": 1.19,
-  "cl_sim": 1.11511,
-  "cl_error_pct": 6.29,
+  "cl_sim": 1.07204,
+  "cl_error_pct": 9.91,
   "cl_tolerance_pct": 10.0,
   "cl_ok": true,
   "forces": {
-    "drag_N": 7.9526866048,
-    "downforce_N": 151.057834806,
-    "iterations": 811,
+    "drag_N": 7.5330446176,
+    "downforce_N": 145.223503895,
+    "iterations": 461,
     "parts": {
       "endplate": {
-        "drag_N": 0.74314438975,
-        "downforce_N": 0.98156681108,
-        "drag_variation_pct": 0.21128547314045046,
-        "downforce_variation_pct": 0.5504685548663697
+        "drag_N": 0.70056234821,
+        "downforce_N": 0.98837694293,
+        "drag_variation_pct": 0.7424991413384882,
+        "downforce_variation_pct": 0.4856087328352271
       },
       "wing": {
-        "drag_N": 7.2095422149,
-        "downforce_N": 150.076268001,
-        "drag_variation_pct": 0.050392078882510065,
-        "downforce_variation_pct": 0.4932299235979704
+        "drag_N": 6.8324822694,
+        "downforce_N": 144.235126951,
+        "drag_variation_pct": 0.49302957712287143,
+        "downforce_variation_pct": 0.3927131053120226
       }
     }
   },
-  "mesh_verdict": "marginal",
-  "mesh_cells": 2959691,
+  "mesh_verdict": "bad",
+  "mesh_cells": 4921530,
   "yplus": {
     "available": true,
-    "target": 30.0,
-    "band": [
-      15.0,
-      45.0
-    ],
+    "target": null,
     "patches": {
       "ground": {
-        "min": 0.119091484,
-        "max": 529.578071,
-        "average": 54.8131178,
-        "time": 811.0,
-        "status": "acceptable"
+        "min": 0.0404903289,
+        "max": 484.138513,
+        "average": 19.2973386,
+        "time": 461.0,
+        "status": "off_target"
       },
       "wing": {
-        "min": 0.275016739,
-        "max": 196.968307,
-        "average": 28.214907,
-        "time": 811.0,
-        "status": "on_target"
+        "min": 0.0175181146,
+        "max": 98.4072871,
+        "average": 1.96922242,
+        "time": 461.0,
+        "status": "off_target"
       },
       "endplate": {
-        "min": 0.523364525,
-        "max": 126.095565,
-        "average": 31.2070754,
-        "time": 811.0,
-        "status": "on_target"
+        "min": 0.113962035,
+        "max": 106.596563,
+        "average": 11.5754886,
+        "time": 461.0,
+        "status": "off_target"
       }
     },
-    "off_target": [],
-    "worst_patch": null,
-    "note": "y+ target 30 met on all 3 patch(es)"
+    "off_target": [
+      "ground",
+      "wing",
+      "endplate"
+    ],
+    "note": "no y+ target configured; showing realised values only"
   },
-  "git_sha": "786f97c",
-  "recorded_utc": "2026-12-04T05:14:41Z"
+  "git_sha": "5f0da0e",
+  "recorded_utc": "2026-12-04T17:06:48Z"
 }

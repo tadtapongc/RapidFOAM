@@ -74,6 +74,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ground-effect cases, with the same thin-prism layer gate and a 16 h walltime. Diagnostic runs on
   this mesh reproduced the measured rise in downforce from h/c 0.224 to 0.112, which the
   wall-function mesh did not. The four cases are to be re-run; tolerances are unchanged.
+- **Tyrrell 026 benchmarks re-run and recorded on the wall-resolved mesh** (generated at `8cedbc8`):
+  CL 10–11 % low at all four heights including free air, while the lift rise with ground proximity
+  matches the measured ratios within 0.7 %; h/c 0.224 passes (CL −9.9 %), the other three fail.
+  The profile, incidence, heights and coefficient definitions were checked against the thesis.
+  The README test-matrix rows for these four cases, overwritten by mistake in `8cedbc8`, are restored.
 - **Benchmark README rewritten as a validation report** (`benchmarks/README.md`): scope and
   case classes (validation / theory estimate / regression check), a test matrix citing the figure
   or table behind each reference value, the experimental facilities and their stated measurement
