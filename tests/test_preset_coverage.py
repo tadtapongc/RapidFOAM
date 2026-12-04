@@ -64,5 +64,58 @@ class PresetCoverageTest(unittest.TestCase):
         self.assertIn("--mem-per-cpu=4G", run_sh)
 
 
+def _quality_value(dict_text: str, key: str) -> list[str]:
+    """Every value written for ``key`` in a snappyHexMeshDict (main gate and its relaxed block)."""
+    values = []
+    for line in dict_text.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0] == key:
+            values.append(parts[1].rstrip(";"))
+    return values
+
+
+class FineLayerGateTest(unittest.TestCase):
+    """The fine (y+ ~ 1) preset relaxes the layer-pass checks that reject thin prisms."""
+
+    setUp = PresetCoverageTest.setUp
+    _generate = PresetCoverageTest._generate
+
+    def _case(self, fidelity: str, **extra) -> Path:
+        cfg = {
+            "case_name": f"layer_gate_{fidelity}",
+            "stl_files": ["body.stl"],
+            "fidelity": fidelity,
+            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+        }
+        cfg.update(extra)
+        return self._generate(cfg)
+
+    def test_fine_relaxes_only_the_layer_pass(self):
+        case = self._case("fine")
+        layering = (case / "system" / "snappyHexMeshDict_layering").read_text(encoding="utf-8")
+        main = (case / "system" / "snappyHexMeshDict").read_text(encoding="utf-8")
+        self.assertEqual(set(_quality_value(layering, "minDeterminant")), {"1e-06"})
+        self.assertEqual(set(_quality_value(layering, "minVol")), {"1e-20"})
+        self.assertEqual(set(_quality_value(layering, "minTetQuality")), {"-1e+30"})
+        # The first meshing pass keeps the default gate.
+        self.assertEqual(_quality_value(main, "minDeterminant")[0], "0.001")
+        self.assertEqual(_quality_value(main, "minVol")[0], "1e-13")
+        # Shape limits in the layer pass are untouched.
+        self.assertEqual(set(_quality_value(layering, "maxNonOrtho")), {"65"})
+
+    def test_standard_keeps_the_default_layer_gate(self):
+        case = self._case("standard")
+        layering = (case / "system" / "snappyHexMeshDict_layering").read_text(encoding="utf-8")
+        self.assertEqual(set(_quality_value(layering, "minDeterminant")), {"0.001"})
+        self.assertEqual(set(_quality_value(layering, "minVol")), {"1e-13"})
+
+    def test_user_value_wins_over_the_fine_preset(self):
+        case = self._case("fine", mesh_quality={"layering_relaxed": {"minDeterminant": 1e-4}})
+        layering = (case / "system" / "snappyHexMeshDict_layering").read_text(encoding="utf-8")
+        self.assertEqual(set(_quality_value(layering, "minDeterminant")), {"0.0001"})
+        self.assertEqual(set(_quality_value(layering, "minVol")), {"1e-20"})
+
+
 if __name__ == "__main__":
     unittest.main()

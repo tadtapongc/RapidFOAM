@@ -61,6 +61,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (Re_L = 4.29 × 10⁶, as in Ahmed et al. 1984, their only source) instead of 40 m/s. 25° and 35° stay at
   40 m/s, the speed of their scored reference (Meile et al. 2011).
 - **Ahmed 35° benchmark** may run up to 4500 iterations (was 3500) with a 20 h walltime.
+- **`fine` preset relaxes the layer-pass gate for thin prisms:** `minDeterminant 1e-6`, `minVol 1e-20`
+  and `minTetQuality -1e30` in `mesh_quality.layering_relaxed`. The default checks rejected the flat
+  y+ ~ 1 prisms (55 % of faces layered on a wing in ground effect, none on the ground, against 92 %).
+  Only the layer pass changes; the castellate/snap pass and the angle and skewness limits keep their
+  values, and keys the user sets win. `fast` and `standard` output is unchanged.
+- **Tyrrell 026 benchmarks use a wall-resolved mesh:** 26 prism layers from a 15 µm first layer
+  (expansion 1.15, mean y+ ~ 0.6) on wing and endplates, and on the moving ground in the three
+  ground-effect cases, with the same thin-prism layer gate and a 16 h walltime. Diagnostic runs on
+  this mesh reproduced the measured rise in downforce from h/c 0.224 to 0.112, which the
+  wall-function mesh did not. The four cases are to be re-run; tolerances are unchanged.
 - **Benchmark README rewritten as a validation report** (`benchmarks/README.md`): scope and
   case classes (validation / theory estimate / regression check), a test matrix citing the figure
   or table behind each reference value, the experimental facilities and their stated measurement

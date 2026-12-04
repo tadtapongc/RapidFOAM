@@ -109,6 +109,13 @@ FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
         "expansion_ratio": 1.1,
         "y_plus_target": 1,
         "ground_layers": False,
+        # Layer-pass (two-pass meshing) limits for y+ ~ 1 prisms. A micron-scale first layer
+        # on a millimetre face is flat by design and fails the default determinant (0.001),
+        # volume (1e-13 m3) and tet-quality (1e-15) checks: on a wing in ground effect the
+        # default gate kept layers on 55 % of the faces (none on the ground) against 92 %
+        # with these values. Angle, skewness and volume-ratio limits are unchanged, and the
+        # first meshing pass keeps the default gate. Values the user sets win.
+        "layering_quality": {"minDeterminant": 1e-6, "minVol": 1e-20, "minTetQuality": -1e30},
         "end_time": 2500,
         "write_interval": 500,
         "maxGlobalCells": 32_000_000,
@@ -198,6 +205,17 @@ def apply_fidelity_preset(
         slurm["time"] = preset.get("slurm_time", "04:00:00")
     if not is_set("slurm", "mem_per_cpu"):
         slurm["mem_per_cpu"] = preset.get("slurm_mem_per_cpu", slurm.get("mem_per_cpu"))
+
+    layering_quality = preset.get("layering_quality")
+    if layering_quality:
+        # Fill only keys absent from mesh_quality.layering_relaxed: its defaults carry none
+        # of them, so a key that is present was set by the user and is kept.
+        quality = cfg.setdefault("mesh_quality", {})
+        current = quality.get("layering_relaxed")
+        layering = dict(current) if isinstance(current, dict) else {}
+        for key, value in layering_quality.items():
+            layering.setdefault(key, value)
+        quality["layering_relaxed"] = layering
     return cfg
 
 

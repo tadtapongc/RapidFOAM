@@ -344,7 +344,7 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `layers.maxFaceThicknessRatio` | float | max layer thickness relative to the local face | `0.5` |
 | `layers.y_plus_fit` | bool | raise `maxFaceThicknessRatio` (≤ 0.8) to reach the y+ target | `false` |
 | `layers.max_stack_m` | float | cap on total layer-stack thickness, m (stops layers colliding in slot gaps) | unset |
-| `mesh_quality.layering_relaxed` | object | quality gate for the layer pass | `maxNonOrtho 65`, `maxInternalSkewness 5` |
+| `mesh_quality.layering_relaxed` | object | quality gate for the layer pass | `maxNonOrtho 65`, `maxInternalSkewness 5`; `fine` also sets `minDeterminant 1e-6`, `minVol 1e-20`, `minTetQuality -1e30` |
 | `mesh_quality.verdict_bands` | object | good/caution thresholds for the verdict | see `config.py` |
 | `field_outputs.*` | bool | `wall_shear_stress`, `y_plus`, `field_min_max` (on), `vorticity` (off) | — |
 
@@ -384,6 +384,15 @@ absolute first-cell height, `Δ₁ = 2 · y+ · ν / u_τ`.
 All presets use Spalding-type wall functions (`nutUSpaldingWallFunction`, `omegaWallFunction`,
 `kqRWallFunction`), which are valid across the whole y+ range. So `fine` is a *low-y+* mesh rather
 than a classical low-Re setup.
+
+**Thin-layer gate (`fine`).** A micron-scale first layer on a millimetre surface face makes very flat
+prisms, which snappyHexMesh's default determinant, volume and tet-quality checks reject. On a wing in
+ground effect the default gate kept layers on 55 % of the faces (none on the ground) against 92 % with
+the relaxed checks. `fine` therefore sets `minDeterminant 1e-6`, `minVol 1e-20` and
+`minTetQuality -1e30` in `mesh_quality.layering_relaxed`, which applies to the layer pass only: the
+castellate/snap pass keeps the default gate, and the angle, skewness and concavity limits of the
+layer pass are unchanged. Any of these keys you set yourself wins. `checkMesh` will still report the
+flat prism cells as "small determinant"; that is expected for a y+ ~ 1 stack.
 
 **Clamping.** `snappyHexMesh` won't build a layer thicker than `maxFaceThicknessRatio` × the local
 face, so a thick (high-y+) first cell next to a fine surface cell gets clamped. The CLI and Studio
