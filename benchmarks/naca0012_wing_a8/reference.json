@@ -1,6 +1,6 @@
 {
   "name": "naca0012_wing_a8",
-  "title": "NACA 0012 Finite 3D Wing (AR=6, AoA=8°, Free-Air)",
+  "title": "NACA 0012 Finite 3D Wing (AR=6, AoA=8°, Free-Air) - theory estimate",
   "category": "wing_free_air",
   "generator": {
     "module": "benchmarks.wing.generate_stl",
@@ -33,10 +33,10 @@
   },
   "sources": [
     {
-      "citation": "Abbott, I. H., & von Doenhoff, A. E. (1959). Theory of Wing Sections; combined with Prandtl finite-wing lifting-line theory for a rectangular AR=6 NACA 0012 wing at Re ~ 1e6.",
+      "citation": "Theory estimate, not a 3D measurement: 2D NACA 0012 section data from Abbott, I. H., & von Doenhoff, A. E. (1959), Theory of Wing Sections, corrected to a rectangular AR=6 wing at Re ~ 1e6 with Prandtl lifting-line theory.",
       "cl": 0.625,
       "cd": 0.044,
-      "notes": "Finite rectangular wing (AR=6, square tips, alpha=8 deg): Cl ~ 0.60-0.65, Cd ~ 0.040-0.052 (induced drag + profile drag)."
+      "notes": "Finite rectangular wing (AR=6, square tips, alpha=8 deg): Cl ~ 0.60-0.65, Cd ~ 0.040-0.052 (induced drag + profile drag). The lift estimate is sound (lifting-line theory suits an AR=6 wing below stall). The drag estimate is uncertain and probably high: induced drag CL^2/(pi*AR*e) ~ 0.021 (CL 0.62, e ~ 0.95) plus profile drag ~ 0.009 (natural transition) to ~ 0.012-0.014 (fully turbulent, as kOmegaSST assumes) gives Cd ~ 0.030-0.035, so a Cd below 0.044 does not by itself mean RapidFOAM under-predicts drag."
     }
   ],
   "notes": "Exact closed-form NACA 0012 inverted 3D wing (half-wing symmetry at x=0) in free air (ground=false). Validates airfoil meshing, downforce Cl accuracy, induced drag, and 3D tip-vortex capture."

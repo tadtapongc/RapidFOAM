@@ -10,15 +10,15 @@
   },
   "conditions": {
     "velocity_m_s": 40.0,
-    "nu_m2_s": 1.516e-5,
+    "nu_m2_s": 1.516e-05,
     "rho_kg_m3": 1.225,
     "length_m": 1.044,
     "reynolds_length": 2754617,
     "aref_full_m2": 0.112032,
-    "ground_clearance_m": 0.050
+    "ground_clearance_m": 0.05
   },
   "reference": {
-    "cd": 0.292,
+    "cd": 0.299,
     "cd_range": [0.285, 0.299],
     "cd_tolerance_pct": 15.0,
     "cl": null,
@@ -28,16 +28,16 @@
   },
   "sources": [
     {
-      "citation": "Ahmed, S. R., Ramm, G., & Faltin, G. (1984). Some Salient Features of the Time-Averaged Ground Vehicle Wake. SAE Technical Paper 840300.",
-      "cd": 0.285,
-      "notes": "High-drag critical slant regime with strong C-pillar longitudinal vortices."
-    },
-    {
       "citation": "Meile, W., Brenn, G., Reppenhagen, A., Lechner, B., & Fuchs, A. (2011). Experiments and numerical simulations on the aerodynamics of the Ahmed body. CFD Letters, 3(1), 32-39.",
       "cd": 0.299,
       "cl_lift_up": 0.345,
-      "notes": "Measured at U = 40 m/s; stilt tare loads measured separately and subtracted (note: positive lift upward; RapidFOAM downforce_axis=-y reports opposite sign)."
+      "notes": "Scored value. Measured at 40 m/s (Re_L = 2.78e6, the same speed as this benchmark) in the 2 m x 1.46 m ISW Graz tunnel (fixed floor); stilt tare loads 'determined in separate measurements and subtracted' (Section 2). Values printed on the bars of Fig. 4. Lift is positive upward; RapidFOAM's downforce axis reports the opposite sign."
+    },
+    {
+      "citation": "Ahmed, S. R., Ramm, G., & Faltin, G. (1984). Some Salient Features of the Time-Averaged Ground Vehicle Wake. SAE Technical Paper 840300.",
+      "cd": 0.285,
+      "notes": "Fig. 4, unlabelled point read from the plot (about +-0.003). Measured at 60 m/s (Re_L = 4.29e6) over a fixed ground board in 3 m x 3 m open-test-section wind tunnels at Goettingen; 'Total drag value has been corrected for tare drag of stilts' (Section 3)."
     }
   ],
-  "notes": "Critical slant angle (near 30 deg drag peak). Steady-state linear RANS (k-omega SST) is well-known in literature to scatter by ~8-15% at 25 deg depending on whether slant reattachment is predicted; pair with ahmed_35deg to verify both absolute drag and the 25->35 deg drag drop."
+  "notes": "Scored against Meile et al. (2011), measured at the benchmark's own speed (40 m/s); Ahmed et al. (1984) measured 0.285 at 60 m/s. Not the drag peak: Ahmed's peak is at 30 deg (c_W = 0.378), which is not run here."
 }

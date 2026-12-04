@@ -32,7 +32,7 @@
     "aref_full_m2": 0.24574
   },
   "reference": {
-    "cl": 0.92,
+    "cl": 0.91,
     "cl_tolerance_pct": 10.0,
     "cd": 0.037,
     "cd_tolerance_pct": 20.0
@@ -42,12 +42,12 @@
     "points": [
       {
         "h_over_c": 0.671,
-        "cl": 0.82,
+        "cl": 0.81,
         "cd": 0.028
       },
       {
         "h_over_c": 0.448,
-        "cl": 0.92,
+        "cl": 0.91,
         "cd": 0.037
       },
       {

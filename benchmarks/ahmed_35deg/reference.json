@@ -10,16 +10,16 @@
   },
   "conditions": {
     "velocity_m_s": 40.0,
-    "nu_m2_s": 1.516e-5,
+    "nu_m2_s": 1.516e-05,
     "rho_kg_m3": 1.225,
     "length_m": 1.044,
     "reynolds_length": 2754617,
     "aref_full_m2": 0.112032,
-    "ground_clearance_m": 0.050
+    "ground_clearance_m": 0.05
   },
   "reference": {
-    "cd": 0.260,
-    "cd_range": [0.257, 0.279],
+    "cd": 0.279,
+    "cd_range": [0.258, 0.279],
     "cd_tolerance_pct": 10.0,
     "cl": null,
     "cl_tolerance_pct": null,
@@ -28,19 +28,20 @@
   },
   "sources": [
     {
-      "citation": "Ahmed, S. R., Ramm, G., & Faltin, G. (1984). Some Salient Features of the Time-Averaged Ground Vehicle Wake. SAE Technical Paper 840300.",
-      "cd": 0.260,
-      "notes": "Baseline 35-degree slant angle (massive separation over slant, lower drag regime than 25 deg)."
-    },
-    {
       "citation": "Meile, W., Brenn, G., Reppenhagen, A., Lechner, B., & Fuchs, A. (2011). Experiments and numerical simulations on the aerodynamics of the Ahmed body. CFD Letters, 3(1), 32-39.",
       "cd": 0.279,
-      "notes": "Measured at U = 40 m/s; stilt tare loads measured separately and subtracted."
+      "cl_lift_up": 0.004,
+      "notes": "Scored value. Measured at 40 m/s (Re_L = 2.78e6, the same speed as this benchmark) in the 2 m x 1.46 m ISW Graz tunnel (fixed floor); stilt tare loads 'determined in separate measurements and subtracted' (Section 2). Values printed on the bars of Fig. 4."
+    },
+    {
+      "citation": "Ahmed, S. R., Ramm, G., & Faltin, G. (1984). Some Salient Features of the Time-Averaged Ground Vehicle Wake. SAE Technical Paper 840300.",
+      "cd": 0.258,
+      "notes": "Fig. 4, unlabelled point at 35 deg read from the plot (about +-0.003). The labelled 0.260 in Fig. 4 and Table 1 is the 30 deg low-drag value, not 35 deg. Measured at 60 m/s (Re_L = 4.29e6) over a fixed ground board in 3 m x 3 m open-test-section wind tunnels at Goettingen; 'Total drag value has been corrected for tare drag of stilts' (Section 3)."
     },
     {
       "citation": "Lienhart, H., & Becker, S. (2003). Flow and Turbulence Structure in the Wake of a Simplified Car Model. SAE Technical Paper 2003-01-0656 (ERCOFTAC dataset).",
-      "notes": "LDA wake velocity profiles at U = 40 m/s for 25-deg and 35-deg slant angles."
+      "notes": "LDA wake velocity profiles at U = 40 m/s for 25-deg and 35-deg slant angles; no force data used here."
     }
   ],
-  "notes": "Primary bluff-body benchmark for steady-state k-omega SST (simpleFoam). At 35 deg the flow separates cleanly off the slant top edge, making RANS drag predictions substantially more consistent than at the critical 25 deg angle. The benchmark uses a stationary noSlip floor (flow.ground_mode = \"fixed\"), matching the stationary ground board of the original tunnel tests."
+  "notes": "Scored against Meile et al. (2011), measured at the benchmark's own speed (40 m/s); Ahmed et al. (1984) gives about 0.258 at 60 m/s. The benchmark uses a stationary noSlip floor (flow.ground_mode = \"fixed\"), matching the stationary floors of both experiments."
 }

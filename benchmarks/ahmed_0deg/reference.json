@@ -10,16 +10,16 @@
   },
   "conditions": {
     "velocity_m_s": 40.0,
-    "nu_m2_s": 1.516e-5,
+    "nu_m2_s": 1.516e-05,
     "rho_kg_m3": 1.225,
     "length_m": 1.044,
     "reynolds_length": 2754617,
     "aref_full_m2": 0.112032,
-    "ground_clearance_m": 0.050
+    "ground_clearance_m": 0.05
   },
   "reference": {
-    "cd": 0.250,
-    "cd_range": [0.245, 0.270],
+    "cd": 0.25,
+    "cd_range": [0.25, 0.25],
     "cd_tolerance_pct": 12.0,
     "cl": null,
     "cl_tolerance_pct": null,
@@ -29,9 +29,9 @@
   "sources": [
     {
       "citation": "Ahmed, S. R., Ramm, G., & Faltin, G. (1984). Some Salient Features of the Time-Averaged Ground Vehicle Wake. SAE Technical Paper 840300.",
-      "cd": 0.250,
-      "notes": "0-degree squareback reference point on the classic Ahmed slant-angle curve."
+      "cd": 0.25,
+      "notes": "Fig. 4, labelled point at 0 deg (squareback). Measured at 60 m/s (Re_L = 4.29e6) over a fixed ground board in 3 m x 3 m open-test-section wind tunnels at Goettingen; 'Total drag value has been corrected for tare drag of stilts' (Section 3)."
     }
   ],
-  "notes": "Squareback anchor point of the 4-angle Ahmed (1984) slant curve (0, 12.5, 25, 35 deg)."
+  "notes": "Squareback point of the Ahmed (1984) slant-angle curve. The only published reference is at 60 m/s while this benchmark runs at 40 m/s; Meile et al. (2011) found the 25 deg drag coefficient varies by about 13% over Re_L 0.7-2.7e6, so part of any difference can be Reynolds-number effect."
 }

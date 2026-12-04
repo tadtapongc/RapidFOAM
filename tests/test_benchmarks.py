@@ -111,6 +111,18 @@ class BenchmarkSuiteTest(unittest.TestCase):
                 if half:
                     self.assertGreater(bmin[0], 0.0)
 
+    def test_ahmed_stilts_sit_where_the_papers_put_them(self):
+        # Ahmed et al. (1984) Fig. 1 / Meile et al. (2011) Fig. 1: stilt centres 202 mm and
+        # 672 mm behind the nose (202 / 470 / 372 mm), 163.5 mm from the centreline.
+        tris = build_ahmed_stilts_triangles(half_model=True)
+        zs = [v[2] for _n, *vs in tris for v in vs]
+        xs = [v[0] for _n, *vs in tris for v in vs]
+        rear = [z for z in zs if z < LENGTH / 2.0]
+        front = [z for z in zs if z > LENGTH / 2.0]
+        self.assertAlmostEqual((min(rear) + max(rear)) / 2.0, 0.372, places=6)
+        self.assertAlmostEqual((min(front) + max(front)) / 2.0, LENGTH - 0.202, places=6)
+        self.assertAlmostEqual((min(xs) + max(xs)) / 2.0, 0.1635, places=6)
+
     def test_wing_stls_are_watertight_and_correctly_placed(self):
         for code, chord, span, aoa, rh in (
             ("0012", 0.30, 0.90, 8.0, None),
@@ -279,7 +291,7 @@ class BenchmarkSuiteTest(unittest.TestCase):
                 fidelity="fast",
                 reporter=lambda _: None,
             )
-            # Half-body drag that yields Cd_full = 0.265 (within 10% of 0.260):
+            # Half-body drag that yields Cd_full = 0.265 (5.0% below the 0.279 reference, within 10%):
             # q = 0.5 * 1.225 * 40^2 = 980 Pa; Aref = 0.112032 m^2 -> q*Aref = 109.79136 N
             # F_full = 0.265 * 109.79136 = 29.09471 N -> F_half = 14.547355 N
             # Stilts add F_half = 1.45 N (Cd_full 0.02641), so the total is 0.29141.
@@ -293,7 +305,7 @@ class BenchmarkSuiteTest(unittest.TestCase):
             self.assertIsNone(report["force_basis_error"])
             self.assertAlmostEqual(report["cd_sim"], 0.265, places=3)
             self.assertAlmostEqual(report["cd_total"], 0.29141, places=3)
-            self.assertLess(report["cd_error_pct"], 2.5)
+            self.assertAlmostEqual(abs(report["cd_error_pct"]), 5.02, places=1)
 
             # Diverged monitor status must fail benchmark even with plausible force numbers
             (case_dir / "monitor_status.json").write_text(

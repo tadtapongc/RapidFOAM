@@ -27,7 +27,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   using the same reading, symmetry scaling, scored basis (`force_parts`) and averaging window as
   `evaluate`. The plots were previously drawn by a script outside the repository.
 
+### Fixed
+- **Ahmed benchmark stilts were in the wrong place.** The rear pair sat 200 mm from the base instead
+  of 372 mm (both Ahmed et al. 1984 and Meile et al. 2011, Fig. 1: 202 mm and 672 mm behind the nose),
+  so the recorded Ahmed results came from the wrong geometry. `benchmarks/ahmed/generate_stl.py` now
+  uses z = 0.372 / 0.842 m (regression test added); the four Ahmed cases are being re-run and their
+  old `results.json` files are marked as superseded in the README.
+- **Ahmed references corrected against the papers.** 35° was scored on 0.260, which is Ahmed's 30°
+  low-drag value; 25° used an undisclosed average (0.292). Both are now scored on Meile et al. (2011)
+  at the same 40 m/s (Cd 0.299 at 25°, 0.279 at 35°), with Ahmed's Fig. 4 readings (≈ 0.285, ≈ 0.258)
+  kept as a range. 0° and 12.5° cite the exact figure/table. README claims with no source (RANS accuracy
+  bands, base-pressure bias) were removed and the convergence wording now gives the real downforce swing.
+- **Tyrrell 026 reference read-offs corrected**: CL 0.91 (was 0.92) at h/c 0.448 and 0.81 at h/c 0.671,
+  re-checked against the thesis's Figure 21.
+
 ### Changed
+- **`naca4412_ground_h015` relabelled as a regression check.** Its reference (CL 1.25, ±25 %) is an
+  estimate, not a measurement; `reference.json` no longer cites Zerihan & Zhang (2000), whose data
+  is for a different wing, and the README says a pass does not show accuracy.
+- **`naca0012_wing_a8` reference labelled as a theory estimate** (2D section data + lifting-line), not a
+  3D measurement, with a note that its Cd reference (0.044) is probably high (≈ 0.030–0.035 estimated).
+  Reference values, tolerances and the recorded result are unchanged.
 - **Benchmarks re-run** at `31450a0` (16 h walltime) and re-recorded: NACA 0012, Ahmed 25° and
   NACA 4412 pass and converge; Ahmed 0° is within tolerance (+9.3 %), 12.5° (+12.4 %, ±12 %) and
   35° (+10.6 %, ±10 %) narrowly fail; all three stopped at `endTime` with settled drag but an

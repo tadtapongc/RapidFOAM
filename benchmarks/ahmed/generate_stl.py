@@ -14,7 +14,8 @@ Standard dimensions (Ahmed, Ramm & Faltin, 1984, SAE Paper 840300):
   - Ground clearance G = 0.050 m
   - Front edge fillet radius R = 0.100 m
   - Rear slant length L_s = 0.222 m (measured along the inclined slant surface)
-  - Four cylindrical stilts: diameter 0.030 m, height 0.050 m
+  - Four cylindrical stilts: diameter 0.030 m, height 0.050 m, 0.202 m and 0.672 m
+    behind the nose, 0.1635 m either side of the centreline
 
 Both ``ahmed_body.stl`` and ``ahmed_stilts.stl`` are emitted as strictly
 watertight, closed, outward-oriented manifold ASCII STL meshes so they pass
@@ -44,9 +45,11 @@ CLEARANCE = 0.050
 NOSE_RADIUS = 0.100
 SLANT_LENGTH = 0.222
 STILT_DIAMETER = 0.030
-# Stilts centred at x = +/-0.1635 m (31 mm inside side edges) and z = 0.200 / 0.844 m
+# Stilts centred at x = +/-0.1635 m (31 mm inside side edges), 202 mm and 672 mm behind the
+# nose (Ahmed et al. 1984 Fig. 1; Meile et al. 2011 Fig. 1: 202 / 470 / 372 mm), i.e.
+# z = 1.044 - 0.202 = 0.842 m and z = 0.372 m from the rear base.
 STILT_X = 0.1635
-STILT_Z = (0.200, 0.844)
+STILT_Z = (0.372, 0.842)
 # Small overlap into body bottom so snappyHexMesh intersects stilts cleanly without
 # coplanar faces while keeping each STL individually watertight.
 STILT_EMBED_TOP = 0.005
