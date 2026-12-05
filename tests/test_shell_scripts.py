@@ -89,6 +89,9 @@ case "$name" in
     snappyHexMesh)
         echo "$*" >> "$HARNESS_ROOT/snappy.log"
         ;;
+    topoSet|createPatch|renumberMesh)
+        echo "$name $*" >> "$HARNESS_ROOT/mesh_order.log"
+        ;;
     mpirun)
         shift 2
         exec "$@"
@@ -110,8 +113,8 @@ esac
 ''')
         tool.chmod(0o755)
         for name in ("surfaceFeatureExtract", "surfaceCheck", "blockMesh", "decomposePar", "snappyHexMesh",
-                     "reconstructParMesh", "checkMesh", "renumberMesh", "potentialFoam",
-                     "simpleFoam", "reconstructPar", "mpirun", "python3", "rsync", "module"):
+                     "reconstructParMesh", "checkMesh", "topoSet", "createPatch", "renumberMesh",
+                     "potentialFoam", "simpleFoam", "reconstructPar", "mpirun", "python3", "rsync", "module"):
             (self.bin / name).symlink_to(tool)
         self.env = {**os.environ, "PATH": str(self.bin) + os.pathsep + os.environ["PATH"],
                     "WM_PROJECT_DIR": str(self.root / "foam"), "SLURM_JOB_ID": "test",
@@ -293,6 +296,19 @@ esac
         result = self.run_script("Allrun.parallel")
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertIn("Divergence guard", result.stderr)
+
+    def test_split_ground_runs_toposet_and_createpatch_before_renumber(self):
+        self.generate(flow={"ground": True, "ground_mode": "fixed", "ground_no_slip_start": -2.339})
+        for script in ("Allrun", "Allrun.parallel", "run.sh"):
+            order_log = self.root / "mesh_order.log"
+            order_log.unlink(missing_ok=True)
+            result = self.run_script(script)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            lines = order_log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(
+                lines,
+                ["topoSet ", "createPatch -overwrite", "renumberMesh -overwrite -noFunctionObjects"],
+            )
 
     def test_sigterm_attempts_recovery_without_losing_failed_results(self):
         self.generate()

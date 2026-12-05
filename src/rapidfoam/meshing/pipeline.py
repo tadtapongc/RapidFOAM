@@ -9,13 +9,15 @@ from rapidfoam.meshing.plan import MeshPlan, plan_from_config
 from rapidfoam.meshing.writers.block_mesh import write_block_mesh_dict
 from rapidfoam.meshing.writers.feature_extract import write_surface_feature_extract_dict
 from rapidfoam.meshing.writers.snappy import write_snappy_hex_mesh_dict
+from rapidfoam.meshing.writers.split_ground import write_split_ground_dicts
 
 
 def emit_mesh_files(plan: MeshPlan, ctx: MeshContext, case_dir: Path) -> None:
-    """Write blockMeshDict, surfaceFeatureExtractDict and snappyHexMeshDict."""
+    """Write blockMeshDict, surfaceFeatureExtractDict, snappyHexMeshDict and optional split-ground dicts."""
     write_block_mesh_dict(plan, ctx, case_dir)
     write_surface_feature_extract_dict(plan, ctx, case_dir)
     write_snappy_hex_mesh_dict(plan, ctx, case_dir)
+    write_split_ground_dicts(plan, ctx, case_dir)
 
 
 def emit_mesh_files_from_config(cfg: dict, case_dir: Path) -> None:

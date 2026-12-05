@@ -2,9 +2,42 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any, Mapping
 
 from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index
+
+
+def effective_ground_mode(cfg: Mapping[str, Any]) -> str:
+    """Return the active ground BC mode: ``'moving'``, ``'fixed'``, or ``'slip'``."""
+    flow = cfg.get("flow")
+    if not isinstance(flow, Mapping):
+        return "moving"
+    raw_mode = flow.get("ground_mode")
+    if isinstance(raw_mode, str) and raw_mode.strip():
+        return raw_mode.strip().lower()
+    return "moving" if flow.get("ground", True) else "slip"
+
+
+def ground_no_slip_start(cfg: Mapping[str, Any]) -> float | None:
+    """Return the flow-axis coordinate (m) where no-slip ground starts, or ``None``."""
+    flow = cfg.get("flow")
+    if not isinstance(flow, Mapping):
+        return None
+    val = flow.get("ground_no_slip_start")
+    if val is None or isinstance(val, bool) or not isinstance(val, (int, float)):
+        return None
+    fval = float(val)
+    return fval if math.isfinite(fval) else None
+
+
+def ground_upstream_patch(cfg: Mapping[str, Any]) -> str | None:
+    """Return the upstream slip ground patch name when split floor is active, else ``None``."""
+    if ground_no_slip_start(cfg) is None or effective_ground_mode(cfg) == "slip":
+        return None
+    patches = cfg.get("patches")
+    ground = patches.get("ground", "ground") if isinstance(patches, Mapping) else "ground"
+    return f"{ground}_upstream"
 
 
 def patch_role(patches: Mapping[str, str], patch_name: str) -> str:
@@ -37,4 +70,11 @@ def face_assignments(cfg: dict[str, Any]) -> dict[str, str]:
     return faces
 
 
-__all__ = ["face_role", "face_assignments", "patch_role"]
+__all__ = [
+    "effective_ground_mode",
+    "face_assignments",
+    "face_role",
+    "ground_no_slip_start",
+    "ground_upstream_patch",
+    "patch_role",
+]

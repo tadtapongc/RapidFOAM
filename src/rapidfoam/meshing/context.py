@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
 from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index
-from rapidfoam.core.faces import face_assignments
+from rapidfoam.core.faces import face_assignments, ground_no_slip_start, ground_upstream_patch
 
 
 @dataclass(frozen=True)
@@ -25,6 +25,8 @@ class MeshContext:
     flow_sign: int
     up_index: int
     lateral_index: int
+    ground_no_slip_start: float | None = None
+    ground_upstream_patch: str | None = None
 
 
 def build_mesh_context(
@@ -46,6 +48,8 @@ def build_mesh_context(
         flow_sign=flow_sign,
         up_index=up_index,
         lateral_index=lateral_index,
+        ground_no_slip_start=ground_no_slip_start(cfg),
+        ground_upstream_patch=ground_upstream_patch(cfg),
     )
 
 

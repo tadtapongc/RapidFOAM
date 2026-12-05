@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from rapidfoam.core.axes import vec_str
-from rapidfoam.core.faces import face_assignments
+from rapidfoam.core.faces import effective_ground_mode, face_assignments, ground_upstream_patch
 from rapidfoam.core.fields import turbulence_values, velocity_vector
 from rapidfoam.core.foam import FOOTER, foam_header
 
@@ -22,6 +22,40 @@ def _wing_regex(stl_names: list[str]) -> str:
     return "(" + "|".join(re.escape(n) for n in stl_names) + ")"
 
 
+def _ground_field_bcs(
+    mode: str,
+    vel: str,
+    wf: dict[str, str],
+    kv: str,
+    ov: str,
+    nv: str,
+) -> dict[str, str]:
+    """Return ``U/p/k/omega/nut`` BC bodies for a ground patch of the given mode."""
+    if mode == "moving":
+        u_bc = f"fixedValue;\n        value           uniform {vel};"
+    elif mode == "fixed":
+        u_bc = "noSlip;"
+    else:
+        u_bc = "slip;"
+
+    if mode in ("moving", "fixed"):
+        k_bc = f"{wf['k']};\n        value           uniform {kv};"
+        omega_bc = f"{wf['omega']};\n        value           uniform {ov};"
+        nut_bc = f"{wf['nut']};\n        value           uniform 0;"
+    else:
+        k_bc = "zeroGradient;"
+        omega_bc = "zeroGradient;"
+        nut_bc = f"calculated;\n        value           uniform {nv};"
+
+    return {
+        "U": f"        type            {u_bc}",
+        "p": "        type            zeroGradient;",
+        "k": f"        type            {k_bc}",
+        "omega": f"        type            {omega_bc}",
+        "nut": f"        type            {nut_bc}",
+    }
+
+
 def write_fields(cfg: dict[str, Any], case_dir: Path) -> None:
     """Write all 0/ boundary condition files."""
     k_val, omega_val, nut_val = turbulence_values(cfg)
@@ -29,11 +63,7 @@ def write_fields(cfg: dict[str, Any], case_dir: Path) -> None:
     patches = cfg["patches"]
     stl_names = cfg["stl_names"]
     wing_re = _wing_regex(stl_names)
-    raw_mode = cfg["flow"].get("ground_mode")
-    if isinstance(raw_mode, str) and raw_mode.strip():
-        ground_mode = raw_mode.strip().lower()
-    else:
-        ground_mode = "moving" if cfg["flow"]["ground"] else "slip"
+    ground_mode = effective_ground_mode(cfg)
 
     wf = cfg["wall_functions"]
     nut_wf = wf["nut"]
@@ -44,37 +74,30 @@ def write_fields(cfg: dict[str, Any], case_dir: Path) -> None:
     ov = f"{omega_val:.6g}"
     nv = f"{nut_val:.6g}"
 
-    if ground_mode == "moving":
-        ground_U = f"fixedValue;\n        value           uniform {vel};"
-    elif ground_mode == "fixed":
-        ground_U = "noSlip;"
-    else:
-        ground_U = "slip;"
-
-    # Ground turbulence BCs: wall functions for no-slip/moving wall, zeroGradient for slip
-    if ground_mode in ("moving", "fixed"):
-        ground_k = f"{k_wf};\n        value           uniform {kv};"
-        ground_omega = f"{omega_wf};\n        value           uniform {ov};"
-        ground_nut = f"{nut_wf};\n        value           uniform 0;"
-    else:
-        ground_k = "zeroGradient;"
-        ground_omega = "zeroGradient;"
-        ground_nut = f"calculated;\n        value           uniform {nv};"
+    ground_bcs = _ground_field_bcs(ground_mode, vel, wf, kv, ov, nv)
+    slip_bcs = _ground_field_bcs("slip", vel, wf, kv, ov, nv)
 
     active_patches = set(face_assignments(cfg).values())
     has_ground = patches["ground"] in active_patches
     has_symmetry = patches["symmetry"] in active_patches
+    upstream_patch = ground_upstream_patch(cfg) if has_ground else None
 
     def _opt_patch(condition: bool, name: str, body: str) -> str:
         if not condition:
             return ""
         return f"    {name}\n    {{\n{body}\n    }}\n"
 
+    def _ground_blocks(field: str) -> str:
+        out = _opt_patch(has_ground, patches["ground"], ground_bcs[field])
+        if upstream_patch:
+            out += _opt_patch(True, upstream_patch, slip_bcs[field])
+        return out
+
     zero_dir = case_dir / "0"
     zero_dir.mkdir(parents=True, exist_ok=True)
 
     # ---- U ----
-    u_ground = _opt_patch(has_ground, patches["ground"], f"        type            {ground_U}")
+    u_ground = _ground_blocks("U")
     u_sym = _opt_patch(has_symmetry, patches["symmetry"], "        type            symmetry;")
     (zero_dir / "U").write_text(foam_header("U") + f"""\
 dimensions      [0 1 -1 0 0 0 0];
@@ -106,7 +129,7 @@ boundaryField
 """ + FOOTER)
 
     # ---- p ----
-    p_ground = _opt_patch(has_ground, patches["ground"], "        type            zeroGradient;")
+    p_ground = _ground_blocks("p")
     p_sym = _opt_patch(has_symmetry, patches["symmetry"], "        type            symmetry;")
     (zero_dir / "p").write_text(foam_header("p") + f"""\
 dimensions      [0 2 -2 0 0 0 0];
@@ -137,7 +160,7 @@ boundaryField
 """ + FOOTER)
 
     # ---- k ----
-    k_ground = _opt_patch(has_ground, patches["ground"], f"        type            {ground_k}")
+    k_ground = _ground_blocks("k")
     k_sym = _opt_patch(has_symmetry, patches["symmetry"], "        type            symmetry;")
     (zero_dir / "k").write_text(foam_header("k") + f"""\
 dimensions      [0 2 -2 0 0 0 0];
@@ -171,7 +194,7 @@ boundaryField
 """ + FOOTER)
 
     # ---- omega ----
-    om_ground = _opt_patch(has_ground, patches["ground"], f"        type            {ground_omega}")
+    om_ground = _ground_blocks("omega")
     om_sym = _opt_patch(has_symmetry, patches["symmetry"], "        type            symmetry;")
     (zero_dir / "omega").write_text(foam_header("omega") + f"""\
 dimensions      [0 0 -1 0 0 0 0];
@@ -205,7 +228,7 @@ boundaryField
 """ + FOOTER)
 
     # ---- nut ----
-    nut_ground = _opt_patch(has_ground, patches["ground"], f"        type            {ground_nut}")
+    nut_ground = _ground_blocks("nut")
     nut_sym = _opt_patch(has_symmetry, patches["symmetry"], "        type            symmetry;")
     (zero_dir / "nut").write_text(foam_header("nut") + f"""\
 dimensions      [0 2 -1 0 0 0 0];

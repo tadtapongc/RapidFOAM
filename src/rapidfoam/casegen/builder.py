@@ -60,8 +60,8 @@ def build_case(
         user_set,
         validate,
     )
-    from rapidfoam.core.axes import vec_str
-    from rapidfoam.core.faces import face_assignments, face_role
+    from rapidfoam.core.axes import flow_axis_index_sign, vec_str
+    from rapidfoam.core.faces import face_assignments, face_role, ground_no_slip_start, ground_upstream_patch
     from rapidfoam.core.fields import turbulence_values, velocity_vector
     from rapidfoam.geometry.stl import EdgeStats, FeatureAngleStats, copy_stl, stl_analyze_full
     from rapidfoam.meshing.context import build_mesh_context
@@ -158,6 +158,17 @@ def build_case(
         raise CaseGenerationError(
             "ERROR: Derived domain has nonpositive dimensions; check ground and symmetry planes"
         )
+
+    split_start = ground_no_slip_start(cfg)
+    if split_start is not None:
+        flow_idx, _ = flow_axis_index_sign(cfg)
+        dmin = float(cfg["domain_box"]["min"][flow_idx])
+        dmax = float(cfg["domain_box"]["max"][flow_idx])
+        if not (dmin < split_start < dmax):
+            raise CaseGenerationError(
+                f"ERROR: flow.ground_no_slip_start ({split_start:g}) must lie strictly "
+                f"inside the domain along the {'xyz'[flow_idx]} axis ({dmin:g}, {dmax:g})"
+            )
 
     # Check STL clearance relative to domain boundaries
     box = cfg["domain_box"]
@@ -352,12 +363,20 @@ def build_case(
     )
 
     target_case_dir = Path(case_dir) if case_dir is not None else (project_dir / CASE_DIR / cfg["case_name"])
+    upstream_patch = ground_upstream_patch(cfg)
+    split_note = None
+    if split_start is not None and upstream_patch:
+        flow_idx, _ = flow_axis_index_sign(cfg)
+        split_note = f"upstream slip before {'xyz'[flow_idx]} = {split_start:g} m (patch {upstream_patch})"
+
     # Dry run — stop here
     if dry_run:
         report(f"\n  DRY RUN — would generate: {target_case_dir}")
         report(f"    Velocity:   {cfg['flow']['velocity']:.2f} m/s  U={vec_str(vel)}")
         if ground_mode_label:
             report(f"    Ground BC:  {ground_mode_label}")
+        if split_note:
+            report(f"    Ground split: {split_note}")
         report(f"    k={k:.5g}  ω={omega:.5g}  νt={nut:.5g}")
         report(f"    Surfaces:   {', '.join(stl_names)}")
         report(f"    Pipeline:   potentialFoam → simpleFoam ({end_time} iters, {div_u_scheme})")
@@ -369,6 +388,8 @@ def build_case(
     report(f"  Velocity: {cfg['flow']['velocity']:.2f} m/s | Cell: {mesh['base_cell_size']} m")
     if ground_mode_label:
         report(f"  Ground BC: {ground_mode_label}")
+    if split_note:
+        report(f"  Ground split: {split_note}")
     report(f"  Surfaces: {', '.join(stl_names)}")
     report(f"  Pipeline: potentialFoam → simpleFoam ({end_time} iters, {div_u_scheme})")
     report(f"{'='*60}")

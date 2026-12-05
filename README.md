@@ -333,6 +333,7 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `flow.direction` | string | direction the air travels (`"-z"`, `"+x"`, …) | `"-z"` |
 | `flow.ground` | bool | moving ground at freestream speed | `true` |
 | `flow.ground_mode` | string / null | override: `"moving"` (road), `"fixed"` (no-slip tunnel floor), `"slip"` (free air) | `null` |
+| `flow.ground_no_slip_start` | float / null | flow-axis coordinate (m) where no-slip/moving ground starts; ground upstream of it is split via `topoSet` + `createPatch` into a slip patch (`<ground>_upstream`) | unset |
 | `fluid.nu` / `fluid.rho` | float | kinematic viscosity (m²/s) / density (kg/m³) | `1.516e-5` / `1.225` |
 | `turbulence.model` | string | RAS model | `"kOmegaSST"` |
 | `turbulence.intensity` / `nut_ratio` | float | freestream intensity / viscosity ratio | `0.005` / `10` |

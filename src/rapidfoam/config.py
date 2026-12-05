@@ -39,6 +39,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # Optional explicit ground BC: "moving" | "fixed" (stationary no-slip tunnel floor) | "slip".
         # null derives from flow.ground ("moving" if true else "slip").
         "ground_mode": None,
+        # Optional flow-axis coordinate (metres) where the no-slip/moving ground starts;
+        # ground faces upstream of it are split into a slip patch (<ground>_upstream)
+        # via topoSet + createPatch. Unset/null keeps the whole ground uniform.
     },
 
     # Output axes
@@ -464,6 +467,24 @@ def validate(
             not isinstance(ground_mode, str)
             or ground_mode.strip().lower() not in ("moving", "fixed", "slip")):
         errors.append("flow.ground_mode must be 'moving', 'fixed', 'slip', or null")
+
+    split_start = flow.get("ground_no_slip_start")
+    if split_start is not None:
+        if not finite(split_start):
+            errors.append(
+                "flow.ground_no_slip_start must be a finite number (metres along the flow axis) or null"
+            )
+        else:
+            eff_mode = (
+                ground_mode.strip().lower()
+                if isinstance(ground_mode, str) and ground_mode.strip()
+                else ("moving" if flow.get("ground") is True else "slip")
+            )
+            if eff_mode == "slip":
+                errors.append(
+                    "flow.ground_no_slip_start requires an active ground "
+                    "(cannot be used when flow.ground is false or flow.ground_mode is 'slip')"
+                )
 
     try:
         parse_axis(flow.get("direction", ""))
@@ -1059,6 +1080,23 @@ def validate(
             assigned = [d for d, r in roles.items() if r == role]
             if len(assigned) > 1 or any(d[-1] != "xyz"[axis] for d in assigned):
                 errors.append(f"{role} must occupy at most one face on the {'xyz'[axis]} axis")
+        if split_start is not None:
+            if "ground" not in roles.values():
+                errors.append("flow.ground_no_slip_start requires a ground face in domain_faces")
+            upstream_patch = f"{cfg['patches']['ground']}_upstream"
+            if upstream_patch in set(patch_names) or upstream_patch in stems:
+                errors.append(
+                    f"flow.ground_no_slip_start patch name '{upstream_patch}' collides with an "
+                    "existing patch or STL name"
+                )
+            if isinstance(box, dict):
+                dmin = float(box["min"][flow_idx])
+                dmax = float(box["max"][flow_idx])
+                if not (dmin < float(split_start) < dmax):
+                    errors.append(
+                        f"flow.ground_no_slip_start ({float(split_start):g}) must lie strictly "
+                        f"inside domain_box along the {'xyz'[flow_idx]} axis ({dmin:g}, {dmax:g})"
+                    )
     return errors, warnings
 
 

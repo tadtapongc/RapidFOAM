@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from rapidfoam.core.axes import parse_axis
-from rapidfoam.core.faces import face_assignments, patch_role
+from rapidfoam.core.faces import face_assignments, ground_upstream_patch, patch_role
 
 MONITOR_CLEANUP = """\
 stop_monitor() {
@@ -136,6 +136,19 @@ def write_scripts(cfg: dict[str, Any], case_dir: Path) -> None:
     patches = cfg.get("patches", {})
     is_symmetry = any(patch_role(patches, name) == "symmetry" for name in faces.values())
     allow_open = bool(surface_check.get("allow_open", False)) or is_symmetry
+    has_split_ground = bool(ground_upstream_patch(cfg)) and patches.get("ground") in set(faces.values())
+    allrun_split_ground = (
+        "runApplication topoSet\nrunApplication createPatch -overwrite\n"
+        if has_split_ground
+        else ""
+    )
+    slurm_split_ground = (
+        '\necho ">>> Splitting ground patch (upstream slip)"\n'
+        "topoSet > log.topoSet 2>&1\n"
+        "createPatch -overwrite > log.createPatch 2>&1\n"
+        if has_split_ground
+        else ""
+    )
 
     if surface_enforce:
         open_gate = "" if allow_open else """
@@ -273,7 +286,7 @@ runParallel checkMesh -allGeometry -allTopology -noFunctionObjects
 {PRESERVE_LAYER_FIELDS}
 runApplication reconstructParMesh -constant
 rm -rf processor*
-runApplication renumberMesh -overwrite -noFunctionObjects
+{allrun_split_ground}runApplication renumberMesh -overwrite -noFunctionObjects
 
 # Solve
 runApplication -s solver decomposePar
@@ -317,7 +330,7 @@ if [ -f system/snappyHexMeshDict_layering ]; then
 fi
 runApplication checkMesh -allGeometry -allTopology -noFunctionObjects
 {PRESERVE_LAYER_FIELDS}
-runApplication renumberMesh -overwrite -noFunctionObjects
+{allrun_split_ground}runApplication renumberMesh -overwrite -noFunctionObjects
 # potentialFoam only initialises the flow field; a failure is non-fatal but is
 # surfaced so a poor start field is not later mistaken for a solver problem.
 if ! runApplication potentialFoam -noFunctionObjects; then
@@ -484,7 +497,7 @@ mpirun -np $SLURM_NTASKS checkMesh -allGeometry -allTopology -noFunctionObjects 
 echo ">>> Reconstructing mesh"
 reconstructParMesh -constant > log.reconstructParMesh 2>&1
 rm -rf processor*
-
+{slurm_split_ground}
 echo ">>> Renumbering mesh"
 renumberMesh -overwrite -noFunctionObjects > log.renumberMesh 2>&1
 
