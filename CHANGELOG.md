@@ -70,19 +70,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only the layer pass changes; the castellate/snap pass and the angle and skewness limits keep their
   values, and keys the user sets win. `fast` and `standard` output is unchanged.
 - **Tyrrell 026 benchmarks use a wall-resolved mesh:** 26 prism layers from a 15 µm first layer
-  (expansion 1.15, mean y+ ~ 0.6) on wing and endplates, and on the moving ground in the three
+  (expansion 1.15, mean y+ 1.5–2.0 on the wing) on wing and endplates, and on the moving ground in the three
   ground-effect cases, with the same thin-prism layer gate and a 16 h walltime. Diagnostic runs on
   this mesh reproduced the measured rise in downforce from h/c 0.224 to 0.112, which the
   wall-function mesh did not. The four cases are to be re-run; tolerances are unchanged.
 - **Tyrrell 026 benchmarks re-run and recorded on the wall-resolved mesh** (generated at `8cedbc8`):
-  CL 10–11 % low at all four heights including free air, while the lift rise with ground proximity
+  CL 9.9–10.8 % low at all four heights including free air, while the lift rise with ground proximity
   matches the measured ratios within 0.7 %; h/c 0.224 passes (CL −9.9 %), the other three fail.
   The profile, incidence, heights and coefficient definitions were checked against the thesis.
   The README test-matrix rows for these four cases, overwritten by mistake in `8cedbc8`, are restored.
 - **Ahmed 0°, 12.5° and 35° re-run and recorded** with the corrected stilt position (0° and 12.5° at
-  60 m/s): body CD +7.3 %, +9.7 % and +1.0 %, all within tolerance. None met the convergence rule
+  60 m/s): body CD +7.3 %, +9.6 % and +1.0 %, all within tolerance. None met the convergence rule
   before its iteration cap (drag settled, downforce oscillating 1–4 %), so they are recorded as
   `completed`. 12.5° was a narrow fail at 40 m/s (+12.3 %); that value stays in the README.
+- **`benchmarks/plot_benchmarks.py`** reads each run from the `case_dir` recorded in its `results.json`
+  (re-runs live in folders such as `bench_ahmed_0deg_60ms`), adds a Tyrrell 026 panel (lift from free
+  air into ground effect) to `validation_summary.png`, and labels errors with their sign: the Ahmed
+  labels showed |error| as positive, so 25° read +0.9 % instead of −0.9 %. All plots redrawn.
+- **Benchmark README split into two parts:** a plain-language overview (what is tested, results at a
+  glance, what they mean, what is still open, a short glossary) followed by the unchanged detailed
+  report. Section numbers and links are kept.
+- **Main README validation section brought up to date:** all ten recorded benchmarks (the four
+  wall-resolved Tyrrell 026 runs and the re-run Ahmed cases at their current references), the
+  9.9–10.8 % Tyrrell lift shortfall with the matching ground-effect trend, and the mesh-quality
+  limitation now covering nine of ten *Bad* meshes. It previously showed stale Ahmed values.
 - **Benchmark README rewritten as a validation report** (`benchmarks/README.md`): scope and
   case classes (validation / theory estimate / regression check), a test matrix citing the figure
   or table behind each reference value, the experimental facilities and their stated measurement

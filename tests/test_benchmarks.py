@@ -436,5 +436,33 @@ class BenchmarkSuiteTest(unittest.TestCase):
                 self.assertAlmostEqual(cond["reynolds_length"] / re_l, 1.0, delta=1e-4)
 
 
+class PlotBenchmarksTest(unittest.TestCase):
+    """plot_benchmarks.py helpers that do not need matplotlib."""
+
+    def test_plots_read_the_case_recorded_in_results(self):
+        from benchmarks.plot_benchmarks import case_dir_for
+
+        root = Path("cases")
+        # A re-run in its own folder: the recorded case wins over bench_<name>.
+        self.assertEqual(case_dir_for("ahmed_0deg", {"case_dir": "cases/bench_ahmed_0deg_60ms"}, root),
+                         root / "bench_ahmed_0deg_60ms")
+        self.assertEqual(case_dir_for("x", {"case_dir": "cases\\bench_x_yplus1"}, root), root / "bench_x_yplus1")
+        # Older results without the field.
+        self.assertEqual(case_dir_for("ahmed_25deg", {}, root), root / "bench_ahmed_25deg")
+
+    def test_every_recorded_result_names_its_case(self):
+        for res_path in sorted((REPO_ROOT / "benchmarks").glob("*/results.json")):
+            with self.subTest(benchmark=res_path.parent.name):
+                res = json.loads(res_path.read_text(encoding="utf-8"))
+                self.assertTrue(res.get("case_dir"))
+
+    def test_error_labels_keep_their_sign(self):
+        from benchmarks.plot_benchmarks import signed_error_pct
+
+        # results.json stores |error|; an under-prediction must still be labelled negative.
+        self.assertAlmostEqual(signed_error_pct(0.29637, 0.299), -0.88, places=2)
+        self.assertAlmostEqual(signed_error_pct(0.26813, 0.25), 7.25, places=2)
+
+
 if __name__ == "__main__":
     unittest.main()

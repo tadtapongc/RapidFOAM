@@ -43,10 +43,20 @@ from rapidfoam.postproc.forces import (  # noqa: E402
 WINDOW = 200
 AHMED = ("ahmed_0deg", "ahmed_12_5deg", "ahmed_25deg", "ahmed_35deg")
 AHMED_LABELS = ("0°", "12.5°\n(min drag)", "25°\n(peak)", "35°\n(detached)")
+TYRRELL = (
+    ("tyrrell026_freestream", "free air\n(h/c 3.36)"),
+    ("tyrrell026_ground_h0448", "h/c 0.448"),
+    ("tyrrell026_ground_h0224", "h/c 0.224"),
+    ("tyrrell026_ground_h0112", "h/c 0.112"),
+)
 WINGS = (
-    ("naca0012_wing_a8", "cl", "NACA 0012\n$C_l$ (AR=6, 8°)"),
-    ("naca0012_wing_a8", "cd", "NACA 0012\n$C_d$ (AR=6, 8°)"),
-    ("naca4412_ground_h015", "cl", "NACA 4412 Ground\n$C_l$ (h/c=0.15)"),
+    ("tyrrell026_freestream", "cd", "Tyrrell $C_D$\nfree air"),
+    ("tyrrell026_ground_h0448", "cd", "Tyrrell $C_D$\nh/c 0.448"),
+    ("tyrrell026_ground_h0224", "cd", "Tyrrell $C_D$\nh/c 0.224"),
+    ("tyrrell026_ground_h0112", "cd", "Tyrrell $C_D$\nh/c 0.112"),
+    ("naca0012_wing_a8", "cl", "NACA 0012 $C_l$\n(theory est.)"),
+    ("naca0012_wing_a8", "cd", "NACA 0012 $C_d$\n(theory est.)"),
+    ("naca4412_ground_h015", "cl", "NACA 4412 $C_l$\n(regression)"),
 )
 
 BLUE, GREEN, RED, GREY = "#1f77b4", "#2ca02c", "#d62728", "#7f7f7f"
@@ -57,6 +67,23 @@ def _load(name: str) -> tuple[dict[str, Any], dict[str, Any]]:
     ref = json.loads((bdir / "reference.json").read_text(encoding="utf-8"))
     res = json.loads((bdir / "results.json").read_text(encoding="utf-8"))
     return ref, res
+
+
+def case_dir_for(name: str, res: dict[str, Any], cases_root: Path) -> Path:
+    """The case a recorded result came from, under ``cases_root``.
+
+    ``results.json`` records the evaluated case (e.g. ``cases/bench_ahmed_0deg_60ms``), which need
+    not be ``bench_<name>``; its folder name is looked up in ``cases_root``. Older results without
+    the field fall back to ``bench_<name>``.
+    """
+    recorded = res.get("case_dir")
+    folder = Path(str(recorded).replace("\\", "/")).name if recorded else f"bench_{name}"
+    return cases_root / folder
+
+
+def signed_error_pct(sim: float, ref: float) -> float:
+    """Signed error in per cent (``results.json`` stores the magnitude only)."""
+    return (sim / ref - 1.0) * 100.0
 
 
 def _q_area(ref: dict[str, Any]) -> float:
@@ -182,7 +209,7 @@ def plot_convergence(name: str, case_dir: Path, out: Path) -> None:
 def plot_summary(out: Path) -> None:
     import matplotlib.pyplot as plt
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5.6))
+    fig, (ax1, axt, ax2) = plt.subplots(1, 3, figsize=(20, 5.8), gridspec_kw={"width_ratios": [1.0, 1.0, 1.3]})
     fig.suptitle("RapidFOAM OpenFOAM v2606 Validation Summary (SIMPLEC, k-ω SST, Two-Pass Meshing)",
                  fontsize=13, fontweight="bold")
 
@@ -202,7 +229,7 @@ def plot_summary(out: Path) -> None:
     for i, res in enumerate(results):
         tag = "PASS" if res["passed"] else "FAIL"
         conv = "" if res["status"] == "converged" else "\nnot conv."
-        ax1.annotate(f"{body[i]:.3f}\n{res['cd_error_pct']:+.1f}% {tag}{conv}", (i, body[i]),
+        ax1.annotate(f"{body[i]:.3f}\n{signed_error_pct(body[i], refs[i]):+.1f}% {tag}{conv}", (i, body[i]),
                      textcoords="offset points", xytext=(9, 5), ha="left", va="bottom", fontsize=8.5,
                      color=GREEN, bbox=label_box, zorder=5)
         ax1.annotate(f"{refs[i]:.3f}", (i, refs[i]), textcoords="offset points", xytext=(9, -6),
@@ -216,7 +243,39 @@ def plot_summary(out: Path) -> None:
     ax1.set_title("Ahmed Bluff-Body Slant-Angle Polar", fontweight="bold")
     ax1.legend(loc="upper left", fontsize=8.5)
 
+    # Tyrrell 026 lift from free air into ground effect: measured, its acceptance band, simulated.
+    t_ref, t_sim, t_res, t_tol = [], [], [], []
+    for name, _label in TYRRELL:
+        ref, res = _load(name)
+        t_ref.append(ref["reference"]["cl"])
+        t_tol.append(ref["reference"]["cl_tolerance_pct"])
+        t_sim.append(res["cl_sim"])
+        t_res.append(res)
+    xt = list(range(len(TYRRELL)))
+    axt.fill_between(xt, [r * (1 - t / 100) for r, t in zip(t_ref, t_tol)],
+                     [r * (1 + t / 100) for r, t in zip(t_ref, t_tol)],
+                     color=RED, alpha=0.10, label=f"Acceptance band (±{t_tol[0]:g}%)")
+    axt.plot(xt, t_ref, "o--", color=RED, lw=2, label="Measured, transition fixed (Zerihan 2001)")
+    axt.plot(xt, t_sim, "s-", color=GREEN, lw=2.2, label="RapidFOAM, y+ ~ 1 mesh")
+    for i, res in enumerate(t_res):
+        tag = "PASS" if res["cl_ok"] else "FAIL"
+        axt.annotate(f"{t_sim[i]:.3f}\n{signed_error_pct(t_sim[i], t_ref[i]):+.1f}% {tag}",
+                     (i, t_sim[i]), textcoords="offset points", xytext=(8, -8), ha="left", va="top",
+                     fontsize=8.5, color=GREEN, bbox=label_box, zorder=5)
+    axt.set_xticks(xt)
+    axt.set_xticklabels([label for _, label in TYRRELL])
+    axt.set_xlim(-0.3, len(TYRRELL) - 0.4)
+    low = min(min(t_sim), min(r * (1 - t / 100) for r, t in zip(t_ref, t_tol)))
+    high = max(max(t_sim), max(r * (1 + t / 100) for r, t in zip(t_ref, t_tol)))
+    axt.set_ylim(low - 0.15 * (high - low), high + 0.25 * (high - low))  # room for labels and legend
+    axt.set_xlabel("Ground height")
+    axt.set_ylabel("Downforce Coefficient ($C_L$)")
+    axt.set_title("Tyrrell 026 Wing: Free Air into Ground Effect", fontweight="bold")
+    axt.legend(loc="upper left", fontsize=8.5)
+
     # Wing bars: simulated as % of reference with the acceptance band.
+    top = 135.0
+    tols: list[float] = []
     for i, (name, key, _label) in enumerate(WINGS):
         ref, res = _load(name)
         rv = ref["reference"][key]
@@ -228,18 +287,20 @@ def plot_summary(out: Path) -> None:
         ax2.bar(i, pct - 55, bottom=55, width=0.4, color=BLUE, alpha=0.9,
                 label="RapidFOAM simulated (% of ref)" if i == 0 else None)
         tag = "PASS" if res[f"{key}_ok"] else "FAIL"
-        ax2.text(i, pct - 4, f"{sim:.4g}\n({pct - 100:+.1f}%)\n{tag}", ha="center", va="top",
-                 color="white", fontweight="bold", fontsize=9.5)
-        ax2.text(i, 100 + tol + 1.5, f"tol ±{tol:g}%", ha="center", color=GREEN, fontweight="bold", fontsize=9.5)
+        # Value above the bar, tolerance under the band: neither depends on the bar's width.
+        ax2.text(i, pct + 1.5, f"{sim:.3g}\n{pct - 100:+.1f}%\n{tag}", ha="center", va="bottom",
+                 color=RED if tag == "FAIL" else "#1a4d7a", fontweight="bold", fontsize=8.5, bbox=label_box)
+        tols.append(tol)
+        top = max(top, pct + 20.0, 100 + tol + 8.0)
     ax2.axhline(100, color=RED, ls="--", lw=1.5, label="Reference target (100%)")
     ax2.set_xticks(range(len(WINGS)))
-    ax2.set_xticklabels([w[2] for w in WINGS])
-    ax2.set_ylim(55, 135)
+    ax2.set_xticklabels([f"{w[2]}\n±{t:g}%" for w, t in zip(WINGS, tols)], fontsize=8.5)
+    ax2.set_ylim(55, top)
     ax2.set_ylabel("Simulated / Reference (%)")
-    ax2.set_title("3D Wing Validation", fontweight="bold")
-    ax2.legend(loc="upper left", fontsize=8.5)
+    ax2.set_title("Wing Drag and Other Wing Checks", fontweight="bold")
+    ax2.legend(loc="upper right", fontsize=8.5)
 
-    for ax in (ax1, ax2):
+    for ax in (ax1, axt, ax2):
         ax.grid(True, ls="--", alpha=0.4)
         ax.set_facecolor("#f9f9f9")
         for side in ("top", "right"):
@@ -252,7 +313,7 @@ def plot_summary(out: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Draw benchmark convergence plots and the summary chart.")
     parser.add_argument("--cases-root", type=Path, default=REPO_ROOT / "cases",
-                        help="Folder holding the finished bench_<name> cases (default: ./cases)")
+                        help="Folder holding the finished cases named in each results.json (default: ./cases)")
     parser.add_argument("names", nargs="*", help="Benchmarks to plot (default: all with results.json)")
     parser.add_argument("--no-summary", action="store_true", help="Skip validation_summary.png")
     args = parser.parse_args()
@@ -268,7 +329,7 @@ def main() -> None:
     )
     for name in names:
         out = BENCHMARKS_DIR / name / "convergence.png"
-        plot_convergence(name, args.cases_root / f"bench_{name}", out)
+        plot_convergence(name, case_dir_for(name, _load(name)[1], args.cases_root), out)
         print(f"  Saved: {out.relative_to(REPO_ROOT)}")
     if not args.no_summary:
         out = BENCHMARKS_DIR / "validation_summary.png"

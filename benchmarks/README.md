@@ -1,12 +1,72 @@
 # RapidFOAM Validation Benchmarks
 
-This suite compares RapidFOAM's automated pipeline (`snappyHexMesh` + `simpleFoam`, steady incompressible RANS, k-ω SST, OpenFOAM v2606) against published wind-tunnel measurements of two standard external-aerodynamics cases: the Ahmed body [1–3] and a race-car front wing in free air and in ground effect, as a single element and with a flap [4, 5]. Every reference value is traced to a numbered figure, table or section of its source, and every case is generated from a script in this directory, so the whole comparison can be reproduced.
+This report checks RapidFOAM's simulations against real wind-tunnel measurements. It has two parts:
 
-> **Status (2026-12-05).** The Ahmed geometry used before 2026-12-04 placed the rear stilts 200 mm from the base instead of 372 mm. All four cases have been re-run with the corrected geometry, 0° and 12.5° at the 60 m/s of their reference, and **all four pass** on body drag (errors 1–10 %). Only 25° met the convergence rule; the other three reached their iteration caps with drag settled and downforce still oscillating, so their passes are weaker evidence (§5.1). The Tyrrell 026 free-air case and all three ground-effect cases failed on the wall-function mesh. On a wall-resolved (y⁺ ≈ 1) mesh they reproduce the measured ground effect within 1 %, but lift is 10–11 % low at every height including free air; one of the four (h/c 0.224) is within tolerance (see [§6](#6-results)). The three double-element cases are set up but not yet run; they will be run once the Tyrrell diagnosis settles the near-wall mesh. See [§6](#6-results).
-
-**Contents:** [1 Scope](#1-scope-and-terminology) · [2 Test matrix](#2-test-matrix) · [3 Reference data](#3-reference-data) · [4 Numerical method](#4-numerical-method) · [5 Evaluation procedure](#5-evaluation-procedure) · [6 Results](#6-results) · [7 Limitations](#7-limitations-and-open-issues) · [8 Reproducing](#8-reproducing-a-benchmark) · [References](#references)
+- **[Part 1: Overview](#part-1-overview)**: the results and what they mean, in plain language.
+- **[Part 2: Details](#part-2-details)**: the full method, sources, numbers and limitations, for checking or reproducing the work.
 
 ---
+
+# Part 1: Overview
+
+*Status on 2026-12-05.*
+
+## What we test
+
+We run RapidFOAM, with the same automatic meshing and settings a user gets, on shapes that have been measured carefully in wind tunnels, and compare its numbers with the measurements. There are two main test shapes:
+
+- **The Ahmed body**: a simplified car body, the standard test for car drag. It is tested with four angles of the sloped rear window (0°, 12.5°, 25° and 35°), which change the flow behind the car a lot.
+- **The Tyrrell 026 front wing**: the main element of a 1998 Formula 1 front wing, measured in free air and at three heights above a moving ground. It tests downforce and how downforce grows as the wing gets closer to the ground (ground effect).
+
+Before running, each test gets an acceptance band around the measured value, for example ±10 %. A result inside the band is a **pass**. The bands are fixed in advance and are never widened after seeing a result.
+
+## Results at a glance
+
+| Test | What is compared | RapidFOAM vs wind tunnel | Verdict |
+| :--- | :--- | :--- | :--- |
+| Ahmed body, 4 rear angles | drag | within 0.9–9.6 % (three above, one below) | **4 of 4 pass** (3 runs had not fully settled, see below) |
+| F1 wing, free air + 3 ground heights | downforce | 9.9–10.8 % low at every height | **1 of 4 pass**, and only just |
+| F1 wing, same 4 runs | how much downforce grows near the ground | within 1 % | matches (not a scored test) |
+| F1 wing, same 4 runs | drag | 4–55 % high | 2 of 4 within ±20 % |
+| Wing with a flap, 3 cases | downforce and drag | not run yet | — |
+| Two NACA wing checks | plausibility only (no wind-tunnel data) | — | pass |
+
+![Validation summary: Ahmed drag by rear angle, Tyrrell wing downforce from free air into ground effect, and wing drag](validation_summary.png)
+
+*Left: Ahmed drag (red = wind tunnel, green = RapidFOAM). Middle: wing downforce from free air to the lowest height, with the ±10 % band shaded. Right: other wing results as a percentage of the measured value.*
+
+## What this means
+
+- **Car-body drag is good.** RapidFOAM is within 10 % of the measurement (0.9–9.6 %) at all four rear angles. Two wind tunnels that measured the same body disagree with each other by 5–8 %, so this is close to as good as the comparison can show.
+- **Ground effect is captured; absolute wing downforce is about 10 % low.** As the wing moves from free air to the lowest height, the measured downforce doubles. RapidFOAM's grows by the same factor, within 1 %, at every height. But every RapidFOAM value, including free air, is 9.9–10.8 % below the measurement. So on this wing, *differences* between heights (or designs) are more trustworthy than the absolute downforce number.
+- **Wings near the ground need a very fine layer of cells at the surface.** With RapidFOAM's normal (`standard`) mesh, the wing lost downforce at the lowest height instead of gaining it. A much finer layer of cells next to the surface (first cell 15 µm thick, "y⁺ ≈ 1") fixed this. The `fine` fidelity preset aims for the same y⁺ ≈ 1 and now relaxes the same mesh checks that otherwise throw these thin cells away.
+- **Wing drag is over-predicted** by 4–25 % near the ground and 55 % in free air. The measured free-air drag is itself doubtful: the thesis says those drag readings were not very repeatable, and the value is about the same as the drag this wing should have from producing lift alone (its induced drag), leaving almost nothing for skin friction.
+
+## What is still open
+
+- **Why wing downforce is 10 % low.** The wing shape, angle, heights and size have been checked against the original thesis and are correct. The likely causes are the turbulence model (the thesis author's own simulations of this wing changed by more than 10 % with the turbulence model), the wind-tunnel walls (not modelled), and the endplate position (not given exactly in the thesis).
+- **Unsettled runs.** Three Ahmed runs stopped at their iteration limit with drag settled (changing by 0.12 % or less) but downforce still swinging by 1–4 %. Their drag is reliable; the pass is still weaker evidence than a fully settled run.
+- **Mesh-size error is not measured yet.** Each case was run on one mesh. A study on three mesh sizes is the next step; until then the numerical error cannot be separated from the modelling error.
+- **Mesh quality checks.** The mesh checker rates most of these meshes *Bad* because of a small number of distorted cells. Their effect on the forces has not been measured.
+- **The wing with a flap** (three cases) will be run with the new near-wall mesh.
+
+## Words used in this report
+
+| Term | Meaning |
+| :--- | :--- |
+| C<sub>D</sub>, C<sub>L</sub> | drag and downforce coefficients: force divided by dynamic pressure and reference area, so results at different speeds and sizes can be compared |
+| h/c | height of the wing above the ground divided by its chord (front-to-back length); smaller means closer to the ground |
+| y⁺ | size of the first cell next to a wall, in units that depend on the flow; y⁺ ≈ 1 means fine enough to resolve the thin layer of slow air at the surface |
+| converged | the forces stopped changing: they vary by less than 0.5 % over the last 200 iterations |
+| tolerance | the pass band around the measured value, set before running |
+
+---
+
+# Part 2: Details
+
+This part describes how RapidFOAM's automated pipeline (`snappyHexMesh` + `simpleFoam`, steady incompressible RANS, k-ω SST, OpenFOAM v2606) is compared with published wind-tunnel measurements of the Ahmed body [1–3] and a race-car front wing in free air and in ground effect, as a single element and with a flap [4, 5]. Every reference value is traced to a numbered figure, table or section of its source, and every case is generated from a script in this directory, so the whole comparison can be reproduced.
+
+**Contents:** [1 Scope](#1-scope-and-terminology) · [2 Test matrix](#2-test-matrix) · [3 Reference data](#3-reference-data) · [4 Numerical method](#4-numerical-method) · [5 Evaluation procedure](#5-evaluation-procedure) · [6 Results](#6-results) · [7 Limitations](#7-limitations-and-open-issues) · [8 Reproducing](#8-reproducing-a-benchmark) · [References](#references)
 
 ## 1. Scope and terminology
 
@@ -138,8 +198,8 @@ Every case is generated by the same pipeline as user cases (`build_case_from_dic
 | Background cell | 34.7 mm | 40 mm |
 | Surface cells (level 4–5) | 2.2–1.1 mm | 2.5–1.25 mm |
 | Refinement regions | distance-based shells around the body; near-wake (level 3) and far-wake (level 1) boxes | same |
-| Prism layers | 8 layers, expansion 1.1, first layer 0.54 mm (target y⁺ ≈ 30), two-pass layering | wall-resolved: 26 layers, expansion 1.15, first layer 15 µm (mean y⁺ ≈ 0.6 on the wing), 3.7 mm stack, on wing, endplates and (ground-effect cases) the moving ground. The layer pass relaxes only the determinant, volume and tet-quality checks (`minDeterminant` 10⁻⁶, `minVol` 10⁻²⁰, `minTetQuality` off), which otherwise reject the flat thin prisms; 16 h walltime |
-| Cells | ≈ 6.1–6.2 × 10⁶ (old Ahmed runs) | — |
+| Prism layers | 8 layers, expansion 1.1, first layer 0.54 mm (target y⁺ ≈ 30), two-pass layering | wall-resolved: 26 layers, expansion 1.15, first layer 15 µm (mean y⁺ 1.5–2.0 on the wing), 3.7 mm stack, on wing, endplates and (ground-effect cases) the moving ground. The layer pass relaxes only the determinant, volume and tet-quality checks (`minDeterminant` 10⁻⁶, `minVol` 10⁻²⁰, `minTetQuality` off), which otherwise reject the flat thin prisms; 16 h walltime |
+| Cells | ≈ 6.1–6.2 × 10⁶ | 4.9–5.4 × 10⁶ in ground effect; 8.4 × 10⁶ in free air (taller domain) |
 | Double-element wing | — | main element and flap refined one level finer (surface level 5–6, 0.63–1.25 mm; edges level 7) through `mesh_regions`, for the 1 mm thick flap and the 7.6–8.6 mm slot |
 
 The wall treatment uses Spalding's law of the wall [9], which is valid across the viscous sublayer, buffer layer and log layer, so the solution does not depend on y⁺ falling in a narrow band. Mesh quality is checked by `checkMesh` and reported in each `results.json` as `mesh_verdict`.
@@ -172,20 +232,20 @@ They are not taken from the sources, and they are not derived from a quantified 
 | Case | Status | C<sub>D</sub> sim | C<sub>D</sub> ref | E<sub>D</sub> | C<sub>L</sub> sim | C<sub>L</sub> ref | E<sub>L</sub> | Converged | Mesh | Result |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `ahmed_0deg` | recorded (60 m/s) | 0.268 | 0.250 | 7.3 % | — | — | — | no | Bad | PASS |
-| `ahmed_12_5deg` | recorded (60 m/s) | 0.252 | 0.230 | 9.7 % | — | — | — | no | Bad | PASS |
+| `ahmed_12_5deg` | recorded (60 m/s) | 0.252 | 0.230 | 9.6 % | — | — | — | no | Bad | PASS |
 | `ahmed_25deg` | recorded | 0.296 | 0.299 | 0.9 % | — | — | — | yes | Bad | PASS |
 | `ahmed_35deg` | recorded | 0.282 | 0.279 | 1.0 % | — | — | — | no | Bad | PASS |
 | `tyrrell026_ground_h0448` | recorded (y⁺ ≈ 1) | 0.0463 | 0.037 | 25.0 % | 0.812 | 0.91 | 10.8 % | yes | Bad | **FAIL** (C<sub>L</sub>, C<sub>D</sub>) |
 | `tyrrell026_ground_h0224` | recorded (y⁺ ≈ 1) | 0.0556 | 0.047 | 18.3 % | 1.072 | 1.19 | 9.9 % | yes | Bad | PASS |
 | `tyrrell026_ground_h0112` | recorded (y⁺ ≈ 1) | 0.0684 | 0.066 | 3.6 % | 1.240 | 1.39 | 10.8 % | yes | Bad | **FAIL** (C<sub>L</sub>) |
-| `tyrrell026_freestream` | recorded (y⁺ ≈ 1) | 0.0443 | 0.0285 | 55.3 % | 0.617 | 0.69 | 10.6 % | yes | Bad | **FAIL** (C<sub>L</sub>, C<sub>D</sub>) |
+| `tyrrell026_freestream` | recorded (y⁺ ≈ 1) | 0.0442 | 0.0285 | 55.3 % | 0.617 | 0.69 | 10.6 % | yes | Bad | **FAIL** (C<sub>L</sub>, C<sub>D</sub>) |
 | `zerihan_double_datum_h0395` | not yet run | — | 0.198 | — | — | 2.12 | — | — | — | — |
 | `zerihan_double_datum_h0158` | not yet run | — | 0.253 | — | — | 2.80 | — | — | — | — |
 | `zerihan_double_low_h0395` | not yet run | — | 0.102 | — | — | 1.46 | — | — | — | — |
 | `naca0012_wing_a8` | recorded | 0.0395 | 0.044 | 10.2 % | 0.579 | 0.625 | 7.4 % | yes | Marginal | PASS (theory estimate) |
 | `naca4412_ground_h015` | recorded | 0.0661 | — | — | 1.019 | 1.25 | 18.5 % | yes | Bad | PASS (regression only) |
 
-**Tyrrell 026 (wall-resolved mesh).** The four cases were generated at commit `8cedbc8` and scored at `5f0da0e` (mesh and geometry are the same at both). All converged: the ground-effect cases in 454–596 iterations (1.4–1.9 h on 16 cores, 4.9–5.4 × 10⁶ cells), free air in 477 iterations (3.9 h on the older node, 8.4 × 10⁶ cells). Mean y⁺ on the wing is 1.5–2.0 (maximum 58–98 where the layer stack thins). The meshes are rated *Bad* because of the decomposition-tet faces described in limitation 8. One of the four is within tolerance, h/c 0.224, and only just (C<sub>L</sub> −9.9 % against ±10 %).
+**Tyrrell 026 (wall-resolved mesh).** The four cases were generated at commit `8cedbc8` and scored at `5f0da0e` (mesh and geometry are the same at both). All converged: the ground-effect cases in 456–598 iterations (1.4–1.9 h on 16 cores, 4.9–5.4 × 10⁶ cells), free air in 479 iterations (3.9 h on the older node, 8.4 × 10⁶ cells). Mean y⁺ on the wing is 1.5–2.0 (maximum 58–98 where the layer stack thins). The meshes are rated *Bad* because of the decomposition-tet faces described in limitation 8. One of the four is within tolerance, h/c 0.224, and only just (C<sub>L</sub> −9.9 % against ±10 %).
 
 | Case | C<sub>L</sub> sim ÷ measured | C<sub>L</sub> ÷ free-air C<sub>L</sub>, sim | C<sub>L</sub> ÷ free-air C<sub>L</sub>, measured |
 | :--- | :---: | :---: | :---: |
@@ -194,7 +254,7 @@ They are not taken from the sources, and they are not derived from a quantified 
 | h/c 0.224 | 0.901 | 1.737 | 1.725 |
 | h/c 0.112 | 0.892 | 2.009 | 2.014 |
 
-The ground effect itself is reproduced: relative to free air, the simulated lift rises with proximity within 0.7 % of the measured ratios at all three heights. The error is a uniform shortfall of 10–11 % in lift, present in free air as well, so it does not come from the ground-effect physics. Checked and ruled out: the profile matches all 88 points of Table 2 of [4]; its chord line is at 3.454° and the thesis's inclinometer line (trailing edge resting on the pressure surface) at 0.996°, i.e. the 1° reference incidence (3.45° true); the generated heights are exact; span (1100 mm), chord (223.4 mm), endplates (250 × 100 × 4 mm) and the coefficient definitions match §2.2.1 and the nomenclature of [4]. Remaining candidates are the turbulence model, the unmodelled tunnel walls (closed 2.1 × 1.7 m test section; we found no wall correction in [4]), the assumed endplate placement and the read-off of the reference values. The thesis's own 2D CFD of this wing (Chapter 9 of [4]) found that the turbulence model alone changed the result by more than this offset (Spalart–Allmaras: correct trend, C<sub>l</sub> about 15 % high; k-ω: too little suction near the ground). Drag is 18–25 % high in ground effect and 55 % high in free air, where the measured value is doubtful (see below). The tolerances are unchanged.
+The ground effect itself is reproduced: relative to free air, the simulated lift rises with proximity within 0.7 % of the measured ratios at all three heights. The error is a uniform shortfall of 9.9–10.8 % in lift, present in free air as well, so it does not come from the ground-effect physics. Checked and ruled out: the profile matches all 88 points of Table 2 of [4]; its chord line is at 3.454° and the thesis's inclinometer line (trailing edge resting on the pressure surface) at 0.996°, i.e. the 1° reference incidence (3.45° true); the generated heights are exact; span (1100 mm), chord (223.4 mm), endplates (250 × 100 × 4 mm) and the coefficient definitions match §2.2.1 and the nomenclature of [4]. Remaining candidates are the turbulence model, the unmodelled tunnel walls (closed 2.1 × 1.7 m test section; we found no wall correction in [4]), the assumed endplate placement and the read-off of the reference values. The thesis's own 2D CFD of this wing (Chapter 9 of [4]) found that the turbulence model alone changed the result by more than this offset (Spalart–Allmaras: correct trend, C<sub>l</sub> about 15 % high; k-ω: too little suction near the ground). Drag is 4–25 % high in ground effect and 55 % high in free air, where the measured value is doubtful (see below). At h/c 0.224 lift was still rising slowly when the run met the stopping rule (about 1.072 to 1.081 over the last 60 iterations), so its error may be slightly smaller than recorded. The tolerances are unchanged.
 
 The first Tyrrell runs, on the wall-function mesh (8 layers, mean y⁺ ≈ 26), are kept below for comparison; they are no longer scored.
 
@@ -220,7 +280,7 @@ The rise in downforce from h/c 0.224 to 0.112 is now 1.157 against the measured 
 | Case | Body C<sub>D</sub> | Reference | Error | Tolerance | Total model with stilts | Earlier value |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | 0°, 60 m/s | 0.268 | 0.250 [1] | +7.3 % | ±12 % | 0.292 | 0.273 at 40 m/s (+9.1 %, not scored) |
-| 12.5°, 60 m/s | 0.252 | 0.230 [1] | +9.7 % | ±12 % | 0.276 | 0.258 at 40 m/s (+12.3 %, recorded FAIL until now) |
+| 12.5°, 60 m/s | 0.252 | 0.230 [1] | +9.6 % | ±12 % | 0.276 | 0.258 at 40 m/s (+12.3 %, recorded FAIL until now) |
 | 35° | 0.282 | 0.279 [2] | +1.0 % | ±10 % | 0.308 | (0.288, old stilt position) |
 
 At 60 m/s drag fell by 2 % at 0° and 12.5° relative to 40 m/s, the direction expected from the higher Reynolds number. The 12.5° case therefore moves from a narrow fail to a pass. The change of speed was made because the reference was measured at 60 m/s, before the 60 m/s result was known, and the 40 m/s result is kept in this report. The tolerance is unchanged.
@@ -229,9 +289,9 @@ The value in brackets comes from the old Ahmed geometry (rear stilts misplaced);
 
 In the old Ahmed runs that did not converge, drag had settled (under 0.1 % change over the last 200 iterations at 0° and 12.5°, 0.5 % at 35°). Downforce had not: it swung by about ±2 % at 0° and 12.5°, and by about ±8 % with a 12 % drift at 35°. Their meshes were rated *Bad* for local defects: partial prism layers on the stilts, a few near-zero-determinant cells, and maximum non-orthogonality 66.7°.
 
-![RapidFOAM OpenFOAM v2606 validation summary (Ahmed bars are from the superseded runs)](validation_summary.png)
+![RapidFOAM OpenFOAM v2606 validation summary: Ahmed drag by slant angle, Tyrrell 026 lift from free air into ground effect, wing drag and the NACA checks](validation_summary.png)
 
-*The summary figure still shows the superseded Ahmed runs. It will be redrawn after the re-run (`plot_benchmarks.py`, [§8](#8-reproducing-a-benchmark)).*
+*Drawn from the recorded `results.json` files and the force histories of the runs above (`plot_benchmarks.py`, [§8](#8-reproducing-a-benchmark)). Errors are signed: negative means below the reference.*
 
 ## 7. Limitations and open issues
 
@@ -242,7 +302,7 @@ In the old Ahmed runs that did not converge, drag had settled (under 0.1 % chang
 5. **Ahmed 0° and 12.5° and the reference speed.** Until 2026-12-04 these two ran at 40 m/s (Re<sub>L</sub> = 2.75 × 10⁶) although their only reference [1] was measured at 60 m/s (4.29 × 10⁶). They now run at the reference's Reynolds number. At 25°, [2] reports about 13 % change in C<sub>D</sub> over a fourfold range of Re, so the change of speed is expected to move C<sub>D</sub> by a few per cent at most.
 6. **Values read off figures.** Ahmed 25°/35° from [1] and all Tyrrell points from [4] were read from plots. The estimated read-off error is given in each `reference.json`.
 7. **Geometric assumptions.** The endplates' exact placement (single and double element) is not given in [4]. We set its lower edge 2 mm below the wing's lowest point, with the chord centred on the endplate. The Ahmed stilts follow Fig. 1 of [1, 2]. The double-element gap from the published coordinates (0.026c) differs from the gap stated in the text (0.032c).
-8. **Mesh quality.** Five of the six recorded meshes were rated *Bad* for local defects. The influence of these defects on the forces has not been isolated. The wall-resolved Tyrrell mesh switches off snappyHexMesh's tet-quality check in the layer pass, which leaves about 4000 faces with poor decomposition tets (h/c 0.112: 4020 faces in 5.2 × 10⁶ cells). A mesh-only test with the check kept (`minTetQuality` 10⁻³⁰) had none, but fewer layers (wing 20.9 instead of 23.9 of 26 on average, endplates 10.6 instead of 13.1). The benchmarks keep the mesh the diagnostic solves were run on; the finite-volume solution does not use the tet decomposition. These runs were generated before the `fine` preset's aspect-ratio band (see the main README), so their mesh rating uses the default band (caution 100) against a maximum aspect ratio of about 430.
+8. **Mesh quality.** Nine of the ten recorded meshes were rated *Bad* for local defects. The influence of these defects on the forces has not been isolated. The wall-resolved Tyrrell mesh switches off snappyHexMesh's tet-quality check in the layer pass, which leaves about 4000 faces with poor decomposition tets (h/c 0.112: 4020 faces in 5.2 × 10⁶ cells). A mesh-only test with the check kept (`minTetQuality` 10⁻³⁰) had none, but fewer layers (wing 20.9 instead of 23.9 of 26 on average, endplates 10.6 instead of 13.1). The benchmarks keep the mesh the diagnostic solves were run on; the finite-volume solution does not use the tet decomposition. These runs were generated before the `fine` preset's aspect-ratio band (see the main README), so their mesh rating uses the default band (caution 100) against a maximum aspect ratio of about 430.
 
 ## 8. Reproducing a benchmark
 
@@ -264,7 +324,7 @@ python benchmarks/run_benchmark.py evaluate ahmed_35deg cases/bench_ahmed_35deg 
 python benchmarks/plot_benchmarks.py --cases-root cases                   # redraw plots (needs matplotlib)
 ```
 
-`plot_benchmarks.py` reads only `case_config.json` and `postProcessing/forces*/` from each `bench_<name>` case, so copying those files from the cluster is enough. It draws C<sub>D</sub> on the scored basis, with the Ahmed total shown for comparison. Machine-readable citations are in [`references.bib`](references.bib).
+`plot_benchmarks.py` reads only `case_config.json` and `postProcessing/forces*/` from each case, so copying those files from the cluster is enough. It finds each case by the folder name recorded as `case_dir` in the benchmark's `results.json` (for example `bench_ahmed_0deg_60ms`), under `--cases-root`. It draws C<sub>D</sub> on the scored basis, with the Ahmed total shown for comparison. Machine-readable citations are in [`references.bib`](references.bib).
 
 ## References
 

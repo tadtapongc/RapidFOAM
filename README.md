@@ -70,41 +70,58 @@ flowchart LR
 
 ## Validation: how accurate is it?
 
-RapidFOAM is checked against published wind-tunnel and theory data. All six cases use analytic,
-watertight geometry generated in Python, the `standard` preset, and OpenFOAM v2606. Full data,
-sources and convergence plots: [benchmarks/README.md](benchmarks/README.md).
+RapidFOAM is checked against published wind-tunnel and theory data, with acceptance bands fixed
+before each run and never widened afterwards; every result is recorded, pass or fail. The geometry is
+analytic and watertight, generated in Python, and everything runs on OpenFOAM v2606. The Ahmed and
+NACA cases use the `standard` preset; the Tyrrell wing uses a wall-resolved mesh (y⁺ ≈ 1, first layer
+15 µm). Full data, sources and convergence plots: [benchmarks/README.md](benchmarks/README.md)
+(Part 1 is a plain-language overview, Part 2 the details).
 
 ![RapidFOAM validation summary](benchmarks/validation_summary.png)
 
-| Benchmark | Reference type | Reference | RapidFOAM | Error | Result |
+| Benchmark | Reference | Measured | RapidFOAM | Error (band) | Result |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| NACA 0012 wing, AR 6, α = 8°, free air | Airfoil data + lifting-line theory | Cl 0.625, Cd 0.044 | Cl 0.578, Cd 0.0395 | −7.4 %, −10.2 % | ✅ Pass |
-| Ahmed body, 25° slant | Wind tunnel (Ahmed 1984, Meile 2011) | Cd 0.292 | Cd 0.297 | +1.6 % | ✅ Pass |
-| NACA 4412 in ground effect, h/c = 0.15 | Engineering estimate (not a measurement) | Cl 1.25 | Cl 1.019 | −18.5 % | ✅ Pass (±25 %) |
-| Ahmed body, 0° slant | Wind tunnel (Ahmed 1984) | Cd 0.250 | Cd 0.273 | +9.3 % | ⚠️ Within ±12 %, not converged* |
-| Ahmed body, 12.5° slant | Wind tunnel (Ahmed 1984) | Cd 0.230 | Cd 0.259 | +12.4 % | ❌ Fail (±12 %), not converged* |
-| Ahmed body, 35° slant | Wind tunnel (Ahmed 1984, Meile 2011) | Cd 0.260 | Cd 0.288 | +10.6 % | ❌ Fail (±10 %), not converged* |
+| Ahmed body, 0° slant | Wind tunnel (Ahmed 1984) | Cd 0.250 | Cd 0.268 | +7.3 % (±12 %) | ✅ Pass* |
+| Ahmed body, 12.5° slant | Wind tunnel (Ahmed 1984) | Cd 0.230 | Cd 0.252 | +9.6 % (±12 %) | ✅ Pass* |
+| Ahmed body, 25° slant | Wind tunnel (Meile 2011) | Cd 0.299 | Cd 0.296 | −0.9 % (±15 %) | ✅ Pass |
+| Ahmed body, 35° slant | Wind tunnel (Meile 2011) | Cd 0.279 | Cd 0.282 | +1.0 % (±10 %) | ✅ Pass* |
+| Tyrrell 026 wing, free air | Wind tunnel (Zerihan 2001) | Cl 0.69, Cd 0.0285 | Cl 0.617, Cd 0.0442 | −10.6 %, +55.3 % | ❌ Fail (Cl, Cd) |
+| Tyrrell 026 wing, h/c 0.448 | Wind tunnel (Zerihan 2001) | Cl 0.91, Cd 0.037 | Cl 0.812, Cd 0.0463 | −10.8 %, +25.0 % | ❌ Fail (Cl, Cd) |
+| Tyrrell 026 wing, h/c 0.224 | Wind tunnel (Zerihan 2001) | Cl 1.19, Cd 0.047 | Cl 1.072, Cd 0.0556 | −9.9 %, +18.3 % | ✅ Pass (only just) |
+| Tyrrell 026 wing, h/c 0.112 | Wind tunnel (Zerihan 2001) | Cl 1.39, Cd 0.066 | Cl 1.240, Cd 0.0684 | −10.8 %, +3.6 % | ❌ Fail (Cl) |
+| NACA 0012 wing, AR 6, α = 8° | Airfoil data + lifting-line theory | Cl 0.625, Cd 0.044 | Cl 0.579, Cd 0.0395 | −7.4 %, −10.2 % | ✅ Pass (theory estimate) |
+| NACA 4412 in ground effect, h/c 0.15 | Engineering estimate (not a measurement) | Cl 1.25 | Cl 1.019 | −18.5 % (±25 %) | ✅ Pass (regression only) |
 
-\* These runs reached their iteration limit (2500; 3500 at 35°) without meeting the monitor's
-±0.5 % criterion. Drag had settled (it varied by under 0.1 % over the last 200 iterations at 0° and 12.5°,
-and 0.5 % at 35°). Downforce kept a steady oscillation of about ±0.9 % (±1.7 % at 35°), which is
-typical of a steady solver on an unsteady separated wake. The 25° case and both wings converged
-(at 1646, 532 and 550 iterations).
+Tyrrell bands are ±10 % on Cl and ±20 % on Cd. Three double-element (wing + flap) cases from the same
+thesis are defined but not run yet.
+
+\* These runs reached their iteration limit (2500; 4500 at 35°) without meeting the monitor's
+±0.5 % criterion and are recorded as `completed`, not converged. Body drag had settled (ε 0.09–0.12 %
+over the last 200 iterations); downforce still oscillated (ε 1–4 %), as is typical of a steady solver
+on an unsteady separated wake. The 0° and 12.5° cases run at 60 m/s, the speed of Ahmed's tunnel.
 
 Ahmed Cd is **body only**: both wind-tunnel sources measured the stilts' drag separately and
 subtracted it, so RapidFOAM still meshes and solves the four stilts (they shape the underbody
-flow) but scores only the body's forces. With the stilts the Cd values are about 0.026 higher
-(0.300, 0.285, 0.323, 0.314 for 0°, 12.5°, 25°, 35°); each `results.json` keeps that as `cd_total`.
+flow) but scores only the body's forces. With the stilts the Cd values are about 0.025 higher
+(0.292, 0.276, 0.323, 0.308 for 0°, 12.5°, 25°, 35°); each `results.json` keeps that as `cd_total`.
 
 **What this means:**
 
-- **Wings (what FSAE aero is mostly about) are in good agreement**: lift within 7.5 % and drag within
-  about 10 % of reference on the free-air wing.
-- **Bluff-body drag is over-predicted** by about 9–12 % where the wake separates (0°, 12.5°, 35°),
-  and matches at 25°. That is a known limit of steady RANS with k-ω SST on separated bluff-body
-  wakes, not something more mesh alone fixes. Two of these miss their tolerance by under 1 %.
+- **Car-body drag is good**: within 10 % (0.9–9.6 %) at all four rear angles, while two wind tunnels
+  that measured the same body differ by 5–8 %.
+- **Ground effect is captured, absolute wing downforce is about 10 % low.** RapidFOAM's lift rises
+  toward the ground by the same factor as the measurement (within 0.7 % at every height), but every
+  value, free air included, is 9.9–10.8 % low. Geometry, incidence and coefficient definitions were
+  checked against the thesis; the turbulence model and the unmodelled tunnel walls are the main
+  suspects. Differences between heights or designs are more trustworthy than the absolute number.
+- **Wings near the ground need a wall-resolved mesh.** On a y⁺ ≈ 30 wall-function mesh the wing lost
+  downforce at the lowest height instead of gaining it; the y⁺ ≈ 1 mesh fixed that. Use the `fine`
+  preset for wings in ground effect.
+- **Wing drag is over-predicted**: 4–25 % in ground effect and 55 % in free air, where the measured
+  value is itself doubtful (about the same as the wing's induced drag alone).
 - **Use RapidFOAM for comparing designs**, for example "does this wing change add downforce?". Treat
-  absolute drag on bluff shapes with ±20 % caution.
+  absolute values with about ±10 % caution for downforce and more for drag. No mesh-size
+  (grid-convergence) study has been done yet.
 
 Reproduce any row yourself:
 
@@ -157,14 +174,13 @@ Being honest about these is part of trusting the results:
 - **ASCII STL in metres only.** Binary STL is rejected; convert in CAD.
 - **y+ sizing is an estimate.** The flat-plate friction-velocity correlation is typically 30–40 %
   off on a real car; always check the realised values with `read_forces.py --yplus`.
-- **Five of the six benchmark meshes are rated *Bad* for real, local defects** (see
-  [Mesh quality](#mesh-quality-and-remediation)). Boundary layers only partly form on thin
-  appendages: 30–36 % of the target layers on the Ahmed stilts and 46 % on the NACA 4412 endplate.
-  There are also a few near-zero-determinant cells, and on the Ahmed cases a max non-orthogonality
-  of 66.7°, just over the 65° limit. The free-air NACA 0012 mesh is *Marginal*. All six pass the
-  solver-usability check. The Ahmed scores use body forces only, so the stilt layers do not affect
-  them. The 4412 endplate is part of the scored model. Treat layer growth around thin parts as a
-  known meshing weakness.
+- **Nine of the ten recorded benchmark meshes are rated *Bad* for real, local defects** (see
+  [Mesh quality](#mesh-quality-and-remediation)). On the Ahmed and NACA 4412 cases, boundary layers
+  only partly form on thin appendages (the stilts, the 4412 endplate), with a few near-zero-determinant
+  cells and a non-orthogonality just over 65° on the Ahmed meshes. On the wall-resolved Tyrrell
+  meshes, relaxing the layer gate leaves about 4000 faces with poor decomposition tets in 5 M cells.
+  The free-air NACA 0012 mesh is *Marginal*. All pass the solver-usability check, but the effect of
+  these defects on the forces has not been isolated.
 - **CI does not run OpenFOAM.** It checks case generation and the parsers; real solves are run on HPC
   and recorded in `benchmarks/`.
 - Runtime estimates in the preset table are rough guidance, not benchmarks.
@@ -362,7 +378,7 @@ config but are still validated.
 
 \* L = longest STL extent (0.15 / 0.10 / 0.08 m for a ~3 m car). \*\* Guidance only, for a full car
 on ~32 cores; it depends on geometry, cores and convergence. The benchmark cases (≈1 m models) used
-2–6 M cells at `standard`.
+2–6 M cells at `standard` and 5–8 M on the wall-resolved Tyrrell wing.
 
 ---
 
