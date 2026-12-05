@@ -124,7 +124,7 @@ esac
                     "SURFACE_MODE": "",
                     "WAIT_SOLVER": "0", "SOLVER_STATUS": "0", "RECONSTRUCT_STATUS": "0"}
 
-    def generate(self, surface=None, full_model=False, solver=None, monitor=None):
+    def generate(self, surface=None, full_model=False, solver=None, monitor=None, flow=None):
         cfg = copy.deepcopy(DEFAULT_CONFIG)
         cfg["parallel"]["n_procs"] = 2
         cfg["slurm"].update(openfoam_source=None, openfoam_module=None)
@@ -140,6 +140,8 @@ esac
             cfg["solver"].update(solver)
         if monitor:
             cfg["monitor"].update(monitor)
+        if flow:
+            cfg["flow"].update(flow)
         write_scripts(cfg, self.case)
 
     def run_script(self, name, **env):
@@ -304,10 +306,10 @@ esac
             order_log.unlink(missing_ok=True)
             result = self.run_script(script)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            lines = order_log.read_text(encoding="utf-8").splitlines()
+            lines = [line.strip() for line in order_log.read_text(encoding="utf-8").splitlines()]
             self.assertEqual(
                 lines,
-                ["topoSet ", "createPatch -overwrite", "renumberMesh -overwrite -noFunctionObjects"],
+                ["topoSet", "createPatch -overwrite", "renumberMesh -overwrite -noFunctionObjects"],
             )
 
     def test_sigterm_attempts_recovery_without_losing_failed_results(self):
