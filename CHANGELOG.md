@@ -90,6 +90,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Benchmark README split into two parts:** a plain-language overview (what is tested, results at a
   glance, what they mean, what is still open, a short glossary) followed by the unchanged detailed
   report. Section numbers and links are kept.
+- **Main README corrected after an independent audit:** no `test.foam` marker is written (open a
+  case with `touch case.foam` or `paraFoam`); `case_name` defaults to `my_case`; `--json` covers
+  forces, convergence, mesh, y+ and surface only; ground-effect trend "within 1 %"; Ahmed downforce
+  ε 1.1–4.2 %; wall-resolved wing advice points to the tested benchmark layers rather than `fine`;
+  the *Bad* Ahmed/4412 ratings are explained by layer coverage below 50 %; wake-length defaults,
+  example-config scope and the Node version (20+) corrected. The configuration table gains the
+  mesh-size, layer, y+ target, ground-layer, monitor, `write_interval` and `parallel.method` keys.
 - **Double-element Zerihan benchmarks use the wall-resolved mesh** (`zerihan_double_datum_h0395`,
   `_h0158`, `zerihan_double_low_h0395`): the same 26 layers from a 15 µm first layer, ground layers
   and relaxed layer gate as the Tyrrell 026 cases, so single- and double-element results share one

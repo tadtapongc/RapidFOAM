@@ -97,7 +97,7 @@ thesis are set up on the same y⁺ ≈ 1 mesh but not run yet.
 
 \* These runs reached their iteration limit (2500; 4500 at 35°) without meeting the monitor's
 ±0.5 % criterion and are recorded as `completed`, not converged. Body drag had settled (ε 0.09–0.12 %
-over the last 200 iterations); downforce still oscillated (ε 1–4 %), as is typical of a steady solver
+over the last 200 iterations); downforce still oscillated (ε 1.1–4.2 %), as is typical of a steady solver
 on an unsteady separated wake. The 0° and 12.5° cases run at 60 m/s, the speed of Ahmed's tunnel.
 
 Ahmed Cd is **body only**: both wind-tunnel sources measured the stilts' drag separately and
@@ -110,13 +110,15 @@ flow) but scores only the body's forces. With the stilts the Cd values are about
 - **Car-body drag is good**: within 10 % (0.9–9.6 %) at all four rear angles, while two wind tunnels
   that measured the same body differ by 5–8 %.
 - **Ground effect is captured, absolute wing downforce is about 10 % low.** RapidFOAM's lift rises
-  toward the ground by the same factor as the measurement (within 0.7 % at every height), but every
+  toward the ground by the same factor as the measurement (within 1 % at every height), but every
   value, free air included, is 9.9–10.8 % low. Geometry, incidence and coefficient definitions were
   checked against the thesis; the turbulence model and the unmodelled tunnel walls are the main
   suspects. Differences between heights or designs are more trustworthy than the absolute number.
 - **Wings near the ground need a wall-resolved mesh.** On a y⁺ ≈ 30 wall-function mesh the wing lost
-  downforce at the lowest height instead of gaining it; the y⁺ ≈ 1 mesh fixed that. Use the `fine`
-  preset for wings in ground effect.
+  downforce at the lowest height instead of gaining it; the y⁺ ≈ 1 mesh fixed that. For wings in ground effect, start from the
+  benchmark's layer settings (26 layers from 15 µm, expansion 1.15, with `ground_layers`; see
+  [`benchmarks/tyrrell026_ground_h0112/config.json`](benchmarks/tyrrell026_ground_h0112/config.json)).
+  The `fine` preset also targets y⁺ ≈ 1 but uses 20 layers, no ground layers and was not the tested mesh.
 - **Wing drag is over-predicted**: 4–25 % in ground effect and 55 % in free air, where the measured
   value is itself doubtful (about the same as the wing's induced drag alone).
 - **Use RapidFOAM for comparing designs**, for example "does this wing change add downforce?". Treat
@@ -175,9 +177,11 @@ Being honest about these is part of trusting the results:
 - **y+ sizing is an estimate.** The flat-plate friction-velocity correlation is typically 30–40 %
   off on a real car; always check the realised values with `read_forces.py --yplus`.
 - **Nine of the ten recorded benchmark meshes are rated *Bad* for real, local defects** (see
-  [Mesh quality](#mesh-quality-and-remediation)). On the Ahmed and NACA 4412 cases, boundary layers
-  only partly form on thin appendages (the stilts, the 4412 endplate), with a few near-zero-determinant
-  cells and a non-orthogonality just over 65° on the Ahmed meshes. On the wall-resolved Tyrrell
+  [Mesh quality](#mesh-quality-and-remediation)). On the Ahmed and NACA 4412 cases the *Bad* rating
+  comes from boundary layers that largely fail on thin appendages (30–36 % of the target layers on the
+  Ahmed stilts when last measured, before the stilt-position correction, and 46 % on the 4412
+  endplate; below 50 % counts as a hard failure); the Ahmed
+  meshes also have a few near-zero-determinant cells and a non-orthogonality just over 65°. On the wall-resolved Tyrrell
   meshes, relaxing the layer gate leaves about 4000 faces with poor decomposition tets in 5 M cells.
   The free-air NACA 0012 mesh is *Marginal*. All pass the solver-usability check, but the effect of
   these defects on the forces has not been isolated.
@@ -273,7 +277,7 @@ name (without extension) becomes the patch name.
 }
 ```
 
-[`configs/config.json`](configs/config.json) is a fully commented example of every user-facing option.
+[`configs/config.json`](configs/config.json) is a commented example of the common options; the table under [Configuration reference](#configuration-reference) lists more, and `DEFAULT_CONFIG` has them all.
 
 **4. Preview, then generate:**
 
@@ -304,7 +308,7 @@ cd cases/front_wing_v1
 | `--mesh` | mesh-quality verdict from `checkMesh` + snappy logs (exit 2 on concerns) |
 | `--surface` | surface-integrity verdict from `surfaceCheck` (exit 2 on concerns) |
 | `--grid` | grid-independence study across refinement levels |
-| `--json` | everything above as one JSON document |
+| `--json` | forces, convergence, mesh, y+ and surface verdicts as one JSON document (not `--compare`, `--grid` or plots) |
 
 **Grid-independence study:** `python setup_case.py configs/config.json --grid-refine [--run]`
 writes three configs that differ only in `cells_per_length` (physics, layers and iterations
@@ -322,7 +326,7 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 
 | Parameter | Type | Description | Default |
 | :--- | :--- | :--- | :--- |
-| `case_name` | string | folder name under `cases/` | required |
+| `case_name` | string | folder name under `cases/` | `"my_case"` |
 | `stl_files` | list | STL file names in `stl/` | required |
 | `fidelity` | string | `"fast"`, `"standard"` or `"fine"` | `"standard"` |
 | `flow.velocity` | float | freestream speed, m/s | `16.67` (60 km/h) |
@@ -341,10 +345,13 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `ground_clearance` | float | gap below the lowest STL point, m | lowest vertex |
 | `ground_plane` | float | absolute ground coordinate (wins over clearance) | `null` |
 | `parallel.n_procs` | int | MPI ranks | `10` |
+| `parallel.method` | string | decomposition method | `"scotch"` |
 | `slurm.*` | — | `qos`, `partition`, `nodes`, `time`, `mem_per_cpu`, `exclude`, OpenFOAM env | see example |
 | `solver.end_time` | int | maximum iterations | preset |
+| `solver.write_interval` | int | iterations between field writes (must be below `end_time`) | preset |
 | `solver.reconstruct` | string | `"latest"`, `"all"` or `"none"` (keeps `postProcessing/` only) | `"latest"` |
 | `monitor.threshold` / `window` / `min_iters` | float / int | auto-stop band (%), window, minimum iterations | `0.5` / `200` / `300` |
+| `monitor.interval` / `blowup_factor` / `blowup_window` | int / float / int | polling period (s) / divergence multiplier over the rolling median (≤ 0 disables) / median window | `10` / `50` / `50` |
 | `monitor.fail_on_divergence` | bool | exit code 2 when the divergence guard fires | `true` |
 | `surface_check.enabled` / `enforce` | bool | run `surfaceCheck` / abort on a defect | `true` / `false` |
 | `surface_check.check_self_intersection` / `allow_open` | bool | self-intersection test / allow an open surface without symmetry | `true` / `false` |
@@ -352,9 +359,17 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `mesh_params.auto_size` | bool | per-part surface/edge levels from each part's feature size | `false` |
 | `mesh_params.auto_feature_angle` | bool | derive `resolveFeatureAngle` from STL creases | `false` |
 | `mesh_params.grading` / `grading_ratio` | string, list / float | background grading `"off"`, `"auto"` or `[gx,gy,gz]` / far-near ratio | `"off"` / `3.0` |
-| `mesh_params.near_wake_length` / `far_wake_length` | float | wake box lengths, m (or `*_factor`) | `1.2 L` / `3.5 L` |
+| `mesh_params.near_wake_length` / `far_wake_length` | float | wake box lengths, m (or `*_factor` × the model's length along the flow) | max(0.4 m, 1.2 × flow length) / max(1.0 m, 3.5 × flow length) |
 | `mesh_params.extra_refinement_regions` | list | extra `searchableBox` regions (optional gap level) | `[]` |
 | `mesh_regions.<stem>` | object | per-part `surface_level`, `edge_level`, `n_layers` (0 = none), `gap_level`, `gap_mode` | — |
+| `mesh_params.cells_per_length` | float | base cell = longest STL extent / this (5–100) | preset (20 / 30 / 37.5) |
+| `mesh_params.base_cell_size` | float | background cell size, m (wins over `cells_per_length`) | from `cells_per_length` |
+| `mesh_params.surface_level` / `edge_level` | list / int | refinement levels on surfaces `[min, max]` / on feature edges | preset |
+| `mesh_params.nCellsBetweenLevels` | int | buffer cells between refinement levels | `3` |
+| `layers.n_layers` / `expansion_ratio` | int / float | prism layers per wall / growth ratio | preset |
+| `layers.y_plus_target` | float / null | near-wall y+ target (0.1–200); sets the first layer from a flat-plate estimate; the preset value is skipped if you set `first_layer_thickness` | preset (50 / 30 / 1) |
+| `layers.relativeSizes` / `first_layer_thickness` / `min_thickness` | bool / float | thickness units (fraction of cell or metres) / first layer / minimum (used when no y+ target) | `true` / `0.3` / `0.05` |
+| `layers.ground_layers` / `ground_n_layers` | bool / int | prism layers on the moving ground / how many | `false` / `2` |
 | `layers.two_pass` | bool | snap first, then add layers with a separate gate | `true` |
 | `layers.min_thickness_ratio` | float | fraction of first layer kept as `minThickness` (allows partial stacks) | `0.35` |
 | `layers.maxFaceThicknessRatio` | float | max layer thickness relative to the local face | `0.5` |
@@ -364,9 +379,9 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `mesh_quality.verdict_bands` | object | good/caution thresholds for the verdict | see `config.py`; `fine` sets `max_aspect_ratio` good 500, caution 1000 unless you set any band |
 | `field_outputs.*` | bool | `wall_shear_stress`, `y_plus`, `field_min_max` (on), `vorticity` (off) | — |
 
-Expert sections (`schemes`, `relaxation`, `linear_solvers`, `simple`, `snap`, `mesh_quality`,
-`potential_flow`, `feature_extract`, `grid_study`) are deliberately left out of the example
-config but are still validated.
+Expert sections (`schemes`, `relaxation`, `linear_solvers`, `simple`, `snap`, `potential_flow`,
+`grid_study`) are left out of the example config, and `mesh_quality` and `feature_extract` appear
+there only as commented-out blocks; all are still validated.
 
 ### Fidelity presets
 
@@ -504,7 +519,7 @@ resumes from the diverged state), or point `startFrom` at the last good write.
 
 ## Outputs, diagnostics and ParaView
 
-Every case contains a `test.foam` marker to open in ParaView. Besides `U`, `p`, `k`, `omega`,
+To open a case in ParaView, create an empty marker file in it (`touch case.foam`) and open that, or run `paraFoam`. Besides `U`, `p`, `k`, `omega`,
 `nut`, the `field_outputs` section controls:
 
 | Option | Output | Use |
@@ -568,7 +583,7 @@ RapidFOAM/
 ```bash
 python -m unittest discover -s tests   # Python suite (a few seconds)
 ruff check src tests                   # lint (E, W, F, I, B; line length 120)
-npm ci && npm test                     # front-end tests (Node 18+)
+npm ci && npm test                     # front-end tests (Node 20+; CI uses 20)
 ```
 
 Shell-script tests are skipped on Windows and run in CI on Ubuntu. If you change generated output on
