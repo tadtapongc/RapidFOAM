@@ -90,6 +90,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Benchmark README split into two parts:** a plain-language overview (what is tested, results at a
   glance, what they mean, what is still open, a short glossary) followed by the unchanged detailed
   report. Section numbers and links are kept.
+- **Double-element Zerihan benchmarks use the wall-resolved mesh** (`zerihan_double_datum_h0395`,
+  `_h0158`, `zerihan_double_low_h0395`): the same 26 layers from a 15 µm first layer, ground layers
+  and relaxed layer gate as the Tyrrell 026 cases, so single- and double-element results share one
+  mesh recipe (a test now pins this). Not run yet; tolerances unchanged.
 - **Main README validation section brought up to date:** all ten recorded benchmarks (the four
   wall-resolved Tyrrell 026 runs and the re-run Ahmed cases at their current references), the
   9.9–10.8 % Tyrrell lift shortfall with the matching ground-effect trend, and the mesh-quality

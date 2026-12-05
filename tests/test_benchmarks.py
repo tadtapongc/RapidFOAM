@@ -435,6 +435,33 @@ class BenchmarkSuiteTest(unittest.TestCase):
                 self.assertAlmostEqual(re_l / reynolds, 1.0, delta=0.005)
                 self.assertAlmostEqual(cond["reynolds_length"] / re_l, 1.0, delta=1e-4)
 
+    def test_wing_benchmarks_share_the_wall_resolved_mesh(self):
+        # The single- and double-element Zerihan wings are compared on one mesh recipe
+        # (y+ ~ 1 layers and the relaxed layer gate); a drift in one set would make the
+        # two sets of results incomparable.
+        names = (
+            "tyrrell026_ground_h0448",
+            "tyrrell026_ground_h0224",
+            "tyrrell026_ground_h0112",
+            "tyrrell026_freestream",
+            "zerihan_double_datum_h0395",
+            "zerihan_double_datum_h0158",
+            "zerihan_double_low_h0395",
+        )
+        _, baseline, _ = load_benchmark_spec("tyrrell026_ground_h0112")
+        for name in names:
+            with self.subTest(benchmark=name):
+                _, cfg, _ = load_benchmark_spec(name)
+                layers = dict(cfg["layers"])
+                expected = dict(baseline["layers"])
+                if name == "tyrrell026_freestream":  # far from the floor: no ground layers
+                    for key in ("ground_layers", "ground_n_layers"):
+                        layers.pop(key, None)
+                        expected.pop(key, None)
+                self.assertEqual(layers, expected)
+                self.assertEqual(cfg["mesh_quality"]["layering_relaxed"], baseline["mesh_quality"]["layering_relaxed"])
+                self.assertEqual(cfg["slurm"]["time"], "16:00:00")
+
 
 class PlotBenchmarksTest(unittest.TestCase):
     """plot_benchmarks.py helpers that do not need matplotlib."""

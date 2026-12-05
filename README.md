@@ -93,7 +93,7 @@ NACA cases use the `standard` preset; the Tyrrell wing uses a wall-resolved mesh
 | NACA 4412 in ground effect, h/c 0.15 | Engineering estimate (not a measurement) | Cl 1.25 | Cl 1.019 | −18.5 % (±25 %) | ✅ Pass (regression only) |
 
 Tyrrell bands are ±10 % on Cl and ±20 % on Cd. Three double-element (wing + flap) cases from the same
-thesis are defined but not run yet.
+thesis are set up on the same y⁺ ≈ 1 mesh but not run yet.
 
 \* These runs reached their iteration limit (2500; 4500 at 35°) without meeting the monitor's
 ±0.5 % criterion and are recorded as `completed`, not converged. Body drag had settled (ε 0.09–0.12 %

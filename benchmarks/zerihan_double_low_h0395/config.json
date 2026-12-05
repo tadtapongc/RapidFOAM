@@ -41,6 +41,22 @@
     "near_wake_length_factor": 3.0,
     "far_wake_length_factor": 7.0
   },
+  "layers": {
+    "relativeSizes": false,
+    "first_layer_thickness": 1.5e-05,
+    "min_thickness": 5e-06,
+    "n_layers": 26,
+    "expansion_ratio": 1.15,
+    "ground_layers": true,
+    "ground_n_layers": 26
+  },
+  "mesh_quality": {
+    "layering_relaxed": {
+      "minDeterminant": 1e-06,
+      "minVol": 1e-20,
+      "minTetQuality": -1e30
+    }
+  },
   "solver": {
     "purge_write": 1,
     "reconstruct": "none"
