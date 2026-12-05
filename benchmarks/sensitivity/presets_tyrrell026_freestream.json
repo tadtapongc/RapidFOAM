@@ -1,0 +1,75 @@
+{
+  "name": "presets_tyrrell026_freestream",
+  "stage": 1,
+  "kind": "presets",
+  "question": "Stage 1 (Tyrrell 026 wing in free air, h/c 3.36): which shipped fidelity preset (fast, standard, fine) — with all benchmark-specific base_cell_size, surface_level, edge_level, layers and mesh_quality overrides removed — meets the benchmark's own tolerances (C_L 0.69 +-10 %, C_D 0.0285 +-20 %), and at what cost (cells, wall-clock hours)?",
+  "benchmark": "tyrrell026_freestream",
+  "baseline": {
+    "label": "recorded wall-resolved benchmark run (custom 26 layers from 15 um)"
+  },
+  "variants": [
+    {
+      "name": "fast",
+      "label": "fast preset as shipped (cells_per_length 20, surface [3,4], edge 5, 5 layers y+~50, 800 iters)",
+      "n_procs": 16,
+      "overrides": {
+        "fidelity": "fast",
+        "mesh_params": {
+          "base_cell_size": null,
+          "surface_level": null,
+          "edge_level": null
+        },
+        "layers": null,
+        "mesh_quality": null,
+        "slurm": {
+          "time": "06:00:00",
+          "mem_per_cpu": "2G"
+        }
+      }
+    },
+    {
+      "name": "standard",
+      "label": "standard preset as shipped (cells_per_length 30, surface [4,5], edge 6, 8 layers y+~30, 2500 iters)",
+      "n_procs": 16,
+      "overrides": {
+        "fidelity": "standard",
+        "mesh_params": {
+          "base_cell_size": null,
+          "surface_level": null,
+          "edge_level": null
+        },
+        "layers": null,
+        "mesh_quality": null,
+        "slurm": {
+          "time": "16:00:00",
+          "mem_per_cpu": "2G"
+        }
+      }
+    },
+    {
+      "name": "fine",
+      "label": "fine preset as shipped (cells_per_length 37.5, surface [4,5], edge 7, 20 layers y+~1, 2500 iters)",
+      "n_procs": 32,
+      "overrides": {
+        "fidelity": "fine",
+        "mesh_params": {
+          "base_cell_size": null,
+          "surface_level": null,
+          "edge_level": null
+        },
+        "layers": null,
+        "mesh_quality": null,
+        "slurm": {
+          "time": "24:00:00",
+          "mem_per_cpu": "4G"
+        }
+      }
+    }
+  ],
+  "decision": "Fixed before running. Each preset passes when it is solver-usable and meets C_L within +-10 % of 0.69 and C_D within +-20 % of 0.0285 (the benchmark's fixed tolerances). Paired with presets_tyrrell026_ground_h0112, this also checks whether each shipped preset reproduces the measured ground-effect lift ratio (2.01x from free air to h/c 0.112).",
+  "thresholds": {
+    "benchmark_tolerance": true,
+    "cl_tolerance_pct": 10.0,
+    "cd_tolerance_pct": 20.0
+  }
+}

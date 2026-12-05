@@ -1,0 +1,53 @@
+{
+  "name": "drivaer_notchback",
+  "title": "DrivAer Notchback (Ford Open Cooling DrivAer, AutoCFD5 case 2a: closed cooling, static floor and wheels)",
+  "category": "full_car",
+  "geometry": {
+    "external": true,
+    "prepare": "benchmarks/drivaer_notchback/prepare_geometry.py",
+    "files": [
+      "drivaer_body.stl",
+      "drivaer_wheels.stl",
+      "drivaer_plinths.stl"
+    ],
+    "note": "Not stored in git (licence unclear; research use only). Run the prepare script to download the AutoCFD5 workshop STL and write the three car files into this folder."
+  },
+  "conditions": {
+    "velocity_m_s": 38.889,
+    "nu_m2_s": 1.507e-05,
+    "rho_kg_m3": 1.204,
+    "length_m": 4.6128,
+    "wheelbase_m": 2.7862,
+    "reynolds_length": 11903595,
+    "aref_full_m2": 2.17,
+    "floor_z_m": -0.3176,
+    "turbulence_intensity": 0.0026
+  },
+  "reference": {
+    "cd": 0.255,
+    "cd_tolerance_pct": 10.0,
+    "cl": null,
+    "cl_tolerance_pct": null,
+    "lift_note": "Lift is reported, not scored. Experiment: Cl 0.087, Clf -0.023, Clr 0.111 (lift positive upward). RapidFOAM's downforce axis is -z, so cl_sim is downforce and its sign is opposite: the experiment corresponds to cl_sim = -0.087. The total is the sum of all three car parts."
+  },
+  "sources": [
+    {
+      "citation": "Hupertz, B., Chalupa, K., Krueger, L., Howard, K., Glueck, H.-D., Lewington, N., Chang, J.-H., & Shin, Y.-s. (2021). On the Aerodynamics of the Notchback Open Cooling DrivAer: A Detailed Investigation of Wind Tunnel Data for Improved Correlation and Reference. SAE Technical Paper 2021-01-0958.",
+      "doi": "10.4271/2021-01-0958",
+      "cd": 0.255,
+      "cl_lift_up": 0.087,
+      "clf_lift_up": -0.023,
+      "clr_lift_up": 0.111,
+      "notes": "Pininfarina wind tunnel (open jet, 11 m2 nozzle), 140 km/h, model of the AutoCFD5 case 2a configuration. Values as quoted in Table 1 of Ashton et al. (2024), checked verbatim on arxiv.org/html/2408.11969v2; the SAE paper itself was not read."
+    },
+    {
+      "citation": "Ashton, N., et al. (2024, v2 2025). DrivAerML: High-Fidelity Computational Fluid Dynamics Dataset for Road-Car External Aerodynamics. arXiv:2408.11969.",
+      "notes": "Table 1 also lists their hybrid RANS-LES (SRS) result for case 2a: Cd 0.274, Cl 0.033, Clf -0.073, Clr 0.106 - a high-fidelity CFD gap of +7.5 % in drag. Frontal area 2.17 m2 (Section 2)."
+    },
+    {
+      "citation": "AutoCFD5 workshop, test case 2 description and geometry (2025), https://autocfd5.s3.eu-west-1.amazonaws.com/test-cases/case2/",
+      "notes": "Boundary conditions: 140 km/h (38.889 m/s), rho 1.204 kg/m3, mu 1.8138e-5 Pa s, TI 0.26 %, static floor and wheels, no-slip floor starting at x = -2.339 m to reproduce the tunnel floor boundary layer, frontal area 2.17 m2, wheelbase 2.7862 m."
+    }
+  ],
+  "notes": "Full model, no symmetry plane. The floor splits at x = -2.339 m (flow.ground_no_slip_start: slip upstream, fixed no-slip downstream) to match the workshop's floor boundary-layer start. Known remaining differences from the experiment, fixed before any run: the inlet turbulence uses nut_ratio 10 rather than the workshop's 5 m length scale; no open-jet correction is applied (Ashton et al. give none). The pass band (Cd +-10 %) was set before any run."
+}

@@ -13,7 +13,10 @@ Checks without running OpenFOAM:
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -31,11 +34,21 @@ from benchmarks.ahmed.generate_stl import (  # noqa: E402
     build_ahmed_body_triangles,
     build_ahmed_stilts_triangles,
 )
+from benchmarks.drivaer_notchback.prepare_geometry import convert, group_of  # noqa: E402
 from benchmarks.run_benchmark import (  # noqa: E402
     discover_benchmarks,
     evaluate_benchmark,
     generate_benchmark_case,
     load_benchmark_spec,
+    merge_config,
+)
+from benchmarks.sensitivity import (  # noqa: E402
+    check_study,
+    discover_studies,
+    load_study,
+    summarise,
+    variant_case_name,
+    variant_overrides,
 )
 from benchmarks.wing.generate_stl import (  # noqa: E402
     _box_triangles,
@@ -45,6 +58,7 @@ from benchmarks.wing.generate_stl import (  # noqa: E402
     multi_element_sections,
     table_section,
 )
+from rapidfoam.geometry.stl import write_stl  # noqa: E402
 
 
 def _mesh_manifold_stats(tris):
@@ -245,6 +259,7 @@ class BenchmarkSuiteTest(unittest.TestCase):
             "zerihan_double_datum_h0395",
             "zerihan_double_datum_h0158",
             "zerihan_double_low_h0395",
+            "drivaer_notchback",
         ):
             self.assertIn(expected, benches)
 
@@ -260,6 +275,11 @@ class BenchmarkSuiteTest(unittest.TestCase):
                         or ref["reference"].get("cl") is not None
                     )
                     self.assertGreater(ref["conditions"]["aref_full_m2"], 0.0)
+                    geometry = ref.get("geometry") or {}
+                    if geometry.get("external") and not all(
+                        (benches[name] / f).is_file() for f in geometry["files"]
+                    ):
+                        continue  # not prepared here; DrivAerBenchmarkTest generates it from stand-ins
 
                     case_dir = generate_benchmark_case(
                         name,
@@ -489,6 +509,263 @@ class PlotBenchmarksTest(unittest.TestCase):
         # results.json stores |error|; an under-prediction must still be labelled negative.
         self.assertAlmostEqual(signed_error_pct(0.29637, 0.299), -0.88, places=2)
         self.assertAlmostEqual(signed_error_pct(0.26813, 0.25), 7.25, places=2)
+
+
+class SensitivityStudyTest(unittest.TestCase):
+    """benchmarks/sensitivity.py: study files, config merging and the comparison maths."""
+
+    def test_merge_config_merges_nested_and_deletes_null(self):
+        base = {"layers": {"n_layers": 26, "first_layer_thickness": 1.5e-5}, "fidelity": "standard"}
+        merged = merge_config(base, {"layers": {"n_layers": 20, "first_layer_thickness": None}, "fidelity": "fine"})
+        self.assertEqual(merged, {"layers": {"n_layers": 20}, "fidelity": "fine"})
+        self.assertEqual(base["layers"]["n_layers"], 26)  # input untouched
+        self.assertNotIn("layers", merge_config(base, {"layers": None}))
+
+    def test_every_study_is_valid_and_generates(self):
+        studies = discover_studies()
+        self.assertGreaterEqual(len(studies), 8)
+        stage1 = []
+        for name in studies:
+            study = load_study(name)
+            self.assertEqual(check_study(study, name), [])
+            if study.get("stage") == 1:
+                stage1.append(name)
+            ref, base_cfg, bench_dir = load_benchmark_spec(study["benchmark"])
+            is_external = isinstance(ref.get("geometry"), dict) and ref["geometry"].get("external")
+            for variant in study["variants"]:
+                with self.subTest(study=name, variant=variant["name"]):
+                    overrides = variant_overrides(study, variant)
+                    self.assertEqual(overrides["case_name"], variant_case_name(name, variant["name"]))
+                    if study["kind"] == "presets":
+                        merged = merge_config(base_cfg, overrides)
+                        self.assertNotIn("layers", merged)
+                        self.assertNotIn("mesh_quality", merged)
+                    with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+                        tmp_path = Path(tmp)
+                        bench_root = REPO_ROOT / "benchmarks"
+                        if is_external:
+                            bench_root = tmp_path / "benchmarks"
+                            dst = bench_root / study["benchmark"]
+                            shutil.copytree(bench_dir, dst,
+                                            ignore=shutil.ignore_patterns("*.stl", "*.gz", "__pycache__"))
+                            for fname in ref["geometry"]["files"]:
+                                stem = Path(fname).stem
+                                write_stl(dst / fname, stem, _box_triangles(-0.8, 3.8, -0.95, 0.95, -0.3176, 1.1))
+                        generate_benchmark_case(
+                            study["benchmark"], root=bench_root, project_dir=tmp_path,
+                            case_dir=tmp_path / "case", dry_run=True, config_overrides=overrides,
+                        )
+        self.assertEqual(
+            sorted(stage1),
+            [
+                "presets_ahmed_25deg",
+                "presets_drivaer_notchback",
+                "presets_tyrrell026_freestream",
+                "presets_tyrrell026_ground_h0112",
+            ],
+        )
+
+    def test_check_study_rejects_missing_thresholds_and_gaps(self):
+        study = load_study("grid_tyrrell026_h0112")
+        broken = dict(study, thresholds={})
+        self.assertTrue(any("thresholds" in p for p in check_study(broken)))
+        gap = json.loads(json.dumps(study))
+        gap["variants"][1]["position"] = 5
+        self.assertTrue(any("positions" in p for p in check_study(gap)))
+        bad_stage = dict(study, stage=9)
+        self.assertTrue(any("stage" in p for p in check_study(bad_stage)))
+        preset_study = json.loads(json.dumps(load_study("presets_ahmed_25deg")))
+        preset_study["variants"][0]["overrides"]["fidelity"] = "ultra"
+        self.assertTrue(any("fidelity" in p for p in check_study(preset_study)))
+
+    def test_presets_summary_scores_against_benchmark_tolerances(self):
+        study = {
+            "name": "presets_test", "stage": 1, "kind": "presets",
+            "benchmark": "tyrrell026_ground_h0112", "question": "q", "decision": "d",
+            "thresholds": {"benchmark_tolerance": True, "cl_tolerance_pct": 10.0, "cd_tolerance_pct": 20.0},
+        }
+        baseline = {"name": "baseline", "run": False}
+        variants = [
+            {"name": "fast", "run": True, "passed": False, "usable": True, "status": "converged",
+             "cd": 0.090, "cd_ref": 0.066, "cd_ok": False, "cl": 1.10, "cl_ref": 1.39, "cl_ok": False, "hours": 0.5},
+            {"name": "standard", "run": True, "passed": True, "usable": True, "status": "completed",
+             "cd": 0.070, "cd_ref": 0.066, "cd_ok": True, "cl": 1.30, "cl_ref": 1.39, "cl_ok": True, "hours": 1.5},
+            {"name": "fine", "run": True, "passed": True, "usable": True, "status": "converged",
+             "cd": 0.068, "cd_ref": 0.066, "cd_ok": True, "cl": 1.35, "cl_ref": 1.39, "cl_ok": True, "hours": 3.2},
+            {"name": "pending", "run": False},
+        ]
+        report = summarise(study, baseline, variants)
+        self.assertEqual(report["stage"], 1)
+        # Unrun baseline omitted from presets rows
+        self.assertEqual([r["name"] for r in report["rows"]], ["fast", "standard", "fine", "pending"])
+        rows = {r["name"]: r for r in report["rows"]}
+        self.assertEqual(rows["fast"]["verdict"], "FAIL (Cd, Cl)")
+        self.assertEqual(rows["standard"]["verdict"], "PASS (completed)")
+        self.assertEqual(rows["fine"]["verdict"], "PASS")
+        self.assertEqual(rows["pending"]["verdict"], "not run")
+
+    def test_read_clock_hours_sums_mesh_and_solve_logs(self):
+        from benchmarks.sensitivity import _read_clock_hours
+
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp)
+            self.assertIsNone(_read_clock_hours(case_dir))
+            (case_dir / "log.snappyHexMesh").write_text("Finished meshing in = 900 s.\n", encoding="utf-8")
+            (case_dir / "log.snappyHexMesh.layering").write_text("Finished meshing in = 900 s.\n", encoding="utf-8")
+            (case_dir / "log.simpleFoam").write_text(
+                "ExecutionTime = 100 s  ClockTime = 120 s\nExecutionTime = 1750 s  ClockTime = 1800 s\n",
+                encoding="utf-8",
+            )
+            self.assertAlmostEqual(_read_clock_hours(case_dir), 1.0, places=2)
+
+    def _grid_study(self):
+        return {
+            "name": "g", "kind": "grid", "benchmark": "ahmed_25deg", "question": "q", "decision": "d",
+            "refinement_ratio": 2.0, "thresholds": {"gci_cd_pct": 3.0},
+        }
+
+    def test_grid_summary_uses_only_the_ladder(self):
+        # Exact second-order convergence toward 0.30: errors 0.04, 0.01, 0.0025 at r = 2.
+        baseline = {"name": "baseline", "position": None, "cd": 0.5, "run": True}
+        levels = [
+            {"name": n, "position": i, "cd": 0.30 + e, "run": True}
+            for i, (n, e) in enumerate((("coarse", 0.04), ("medium", 0.01), ("fine", 0.0025)))
+        ]
+        report = summarise(self._grid_study(), baseline, levels)
+        self.assertEqual(report["ladder"], ["coarse", "medium", "fine"])
+        cd = report["grid"]["cd"]
+        self.assertAlmostEqual(cd["observed_order"], 2.0, places=6)
+        self.assertTrue(cd["monotonic"])
+        # GCI = 1.25 * |f2 - f1| / f1 / (r^p - 1) = 1.25 * 0.0075 / 0.3025 / 3
+        self.assertAlmostEqual(cd["gci_fine_pct"], 1.25 * 0.0075 / 0.3025 / 3 * 100, places=2)
+        self.assertTrue(cd["converged"])
+        self.assertFalse(report["grid"]["cl"]["available"])
+
+    def test_grid_summary_waits_for_all_levels(self):
+        levels = [{"name": "coarse", "position": 0, "cd": 0.34, "run": True},
+                  {"name": "medium", "position": 1, "cd": 0.31, "run": True},
+                  {"name": "fine", "position": 2, "run": False}]
+        report = summarise(self._grid_study(), {"name": "baseline", "position": None}, levels)
+        self.assertFalse(report["grid"]["cd"]["available"])
+
+    def test_variant_summary_applies_thresholds(self):
+        study = {"name": "v", "kind": "variants", "benchmark": "ahmed_25deg", "question": "q",
+                 "decision": "d", "thresholds": {"cd_pct": 2.0}}
+        baseline = {"name": "baseline", "cd": 0.300, "cd_ref": 0.299, "run": True}
+        variants = [{"name": "small", "cd": 0.303, "run": True},
+                    {"name": "big", "cd": 0.310, "run": True},
+                    {"name": "missing", "run": False}]
+        rows = {r["name"]: r for r in summarise(study, baseline, variants)["rows"]}
+        self.assertAlmostEqual(rows["small"]["cd_vs_baseline_pct"], 1.0, places=6)
+        self.assertEqual(rows["small"]["verdict"], "within thresholds")
+        self.assertEqual(rows["big"]["verdict"], "outside thresholds")
+        self.assertEqual(rows["missing"]["verdict"], "not run")
+
+
+class DrivAerBenchmarkTest(unittest.TestCase):
+    """The full-car benchmark whose geometry is downloaded, not stored in git."""
+
+    WORKSHOP_STL = """solid Body_Roof
+color 0.5 0.5 0.5
+  facet normal 0 0 1
+    outer loop
+      vertex 0 0 1
+      vertex 1 0 1
+      vertex 0 1 1.1025
+    endloop
+  endfacet
+endsolid Body_Roof
+solid domain_road_viscous
+  facet normal 0 0 1
+    outer loop
+      vertex -40 -22 -0.3176
+      vertex 80 -22 -0.3176
+      vertex 80 22 -0.3176
+    endloop
+  endfacet
+endsolid domain_road_viscous
+solid Tires_front
+  facet normal 0 -1 0
+    outer loop
+      vertex 0 -1.015 -0.3
+      vertex 0.3 -1.015 -0.3
+      vertex 0 -1.015 0
+    endloop
+  endfacet
+endsolid Tires_front
+solid Tire_Plinth_front
+  facet normal 0 0 -1
+    outer loop
+      vertex 0 -0.9 -0.3176
+      vertex 0.1 -0.9 -0.3176
+      vertex 0 -0.8 -0.3176
+    endloop
+  endfacet
+endsolid Tire_Plinth_front
+"""
+
+    def test_prepare_groups_car_parts_and_drops_domain(self):
+        self.assertIsNone(group_of("domain_inlet"))
+        self.assertIsNone(group_of("CTRL_SURFACE_Outlet"))
+        self.assertEqual(group_of("Rims_front"), "drivaer_wheels")
+        self.assertEqual(group_of("Tire_Plinth_rear"), "drivaer_plinths")
+        self.assertEqual(group_of("OCDA_Detailed_Underbody"), "drivaer_body")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            stats = convert(io.StringIO(self.WORKSHOP_STL), out)
+            self.assertEqual(stats.pop("_dropped"), {"domain_road_viscous": 1})
+            self.assertEqual({k: v["facets"] for k, v in stats.items()},
+                             {"drivaer_body": 1, "drivaer_wheels": 1, "drivaer_plinths": 1})
+            body = (out / "drivaer_body.stl").read_text(encoding="ascii")
+            self.assertTrue(body.startswith("solid drivaer_body\n"))
+            self.assertTrue(body.rstrip().endswith("endsolid drivaer_body"))
+            self.assertNotIn("color", body)
+            self.assertEqual(stats["drivaer_body"]["max"][2], 1.1025)
+
+    def test_missing_geometry_names_the_prepare_script(self):
+        ref, _cfg, bench_dir = load_benchmark_spec("drivaer_notchback")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "benchmarks"
+            shutil.copytree(bench_dir, root / "drivaer_notchback",
+                            ignore=shutil.ignore_patterns("*.stl", "*.gz", "__pycache__"))
+            with self.assertRaisesRegex(FileNotFoundError, "prepare_geometry.py"):
+                generate_benchmark_case("drivaer_notchback", root=root, project_dir=Path(tmp),
+                                        dry_run=True, reporter=lambda _: None)
+
+    def test_generates_full_model_case_from_stand_in_geometry(self):
+        ref, _cfg, bench_dir = load_benchmark_spec("drivaer_notchback")
+        self.assertEqual(ref["reference"]["cd"], 0.255)
+        self.assertIsNone(ref["reference"]["cl"])
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            root = tmp_root / "benchmarks"
+            shutil.copytree(bench_dir, root / "drivaer_notchback",
+                            ignore=shutil.ignore_patterns("*.stl", "*.gz", "__pycache__"))
+            # Watertight boxes roughly where the car parts are (floor at z = -0.3176).
+            parts = {
+                "drivaer_body": (-0.80, 3.80, -0.95, 0.95, -0.15, 1.10),
+                "drivaer_wheels": (0.20, 0.60, -0.95, -0.70, -0.31, 0.03),
+                "drivaer_plinths": (0.30, 0.50, -0.90, -0.75, -0.3176 - 0.01, -0.30),
+            }
+            for name, box in parts.items():
+                write_stl(root / "drivaer_notchback" / f"{name}.stl", name, _box_triangles(*box))
+            case_dir = generate_benchmark_case(
+                "drivaer_notchback", root=root, project_dir=tmp_root,
+                case_dir=tmp_root / "drivaer", fidelity="fast", reporter=lambda _: None,
+            )
+            self.assertTrue((case_dir / "system" / "snappyHexMeshDict").is_file())
+            control = (case_dir / "system" / "controlDict").read_text(encoding="utf-8")
+            self.assertIn("2.17", control)
+            self.assertIn("(1 0 0)", control)  # drag along +x
+            boundary = (case_dir / "system" / "blockMeshDict").read_text(encoding="utf-8")
+            self.assertNotIn("symmetry", boundary)  # full model
+            topo = (case_dir / "system" / "topoSetDict").read_text(encoding="utf-8")
+            self.assertIn("-2.339", topo)
+            cp = (case_dir / "system" / "createPatchDict").read_text(encoding="utf-8")
+            self.assertIn("ground_upstream", cp)
+            u_text = (case_dir / "0" / "U").read_text(encoding="utf-8")
+            self.assertIn("ground_upstream", u_text)
+            self.assertIn("createPatch -overwrite", (case_dir / "run.sh").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

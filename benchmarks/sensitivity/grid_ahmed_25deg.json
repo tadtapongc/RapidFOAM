@@ -1,0 +1,83 @@
+{
+  "name": "grid_ahmed_25deg",
+  "stage": 3,
+  "kind": "grid",
+  "question": "How large is the discretisation error of the standard Ahmed mesh? Three new meshes that differ only in background density (cells_per_length 20 / 30 / 45, refinement ratio 1.5). The near-wall layers are pinned in absolute size (8 layers from 0.36 mm, expansion 1.1, y+ about 19) because the standard y+ 30 target is clamped differently at each level (0.58 / 0.54 / 0.36 mm), which would mix wall-treatment changes into the ladder. Surface levels, physics and iteration limit are the same. The recorded run is shown for comparison but is not part of the ladder.",
+  "benchmark": "ahmed_25deg",
+  "baseline": {
+    "label": "recorded benchmark run (standard preset, y+ 30 target clamped to 0.54 mm); not on the ladder",
+    "position": null
+  },
+  "refinement_ratio": 1.5,
+  "variants": [
+    {
+      "name": "coarse",
+      "label": "coarse (cells_per_length 20)",
+      "position": 0,
+      "overrides": {
+        "mesh_params": {
+          "cells_per_length": 20
+        },
+        "layers": {
+          "relativeSizes": false,
+          "first_layer_thickness": 0.00036,
+          "min_thickness": 0.00012,
+          "n_layers": 8,
+          "expansion_ratio": 1.1,
+          "y_plus_target": null
+        },
+        "slurm": {
+          "time": "10:00:00"
+        }
+      }
+    },
+    {
+      "name": "medium",
+      "label": "medium (cells_per_length 30)",
+      "position": 1,
+      "overrides": {
+        "mesh_params": {
+          "cells_per_length": 30
+        },
+        "layers": {
+          "relativeSizes": false,
+          "first_layer_thickness": 0.00036,
+          "min_thickness": 0.00012,
+          "n_layers": 8,
+          "expansion_ratio": 1.1,
+          "y_plus_target": null
+        },
+        "slurm": {
+          "time": "16:00:00"
+        }
+      }
+    },
+    {
+      "name": "fine",
+      "label": "fine (cells_per_length 45)",
+      "position": 2,
+      "n_procs": 32,
+      "overrides": {
+        "mesh_params": {
+          "cells_per_length": 45
+        },
+        "layers": {
+          "relativeSizes": false,
+          "first_layer_thickness": 0.00036,
+          "min_thickness": 0.00012,
+          "n_layers": 8,
+          "expansion_ratio": 1.1,
+          "y_plus_target": null
+        },
+        "slurm": {
+          "time": "30:00:00",
+          "mem_per_cpu": "4G"
+        }
+      }
+    }
+  ],
+  "decision": "Fixed before running. The mesh counts as converged for C_D when the fine-grid GCI is at most 3 % and the coarse-medium-fine values change monotonically. Otherwise the standard-mesh results carry an extra uncertainty of the size of the GCI, or of the medium-fine difference when no GCI can be formed. The medium run against the recorded run also shows the effect of the first-layer size (0.36 vs 0.54 mm).",
+  "thresholds": {
+    "gci_cd_pct": 3.0
+  }
+}

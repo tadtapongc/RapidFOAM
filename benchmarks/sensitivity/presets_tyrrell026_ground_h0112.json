@@ -1,0 +1,75 @@
+{
+  "name": "presets_tyrrell026_ground_h0112",
+  "stage": 1,
+  "kind": "presets",
+  "question": "Stage 1 (Tyrrell 026 wing in ground effect, h/c 0.112): which shipped fidelity preset (fast, standard, fine) — with all benchmark-specific base_cell_size, surface_level, edge_level, layers and mesh_quality overrides removed — meets the benchmark's own tolerances (C_L 1.39 +-10 %, C_D 0.066 +-20 %), and at what cost (cells, wall-clock hours)?",
+  "benchmark": "tyrrell026_ground_h0112",
+  "baseline": {
+    "label": "recorded wall-resolved benchmark run (custom 26 layers from 15 um + ground layers)"
+  },
+  "variants": [
+    {
+      "name": "fast",
+      "label": "fast preset as shipped (cells_per_length 20, surface [3,4], edge 5, 5 layers y+~50, no ground layers, 800 iters)",
+      "n_procs": 16,
+      "overrides": {
+        "fidelity": "fast",
+        "mesh_params": {
+          "base_cell_size": null,
+          "surface_level": null,
+          "edge_level": null
+        },
+        "layers": null,
+        "mesh_quality": null,
+        "slurm": {
+          "time": "06:00:00",
+          "mem_per_cpu": "2G"
+        }
+      }
+    },
+    {
+      "name": "standard",
+      "label": "standard preset as shipped (cells_per_length 30, surface [4,5], edge 6, 8 layers y+~30, no ground layers, 2500 iters)",
+      "n_procs": 16,
+      "overrides": {
+        "fidelity": "standard",
+        "mesh_params": {
+          "base_cell_size": null,
+          "surface_level": null,
+          "edge_level": null
+        },
+        "layers": null,
+        "mesh_quality": null,
+        "slurm": {
+          "time": "12:00:00",
+          "mem_per_cpu": "2G"
+        }
+      }
+    },
+    {
+      "name": "fine",
+      "label": "fine preset as shipped (cells_per_length 37.5, surface [4,5], edge 7, 20 layers y+~1, no ground layers, 2500 iters)",
+      "n_procs": 32,
+      "overrides": {
+        "fidelity": "fine",
+        "mesh_params": {
+          "base_cell_size": null,
+          "surface_level": null,
+          "edge_level": null
+        },
+        "layers": null,
+        "mesh_quality": null,
+        "slurm": {
+          "time": "20:00:00",
+          "mem_per_cpu": "4G"
+        }
+      }
+    }
+  ],
+  "decision": "Fixed before running. Each preset passes when it is solver-usable and meets C_L within +-10 % of 1.39 and C_D within +-20 % of 0.066 (the benchmark's fixed tolerances). Because the recorded wall-resolved mesh itself sat at C_L -10.8 %, this stage also measures how close shipped fine comes to the custom wall-resolved stack and whether missing ground layers or the 20-layer stack causes extra shortfall (guiding Stage 2).",
+  "thresholds": {
+    "benchmark_tolerance": true,
+    "cl_tolerance_pct": 10.0,
+    "cd_tolerance_pct": 20.0
+  }
+}

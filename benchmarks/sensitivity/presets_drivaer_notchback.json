@@ -1,0 +1,68 @@
+{
+  "name": "presets_drivaer_notchback",
+  "stage": 1,
+  "kind": "presets",
+  "question": "Stage 1 (DrivAer notchback full car, AutoCFD5 case 2a with split floor at x = -2.339 m): which shipped fidelity preset (fast, standard, fine) — with no benchmark-specific layers, mesh_quality or iteration overrides — meets the benchmark's own tolerance (whole-car C_D 0.255 +-10 %), and at what cost (cells, wall-clock hours)?",
+  "benchmark": "drivaer_notchback",
+  "variants": [
+    {
+      "name": "fast",
+      "label": "fast preset as shipped (cells_per_length 20, surface [3,4], edge 5, 5 layers y+~50, 800 iters)",
+      "n_procs": 32,
+      "overrides": {
+        "fidelity": "fast",
+        "layers": null,
+        "mesh_quality": null,
+        "solver": {
+          "end_time": null,
+          "write_interval": null
+        },
+        "slurm": {
+          "time": "24:00:00",
+          "mem_per_cpu": "4G"
+        }
+      }
+    },
+    {
+      "name": "standard",
+      "label": "standard preset as shipped (cells_per_length 30, surface [4,5], edge 6, 8 layers y+~30, 2500 iters)",
+      "n_procs": 64,
+      "overrides": {
+        "fidelity": "standard",
+        "layers": null,
+        "mesh_quality": null,
+        "solver": {
+          "end_time": null,
+          "write_interval": null
+        },
+        "slurm": {
+          "time": "72:00:00",
+          "mem_per_cpu": "4G"
+        }
+      }
+    },
+    {
+      "name": "fine",
+      "label": "fine preset as shipped (cells_per_length 37.5, surface [4,5], edge 7, 20 layers y+~1, relaxed thin-prism gate, 2500 iters)",
+      "n_procs": 64,
+      "overrides": {
+        "fidelity": "fine",
+        "layers": null,
+        "mesh_quality": null,
+        "solver": {
+          "end_time": null,
+          "write_interval": null
+        },
+        "slurm": {
+          "time": "96:00:00",
+          "mem_per_cpu": "6G"
+        }
+      }
+    }
+  ],
+  "decision": "Fixed before running. Each preset passes when it is solver-usable and whole-car C_D lies within +-10 % of 0.255 (the benchmark's fixed tolerance); lift is reported but not scored (experiment C_L 0.087 up = cl_sim -0.087). Any preset that fails or exceeds practical full-car resource bounds feeds candidate default changes into Stage 2.",
+  "thresholds": {
+    "benchmark_tolerance": true,
+    "cd_tolerance_pct": 10.0
+  }
+}

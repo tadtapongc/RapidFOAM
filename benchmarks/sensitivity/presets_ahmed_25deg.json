@@ -1,0 +1,71 @@
+{
+  "name": "presets_ahmed_25deg",
+  "stage": 1,
+  "kind": "presets",
+  "question": "Stage 1 (Ahmed 25 deg): which shipped fidelity preset (fast, standard, fine) — with no benchmark-specific layers, mesh_quality or iteration overrides — meets the benchmark's own tolerance (body C_D 0.299 +-15 %), and at what cost (cells, wall-clock hours)?",
+  "benchmark": "ahmed_25deg",
+  "baseline": {
+    "label": "recorded benchmark run (standard preset, body C_D 0.296)"
+  },
+  "variants": [
+    {
+      "name": "fast",
+      "label": "fast preset as shipped (cells_per_length 20, 5 layers y+~50, 800 iters)",
+      "n_procs": 16,
+      "overrides": {
+        "fidelity": "fast",
+        "layers": null,
+        "mesh_quality": null,
+        "solver": {
+          "end_time": null,
+          "write_interval": null
+        },
+        "slurm": {
+          "time": "06:00:00",
+          "mem_per_cpu": "2G"
+        }
+      }
+    },
+    {
+      "name": "standard",
+      "label": "standard preset as shipped (cells_per_length 30, 8 layers y+~30, 2500 iters; same mesh/physics as recorded run)",
+      "n_procs": 16,
+      "overrides": {
+        "fidelity": "standard",
+        "layers": null,
+        "mesh_quality": null,
+        "solver": {
+          "end_time": null,
+          "write_interval": null
+        },
+        "slurm": {
+          "time": "16:00:00",
+          "mem_per_cpu": "2G"
+        }
+      }
+    },
+    {
+      "name": "fine",
+      "label": "fine preset as shipped (cells_per_length 37.5, 20 layers y+~1, relaxed thin-prism layer gate, 2500 iters)",
+      "n_procs": 32,
+      "overrides": {
+        "fidelity": "fine",
+        "layers": null,
+        "mesh_quality": null,
+        "solver": {
+          "end_time": null,
+          "write_interval": null
+        },
+        "slurm": {
+          "time": "24:00:00",
+          "mem_per_cpu": "4G"
+        }
+      }
+    }
+  ],
+  "decision": "Fixed before running. Each preset passes when it is solver-usable and body C_D lies within +-15 % of 0.299 (the benchmark's fixed tolerance); unconverged runs are reported plainly. Any preset that fails or is excessively costly feeds candidate default fixes into Stage 2 (which must then be tested across all four Stage 1 benchmarks).",
+  "thresholds": {
+    "benchmark_tolerance": true,
+    "cd_tolerance_pct": 15.0
+  }
+}

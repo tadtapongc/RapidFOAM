@@ -1,0 +1,47 @@
+{
+  "name": "grid_tyrrell026_h0112",
+  "stage": 3,
+  "kind": "grid",
+  "question": "How large is the discretisation error of the wall-resolved Tyrrell 026 mesh at the downforce peak (h/c 0.112)? Three meshes that differ only in background cell size (0.06 / 0.04 / 0.0267 m, ratio 1.5); the absolute near-wall layers (15 um first layer, 26 layers), surface levels, physics and iteration limit are the same.",
+  "benchmark": "tyrrell026_ground_h0112",
+  "baseline": {
+    "label": "medium (base cell 0.04 m, recorded benchmark run)",
+    "position": 1
+  },
+  "refinement_ratio": 1.5,
+  "variants": [
+    {
+      "name": "coarse",
+      "label": "coarse (base cell 0.06 m)",
+      "position": 0,
+      "overrides": {
+        "mesh_params": {
+          "base_cell_size": 0.06
+        },
+        "slurm": {
+          "time": "10:00:00"
+        }
+      }
+    },
+    {
+      "name": "fine",
+      "label": "fine (base cell 0.0267 m)",
+      "position": 2,
+      "n_procs": 32,
+      "overrides": {
+        "mesh_params": {
+          "base_cell_size": 0.026667
+        },
+        "slurm": {
+          "time": "24:00:00",
+          "mem_per_cpu": "4G"
+        }
+      }
+    }
+  ],
+  "decision": "Fixed before running. The mesh counts as converged when the fine-grid GCI is at most 3 % for C_L and 5 % for C_D and the values change monotonically. If the GCI on C_L is larger than the 10-11 % lift shortfall, the shortfall cannot be attributed to modelling.",
+  "thresholds": {
+    "gci_cl_pct": 3.0,
+    "gci_cd_pct": 5.0
+  }
+}

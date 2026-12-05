@@ -1,0 +1,50 @@
+{
+  "name": "layers_tyrrell026_h0112",
+  "stage": 2,
+  "kind": "variants",
+  "question": "Is the shipped fine preset good enough for a wing in ground effect, and which of its two differences from the tested wall-resolved mesh matters: the thin 20-layer stack (expansion 1.1 from a y+ 1 estimate) or the missing ground layers?",
+  "benchmark": "tyrrell026_ground_h0112",
+  "baseline": {
+    "label": "tested wall-resolved mesh (26 layers from 15 um, expansion 1.15, 26 ground layers; recorded benchmark run)"
+  },
+  "variants": [
+    {
+      "name": "fine_preset",
+      "label": "fine preset as shipped (its layers, refinement shells, wake levels and snapping; no ground layers)",
+      "overrides": {
+        "fidelity": "fine",
+        "layers": null,
+        "mesh_quality": null
+      }
+    },
+    {
+      "name": "fine_stack",
+      "label": "fine preset's layer stack only (20 layers, expansion 1.1, y+ target 1), ground layers kept",
+      "overrides": {
+        "layers": {
+          "relativeSizes": null,
+          "first_layer_thickness": null,
+          "min_thickness": null,
+          "n_layers": 20,
+          "expansion_ratio": 1.1,
+          "y_plus_target": 1
+        }
+      }
+    },
+    {
+      "name": "no_ground_layers",
+      "label": "tested wing layers, ground layers off",
+      "overrides": {
+        "layers": {
+          "ground_layers": false,
+          "ground_n_layers": null
+        }
+      }
+    }
+  ],
+  "decision": "Fixed before running. A variant counts as equivalent to the tested mesh when C_L is within 2 % and C_D within 5 % of the baseline run. If fine_preset is not equivalent, the fine preset is changed toward whichever of fine_stack / no_ground_layers explains the difference.",
+  "thresholds": {
+    "cl_pct": 2.0,
+    "cd_pct": 5.0
+  }
+}

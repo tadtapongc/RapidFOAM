@@ -1,0 +1,53 @@
+{
+  "case_name": "bench_drivaer_notchback",
+  "stl_files": ["drivaer_body.stl", "drivaer_wheels.stl", "drivaer_plinths.stl"],
+  "fidelity": "standard",
+  "flow": {
+    "velocity": 38.889,
+    "direction": "+x",
+    "ground": true,
+    "ground_mode": "fixed",
+    "ground_no_slip_start": -2.339
+  },
+  "outputs": {
+    "drag_axis": "+x",
+    "downforce_axis": "-z"
+  },
+  "fluid": {
+    "nu": 1.507e-5,
+    "rho": 1.204
+  },
+  "turbulence": {
+    "model": "kOmegaSST",
+    "intensity": 0.0026,
+    "nut_ratio": 10
+  },
+  "force_refs": {
+    "lRef": 2.7862,
+    "Aref": 2.17,
+    "CofR": [1.4001, 0.0, -0.3176]
+  },
+  "domain_box": "auto",
+  "domain_faces": {
+    "-x": "inlet",
+    "+x": "outlet",
+    "-z": "ground",
+    "+z": "walls",
+    "-y": "walls",
+    "+y": "walls"
+  },
+  "ground_plane": -0.3176,
+  "solver": {
+    "end_time": 2500,
+    "write_interval": 1250,
+    "purge_write": 1,
+    "reconstruct": "none"
+  },
+  "parallel": {
+    "n_procs": 64
+  },
+  "slurm": {
+    "time": "72:00:00",
+    "mem_per_cpu": "4G"
+  }
+}

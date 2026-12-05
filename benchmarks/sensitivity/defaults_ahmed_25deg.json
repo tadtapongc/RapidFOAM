@@ -1,0 +1,45 @@
+{
+  "name": "defaults_ahmed_25deg",
+  "stage": 2,
+  "kind": "variants",
+  "question": "Do three standard-preset defaults move the Ahmed 25 deg body drag: the y+ 30 target (realised mean 31 on the body but down to about 1 locally, so many cells sit in the buffer layer), the bounded limitedLinear 1 convection scheme for U, and no prism layers on the floor (fixed tunnel floor, mean y+ about 550)?",
+  "benchmark": "ahmed_25deg",
+  "baseline": {
+    "label": "standard preset (y+ target 30, limitedLinear 1; recorded benchmark run)"
+  },
+  "variants": [
+    {
+      "name": "yplus45",
+      "label": "y+ target 45 (y_plus_fit raises maxFaceThicknessRatio to 0.79 so it can be built)",
+      "overrides": {
+        "layers": {
+          "y_plus_target": 45,
+          "y_plus_fit": true
+        }
+      }
+    },
+    {
+      "name": "linear_upwind",
+      "label": "U convection: bounded Gauss linearUpwind grad(U)",
+      "overrides": {
+        "schemes": {
+          "div_U": "bounded Gauss linearUpwind grad(U)"
+        }
+      }
+    },
+    {
+      "name": "ground_layers",
+      "label": "8 prism layers on the floor",
+      "overrides": {
+        "layers": {
+          "ground_layers": true,
+          "ground_n_layers": 8
+        }
+      }
+    }
+  ],
+  "decision": "Fixed before running. A change of more than 2 % in body C_D from the baseline counts as a sensitivity worth acting on; below that the default stays.",
+  "thresholds": {
+    "cd_pct": 2.0
+  }
+}

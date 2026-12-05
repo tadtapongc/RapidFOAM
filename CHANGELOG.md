@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `has_saved_password`.
 
 ### Added
+- **Opt-in split floor (`flow.ground_no_slip_start`):** when set to a coordinate (m) along
+  `flow.direction`, ground boundary faces upstream of that point are split after meshing via
+  `topoSet` (`patchToFace` + `boxToFace`) and `createPatch` into a `patch`-type slip boundary
+  (`<ground>_upstream`, with slip velocity / zero-gradient turbulence BCs and excluded from force,
+  wall-shear and y+ reports). Off by default (existing output unchanged). Enabled at `x = -2.339`
+  in `benchmarks/drivaer_notchback/config.json` to match the AutoCFD5 floor boundary-layer start.
 - **Tyrrell 026 ground-effect benchmarks** (`tyrrell026_ground_h0448`, `_h0224`, `_h0112`): the
   race-car front wing of Zerihan (2001) / Zerihan & Zhang (2000) over a moving ground at three
   heights up to the downforce peak, scored against the measured transition-fixed CL and CD. The wing generator (`benchmarks/wing/generate_stl.py`) now also builds wings from
@@ -90,6 +96,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Benchmark README split into two parts:** a plain-language overview (what is tested, results at a
   glance, what they mean, what is still open, a short glossary) followed by the unchanged detailed
   report. Section numbers and links are kept.
+- **`drivaer_notchback` full-car benchmark** (AutoCFD5 case 2a: Ford Open Cooling DrivAer,
+  closed cooling, static floor and wheels, full model): scored on whole-car Cd = 0.255 +-10 %
+  (Hupertz et al. 2021, as quoted in DrivAerML Table 1); lift reported, not scored. The geometry
+  is not in git: `benchmarks/drivaer_notchback/prepare_geometry.py` downloads and splits it into
+  body, wheels and plinths. Benchmarks can now declare `"geometry": {"external": true, ...}`, and
+  generation then names the prepare script when the files are missing. Not yet run.
+- **Sensitivity studies on the benchmarks** (`benchmarks/sensitivity.py`, `benchmarks/sensitivity/*.json`),
+  organised in three stages: Stage 1 (`kind: "presets"`) runs the shipped `fast` / `standard` /
+  `fine` presets with no benchmark-specific layer or mesh-quality overrides across Ahmed 25°,
+  Tyrrell h/c 0.112, Tyrrell free air and DrivAer notchback (scored against each benchmark's own
+  tolerance alongside cells and wall-clock hours); Stage 2 (`kind: "variants"`) tests targeted
+  candidate defaults (`layers_tyrrell026_h0112`, `defaults_ahmed_25deg`); Stage 3 (`kind: "grid"`)
+  runs three-mesh Richardson/GCI studies (`grid_ahmed_25deg`, `grid_tyrrell026_h0112`). Questions
+  and thresholds are fixed in each study file before running. `run_benchmark.generate_benchmark_case`
+  gains `config_overrides` (`merge_config`; `null` deletes a key). Set up, not run yet.
 - **Main README corrected after an independent audit:** no `test.foam` marker is written (open a
   case with `touch case.foam` or `paraFoam`); `case_name` defaults to `my_case`; `--json` covers
   forces, convergence, mesh, y+ and surface only; ground-effect trend "within 1 %"; Ahmed downforce

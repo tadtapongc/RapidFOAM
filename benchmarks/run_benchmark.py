@@ -83,6 +83,18 @@ def _build_stls_for_benchmark(ref: dict[str, Any], bench_dir: Path, stl_out_dir:
             endplate=gen.get("endplate") if isinstance(gen.get("endplate"), dict) else None,
             elements=gen.get("elements") if isinstance(gen.get("elements"), list) else None,
         )
+    geometry = ref.get("geometry")
+    if isinstance(geometry, dict) and geometry.get("external"):
+        # Geometry that cannot be stored in git: a prepare script writes the listed
+        # files into the benchmark folder (where *.stl is git-ignored).
+        files = [bench_dir / f for f in geometry.get("files", [])]
+        missing = [f.name for f in files if not f.is_file()]
+        if missing or not files:
+            raise FileNotFoundError(
+                f"{bench_dir.name}: external geometry not prepared (missing {', '.join(missing) or 'file list'}). "
+                f"Run: python {geometry.get('prepare', 'the prepare script')}"
+            )
+        return {f.stem: f for f in files}
     # Fallback: use pre-existing STL files located inside the benchmark folder
     stls: dict[str, Path] = {}
     for p in sorted(bench_dir.glob("*.stl")) + sorted(bench_dir.glob("*.STL")):
@@ -107,6 +119,26 @@ def _default_slurm_from_project(project_dir: Path) -> dict[str, Any] | None:
     return {k: v for k, v in slurm.items() if not k.startswith("_")}
 
 
+def merge_config(base: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
+    """Return ``base`` with ``overrides`` merged in, recursively.
+
+    Nested objects merge key by key; any other value replaces the base value; a
+    ``None`` value deletes the key, so a variant can drop a benchmark setting and
+    fall back to the preset or default. Neither input is modified.
+    """
+    merged = json.loads(json.dumps(base))
+    for key, value in overrides.items():
+        if value is None:
+            merged.pop(key, None)
+        elif isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = merge_config(merged[key], value)
+        elif isinstance(value, dict):
+            merged[key] = merge_config({}, value)
+        else:
+            merged[key] = json.loads(json.dumps(value))
+    return merged
+
+
 def generate_benchmark_case(
     name: str,
     *,
@@ -117,9 +149,16 @@ def generate_benchmark_case(
     dry_run: bool = False,
     root: Path = BENCHMARKS_DIR,
     reporter=None,
+    config_overrides: dict[str, Any] | None = None,
 ) -> Path | None:
-    """Generate a ready-to-run OpenFOAM case for benchmark ``name``."""
+    """Generate a ready-to-run OpenFOAM case for benchmark ``name``.
+
+    ``config_overrides`` (see :func:`merge_config`) changes the benchmark's config
+    for a sensitivity variant; the geometry and reference are unchanged.
+    """
     ref, cfg, bench_dir = load_benchmark_spec(name, root=root)
+    if config_overrides:
+        cfg = merge_config(cfg, config_overrides)
     # Cluster settings (modules, OpenFOAM env, excluded nodes) come from the
     # project config; a benchmark's own slurm keys (e.g. a longer walltime)
     # override them key by key instead of replacing the whole block.
