@@ -125,6 +125,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hard-coded in the CSS and scripts follow the same ramp, and the focus ring uses the data blue
   (`#338ced`). Tertiary text now meets WCAG AA (4.7:1 against panels, was 3.9:1). Data and status
   colours are unchanged.
+- **Linear Dark surface ramp with clear elevation steps.** The greys moved to a deep Linear-style
+  ramp: page `#08090a`, panels `#111214`, cards and raised boxes `#191a1d`, borders `#272a2e`.
+  Primary text is off-white `#f2f3f5`, secondary `#9699a0` and tertiary `#868990` (4.9:1 or better
+  on every surface). Primary buttons are off-white with dark text (`#111214`). Chart, 3D and canvas
+  greys follow the same ramp.
 - **One blue, graphite actions.** Primary buttons, the active filter pill, switches, sliders and
   selected cards were Tailwind blue; they are light graphite with dark text now, as is the underline of
   the active main tab, and selected view buttons and the highlighted KPI card use a raised surface

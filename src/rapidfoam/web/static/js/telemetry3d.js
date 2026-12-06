@@ -12,7 +12,7 @@ class AeroVectorLayer {
     viewer.scene.add(this.group);
 
     this.colors = {
-      force: 0xdcdce0,
+      force: 0xd5d8de,
       moment: 0xd28e05,
       drag: 0xe76624,
       downforce: 0x338ced,
@@ -52,7 +52,7 @@ class AeroVectorLayer {
     canvas.width = 256;
     canvas.height = 64;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = 'rgba(10, 12, 18, 0.8)';
+    ctx.fillStyle = 'rgba(8, 9, 10, 0.8)';
     if (ctx.roundRect) {
       ctx.beginPath();
       ctx.roundRect(0, 8, 256, 48, 6);
@@ -86,7 +86,7 @@ class AeroVectorLayer {
     this.group.add(arrow);
 
     if (labelText) {
-      const sprite = this._label(labelText, labelColor || '#dcdce0', size);
+      const sprite = this._label(labelText, labelColor || '#d5d8de', size);
       sprite.position.copy(origin).add(direction.clone().multiplyScalar(length + 0.06 * size));
       this.group.add(sprite);
     }
@@ -96,7 +96,7 @@ class AeroVectorLayer {
     const radius = 0.018 * size;
     const sphere = new THREE.Mesh(
       new THREE.SphereGeometry(radius, 16, 16),
-      new THREE.MeshBasicMaterial({ color: 0xdcdce0 }),
+      new THREE.MeshBasicMaterial({ color: 0xd5d8de }),
     );
     sphere.position.copy(origin);
     this.group.add(sphere);
@@ -132,7 +132,7 @@ class AeroVectorLayer {
     if (show.force) {
       const mag = F.length();
       this._addArrow(origin, F.clone(), mag * forceUnit, this.colors.force, size,
-        `F ${mag.toFixed(0)} N`, '#dcdce0');
+        `F ${mag.toFixed(0)} N`, '#d5d8de');
     }
 
     if (show.components) {

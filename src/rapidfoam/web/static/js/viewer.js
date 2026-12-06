@@ -142,7 +142,7 @@ class STLViewer {
 
     // 1. Scene
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0c0c0d);
+    this.scene.background = new THREE.Color(0x08090a);
 
     this.stlGroup = new THREE.Group();
     this.scene.add(this.stlGroup);
@@ -171,7 +171,7 @@ class STLViewer {
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.45);
     this.scene.add(ambientLight);
 
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x252528, 0.75);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x272a2f, 0.75);
     this.scene.add(hemiLight);
 
     const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.6);
@@ -292,14 +292,14 @@ class STLViewer {
 
   createGroundGrid() {
     if (this.groundGrid) this.scene.remove(this.groundGrid);
-    this.groundGrid = new THREE.GridHelper(60, 60, 0x3a3a3f, 0x252528);
+    this.groundGrid = new THREE.GridHelper(60, 60, 0x35383f, 0x1f2126);
     this.groundGrid.position.set(0, 0, 0);
     this.groundGrid.visible = this.showGround;
     this.scene.add(this.groundGrid);
   }
 
   // Small text label for a domain face. Plain text on a dark chip, sized to the text.
-  createCanvasTextSprite(text, color = '#c4c4ca', bgColor = 'rgba(20, 20, 22, 0.8)') {
+  createCanvasTextSprite(text, color = '#b8bbc2', bgColor = 'rgba(17, 18, 20, 0.8)') {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 64;
@@ -351,7 +351,7 @@ class STLViewer {
       this.flowArrow.traverse((child) => this.disposeObject(child));
       this.flowArrow = null;
     }
-    const color = 0xc4c4ca;
+    const color = 0xb8bbc2;
     const dirNorm = direction.clone().normalize();
     this.flowArrow = new THREE.ArrowHelper(dirNorm, origin, length, color, length * 0.25, length * 0.15);
     this.flowArrow.visible = this.showFlow;
@@ -478,7 +478,7 @@ class STLViewer {
     combinedBBox.getSize(size);
 
     // Add Model Bounding Box Helper (Warm Golden Amber for instant visual distinction)
-    this.bboxHelper = new THREE.Box3Helper(combinedBBox, 0xa5a5ad);
+    this.bboxHelper = new THREE.Box3Helper(combinedBBox, 0x9699a0);
     this.bboxHelper.visible = this.showBounds;
     this.scene.add(this.bboxHelper);
 
@@ -792,13 +792,13 @@ class STLViewer {
     this.updateOriginAxesScale(Math.max(size.x, size.y, size.z));
 
     // 1. Domain outline
-    const wireHelper = new THREE.Box3Helper(box3, 0x80808a);
+    const wireHelper = new THREE.Box3Helper(box3, 0x868990);
     this.domainBoxGroup.add(wireHelper);
 
     // 2. Small markers on the domain corners
     const sphereRadius = Math.max(0.08, Math.min(size.x, size.y, size.z) * 0.018);
     const sphereGeo = new THREE.SphereGeometry(sphereRadius, 10, 10);
-    const sphereMat = new THREE.MeshBasicMaterial({ color: 0x80808a });
+    const sphereMat = new THREE.MeshBasicMaterial({ color: 0x868990 });
     const corners = [
       new THREE.Vector3(minVec.x, minVec.y, minVec.z),
       new THREE.Vector3(maxVec.x, minVec.y, minVec.z),
@@ -818,7 +818,7 @@ class STLViewer {
     // 3. Translucent wind tunnel volume, neutral grey (blue marks the inlet only; double-sided so never back-culled)
     const boxGeo = new THREE.BoxGeometry(size.x, size.y, size.z);
     const boxMat = new THREE.MeshBasicMaterial({
-      color: 0x80808a,
+      color: 0x868990,
       transparent: true,
       opacity: 0.08,
       side: THREE.DoubleSide,
@@ -905,7 +905,7 @@ class STLViewer {
     const [groundW, groundH] = this.planeExtentsForNormal(upIdx);
     const groundPlaneGeo = new THREE.PlaneGeometry(size['xyz'[groundW]], size['xyz'[groundH]]);
     const groundMat = new THREE.MeshBasicMaterial({
-      color: 0x141416,
+      color: 0x111214,
       transparent: true,
       opacity: 0.65,
       side: THREE.DoubleSide,
@@ -931,7 +931,7 @@ class STLViewer {
       const [symW, symH] = this.planeExtentsForNormal(latIdx);
       const symGeo = new THREE.PlaneGeometry(size['xyz'[symW]], size['xyz'[symH]]);
       const symMat = new THREE.MeshBasicMaterial({
-        color: 0x80808a,
+        color: 0x868990,
         transparent: true,
         opacity: 0.1,
         side: THREE.DoubleSide,
@@ -1010,7 +1010,7 @@ class STLViewer {
     const ctx = canvas.getContext('2d');
 
     // Circular dark slate badge background
-    ctx.fillStyle = 'rgba(20, 20, 22, 0.92)';
+    ctx.fillStyle = 'rgba(17, 18, 20, 0.92)';
     ctx.beginPath();
     ctx.arc(64, 64, 54, 0, Math.PI * 2);
     ctx.fill();
@@ -1096,12 +1096,12 @@ class STLViewer {
 
     // Center origin sphere at (0, 0, 0)
     const centerGeo = new THREE.SphereGeometry(axisLength * 0.035, 16, 16);
-    const centerMat = new THREE.MeshLambertMaterial({ color: 0xa5a5ad });
+    const centerMat = new THREE.MeshLambertMaterial({ color: 0x9699a0 });
     const centerMesh = new THREE.Mesh(centerGeo, centerMat);
     this.originAxesGroup.add(centerMesh);
 
     // Origin (0,0,0) subtle badge
-    const originBadge = this.createAxisLabel('0', '#a5a5ad', axisLength * 0.18, true);
+    const originBadge = this.createAxisLabel('0', '#9699a0', axisLength * 0.18, true);
     originBadge.position.set(-axisLength * 0.08, -axisLength * 0.08, -axisLength * 0.08);
     this.originAxesGroup.add(originBadge);
 
@@ -1171,7 +1171,7 @@ class STLViewer {
 
     // Central hub
     const hubGeo = new THREE.SphereGeometry(0.12, 16, 16);
-    const hubMat = new THREE.MeshLambertMaterial({ color: 0x80808a });
+    const hubMat = new THREE.MeshLambertMaterial({ color: 0x868990 });
     const hub = new THREE.Mesh(hubGeo, hubMat);
     this.gizmoScene.add(hub);
 
@@ -1189,7 +1189,7 @@ class STLViewer {
     this.gizmoScene.add(this.createGizmoAxis(new THREE.Vector3(0, 0, 1), 0x3b82f6, '#3b82f6', 'Z', shaftRadius, shaftLength, headRadius, headLength, 0.45, false));
 
     // Subtle negative axis lines (-X, -Y, -Z) for 3D depth perception
-    const negMat = new THREE.LineBasicMaterial({ color: 0x3a3a3f, transparent: true, opacity: 0.5 });
+    const negMat = new THREE.LineBasicMaterial({ color: 0x35383f, transparent: true, opacity: 0.5 });
     const negGeoX = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(-0.45, 0, 0)]);
     const negGeoY = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.45, 0)]);
     const negGeoZ = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -0.45)]);

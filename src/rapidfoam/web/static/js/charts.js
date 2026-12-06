@@ -20,7 +20,7 @@ const convergenceBandPlugin = {
       const bottom = Math.min(chartArea.bottom, Math.max(yTop, yBottom));
       if (bottom <= top) return;
       ctx.save();
-      ctx.fillStyle = band.color || 'rgba(165, 165, 173, 0.08)';
+      ctx.fillStyle = band.color || 'rgba(150, 153, 160, 0.08)';
       ctx.fillRect(chartArea.left, top, chartArea.right - chartArea.left, bottom - top);
       ctx.restore();
     });
@@ -134,7 +134,7 @@ class TelemetryCharts {
           legend: {
             position: 'top',
             labels: {
-              color: '#a5a5ad',
+              color: '#9699a0',
               font: { family: "'Inter', sans-serif", size: 11, weight: '500' },
               boxWidth: 12,
               padding: 10,
@@ -143,10 +143,10 @@ class TelemetryCharts {
             },
           },
           tooltip: {
-            backgroundColor: '#0f0f10',
-            titleColor: '#e8e8eb',
-            bodyColor: '#e8e8eb',
-            borderColor: '#2c2c30',
+            backgroundColor: '#0c0d0f',
+            titleColor: '#f2f3f5',
+            bodyColor: '#f2f3f5',
+            borderColor: '#272a2e',
             borderWidth: 1,
             padding: 10,
             cornerRadius: 6,
@@ -161,9 +161,9 @@ class TelemetryCharts {
         },
         scales: {
           x: {
-            title: { display: true, text: 'Iteration', color: '#80808a', font: { size: 11 } },
-            ticks: { color: '#80808a', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#1a1a1d' },
+            title: { display: true, text: 'Iteration', color: '#868990', font: { size: 11 } },
+            ticks: { color: '#868990', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
+            grid: { color: '#191a1d' },
           },
           y: {
             type: 'linear',
@@ -171,7 +171,7 @@ class TelemetryCharts {
             position: 'left',
             title: { display: true, text: 'Downforce (N)', color: '#338ced', font: { size: 11, weight: '500' } },
             ticks: { color: '#338ced', font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#1a1a1d' },
+            grid: { color: '#191a1d' },
           },
           y1: {
             type: 'linear',
@@ -211,7 +211,7 @@ class TelemetryCharts {
           legend: {
             position: 'top',
             labels: {
-              color: '#a5a5ad',
+              color: '#9699a0',
               font: { family: "'Inter', sans-serif", size: 11, weight: '500' },
               boxWidth: 10,
               padding: 8,
@@ -220,10 +220,10 @@ class TelemetryCharts {
             },
           },
           tooltip: {
-            backgroundColor: '#0f0f10',
-            titleColor: '#e8e8eb',
-            bodyColor: '#e8e8eb',
-            borderColor: '#2c2c30',
+            backgroundColor: '#0c0d0f',
+            titleColor: '#f2f3f5',
+            bodyColor: '#f2f3f5',
+            borderColor: '#272a2e',
             borderWidth: 1,
             padding: 10,
             cornerRadius: 6,
@@ -238,17 +238,17 @@ class TelemetryCharts {
         },
         scales: {
           x: {
-            title: { display: true, text: 'Iteration', color: '#80808a', font: { size: 11 } },
-            ticks: { color: '#80808a', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#1a1a1d' },
+            title: { display: true, text: 'Iteration', color: '#868990', font: { size: 11 } },
+            ticks: { color: '#868990', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
+            grid: { color: '#191a1d' },
           },
           y: {
             type: 'logarithmic',
             suggestedMin: 1e-6,
             suggestedMax: 1.0,
-            title: { display: true, text: 'Initial residual', color: '#a5a5ad', font: { size: 11 } },
+            title: { display: true, text: 'Initial residual', color: '#9699a0', font: { size: 11 } },
             ticks: {
-              color: '#80808a',
+              color: '#868990',
               font: { family: "'JetBrains Mono', monospace", size: 11 },
               callback: function (val) {
                 const num = Number(val);
@@ -261,7 +261,7 @@ class TelemetryCharts {
                 return '';
               },
             },
-            grid: { color: '#1a1a1d' },
+            grid: { color: '#191a1d' },
           },
         },
       },
@@ -294,7 +294,7 @@ class TelemetryCharts {
           legend: {
             position: 'top',
             labels: {
-              color: '#a5a5ad',
+              color: '#9699a0',
               font: { family: "'Inter', sans-serif", size: 11, weight: '500' },
               boxWidth: 10,
               padding: 8,
@@ -303,10 +303,10 @@ class TelemetryCharts {
             },
           },
           tooltip: {
-            backgroundColor: '#0f0f10',
-            titleColor: '#e8e8eb',
-            bodyColor: '#e8e8eb',
-            borderColor: '#2c2c30',
+            backgroundColor: '#0c0d0f',
+            titleColor: '#f2f3f5',
+            bodyColor: '#f2f3f5',
+            borderColor: '#272a2e',
             borderWidth: 1,
             padding: 10,
             cornerRadius: 6,
@@ -321,15 +321,15 @@ class TelemetryCharts {
         },
         scales: {
           x: {
-            title: { display: true, text: 'Iteration', color: '#80808a', font: { size: 11 } },
-            ticks: { color: '#80808a', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#1a1a1d' },
+            title: { display: true, text: 'Iteration', color: '#868990', font: { size: 11 } },
+            ticks: { color: '#868990', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
+            grid: { color: '#191a1d' },
           },
           y: {
             type: 'linear',
-            title: { display: true, text: 'Coefficient (-)', color: '#a5a5ad', font: { size: 11 } },
-            ticks: { color: '#80808a', font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#1a1a1d' },
+            title: { display: true, text: 'Coefficient (-)', color: '#9699a0', font: { size: 11 } },
+            ticks: { color: '#868990', font: { family: "'JetBrains Mono', monospace", size: 11 } },
+            grid: { color: '#191a1d' },
           },
         },
       },
@@ -371,7 +371,7 @@ class TelemetryCharts {
           legend: {
             position: 'top',
             labels: {
-              color: '#a5a5ad',
+              color: '#9699a0',
               font: { family: "'Inter', sans-serif", size: 11, weight: '500' },
               boxWidth: 10,
               padding: 8,
@@ -380,10 +380,10 @@ class TelemetryCharts {
             },
           },
           tooltip: {
-            backgroundColor: '#0f0f10',
-            titleColor: '#e8e8eb',
-            bodyColor: '#e8e8eb',
-            borderColor: '#2c2c30',
+            backgroundColor: '#0c0d0f',
+            titleColor: '#f2f3f5',
+            bodyColor: '#f2f3f5',
+            borderColor: '#272a2e',
             borderWidth: 1,
             padding: 10,
             cornerRadius: 6,
@@ -398,13 +398,13 @@ class TelemetryCharts {
         },
         scales: {
           x: {
-            ticks: { color: '#80808a', font: { family: "'JetBrains Mono', monospace", size: 11 } },
+            ticks: { color: '#868990', font: { family: "'JetBrains Mono', monospace", size: 11 } },
             grid: { display: false },
           },
           y: {
-            title: { display: true, text: 'Latest contribution [N] / [N·m]', color: '#a5a5ad', font: { size: 11 } },
-            ticks: { color: '#80808a', font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#1a1a1d' },
+            title: { display: true, text: 'Latest contribution [N] / [N·m]', color: '#9699a0', font: { size: 11 } },
+            ticks: { color: '#868990', font: { family: "'JetBrains Mono', monospace", size: 11 } },
+            grid: { color: '#191a1d' },
           },
         },
       },
@@ -456,7 +456,7 @@ class TelemetryCharts {
           legend: {
             position: 'top',
             labels: {
-              color: '#a5a5ad',
+              color: '#9699a0',
               font: { family: "'Inter', sans-serif", size: 11, weight: '500' },
               boxWidth: 10,
               padding: 8,
@@ -465,10 +465,10 @@ class TelemetryCharts {
             },
           },
           tooltip: {
-            backgroundColor: '#0f0f10',
-            titleColor: '#e8e8eb',
-            bodyColor: '#e8e8eb',
-            borderColor: '#2c2c30',
+            backgroundColor: '#0c0d0f',
+            titleColor: '#f2f3f5',
+            bodyColor: '#f2f3f5',
+            borderColor: '#272a2e',
             borderWidth: 1,
             padding: 10,
             cornerRadius: 6,
@@ -483,14 +483,14 @@ class TelemetryCharts {
         },
         scales: {
           x: {
-            title: { display: true, text: 'Iteration', color: '#80808a', font: { size: 11 } },
-            ticks: { color: '#80808a', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#1a1a1d' },
+            title: { display: true, text: 'Iteration', color: '#868990', font: { size: 11 } },
+            ticks: { color: '#868990', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
+            grid: { color: '#191a1d' },
           },
           y: {
-            title: { display: true, text: 'Contribution [N] / [N·m]', color: '#a5a5ad', font: { size: 11 } },
-            ticks: { color: '#80808a', font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#1a1a1d' },
+            title: { display: true, text: 'Contribution [N] / [N·m]', color: '#9699a0', font: { size: 11 } },
+            ticks: { color: '#868990', font: { family: "'JetBrains Mono', monospace", size: 11 } },
+            grid: { color: '#191a1d' },
           },
         },
       },
@@ -538,7 +538,7 @@ class TelemetryCharts {
           legend: {
             position: 'top',
             labels: {
-              color: '#a5a5ad',
+              color: '#9699a0',
               font: { family: "'Inter', sans-serif", size: 11, weight: '500' },
               boxWidth: 10,
               padding: 8,
@@ -547,10 +547,10 @@ class TelemetryCharts {
             },
           },
           tooltip: {
-            backgroundColor: '#0f0f10',
-            titleColor: '#e8e8eb',
-            bodyColor: '#e8e8eb',
-            borderColor: '#2c2c30',
+            backgroundColor: '#0c0d0f',
+            titleColor: '#f2f3f5',
+            bodyColor: '#f2f3f5',
+            borderColor: '#272a2e',
             borderWidth: 1,
             padding: 10,
             cornerRadius: 6,
@@ -567,9 +567,9 @@ class TelemetryCharts {
         },
         scales: {
           x: {
-            title: { display: true, text: 'Iteration', color: '#80808a', font: { size: 11 } },
-            ticks: { color: '#80808a', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#1a1a1d' },
+            title: { display: true, text: 'Iteration', color: '#868990', font: { size: 11 } },
+            ticks: { color: '#868990', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
+            grid: { color: '#191a1d' },
           },
           y: {
             type: 'logarithmic',
@@ -578,7 +578,7 @@ class TelemetryCharts {
             suggestedMax: 1.0,
             title: { display: true, text: 'Continuity (global)', color: '#338ced', font: { size: 11, weight: '500' } },
             ticks: { color: '#338ced', font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#1a1a1d' },
+            grid: { color: '#191a1d' },
           },
           y1: {
             type: 'linear',
