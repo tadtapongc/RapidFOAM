@@ -761,6 +761,16 @@ async def api_telemetry_residuals(case_name: str) -> dict[str, Any]:
     }
 
 
+def _parse_solver_texts(content: str, solverinfo_text: str) -> tuple[dict, dict, Any]:
+    """(equations, per-iteration rows, bounding) from the solver log and solverInfo.dat."""
+    # Per-equation final residual / iters / converged flag / solver name from
+    # solverInfo.dat — the residuals series only carries initial residuals.
+    equations = parse_solver_equations(solverinfo_text) if solverinfo_text else {}
+    rows = parse_solver_diagnostics_from_log(content) if content else {}
+    bounding = parse_bounding(content) if rows else None
+    return equations, rows, bounding
+
+
 @router.get("/api/telemetry/solver")
 async def api_telemetry_solver(case_name: str) -> dict[str, Any]:
     """Return solver-health diagnostics: continuity, linear effort, timing, and ETA."""
@@ -782,17 +792,14 @@ async def api_telemetry_solver(case_name: str) -> dict[str, Any]:
     if not content and local_case.is_dir():
         local_log = local_case / "log.simpleFoam"
         if local_log.is_file():
-            content = _read_text_tail_lines(local_log)
+            content = await asyncio.to_thread(_read_text_tail_lines, local_log)
     if not solverinfo_text and local_case.is_dir():
         residual_files = find_residual_files(local_case)
         if residual_files:
-            solverinfo_text = "\n".join(_read_text_files(residual_files))
+            solverinfo_text = await asyncio.to_thread(lambda: "\n".join(_read_text_files(residual_files)))
 
-    # Per-equation final residual / iters / converged flag / solver name from
-    # solverInfo.dat — the residuals series only carries initial residuals.
-    equations = parse_solver_equations(solverinfo_text) if solverinfo_text else {}
-
-    rows = parse_solver_diagnostics_from_log(content) if content else {}
+    # Parsing tens of thousands of log lines takes ~0.1 s: off the event loop.
+    equations, rows, bounding = await asyncio.to_thread(_parse_solver_texts, content, solverinfo_text)
     if not rows:
         return {
             "has_data": False,
@@ -847,7 +854,7 @@ async def api_telemetry_solver(case_name: str) -> dict[str, Any]:
         "eta_seconds": round(eta_seconds, 1) if eta_seconds is not None else None,
         "latest_continuity_global": latest_continuity,
         "latest_linear_iters": linear_iters[-1],
-        "bounding": parse_bounding(content),
+        "bounding": bounding,
         "equations": equations,
         "series": {
             "iterations": [iterations[i] for i in sub_indices],
@@ -1040,10 +1047,15 @@ async def api_telemetry_trust(case_name: str) -> dict[str, Any]:
     if not CASE_NAME_REGEX.match(case_name):
         raise HTTPException(status_code=400, detail="Invalid case_name")
 
-    forces = await api_telemetry_forces(case_name, max_points=2)
-    solver = await api_telemetry_solver(case_name)
-    mesh = await api_telemetry_mesh(case_name)
-    surface = await api_telemetry_surface(case_name)
+    # Independent reads: run them together so the slow one (the mesh logs and
+    # layer fields) is not added to the others. Remote reads are single-flight
+    # per case, so this costs no extra SSH traffic.
+    forces, solver, mesh, surface = await asyncio.gather(
+        api_telemetry_forces(case_name, max_points=2),
+        api_telemetry_solver(case_name),
+        api_telemetry_mesh(case_name),
+        api_telemetry_surface(case_name),
+    )
 
     local_case = PROJECT_ROOT / "cases" / case_name
     bundle: dict[str, str] = {}
@@ -1109,12 +1121,9 @@ async def api_telemetry_logs(case_name: str, log_type: str = "simpleFoam", lines
         content = await asyncio.to_thread(ssh_client.read_remote_text, remote_path, max_lines=safe_lines)
 
     if not content and local_file.is_file():
-        try:
-            with open(local_file, encoding="utf-8", errors="replace") as f:
-                raw_lines = f.readlines()
-                content = "".join(raw_lines[-safe_lines:])
-        except Exception:
-            pass
+        # Only the tail, read backwards, in a worker thread: this endpoint is
+        # polled every few seconds while a multi-MB log.simpleFoam grows.
+        content = await asyncio.to_thread(_read_text_tail_lines, local_file, safe_lines)
 
     return {
         "case_name": case_name,

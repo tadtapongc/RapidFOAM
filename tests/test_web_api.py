@@ -2693,7 +2693,7 @@ class TestWebAPI(unittest.TestCase):
 
         def make_tar():
             buf = io.BytesIO()
-            with tarfile.open(fileobj=buf, mode="w") as t:
+            with tarfile.open(fileobj=buf, mode="w:gz") as t:  # the remote side runs gzip -1
                 dinfo = tarfile.TarInfo("system")
                 dinfo.type = tarfile.DIRTYPE
                 t.addfile(dinfo)
@@ -2732,6 +2732,12 @@ class TestWebAPI(unittest.TestCase):
             with patch.object(ClusterSSHClient, "is_connected", new_callable=PropertyMock, return_value=True):
                 stats = c.download_directory("/repo/cases/c1", tmp, lambda s: snapshots.append(dict(s)))
             self.assertTrue(any("tar -C" in cmd for cmd in client.commands))
+            tar_cmds = [cmd for cmd in client.commands if " tar -C " in f" {cmd}"]
+            self.assertEqual(len(tar_cmds), 1)
+            # Level 1 via GZIP: the cluster's tar 1.26 rejects options in --use-compress-program.
+            self.assertTrue(tar_cmds[0].startswith("env GZIP=-1 tar -C "), tar_cmds[0])
+            self.assertIn(" -czf - .", tar_cmds[0])
+            self.assertNotIn("--use-compress-program", tar_cmds[0])
             self.assertEqual(stats["files"], 2)
             self.assertEqual(stats["dirs"], 1)
             self.assertEqual(stats["bytes"], 8)
@@ -2748,7 +2754,7 @@ class TestWebAPI(unittest.TestCase):
 
         def make_partial_tar():
             buf = io.BytesIO()
-            with tarfile.open(fileobj=buf, mode="w") as t:
+            with tarfile.open(fileobj=buf, mode="w:gz") as t:
                 data = b"partial"
                 info = tarfile.TarInfo("system/controlDict")
                 info.size = len(data)
@@ -2776,7 +2782,8 @@ class TestWebAPI(unittest.TestCase):
 
         # Truncate the tar so extraction fails partway through, simulating an
         # interrupted stream.
-        client = FakeClient(make_partial_tar()[: 512 + 40])
+        payload = make_partial_tar()
+        client = FakeClient(payload[: len(payload) // 2])
         c = ClusterSSHClient()
         c._client = client
         with tempfile.TemporaryDirectory() as parent:

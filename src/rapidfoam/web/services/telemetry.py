@@ -12,7 +12,6 @@ import re
 import tempfile
 import threading
 import time
-from collections import deque
 from pathlib import Path
 from typing import Any, Optional
 
@@ -1142,13 +1141,40 @@ def _compute_coefficients(
 
 
 
+# Bytes read per step when walking back from the end of a log.
+_TAIL_BLOCK = 64 * 1024
+_LINE_RE = re.compile(r"[^\n]*\n|[^\n]+$")
+
+
 def _read_text_tail_lines(path: Path, max_lines: int = 50000) -> str:
-    """Read at most the last ``max_lines`` of a text file without buffering it all."""
+    """Return the last ``max_lines`` lines of a text file.
+
+    Reads backwards from the end in blocks, so the cost depends on the lines
+    asked for, not on the file: a 9 MB ``log.simpleFoam`` is no longer read and
+    decoded whole on every poll. The text matches reading the file in text mode
+    (UTF-8 with replacement, universal newlines) and keeping its last lines.
+    """
     try:
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            return "".join(deque(handle, maxlen=max_lines))
+        with open(path, "rb") as handle:
+            pos = handle.seek(0, 2)
+            blocks: list[bytes] = []
+            newlines = 0
+            # One newline more than the lines wanted: the first, cut line is dropped.
+            while pos > 0 and newlines <= max_lines:
+                step = min(_TAIL_BLOCK, pos)
+                pos -= step
+                handle.seek(pos)
+                block = handle.read(step)
+                blocks.append(block)
+                newlines += block.count(b"\n")
     except OSError:
         return ""
+    data = b"".join(reversed(blocks))
+    if pos > 0:
+        data = data[data.index(b"\n") + 1:]  # started inside a line: drop that part
+    text = data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+    lines = _LINE_RE.findall(text)
+    return "".join(lines[-max_lines:]) if max_lines > 0 else ""
 
 
 def _load_solver_end_time(cfg_path: Optional[str], case_dir: Optional[Path] = None) -> Optional[float]:

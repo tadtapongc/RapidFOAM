@@ -82,9 +82,11 @@ class ClusterSSHClient:
     @property
     def is_connected(self) -> bool:
         """Check if active SSH transport exists and is active."""
-        if not self._client:
+        # Read the client once: disconnect() may set it to None between two reads.
+        client = self._client
+        if not client:
             return False
-        transport = self._client.get_transport()
+        transport = client.get_transport()
         return transport is not None and transport.is_active()
 
     @_synchronized
@@ -255,7 +257,15 @@ class ClusterSSHClient:
     def ensure_remote_dir(self, remote_dir: str) -> None:
         """Recursively create remote directory if it doesn't exist."""
         sftp = self.get_sftp()
-        parts = remote_dir.replace("\\", "/").split("/")
+        target = remote_dir.replace("\\", "/")
+        # Usually the folder exists already (every upload of a case's files):
+        # one stat answers that instead of one round trip per path level.
+        try:
+            sftp.stat(target)
+            return
+        except IOError:
+            pass
+        parts = target.split("/")
         curr = ""
         for part in parts:
             if not part:
@@ -352,17 +362,26 @@ class ClusterSSHClient:
         if progress is not None:
             progress(dict(stats))
 
-        cmd = f"tar -C {shlex.quote(remote_root)} -cf - ."
+        # gzip level 1 halves a download on the team's link: a 482 MB binary mesh
+        # file came over in 10.8 s instead of 21.4 s (199 MB on the wire). The
+        # default level 6 is no smaller there but CPU-bound: 43 s, slower than no
+        # compression. tar -z runs gzip itself and reports its failure in its own
+        # exit status (a `| gzip` pipe would hide it). The level goes through the
+        # GZIP variable because the cluster's tar 1.26 cannot pass options via
+        # --use-compress-program; `env` keeps it independent of the login shell.
+        cmd = f"env GZIP=-1 tar -C {shlex.quote(remote_root)} -czf - ."
         # Capture the client used for this transfer so a concurrent disconnect
         # does not leave us dereferencing a closed/replaced session.
         with self._lock:
             client = self._client
+            if client is None:
+                raise ConnectionError("Not connected to cluster SSH server.")
             _stdin, stdout, stderr = client.exec_command(cmd)
 
         exit_code: Optional[int] = None
         err_text = ""
         try:
-            with tarfile.open(fileobj=stdout, mode="r|") as tar:
+            with tarfile.open(fileobj=stdout, mode="r|gz") as tar:
                 for member in tar:
                     if member.name in (".", "./") or member.islnk():
                         continue

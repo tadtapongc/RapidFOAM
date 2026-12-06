@@ -398,7 +398,9 @@ async def api_case_delete(case_name: str) -> dict[str, Any]:
     cases_root = (PROJECT_ROOT / "cases").resolve()
     deleted = False
     if target_dir.is_dir() and target_dir.resolve().is_relative_to(cases_root):
-        shutil.rmtree(target_dir)
+        # A solved case holds tens of thousands of files: delete in a worker
+        # thread so the rest of the Studio keeps answering meanwhile.
+        await asyncio.to_thread(shutil.rmtree, target_dir)
         deleted = True
     # A deleted case must not linger in the archive list for the cache TTL.
     _invalidate_local_cases_cache()

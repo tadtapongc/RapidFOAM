@@ -29,6 +29,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at the end, which is reported as a warning.
 
 ### Fixed
+- **Studio requests no longer block each other on these calls.** Deleting a case (`shutil.rmtree`), the
+  cluster check when uploading an STL (an SFTP round trip behind the shared SSH lock), saving cluster
+  settings (`icacls` on Windows) and parsing `log.simpleFoam` for Solver Health ran on the server's event
+  loop, so every other request waited. They now run in worker threads. Measured on the DrivAer case: the
+  solver endpoint's longest stall went from 127 ms to 21–32 ms.
+- **Logs are read from the end.** `/api/telemetry/logs` read the whole log on every 5 s poll, and the
+  shared tail helper decoded the file from its first byte. It now reads backwards in 64 KiB blocks, with the
+  same result as a full read: the 2000-line view of the 9 MB DrivAer `log.simpleFoam` takes 1–2 ms
+  instead of 26 ms.
+- **`/api/telemetry/trust` runs its four checks concurrently.** It is no faster on the DrivAer case yet:
+  the mesh check (about 1.6 s, already off the event loop) dominates.
+- **Cluster client.** Case downloads are compressed with gzip level 1 (`env GZIP=-1 tar -czf`; tar runs
+  gzip, so a compression failure fails the download). Measured from the team's cluster on a 482 MB binary
+  mesh file: 21.4 s → 10.8 s (199 MB on the wire). The default level 6 was no smaller and took 43 s, and
+  `--use-compress-program='gzip -1'` does not work with the cluster's GNU tar 1.26. A
+  disconnect during `is_connected` or just before a download no longer raises `AttributeError`.
+  `ensure_remote_dir` checks the folder itself first, so an existing folder costs one SFTP round trip
+  instead of one per path level.
 - **The auto-stop monitor replaces `controlDict` atomically.** It rewrote the file in place while
   `simpleFoam` re-reads it (`runTimeModifiable`), so the solver could read a truncated file. It now
   writes a sibling file and renames it over `controlDict`.

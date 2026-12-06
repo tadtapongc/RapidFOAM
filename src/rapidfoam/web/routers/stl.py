@@ -185,7 +185,8 @@ async def api_stl_check_exists(filename: str) -> dict[str, Any]:
     if ssh_client.is_connected:
         try:
             remote_path = f"{ssh_client.remote_repo_path}/stl/{safe_name}"
-            cluster_exists = ssh_client.remote_file_exists(remote_path)
+            # An SFTP round trip (and the shared SSH lock): never on the event loop.
+            cluster_exists = await run_in_threadpool(ssh_client.remote_file_exists, remote_path)
         except Exception:
             pass
 

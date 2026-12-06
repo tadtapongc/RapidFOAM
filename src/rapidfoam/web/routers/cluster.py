@@ -49,7 +49,8 @@ async def api_cluster_connect(req: SSHConnectRequest) -> dict[str, Any]:
             port=req.port,
             remote_repo_path=req.remote_repo_path,
         )
-        save_cluster_config({
+        # Writes the file and, on Windows, runs icacls: keep it off the event loop.
+        await asyncio.to_thread(save_cluster_config, {
             "host": req.host,
             "port": req.port,
             "username": req.username,
