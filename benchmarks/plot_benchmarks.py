@@ -7,10 +7,8 @@ and ``case_config.json`` are enough), and writes:
 
 - ``benchmarks/<name>/convergence.png`` — Cd / Cl history on the scored basis
   (body-only for the Ahmed cases, with the total drawn for comparison);
-- ``benchmarks/validation_summary.png`` — scorecard: the signed error of every scored number
-  against its fixed pass band, marked pass / fail / not usable and converged or not;
-- ``benchmarks/validation_physics.png`` — Ahmed drag against slant angle and Tyrrell lift
-  against ground height.
+- ``benchmarks/validation_summary.png`` — Ahmed slant-angle polar, Tyrrell lift into ground
+  effect, the two-element wing and full car, and the remaining wing checks.
 
 The coefficients use the same force reading, symmetry scaling and averaging
 window as ``run_benchmark.py evaluate``, so the plotted means match the recorded
@@ -44,51 +42,46 @@ from rapidfoam.postproc.forces import (  # noqa: E402
 )
 
 WINDOW = 200
-AHMED = (
-    # benchmark, slant angle (deg), reference source label
-    ("ahmed_0deg", 0.0, "Ahmed et al. 1984 (60 m/s)"),
-    ("ahmed_12_5deg", 12.5, "Ahmed et al. 1984 (60 m/s)"),
-    ("ahmed_25deg", 25.0, "Meile et al. 2011 (40 m/s)"),
-    ("ahmed_35deg", 35.0, "Meile et al. 2011 (40 m/s)"),
+AHMED = ("ahmed_0deg", "ahmed_12_5deg", "ahmed_25deg", "ahmed_35deg")
+AHMED_ANGLES = (0.0, 12.5, 25.0, 35.0)
+# Each reference source drawn as its own series (they were measured at different speeds).
+AHMED_SOURCES = (
+    ("Wind tunnel: Ahmed et al. 1984 (60 m/s)", (0, 1), "o"),
+    ("Wind tunnel: Meile et al. 2011 (40 m/s)", (2, 3), "D"),
 )
-TYRRELL = ("tyrrell026_freestream", "tyrrell026_ground_h0448", "tyrrell026_ground_h0224", "tyrrell026_ground_h0112")
-
-# Scorecard rows: (group, benchmark, coefficient, row label). One row per scored number.
-VALIDATION_GROUPS = ("Car bodies (wind tunnel)", "Wings (wind tunnel)")
-SCORECARD = (
-    ("Car bodies (wind tunnel)", "ahmed_0deg", "cd", "Ahmed body 0°, C_D"),
-    ("Car bodies (wind tunnel)", "ahmed_12_5deg", "cd", "Ahmed body 12.5°, C_D"),
-    ("Car bodies (wind tunnel)", "ahmed_25deg", "cd", "Ahmed body 25°, C_D"),
-    ("Car bodies (wind tunnel)", "ahmed_35deg", "cd", "Ahmed body 35°, C_D"),
-    ("Car bodies (wind tunnel)", "drivaer_notchback", "cd", "DrivAer full car, C_D"),
-    ("Wings (wind tunnel)", "tyrrell026_freestream", "cl", "Tyrrell wing, free air, C_L"),
-    ("Wings (wind tunnel)", "tyrrell026_freestream", "cd", "Tyrrell wing, free air, C_D"),
-    ("Wings (wind tunnel)", "tyrrell026_ground_h0448", "cl", "Tyrrell wing, h/c 0.448, C_L"),
-    ("Wings (wind tunnel)", "tyrrell026_ground_h0448", "cd", "Tyrrell wing, h/c 0.448, C_D"),
-    ("Wings (wind tunnel)", "tyrrell026_ground_h0224", "cl", "Tyrrell wing, h/c 0.224, C_L"),
-    ("Wings (wind tunnel)", "tyrrell026_ground_h0224", "cd", "Tyrrell wing, h/c 0.224, C_D"),
-    ("Wings (wind tunnel)", "tyrrell026_ground_h0112", "cl", "Tyrrell wing, h/c 0.112, C_L"),
-    ("Wings (wind tunnel)", "tyrrell026_ground_h0112", "cd", "Tyrrell wing, h/c 0.112, C_D"),
-    ("Wings (wind tunnel)", "zerihan_double_datum_h0395", "cl", "Flap wing, datum, h/c 0.395, C_L"),
-    ("Wings (wind tunnel)", "zerihan_double_datum_h0395", "cd", "Flap wing, datum, h/c 0.395, C_D"),
-    ("Wings (wind tunnel)", "zerihan_double_datum_h0158", "cl", "Flap wing, datum, h/c 0.158, C_L"),
-    ("Wings (wind tunnel)", "zerihan_double_datum_h0158", "cd", "Flap wing, datum, h/c 0.158, C_D"),
-    ("Wings (wind tunnel)", "zerihan_double_low_h0395", "cl", "Flap wing, low flap, h/c 0.395, C_L"),
-    ("Wings (wind tunnel)", "zerihan_double_low_h0395", "cd", "Flap wing, low flap, h/c 0.395, C_D"),
-    ("Plausibility checks (no wind-tunnel data)", "naca0012_wing_a8", "cl", "NACA 0012 wing, C_L (theory estimate)"),
-    ("Plausibility checks (no wind-tunnel data)", "naca0012_wing_a8", "cd", "NACA 0012 wing, C_D (theory estimate)"),
-    ("Plausibility checks (no wind-tunnel data)", "naca4412_ground_h015", "cl",
-     "NACA 4412 in ground effect, C_L (estimate)"),
+AHMED_LABELS = ("0°", "12.5°\n(min drag)", "25°\n(peak)", "35°\n(detached)")
+TYRRELL = (
+    ("tyrrell026_freestream", "free air\n(h/c 3.36)"),
+    ("tyrrell026_ground_h0448", "h/c 0.448"),
+    ("tyrrell026_ground_h0224", "h/c 0.224"),
+    ("tyrrell026_ground_h0112", "h/c 0.112"),
+)
+WING_DRAG = (
+    ("tyrrell026_freestream", "cd", "Tyrrell\nfree air"),
+    ("tyrrell026_ground_h0448", "cd", "Tyrrell\nh/c 0.448"),
+    ("tyrrell026_ground_h0224", "cd", "Tyrrell\nh/c 0.224"),
+    ("tyrrell026_ground_h0112", "cd", "Tyrrell\nh/c 0.112"),
+    ("zerihan_double_datum_h0395", "cd", "Flap wing\ndatum, h/c 0.395"),
+    ("zerihan_double_datum_h0158", "cd", "Flap wing\ndatum, h/c 0.158"),
+    ("zerihan_double_low_h0395", "cd", "Flap wing\nlow flap, h/c 0.395"),
+)
+CAR = (("drivaer_notchback", "cd", "Drag $C_D$\n(scored)"),)
+CHECKS = (
+    ("naca0012_wing_a8", "cl", "NACA 0012 $C_L$\n(theory est.)"),
+    ("naca0012_wing_a8", "cd", "NACA 0012 $C_D$\n(theory est.)"),
+    ("naca4412_ground_h015", "cl", "NACA 4412 $C_L$\n(estimate)"),
+)
+# Benchmarks without wind-tunnel data: drawn grey, labelled "check" rather than validation.
+PLAUSIBILITY_CHECKS = ("naca0012_wing_a8", "naca4412_ground_h015")
+# Two-element wing lift against height: the measured curve comes from the first case's
+# reference_curve; every listed case adds one simulated point.
+FLAP_CURVES = (
+    ("Datum flap", ("zerihan_double_datum_h0395", "zerihan_double_datum_h0158"), "o", "#d62728"),
+    ("Low flap (-8.5°)", ("zerihan_double_low_h0395",), "D", "#ff7f0e"),
 )
 
-# Convergence plots keep their own colours.
 BLUE, GREEN, RED, GREY = "#1f77b4", "#2ca02c", "#d62728", "#7f7f7f"
-# Summary figures: validated categorical slots 1-2 (dataviz reference palette, light surface),
-# fixed status colours (always paired with a marker shape and a text label), text and chrome inks.
-SIM, MEAS = "#257de0", "#f47230"
-STATUS = {"PASS": "#0aac23", "FAIL": "#dc3c3d", "IN BAND, NOT USABLE": "#f18a59"}
-STATUS_MARKER = {"PASS": "o", "FAIL": "X", "IN BAND, NOT USABLE": "D"}
-INK, INK2, BAND, RULE = "#191919", "#666666", "#e6e6e6", "#bdbdbd"
+
 
 def _load(name: str) -> tuple[dict[str, Any], dict[str, Any]]:
     bdir = BENCHMARKS_DIR / name
@@ -154,27 +147,59 @@ def _status_tag(res: dict[str, Any]) -> str:
     return "PASS" if converged else "WITHIN TOLERANCE, NOT CONVERGED"
 
 
-def row_verdict(res: dict[str, Any], key: str) -> str:
-    """Verdict of one scored number on the scorecard.
+def bar_tag(res: dict[str, Any], key: str) -> str:
+    """Verdict printed on a summary bar.
 
     A value inside its band is not a pass when the run itself is not usable (a mesh
-    or solver failure), so that case gets its own verdict instead of "PASS".
+    or solver failure), so that case is labelled separately instead of "PASS".
     """
     if not res.get(f"{key}_ok"):
         return "FAIL"
     if not res.get("usable", True):
-        return "IN BAND, NOT USABLE"
+        return "IN BAND,\nRUN NOT USABLE"
     return "PASS"
 
 
-def _style(ax) -> None:
-    ax.set_facecolor("white")
-    ax.grid(True, axis="x", color="#eeeeee", lw=0.8)
-    ax.set_axisbelow(True)
-    for side in ("top", "right", "left"):
-        ax.spines[side].set_visible(False)
-    ax.spines["bottom"].set_color(RULE)
-    ax.tick_params(colors=INK2, labelcolor=INK)
+def _pct_bars(ax, items, title: str, label_box: dict[str, Any]) -> None:
+    """Simulated value as % of its reference, with each item's acceptance band.
+
+    Bars start at 0 % so their heights compare fairly. Plausibility checks (no
+    wind-tunnel data) are drawn grey with a lower-case verdict.
+    """
+    top = 135.0
+    tols: list[float] = []
+    labelled: set[str] = set()
+    for i, (name, key, _label) in enumerate(items):
+        ref, res = _load(name)
+        rv = ref["reference"][key]
+        tol = ref["reference"][f"{key}_tolerance_pct"]
+        sim = res[f"{key}_sim"]
+        pct = sim / rv * 100.0
+        check = name in PLAUSIBILITY_CHECKS
+        ax.bar(i, 2 * tol, bottom=100 - tol, width=0.6, color=GREEN, alpha=0.15, ls="--", ec=GREEN,
+               label="Acceptance band" if i == 0 else None)
+        kind = "check" if check else "validation"
+        ax.bar(i, pct, width=0.4, color=GREY if check else BLUE, alpha=0.9,
+               label=None if kind in labelled else
+               ("Plausibility check, no wind-tunnel data (% of estimate)" if check
+                else "RapidFOAM simulated (% of measured)"))
+        labelled.add(kind)
+        tag = bar_tag(res, key)
+        color = "#1a4d7a" if tag == "PASS" else RED
+        if check:
+            tag, color = tag.lower(), "#555555"
+        # Value above the bar, tolerance under the band: neither depends on the bar's width.
+        ax.text(i, pct + 1.5, f"{sim:.3g}\n{pct - 100:+.1f}%\n{tag}", ha="center", va="bottom",
+                color=color, fontweight="bold", fontsize=8.5, bbox=label_box)
+        tols.append(tol)
+        top = max(top, pct + 45.0, 100 + tol + 45.0)  # headroom for the label and the legend
+    ax.axhline(100, color=RED, ls="--", lw=1.5, label="Reference target (100%)")
+    ax.set_xticks(range(len(items)))
+    ax.set_xticklabels([f"{w[2]}\n±{t:g}%" for w, t in zip(items, tols)], fontsize=8.5)
+    ax.set_ylim(0, top)
+    ax.set_ylabel("Simulated / Reference (%)")
+    ax.set_title(title, fontweight="bold")
+    ax.legend(loc="upper right", fontsize=8.5)
 
 
 def _yplus(res: dict[str, Any], ref: dict[str, Any]) -> float | None:
@@ -258,148 +283,132 @@ def plot_convergence(name: str, case_dir: Path, out: Path) -> None:
 
 
 def plot_summary(out: Path) -> None:
-    """Validation scorecard: signed error of every scored number against its fixed pass band."""
-    import matplotlib.pyplot as plt
-    from matplotlib.lines import Line2D
-    from matplotlib.patches import Patch
-
-    rows = []
-    for group, name, key, label in SCORECARD:
-        ref, res = _load(name)
-        ref_val = ref["reference"][key]
-        sim = res[f"{key}_sim"]
-        rows.append({
-            "group": group, "label": label.replace("C_D", "$C_D$").replace("C_L", "$C_L$"),
-            "err": signed_error_pct(sim, ref_val), "tol": float(ref["reference"][f"{key}_tolerance_pct"]),
-            "verdict": row_verdict(res, key), "converged": res.get("status") == "converged",
-            "check": group not in VALIDATION_GROUPS,
-        })
-
-    # Layout top to bottom, with a header line before each group.
-    y, ys, headers = 0.0, [], []
-    for i, r in enumerate(rows):
-        if i == 0 or r["group"] != rows[i - 1]["group"]:
-            y += 0.6 if i else 0.0
-            headers.append((y, r["group"]))
-            y += 1.0
-        ys.append(y)
-        y += 1.0
-
-    lo = min(-35.0, min(r["err"] - 5 for r in rows))
-    hi = max(65.0, max(r["err"] + 5 for r in rows))
-    fig, ax = plt.subplots(figsize=(12.5, 0.36 * y + 2.2))
-    _style(ax)
-    for r, yy in zip(rows, ys):
-        ax.add_patch(plt.Rectangle((-r["tol"], yy - 0.32), 2 * r["tol"], 0.64, color=BAND, lw=0, zorder=1))
-        color = INK2 if r["check"] else STATUS[r["verdict"]]
-        filled = r["converged"]
-        ax.plot([0, r["err"]], [yy, yy], color=color, lw=1.2, alpha=0.6, zorder=2)
-        ax.scatter([r["err"]], [yy], s=70, marker=STATUS_MARKER[r["verdict"]], zorder=3,
-                   facecolors=color if filled else "white", edgecolors=color, linewidths=1.8)
-        side = ax.get_yaxis_transform()  # x in axes fraction, y in data
-        ax.text(1.075, yy, f"{r['err']:+.1f} %", transform=side, va="center", ha="right", fontsize=9.5, color=INK)
-        verdict = r["verdict"].lower() if r["check"] else r["verdict"]
-        note = verdict + ("" if r["converged"] else ", not converged")
-        ax.text(1.09, yy, note, transform=side, va="center", ha="left", fontsize=9.5, color=INK,
-                fontweight="normal" if r["check"] else "bold")
-    for yy, group in headers:
-        ax.text(lo, yy, group, va="center", ha="left", fontsize=10.5, fontweight="bold", color=INK, zorder=4,
-                bbox={"boxstyle": "square,pad=0.15", "fc": "white", "ec": "none"})
-    ax.axvline(0, color=INK, lw=1.0, zorder=2)
-    ax.set_xlim(lo, hi)
-    ax.set_ylim(y - 0.4, -0.8)
-    ax.set_yticks(ys)
-    ax.set_yticklabels([r["label"] for r in rows], fontsize=9.5)
-    ax.tick_params(axis="y", length=0)
-    ax.set_xlabel("RapidFOAM minus reference, % of reference (negative = below the measurement)", color=INK)
-    fig.suptitle("RapidFOAM v2606 validation scorecard: error of each scored number against its pass band",
-                 x=0.01, ha="left", fontsize=12.5, fontweight="bold", color=INK)
-
-    handles = [
-        Patch(color=BAND, label="Pass band (fixed before the run)"),
-        Line2D([], [], ls="", marker="o", ms=8, color=STATUS["PASS"], label="Pass"),
-        Line2D([], [], ls="", marker="X", ms=8, color=STATUS["FAIL"], label="Fail"),
-        Line2D([], [], ls="", marker="D", ms=7, color=STATUS["IN BAND, NOT USABLE"],
-               label="In band, but run not usable (mesh checks)"),
-        Line2D([], [], ls="", marker="o", ms=8, mfc="white", mec=INK2, mew=1.8,
-               label="Hollow = stopped at its iteration limit (not converged)"),
-        Line2D([], [], ls="", marker="o", ms=8, color=INK2, label="Grey = plausibility check, not validation"),
-    ]
-    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.45, -0.075 * 20 / y), ncol=3,
-              fontsize=9, frameon=False)
-    fig.text(0.01, 0.005,
-             "Not shown: experimental and grid (discretisation) uncertainty; the grid study is Stage 3. "
-             "A two-coefficient case fails if either of its rows fails.",
-             fontsize=8.5, color=INK2)
-    fig.tight_layout(rect=(0, 0.02, 1, 1))
-    fig.savefig(out, dpi=130, bbox_inches="tight", facecolor="white")
-    plt.close(fig)
-
-
-def plot_physics(out: Path) -> None:
-    """Supporting figures: Ahmed drag against slant angle; Tyrrell lift against ground height."""
     import matplotlib.pyplot as plt
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5.4))
+    fig = plt.figure(figsize=(25, 12.5))
+    grid = fig.add_gridspec(2, 12)
+    ax1, axt, axf = (fig.add_subplot(grid[0, k:k + 4]) for k in (0, 4, 8))
+    axd = fig.add_subplot(grid[1, 0:6])
+    axc = fig.add_subplot(grid[1, 6:8])
+    axn = fig.add_subplot(grid[1, 8:12])
+    fig.suptitle("RapidFOAM OpenFOAM v2606 Validation Summary (SIMPLEC, k-ω SST, Two-Pass Meshing)",
+                 fontsize=13, fontweight="bold")
 
-    # Ahmed: true angle axis, each reference source its own marker, no line across sources.
-    sources: dict[str, str] = {}
-    for name, angle, source in AHMED:
+    # Ahmed polar: reference, scored body-only Cd, total with stilts.
+    refs, body, total, results = [], [], [], []
+    for name in AHMED:
         ref, res = _load(name)
-        rv, tol = ref["reference"]["cd"], ref["reference"]["cd_tolerance_pct"]
-        first = source not in sources
-        marker = sources.setdefault(source, "s" if not sources else "D")
-        ax1.errorbar(angle, rv, yerr=rv * tol / 100.0, fmt=marker, color=MEAS, ms=8, capsize=4, lw=1.2,
-                     label=f"Measured, {source}, with pass band" if first else None)
-        conv = res.get("status") == "converged"
-        ax1.plot(angle + 0.9, res["cd_sim"], "o", ms=8, mec=SIM, mew=1.8, mfc=SIM if conv else "white")
-        ax1.annotate(f"{signed_error_pct(res['cd_sim'], rv):+.1f} %", (angle + 0.9, res["cd_sim"]),
-                     textcoords="offset points", xytext=(8, 0), va="center", fontsize=9, color=INK)
-    ax1.plot([], [], "o", ms=8, color=SIM, label="RapidFOAM, body-only $C_D$ (filled = converged)")
-    ax1.set_xticks([a for _, a, _ in AHMED])
-    ax1.set_xticklabels([f"{a:g}°" for _, a, _ in AHMED])
-    ax1.set_xlim(-4, 40)
-    ax1.set_xlabel("Rear slant angle", color=INK)
-    ax1.set_ylabel("Drag coefficient $C_D$", color=INK)
-    ax1.set_title("Ahmed body: drag against rear slant angle", loc="left", fontweight="bold", color=INK)
-    ax1.legend(loc="upper left", fontsize=8.5, frameon=False)
+        refs.append(ref["reference"]["cd"])
+        body.append(res["cd_sim"])
+        total.append(res.get("cd_total"))
+        results.append(res)
+    x = list(AHMED_ANGLES)
+    for label, idx, marker in AHMED_SOURCES:
+        ax1.plot([x[i] for i in idx], [refs[i] for i in idx], marker + "--", color=RED, lw=2, label=label)
+    ax1.plot(x, body, "s-", color=GREEN, lw=2.2, label="RapidFOAM body-only $C_d$ (scored)")
+    ax1.plot(x, total, "^-", color=BLUE, lw=1.4, alpha=0.8, label="RapidFOAM total $C_d$ (body + 4 stilts)")
+    label_box = {"boxstyle": "round,pad=0.2", "fc": "white", "ec": "none", "alpha": 0.85}
+    for i, res in enumerate(results):
+        tag = "PASS" if res["passed"] else "FAIL"
+        conv = "" if res["status"] == "converged" else "\nnot conv."
+        ax1.annotate(f"{body[i]:.3f}\n{signed_error_pct(body[i], refs[i]):+.1f}% {tag}{conv}", (x[i], body[i]),
+                     textcoords="offset points", xytext=(9, 5), ha="left", va="bottom", fontsize=8.5,
+                     color=GREEN, bbox=label_box, zorder=5)
+        ax1.annotate(f"{refs[i]:.3f}", (x[i], refs[i]), textcoords="offset points", xytext=(9, -6),
+                     ha="left", va="top", fontsize=8.5, color=RED, bbox=label_box, zorder=5)
+    ax1.set_xticks(x)
+    ax1.set_xlim(-2.5, 41.0)
+    ax1.set_xticklabels(AHMED_LABELS)
+    ax1.set_xlabel("Rear Slant Angle (to scale)")
+    ax1.set_ylabel("Drag Coefficient ($C_d$)")
+    ax1.set_ylim(0.20, 0.38)
+    ax1.set_title("Ahmed Bluff-Body Slant-Angle Polar", fontweight="bold")
+    ax1.legend(loc="upper left", fontsize=8.5)
 
-    # Tyrrell: lift against h/c on a log axis (each step halves the height).
-    hc, meas, sim, tol = [], [], [], []
-    for name in TYRRELL:
+    # Tyrrell 026 lift from free air into ground effect: measured, its acceptance band, simulated.
+    t_ref, t_sim, t_res, t_tol = [], [], [], []
+    for name, _label in TYRRELL:
         ref, res = _load(name)
-        hc.append(float(ref["conditions"]["h_over_c"]))
-        meas.append(ref["reference"]["cl"])
-        tol.append(ref["reference"]["cl_tolerance_pct"])
-        sim.append(res["cl_sim"])
-    ax2.fill_between(hc, [m * (1 - t / 100) for m, t in zip(meas, tol)],
-                     [m * (1 + t / 100) for m, t in zip(meas, tol)], color=BAND, lw=0,
-                     label=f"Pass band (±{tol[0]:g} %)")
-    ax2.plot(hc, meas, "s-", color=MEAS, ms=8, lw=2, label="Measured, transition fixed (Zerihan 2001)")
-    ax2.plot(hc, sim, "o-", color=SIM, ms=8, lw=2, label="RapidFOAM, y⁺ ≈ 1 mesh")
-    for h, s, m in zip(hc, sim, meas):
-        ax2.annotate(f"{signed_error_pct(s, m):+.1f} %", (h, s), textcoords="offset points", xytext=(-9, -9),
-                     ha="right", va="top", fontsize=9, color=INK, zorder=5,
-                     bbox={"boxstyle": "square,pad=0.1", "fc": "white", "ec": "none"})
-    ax2.set_xscale("log")
-    ax2.set_xticks(hc)
-    ax2.set_xticklabels([f"{h:g}" + ("\n(free air)" if h > 1 else "") for h in hc])
-    ax2.minorticks_off()
-    ax2.set_xlim(5.0, 0.09)
-    ax2.set_ylim(0.45, None)  # inverted: free air on the left, closest to the ground on the right
-    ax2.set_xlabel("Ground height h/c (log scale, closer to the ground to the right)", color=INK)
-    ax2.set_ylabel("Downforce coefficient $C_L$", color=INK)
-    ax2.set_title("Tyrrell 026 wing: downforce from free air into ground effect", loc="left",
-                  fontweight="bold", color=INK)
-    ax2.legend(loc="upper left", fontsize=8.5, frameon=False)
+        t_ref.append(ref["reference"]["cl"])
+        t_tol.append(ref["reference"]["cl_tolerance_pct"])
+        t_sim.append(res["cl_sim"])
+        t_res.append(res)
+    xt = list(range(len(TYRRELL)))
+    axt.fill_between(xt, [r * (1 - t / 100) for r, t in zip(t_ref, t_tol)],
+                     [r * (1 + t / 100) for r, t in zip(t_ref, t_tol)],
+                     color=RED, alpha=0.10, label=f"Acceptance band (±{t_tol[0]:g}%)")
+    axt.plot(xt, t_ref, "o--", color=RED, lw=2, label="Measured, transition fixed (Zerihan 2001)")
+    axt.plot(xt, t_sim, "s-", color=GREEN, lw=2.2, label="RapidFOAM, y+ ~ 1 mesh")
+    for i, res in enumerate(t_res):
+        tag = "PASS" if res["cl_ok"] else "FAIL"
+        axt.annotate(f"{t_sim[i]:.3f}\n{signed_error_pct(t_sim[i], t_ref[i]):+.1f}% {tag}",
+                     (i, t_sim[i]), textcoords="offset points", xytext=(8, -8), ha="left", va="top",
+                     fontsize=8.5, color=GREEN, bbox=label_box, zorder=5)
+    axt.set_xticks(xt)
+    axt.set_xticklabels([label for _, label in TYRRELL])
+    axt.set_xlim(-0.3, len(TYRRELL) - 0.4)
+    low = min(min(t_sim), min(r * (1 - t / 100) for r, t in zip(t_ref, t_tol)))
+    high = max(max(t_sim), max(r * (1 + t / 100) for r, t in zip(t_ref, t_tol)))
+    axt.set_ylim(low - 0.15 * (high - low), high + 0.25 * (high - low))  # room for labels and legend
+    axt.set_xlabel("Ground height")
+    axt.set_ylabel("Downforce Coefficient ($C_L$)")
+    axt.set_title("Tyrrell 026 Wing: Free Air into Ground Effect", fontweight="bold")
+    axt.legend(loc="upper left", fontsize=8.5)
 
-    for ax in (ax1, ax2):
-        _style(ax)
-        ax.grid(True, axis="y", color="#eeeeee", lw=0.8)
-        ax.spines["left"].set_visible(True)
-        ax.spines["left"].set_color(RULE)
+    # Two-element wing lift against height: measured curves and bands, simulated points.
+    for setting, names, marker, color in FLAP_CURVES:
+        ref0, _ = _load(names[0])
+        pts = sorted(ref0["reference_curve"]["points"], key=lambda q: q["h_over_c"])
+        tol = ref0["reference"]["cl_tolerance_pct"]
+        hc = [q["h_over_c"] for q in pts]
+        cl = [q["cl"] for q in pts]
+        axf.fill_between(hc, [c * (1 - tol / 100) for c in cl], [c * (1 + tol / 100) for c in cl],
+                         color=color, alpha=0.08)
+        axf.plot(hc, cl, marker + "--", color=color, lw=1.8, ms=4.5,
+                 label=f"Measured, {setting.lower()} (Zerihan 2001, free transition) ±{tol:g}%")
+        sims = []
+        for name in names:
+            ref, res = _load(name)
+            h = float(ref["conditions"]["h_over_c"])
+            sims.append((h, res["cl_sim"]))
+            tag = bar_tag(res, "cl").replace("\n", " ")
+            axf.annotate(f"{res['cl_sim']:.3f}\n{signed_error_pct(res['cl_sim'], ref['reference']['cl']):+.1f}% {tag}",
+                         (h, res["cl_sim"]), textcoords="offset points", xytext=(8, -8), ha="left", va="top",
+                         fontsize=8.5, color=GREEN, bbox=label_box, zorder=5)
+        sims.sort()
+        axf.plot([h for h, _ in sims], [c for _, c in sims], marker="s", ls="-" if len(sims) > 1 else "",
+                 color=GREEN, lw=2.2, ms=8, mec=color, mew=1.5,
+                 label=f"RapidFOAM, {setting.lower()}, y+ ~ 1 mesh ({len(sims)} point{'s' if len(sims) > 1 else ''})")
+    axf.set_xlim(0.63, 0.08)  # inverted, like the Tyrrell panel: closer to the ground to the right
+    axf.set_xlabel("Ground height h/c (closer to the ground to the right)")
+    axf.set_ylabel("Downforce Coefficient ($C_L$)")
+    axf.set_title("Two-Element Wing: Downforce against Ground Height", fontweight="bold")
+    axf.legend(loc="upper left", fontsize=8)
+
+    _pct_bars(axd, WING_DRAG, "Wing Drag (Tyrrell: transition fixed; flap wing: free transition)", label_box)
+    _pct_bars(axc, CAR, "DrivAer Full Car (standard)", label_box)
+    # DrivAer lift is reported, not scored: drawn hatched beside the drag bar, with no band.
+    ref, res = _load("drivaer_notchback")
+    lift_meas = float(ref["sources"][0]["cl_lift_up"])
+    lift_sim = -float(res["cl_sim"])  # cl_sim is downforce; the reference lift is positive upward
+    pct = lift_sim / lift_meas * 100.0
+    axc.bar(1, pct, width=0.4, color="white", ec=GREY, hatch="//", lw=1.2, label="Lift, reported only (no band)")
+    axc.text(1, pct + 1.5, f"lift {lift_sim:.3f}\n{pct - 100:+.1f}%\nnot scored", ha="center", va="bottom",
+             color="#555555", fontweight="bold", fontsize=8.5, bbox=label_box)
+    axc.set_xticks([0, 1])
+    axc.set_xticklabels([CAR[0][2] + f"\n±{ref['reference']['cd_tolerance_pct']:g}%", "Lift $C_L$\n(reported)"],
+                        fontsize=8.5)
+    axc.set_xlim(-0.6, 1.6)
+    axc.legend(loc="upper right", fontsize=7.5)
+    _pct_bars(axn, CHECKS, "NACA Plausibility Checks (no wind-tunnel data)", label_box)
+
+    for ax in (ax1, axt, axf, axd, axc, axn):
+        ax.grid(True, ls="--", alpha=0.4)
+        ax.set_facecolor("#f9f9f9")
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
     fig.tight_layout()
-    fig.savefig(out, dpi=130, bbox_inches="tight", facecolor="white")
+    fig.savefig(out, dpi=130, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -408,7 +417,7 @@ def main() -> None:
     parser.add_argument("--cases-root", type=Path, default=REPO_ROOT / "cases",
                         help="Folder holding the finished cases named in each results.json (default: ./cases)")
     parser.add_argument("names", nargs="*", help="Benchmarks to plot (default: all with results.json)")
-    parser.add_argument("--no-summary", action="store_true", help="Skip the summary figures")
+    parser.add_argument("--no-summary", action="store_true", help="Skip validation_summary.png")
     args = parser.parse_args()
 
     try:
@@ -425,10 +434,9 @@ def main() -> None:
         plot_convergence(name, case_dir_for(name, _load(name)[1], args.cases_root), out)
         print(f"  Saved: {out.relative_to(REPO_ROOT)}")
     if not args.no_summary:
-        for fname, draw in (("validation_summary.png", plot_summary), ("validation_physics.png", plot_physics)):
-            out = BENCHMARKS_DIR / fname
-            draw(out)
-            print(f"  Saved: {out.relative_to(REPO_ROOT)}")
+        out = BENCHMARKS_DIR / "validation_summary.png"
+        plot_summary(out)
+        print(f"  Saved: {out.relative_to(REPO_ROOT)}")
 
 
 if __name__ == "__main__":

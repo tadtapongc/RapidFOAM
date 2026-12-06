@@ -78,11 +78,7 @@ STL (not stored in git). Everything runs on OpenFOAM v2606. The Ahmed, NACA and 
 15 µm). Full data, sources and convergence plots: [benchmarks/README.md](benchmarks/README.md)
 (Part 1 is a plain-language overview, Part 2 the details).
 
-![RapidFOAM validation scorecard: error of every scored number against its pass band](benchmarks/validation_summary.png)
-
-*Each row is one scored number: the dot is RapidFOAM's error in % of the measurement, the grey box its pass band
-(fixed before the run). Green dot = pass, red cross = fail, orange diamond = in band but run not usable; hollow =
-stopped at the iteration limit. Grey rows are plausibility checks, not wind-tunnel validation.*
+![RapidFOAM validation summary](benchmarks/validation_summary.png)
 
 | Benchmark | Reference | Measured | RapidFOAM | Error (band) | Result |
 | :--- | :--- | :---: | :---: | :---: | :---: |

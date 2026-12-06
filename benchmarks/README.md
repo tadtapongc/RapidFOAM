@@ -32,13 +32,9 @@ Before running, each test gets an acceptance band around the measured value, for
 | DrivAer notchback full car (`standard`) | whole-car drag | C<sub>D</sub> +8.8 % (within ±10 %); lift +0.074 vs +0.087 measured | **FAIL (`usable=False`, unconverged)** — high local skewness + self-intersecting workshop STL |
 | Two NACA wing checks | plausibility only (no wind-tunnel data) | — | pass |
 
-![Validation scorecard: the error of every scored number against its pass band, grouped into car bodies, wings and plausibility checks](validation_summary.png)
+![Validation summary: Ahmed drag by rear angle, Tyrrell and two-element wing downforce against ground height, wing drag, the DrivAer full car and the NACA checks](validation_summary.png)
 
-*One row per scored number. The dot is RapidFOAM's error in per cent of the measured value (0 = exact), the grey box is the pass band fixed before the run. Green dot = pass, red cross = fail, orange diamond = inside the band but the run is not usable (DrivAer: mesh checks); a hollow marker means the run stopped at its iteration limit instead of converging. A case scored on both C<sub>L</sub> and C<sub>D</sub> fails if either row fails. The grey rows at the bottom are plausibility checks against a theory estimate or an engineering guess, not wind-tunnel validation. Experimental and grid uncertainty are not shown yet (the grid study is Stage 3 of [§9](#9-sensitivity-studies)).*
-
-![Ahmed drag against rear slant angle with each reference source and its pass band; Tyrrell wing downforce against ground height, measured and simulated](validation_physics.png)
-
-*Left: Ahmed drag on a true angle axis; the two reference sources (measured at different speeds) are separate markers with their pass bands, not one curve. Right: Tyrrell wing downforce from free air (left) to the lowest height (right), with the ±10 % band shaded: the simulated rise follows the measured one, about 10 % low throughout.*
+*Top left: Ahmed drag (red = wind tunnel, green = RapidFOAM), on an angle axis drawn to scale; the two reference sources were measured at different speeds, so they are drawn as separate lines. Top middle: the single wing's downforce from free air to the lowest height, with the ±10 % band shaded. Top right: the wing with a flap, downforce against height: the measured curves for the datum and low flap settings with their ±10 % bands, and our three runs as points (two heights for the datum flap, one for the low flap). Bottom: drag of both wings, the DrivAer full car (drag scored; lift drawn hatched because it is reported, not scored) and the NACA checks. In the bottom panels each bar is RapidFOAM as a percentage of the measured value, starting from 0 so bar heights compare fairly, the green box is its pass band, and the label judges that one number: a flap-wing case fails overall if either of its two bars fails. DrivAer's drag is inside its band, but the run is not usable (mesh checks), so it is labelled "in band, run not usable", not PASS. Grey bars are plausibility checks against a theory estimate or an engineering guess, not wind-tunnel validation.*
 
 ## What this means
 
@@ -307,9 +303,7 @@ The value in brackets comes from the old Ahmed geometry (rear stilts misplaced);
 
 In the old Ahmed runs that did not converge, drag had settled (under 0.1 % change over the last 200 iterations at 0° and 12.5°, 0.5 % at 35°). Downforce had not: it swung by about ±2 % at 0° and 12.5°, and by about ±8 % with a 12 % drift at 35°. Their meshes were rated *Bad* for local defects: partial prism layers on the stilts, a few near-zero-determinant cells, and maximum non-orthogonality 66.7°.
 
-![RapidFOAM OpenFOAM v2606 validation scorecard: the error of every scored number against its pass band](validation_summary.png)
-
-![Ahmed drag against slant angle and Tyrrell 026 downforce against ground height](validation_physics.png)
+![RapidFOAM OpenFOAM v2606 validation summary: Ahmed drag by slant angle, Tyrrell 026 and Zerihan two-element wing downforce against ground height, wing drag, the DrivAer full car and the NACA checks](validation_summary.png)
 
 *Drawn from the recorded `results.json` files and the force histories of the runs above (`plot_benchmarks.py`, [§8](#8-reproducing-a-benchmark)). Errors are signed: negative means below the reference.*
 

@@ -510,31 +510,48 @@ class PlotBenchmarksTest(unittest.TestCase):
         self.assertAlmostEqual(signed_error_pct(0.29637, 0.299), -0.88, places=2)
         self.assertAlmostEqual(signed_error_pct(0.26813, 0.25), 7.25, places=2)
 
-    def test_scorecard_does_not_call_an_unusable_run_a_pass(self):
-        from benchmarks.plot_benchmarks import row_verdict
+    def test_summary_bar_does_not_call_an_unusable_run_a_pass(self):
+        from benchmarks.plot_benchmarks import (
+            AHMED,
+            AHMED_ANGLES,
+            CAR,
+            CHECKS,
+            FLAP_CURVES,
+            PLAUSIBILITY_CHECKS,
+            TYRRELL,
+            WING_DRAG,
+            bar_tag,
+        )
 
-        self.assertEqual(row_verdict({"cd_ok": True, "usable": True}, "cd"), "PASS")
-        self.assertEqual(row_verdict({"cd_ok": False, "usable": True}, "cd"), "FAIL")
-        self.assertEqual(row_verdict({"cd_ok": True, "usable": False}, "cd"), "IN BAND, NOT USABLE")
-        self.assertEqual(row_verdict({"cd_ok": False, "usable": False}, "cd"), "FAIL")
-
-    def test_scorecard_lists_every_scored_number_once(self):
-        from benchmarks.plot_benchmarks import SCORECARD
-
-        rows = [(name, key) for _group, name, key, _label in SCORECARD]
-        self.assertEqual(len(rows), len(set(rows)))
-        # Every recorded benchmark with a scored coefficient is on the scorecard.
-        for res_path in sorted((REPO_ROOT / "benchmarks").glob("*/results.json")):
-            ref, _cfg, _dir = load_benchmark_spec(res_path.parent.name)
-            for key in ("cd", "cl"):
-                if ref["reference"].get(key) is not None:
-                    self.assertIn((res_path.parent.name, key), rows)
+        self.assertEqual(bar_tag({"cd_ok": True, "usable": True}, "cd"), "PASS")
+        self.assertEqual(bar_tag({"cd_ok": False, "usable": True}, "cd"), "FAIL")
+        self.assertEqual(bar_tag({"cd_ok": True, "usable": False}, "cd"), "IN BAND,\nRUN NOT USABLE")
+        # Every benchmark on the summary chart exists and is scored on the plotted coefficient.
         benches = discover_benchmarks()
-        for _group, name, key, _label in SCORECARD:
+        for name, key, _label in WING_DRAG + CAR + CHECKS:
             with self.subTest(benchmark=name, key=key):
                 self.assertIn(name, benches)
                 ref, _cfg, _dir = load_benchmark_spec(name)
                 self.assertIsNotNone(ref["reference"][key])
+        # Every scored number of every recorded benchmark appears on the chart exactly once.
+        shown = [(n, "cd") for n in AHMED] + [(n, "cl") for n, _ in TYRRELL]
+        shown += [(n, "cl") for _setting, names, _m, _c in FLAP_CURVES for n in names]
+        shown += [(n, k) for n, k, _label in WING_DRAG + CAR + CHECKS]
+        self.assertEqual(len(shown), len(set(shown)))
+        for res_path in sorted((REPO_ROOT / "benchmarks").glob("*/results.json")):
+            ref, _cfg, _dir = load_benchmark_spec(res_path.parent.name)
+            for key in ("cd", "cl"):
+                if ref["reference"].get(key) is not None:
+                    self.assertIn((res_path.parent.name, key), shown)
+        # Each flap-wing curve is drawn from a measured reference curve.
+        for _setting, names, _m, _c in FLAP_CURVES:
+            ref, _cfg, _dir = load_benchmark_spec(names[0])
+            self.assertGreaterEqual(len(ref["reference_curve"]["points"]), 2)
+        # Grey "plausibility check" bars are exactly the benchmarks without wind-tunnel data.
+        self.assertEqual(set(PLAUSIBILITY_CHECKS), {"naca0012_wing_a8", "naca4412_ground_h015"})
+        # The Ahmed axis is to scale: one angle per case, in increasing order.
+        self.assertEqual(len(AHMED_ANGLES), len(AHMED))
+        self.assertEqual(list(AHMED_ANGLES), sorted(AHMED_ANGLES))
 
 
 class SensitivityStudyTest(unittest.TestCase):

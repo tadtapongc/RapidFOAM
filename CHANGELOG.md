@@ -63,12 +63,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   re-checked against the thesis's Figure 21.
 
 ### Changed
-- **Validation summary redrawn as a scorecard** (`benchmarks/plot_benchmarks.py`): one row per scored
-  number, the signed error against its fixed pass band, marked pass / fail / in band but not usable
-  (shape and colour, colour-blind-safe) and filled or hollow for converged or not; plausibility
-  checks (NACA) are grouped and greyed apart from wind-tunnel validation. Replaces the bar panels,
-  whose bars started at 55 %. The Ahmed slant-angle and Tyrrell ground-effect plots move to a new
-  `benchmarks/validation_physics.png` (true angle axis, reference sources kept apart, log h/c axis).
+- **Validation summary chart covers every scored benchmark** (`benchmarks/plot_benchmarks.py`): a
+  2 × 3 layout. Top: Ahmed drag, Tyrrell downforce and, new, the Zerihan two-element wing's
+  downforce against height (measured curves and bands for both flap settings, our runs as
+  points). Bottom: drag of both wings, the DrivAer car (lift drawn hatched, reported not scored)
+  and the NACA checks in their own panel. Bars now start at 0 % (they started at 55 %, which exaggerated differences); the NACA
+  plausibility checks are drawn grey with a lower-case verdict so they do not read as wind-tunnel
+  validation; the Ahmed panel uses a to-scale angle axis with the two reference sources as separate
+  lines. A value inside its band from a run that is not usable is labelled "in band, run not
+  usable", never PASS. (A scorecard layout was tried in `e2d083e` and reverted to this style.)
   Convergence plots added for the four new benchmarks.
   `benchmarks/README.md` gains a Stage 1 results table (§9) and the DrivAer prism-layer depth.
 - **Recorded the three Zerihan double-element wing benchmarks and DrivAer notchback (`standard`):**
