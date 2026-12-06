@@ -2024,3 +2024,56 @@ test('pollTelemetry asks for the trust verdict first, not after the other five r
   await app.pollTelemetry(); // second poll: the verdict is refreshed every third poll only
   assert.equal(calls.filter((c) => c === 'trust').length, 1);
 });
+
+// ---------------------------------------------------------------- Large STL upload (DrivAer froze the page)
+
+test('parseBoundsHeader reads the exact bounds of a display copy', async () => {
+  const app = await makeApp();
+  const C = app._window.CFDApp;
+  const b = C.parseBoundsHeader('-0.8,-1.0,0.0,3.8,1.0,1.4');
+  assert.deepEqual([Array.from(b.min), Array.from(b.max)], [[-0.8, -1, 0], [3.8, 1, 1.4]]);
+  assert.equal(C.parseBoundsHeader(null), null);
+  assert.equal(C.parseBoundsHeader('1,2,3'), null);
+  assert.equal(C.parseBoundsHeader('a,b,c,d,e,f'), null);
+});
+
+test('a large STL is uploaded and shown from the display copy, never parsed in the page', async () => {
+  const app = await makeApp();
+  app.activeConfig = { stl_files: [] };
+  app.isGenericPlaceholder = () => false;
+  app.renderActiveSTLChips = () => {};
+  app.syncConfigToJsonDrawer = () => {};
+  app.updateDomainBoxVisualization = async () => {};
+  app.showToast = () => {};
+  const added = [];
+  app.viewer = {
+    addSTLFromArrayBuffer: (buf, name, opts) => added.push({ name, bounds: opts && opts.bounds }),
+    getCombinedBoundingBox: () => null,
+  };
+  const urls = [];
+  app._window.fetch = async (url) => {
+    urls.push(String(url));
+    if (String(url).includes('check-exists')) return { ok: true, json: async () => ({ exists: false }) };
+    if (String(url).includes('/api/stl/upload')) return { ok: true, json: async () => ({ success: true }) };
+    return {
+      ok: true,
+      headers: { get: (h) => (h === 'X-RapidFOAM-Bounds' ? '0,0,0,4.6,2,1.4' : null) },
+      arrayBuffer: async () => new ArrayBuffer(8),
+    };
+  };
+  let parsedInPage = false;
+  const big = {
+    name: 'drivaer_body.stl',
+    size: 650 * 1024 * 1024,
+    arrayBuffer: async () => { parsedInPage = true; return new ArrayBuffer(8); },
+  };
+  await app.handleSTLFiles([big]);
+
+  assert.equal(parsedInPage, false);
+  const upload = urls.findIndex((u) => u.includes('/api/stl/upload'));
+  const display = urls.findIndex((u) => u.includes('/api/stl/file/drivaer_body.stl'));
+  assert.ok(upload >= 0 && display > upload, urls.join(' '));
+  assert.equal(added.length, 1);
+  assert.deepEqual(Array.from(added[0].bounds.max), [4.6, 2, 1.4]);
+  assert.deepEqual(Array.from(app.activeConfig.stl_files), ['drivaer_body.stl']);
+});

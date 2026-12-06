@@ -142,7 +142,7 @@ class STLViewer {
 
     // 1. Scene
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x080c14);
+    this.scene.background = new THREE.Color(0x0c0c0d);
 
     this.stlGroup = new THREE.Group();
     this.scene.add(this.stlGroup);
@@ -171,7 +171,7 @@ class STLViewer {
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.45);
     this.scene.add(ambientLight);
 
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x1e293b, 0.75);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x252528, 0.75);
     this.scene.add(hemiLight);
 
     const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.6);
@@ -292,19 +292,19 @@ class STLViewer {
 
   createGroundGrid() {
     if (this.groundGrid) this.scene.remove(this.groundGrid);
-    this.groundGrid = new THREE.GridHelper(60, 60, 0x334155, 0x1e293b);
+    this.groundGrid = new THREE.GridHelper(60, 60, 0x3a3a3f, 0x252528);
     this.groundGrid.position.set(0, 0, 0);
     this.groundGrid.visible = this.showGround;
     this.scene.add(this.groundGrid);
   }
 
   // Small text label for a domain face. Plain text on a dark chip, sized to the text.
-  createCanvasTextSprite(text, color = '#cbd5e1', bgColor = 'rgba(15, 23, 42, 0.8)') {
+  createCanvasTextSprite(text, color = '#c4c4ca', bgColor = 'rgba(20, 20, 22, 0.8)') {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 64;
     const ctx = canvas.getContext('2d');
-    const font = '500 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const font = '500 26px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     ctx.font = font;
     const textWidth = Math.min(240, (ctx.measureText ? ctx.measureText(text).width : 120) + 28);
     const x0 = (256 - textWidth) / 2;
@@ -351,14 +351,31 @@ class STLViewer {
       this.flowArrow.traverse((child) => this.disposeObject(child));
       this.flowArrow = null;
     }
-    const color = 0xcbd5e1;
+    const color = 0xc4c4ca;
     const dirNorm = direction.clone().normalize();
     this.flowArrow = new THREE.ArrowHelper(dirNorm, origin, length, color, length * 0.25, length * 0.15);
     this.flowArrow.visible = this.showFlow;
     this.scene.add(this.flowArrow);
   }
 
-  addSTLFromArrayBuffer(buffer, filename = 'geometry.stl') {
+  /**
+   * A part's bounds. A large STL arrives as a simplified display copy whose own box is up to one grid
+   * cell smaller than the original; the server then sends the original's exact bounds, kept here.
+   */
+  _partBox(mesh) {
+    const exact = mesh.userData && mesh.userData.exactBounds;
+    if (exact) {
+      return new THREE.Box3(
+        new THREE.Vector3(exact.min[0], exact.min[1], exact.min[2]),
+        new THREE.Vector3(exact.max[0], exact.max[1], exact.max[2]),
+      );
+    }
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    return mesh.geometry.boundingBox;
+  }
+
+  /** options.bounds: exact { min, max } of the original file when ``buffer`` is a display copy. */
+  addSTLFromArrayBuffer(buffer, filename = 'geometry.stl', options = {}) {
     if (typeof THREE.STLLoader === 'undefined') {
       console.error('STLLoader not available.');
       return null;
@@ -394,6 +411,7 @@ class STLViewer {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = filename;
       mesh.userData = { filename, colorIdx, originalColor: color };
+      if (options && options.bounds) mesh.userData.exactBounds = options.bounds;
       this.stlGroup.add(mesh);
       this.stlMeshes.set(filename, mesh);
       if (this.mirrorSpec) this._applyMirror();
@@ -453,17 +471,14 @@ class STLViewer {
 
     const combinedBBox = new THREE.Box3();
     for (const mesh of this.stlMeshes.values()) {
-      if (!mesh.geometry.boundingBox) {
-        mesh.geometry.computeBoundingBox();
-      }
-      combinedBBox.union(mesh.geometry.boundingBox);
+      combinedBBox.union(this._partBox(mesh));
     }
 
     const size = new THREE.Vector3();
     combinedBBox.getSize(size);
 
     // Add Model Bounding Box Helper (Warm Golden Amber for instant visual distinction)
-    this.bboxHelper = new THREE.Box3Helper(combinedBBox, 0x94a3b8);
+    this.bboxHelper = new THREE.Box3Helper(combinedBBox, 0xa5a5ad);
     this.bboxHelper.visible = this.showBounds;
     this.scene.add(this.bboxHelper);
 
@@ -507,10 +522,7 @@ class STLViewer {
     if (this.stlMeshes.size === 0) return null;
     const combinedBBox = new THREE.Box3();
     for (const mesh of this.stlMeshes.values()) {
-      if (!mesh.geometry.boundingBox) {
-        mesh.geometry.computeBoundingBox();
-      }
-      combinedBBox.union(mesh.geometry.boundingBox);
+      combinedBBox.union(this._partBox(mesh));
     }
     return {
       min: [combinedBBox.min.x, combinedBBox.min.y, combinedBBox.min.z],
@@ -522,10 +534,7 @@ class STLViewer {
     if (this.stlMeshes.size === 0) return null;
     const combinedBBox = new THREE.Box3();
     for (const mesh of this.stlMeshes.values()) {
-      if (!mesh.geometry.boundingBox) {
-        mesh.geometry.computeBoundingBox();
-      }
-      combinedBBox.union(mesh.geometry.boundingBox);
+      combinedBBox.union(this._partBox(mesh));
     }
     return combinedBBox;
   }
@@ -783,13 +792,13 @@ class STLViewer {
     this.updateOriginAxesScale(Math.max(size.x, size.y, size.z));
 
     // 1. Domain outline
-    const wireHelper = new THREE.Box3Helper(box3, 0x64748b);
+    const wireHelper = new THREE.Box3Helper(box3, 0x80808a);
     this.domainBoxGroup.add(wireHelper);
 
     // 2. Small markers on the domain corners
     const sphereRadius = Math.max(0.08, Math.min(size.x, size.y, size.z) * 0.018);
     const sphereGeo = new THREE.SphereGeometry(sphereRadius, 10, 10);
-    const sphereMat = new THREE.MeshBasicMaterial({ color: 0x64748b });
+    const sphereMat = new THREE.MeshBasicMaterial({ color: 0x80808a });
     const corners = [
       new THREE.Vector3(minVec.x, minVec.y, minVec.z),
       new THREE.Vector3(maxVec.x, minVec.y, minVec.z),
@@ -806,10 +815,10 @@ class STLViewer {
       this.domainBoxGroup.add(sp);
     });
 
-    // 3. Translucent Wind Tunnel Enclosure Volume (double-sided so never back-culled)
+    // 3. Translucent wind tunnel volume, neutral grey (blue marks the inlet only; double-sided so never back-culled)
     const boxGeo = new THREE.BoxGeometry(size.x, size.y, size.z);
     const boxMat = new THREE.MeshBasicMaterial({
-      color: 0x0284c7,
+      color: 0x80808a,
       transparent: true,
       opacity: 0.08,
       side: THREE.DoubleSide,
@@ -854,7 +863,7 @@ class STLViewer {
 
     const inletPlaneGeo = new THREE.PlaneGeometry(faceWidth, faceHeight);
     const inletMat = new THREE.MeshBasicMaterial({
-      color: 0x0284c7,
+      color: 0x338ced,
       transparent: true,
       opacity: 0.12,
       side: THREE.DoubleSide,
@@ -874,7 +883,7 @@ class STLViewer {
 
     const outletPlaneGeo = new THREE.PlaneGeometry(faceWidth, faceHeight);
     const outletMat = new THREE.MeshBasicMaterial({
-      color: 0xea580c,
+      color: 0xe76624,
       transparent: true,
       opacity: 0.12,
       side: THREE.DoubleSide,
@@ -896,7 +905,7 @@ class STLViewer {
     const [groundW, groundH] = this.planeExtentsForNormal(upIdx);
     const groundPlaneGeo = new THREE.PlaneGeometry(size['xyz'[groundW]], size['xyz'[groundH]]);
     const groundMat = new THREE.MeshBasicMaterial({
-      color: 0x0f172a,
+      color: 0x141416,
       transparent: true,
       opacity: 0.65,
       side: THREE.DoubleSide,
@@ -922,7 +931,7 @@ class STLViewer {
       const [symW, symH] = this.planeExtentsForNormal(latIdx);
       const symGeo = new THREE.PlaneGeometry(size['xyz'[symW]], size['xyz'[symH]]);
       const symMat = new THREE.MeshBasicMaterial({
-        color: 0x64748b,
+        color: 0x80808a,
         transparent: true,
         opacity: 0.1,
         side: THREE.DoubleSide,
@@ -1001,7 +1010,7 @@ class STLViewer {
     const ctx = canvas.getContext('2d');
 
     // Circular dark slate badge background
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.fillStyle = 'rgba(20, 20, 22, 0.92)';
     ctx.beginPath();
     ctx.arc(64, 64, 54, 0, Math.PI * 2);
     ctx.fill();
@@ -1087,12 +1096,12 @@ class STLViewer {
 
     // Center origin sphere at (0, 0, 0)
     const centerGeo = new THREE.SphereGeometry(axisLength * 0.035, 16, 16);
-    const centerMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+    const centerMat = new THREE.MeshLambertMaterial({ color: 0xa5a5ad });
     const centerMesh = new THREE.Mesh(centerGeo, centerMat);
     this.originAxesGroup.add(centerMesh);
 
     // Origin (0,0,0) subtle badge
-    const originBadge = this.createAxisLabel('0', '#94a3b8', axisLength * 0.18, true);
+    const originBadge = this.createAxisLabel('0', '#a5a5ad', axisLength * 0.18, true);
     originBadge.position.set(-axisLength * 0.08, -axisLength * 0.08, -axisLength * 0.08);
     this.originAxesGroup.add(originBadge);
 
@@ -1162,7 +1171,7 @@ class STLViewer {
 
     // Central hub
     const hubGeo = new THREE.SphereGeometry(0.12, 16, 16);
-    const hubMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
+    const hubMat = new THREE.MeshLambertMaterial({ color: 0x80808a });
     const hub = new THREE.Mesh(hubGeo, hubMat);
     this.gizmoScene.add(hub);
 
@@ -1180,7 +1189,7 @@ class STLViewer {
     this.gizmoScene.add(this.createGizmoAxis(new THREE.Vector3(0, 0, 1), 0x3b82f6, '#3b82f6', 'Z', shaftRadius, shaftLength, headRadius, headLength, 0.45, false));
 
     // Subtle negative axis lines (-X, -Y, -Z) for 3D depth perception
-    const negMat = new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.5 });
+    const negMat = new THREE.LineBasicMaterial({ color: 0x3a3a3f, transparent: true, opacity: 0.5 });
     const negGeoX = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(-0.45, 0, 0)]);
     const negGeoY = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.45, 0)]);
     const negGeoZ = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -0.45)]);

@@ -54,6 +54,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the solver represents, matching the full-car forces Telemetry already reports. Nothing outside the
   domain is drawn. A note says "Half model: mirrored at x = 0.000 m for display". The telemetry
   payload has a new `symmetry` field (`axis`, `coord`, `keep`) from `core.caseconfig.symmetry_cut`.
+- **Uploading a full-car STL no longer freezes the Studio.** Adding the DrivAer files in Case setup
+  (body 650 MB, wheels 1.4 GB of ASCII) hung both the page and the server: the page parsed the whole
+  file, the upload was read into memory and inspected inside the server's event loop, every STL
+  library listing re-parsed every file there (84 s for these), and so did every domain-box preview,
+  which Case setup requests on each geometry or config change. Now files over 40 MB are uploaded first
+  and shown from the server's display copy, `/api/stl/file/…` sends that copy like the case endpoint,
+  uploads stream to disk and are inspected in a worker thread, and the listing and the domain-box
+  analysis are computed once per file version in a worker thread (concurrent requests share one parse;
+  the listing result is also saved beside the display copies, so a restart does not re-parse). With the
+  three DrivAer files the first Case setup load takes about 75 s while the Studio stays responsive, the
+  next domain-box update 6 ms, and the page holds about 100 MB. A display copy carries the original's exact bounds
+  (`X-RapidFOAM-Bounds`), which the viewers use, so the domain box and ground are sized from the real
+  geometry, not the copy's slightly smaller box.
 - **"Can I trust this result?" fills in first.** Its panel is at the top of Telemetry, but it was
   requested last, after the forces, residuals, solver, mesh and surface requests had each finished. It
   is now requested at the start of each refresh, alongside the forces (the server builds the verdict
@@ -99,6 +112,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`surfaceCheck`) remains the leak gate for the STL.
 
 ### Changed
+- **One set of fonts throughout the Studio.** Chart axis titles were in Helvetica/Arial (Chart.js's
+  default) next to Inter legends, and the Case setup 3D labels used the system font; both are Inter
+  now. The aero-balance row is Inter with tabular figures instead of monospace, the rename dialog lost
+  a leftover uppercase label and uses the mono font token, and the Google Fonts request asks only for
+  the weights that are used. "Rapidamente FSAE" is set in Inter (still uppercase), so the header uses
+  two faces instead of three and Barlow Semi Condensed is no longer loaded. Text sizes follow one scale
+  (11, 12, 13, 14, 16, 20, 26 px) with 11 px as the smallest, chart text included; semi-bold is kept for
+  headings and key values, while labels, chips, pills and table headers use medium (500).
+- **Neutral graphite greys instead of Tailwind slate.** Backgrounds, borders, text and the chart and 3D
+  greys lost their blue tint, so the data colours stand out against them; the greys that were
+  hard-coded in the CSS and scripts follow the same ramp, and the focus ring uses the data blue
+  (`#338ced`). Tertiary text now meets WCAG AA (4.7:1 against panels, was 3.9:1). Data and status
+  colours are unchanged.
+- **One blue, graphite actions.** Primary buttons, the active filter pill, switches, sliders and
+  selected cards were Tailwind blue; they are light graphite with dark text now, as is the underline of
+  the active main tab, and selected view buttons and the highlighted KPI card use a raised surface
+  instead of a blue tint. Blue is kept for
+  data, focus and the Z axis: info and "running" states use the data blue (`#338ced`), the 3D inlet
+  and outlet use the data blue and orange, and the wind-tunnel volume is neutral grey.
 - **Telemetry 2D view is hidden by default**, like the 3D view. "Show 2D" opens it (the choice is
   remembered in the browser); while hidden it downloads no geometry.
 - **Studio header.** The main tabs are plain text next to the brand, with the active one underlined

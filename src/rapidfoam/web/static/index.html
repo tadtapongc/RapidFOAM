@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   
   <!-- Three.js for 3D STL Visualization -->
@@ -1852,11 +1852,11 @@
         <p id="confirm-modal-message" style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin: 0;"></p>
         
         <div id="confirm-modal-rename-container" style="display: none; margin-top: 10px; background: var(--bg-surface-raised); padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-          <label style="font-size: 11px; font-weight: 600; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 6px;">
+          <label style="font-size: 12px; font-weight: 500; color: var(--text-secondary); display: block; margin-bottom: 6px;">
             Or save with a new name:
           </label>
           <div style="display: flex; gap: 8px;">
-            <input type="text" id="confirm-modal-new-name" class="form-input" style="flex: 1; font-family: monospace;" placeholder="new_name.stl">
+            <input type="text" id="confirm-modal-new-name" class="form-input" style="flex: 1; font-family: var(--font-mono);" placeholder="new_name.stl">
             <button class="btn btn-secondary btn-sm" id="btn-confirm-rename" type="button">Use new name</button>
           </div>
         </div>

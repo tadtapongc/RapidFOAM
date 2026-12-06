@@ -653,6 +653,107 @@ class ProjectTest(unittest.TestCase):
         write_control_dict(cfg, case)
         self.assertIn("pitchAxis       (1 0 0);", (case / "system/controlDict").read_text())
 
+    def test_studio_neutrals_are_graphite_not_slate(self):
+        # The Studio used the default Tailwind slate greys (blue-tinted), hard-coded in ~60 places
+        # beside the tokens, and its tertiary text (#64748b on #10131a) was 3.9:1, below WCAG AA.
+        import re
+
+        static = Path(__file__).resolve().parents[1] / "src/rapidfoam/web/static"
+        files = [static / "css/style.css", static / "index.html", *sorted((static / "js").glob("*.js"))]
+        slate = {"f8fafc", "f1f5f9", "e2e8f0", "cbd5e1", "94a3b8", "64748b", "475569", "334155",
+                 "1e293b", "0f172a", "080c14", "10131a", "151922", "252c3c", "0c0e14", "161b26"}
+        slate_rgb = re.compile(r"rgba?\(\s*(148,\s*163,\s*184|100,\s*116,\s*139|226,\s*232,\s*240|15,\s*23,\s*42)\s*,")
+        for path in files:
+            text = path.read_text(encoding="utf-8")
+            found = {m.lower() for m in re.findall(r"(?:#|0x)([0-9a-fA-F]{6})\b", text)} & slate
+            self.assertFalse(found, f"{path.name} still uses slate greys: {sorted(found)}")
+            self.assertIsNone(slate_rgb.search(text), f"{path.name} still uses a slate rgba()")
+
+        css = (static / "css/style.css").read_text(encoding="utf-8")
+        tokens = dict(re.findall(r"--((?:bg|text)-[a-z-]+):\s*(#[0-9a-f]{6});", css))
+
+        def luminance(hex_colour):
+            def channel(c):
+                c /= 255
+                return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+            r, g, b = (int(hex_colour[i:i + 2], 16) for i in (1, 3, 5))
+            return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+
+        def contrast(fg, bg):
+            hi, lo = sorted((luminance(fg), luminance(bg)), reverse=True)
+            return (hi + 0.05) / (lo + 0.05)
+
+        for name in ("text-primary", "text-secondary", "text-tertiary"):
+            for surface in ("bg-surface", "bg-surface-raised"):
+                self.assertGreaterEqual(contrast(tokens[name], tokens[surface]), 4.5, f"{name} on {surface}")
+        for name, value in tokens.items():  # neutrals carry no hue
+            r, g, b = (int(value[i:i + 2], 16) for i in (1, 3, 5))
+            self.assertLessEqual(max(r, g, b) - min(r, g, b), 10, f"--{name} {value} is tinted")
+        self.assertIn("--border-focus: #338ced;", css)  # focus ring is the data blue, not Tailwind's
+
+    def test_studio_has_one_blue_and_graphite_actions(self):
+        # Five blues meant "click this", "downforce data" and "Z axis" at once; Tailwind's blue-600 on
+        # every primary button was the most template-looking part of the Studio. Actions are graphite now
+        # and the only blues are the data blue and the Z axis.
+        import re
+
+        static = Path(__file__).resolve().parents[1] / "src/rapidfoam/web/static"
+        css = (static / "css/style.css").read_text(encoding="utf-8")
+        files = [static / "css/style.css", static / "index.html", *sorted((static / "js").glob("*.js"))]
+        retired = {"2563eb", "1d4ed8", "60a5fa", "0284c7"}
+        retired_rgb = re.compile(r"rgba?\(\s*(37,\s*99,\s*235|96,\s*165,\s*250|59,\s*130,\s*246)\s*,")
+        for path in files:
+            text = path.read_text(encoding="utf-8")
+            found = {m.lower() for m in re.findall(r"(?:#|0x)([0-9a-fA-F]{6})\b", text)} & retired
+            self.assertFalse(found, f"{path.name} still uses retired blues: {sorted(found)}")
+            self.assertIsNone(retired_rgb.search(text), f"{path.name} still uses a retired blue rgba()")
+
+        tokens = dict(re.findall(r"--([a-z-]+):\s*(#[0-9a-f]{6});", css))
+        self.assertEqual(tokens["accent-info"], "#338ced")
+        for name in ("accent-primary", "accent-primary-hover", "on-accent-primary"):
+            r, g, b = (int(tokens[name][i:i + 2], 16) for i in (1, 3, 5))
+            self.assertLessEqual(max(r, g, b) - min(r, g, b), 10, f"--{name} is tinted")
+        for selector in (".btn-primary", ".filter-pill.active"):  # dark text on the light graphite fill
+            rule = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", css).group(1)
+            self.assertIn("color: var(--on-accent-primary)", rule, selector)
+        for selector in (".nav-tab.active", ".sub-tab.active"):  # selection marks are graphite, not focus blue
+            rule = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", css).group(1)
+            self.assertIn("var(--accent-primary)", rule, selector)
+            self.assertNotIn("--border-focus", rule, selector)
+
+    def test_studio_fonts_are_consistent(self):
+        # Chart axis titles fell back to Arial, the Case setup 3D labels used the system font, and an
+        # inline uppercase label survived the "only Rapidamente FSAE is uppercase" clean-up.
+        import re
+
+        static = Path(__file__).resolve().parents[1] / "src/rapidfoam/web/static"
+        css = (static / "css/style.css").read_text(encoding="utf-8")
+        html = (static / "index.html").read_text(encoding="utf-8")
+        scripts = {p.name: p.read_text(encoding="utf-8") for p in (static / "js").glob("*.js")}
+
+        self.assertIn("Chart.defaults.font.family", scripts["charts.js"])
+        chart_font = re.search(r"Chart\.defaults\.font\.family\s*=\s*([^;]+);", scripts["charts.js"])
+        self.assertIn("Inter", chart_font.group(1))
+        for name, src in scripts.items():  # canvas text: Inter, or JetBrains Mono for the axis gizmo
+            for _, font in re.findall(r"""(?:ctx\.font|const font)\s*=\s*([`'"])(.*?)\1""", src):
+                self.assertRegex(font, r"Inter|JetBrains Mono", f"{name}: canvas font {font!r}")
+
+        uppercase = [m.start() for m in re.finditer(r"text-transform:\s*uppercase", css + html)]
+        self.assertEqual(len(uppercase), 1, "only .brand-sub (Rapidamente FSAE) is uppercase")
+        self.assertIn(".brand-sub", css[: uppercase[0]].rsplit("}", 1)[-1])
+        self.assertNotRegex(html, r"font-family:\s*monospace", "use var(--font-mono)")
+
+        # Type scale: seven sizes, 11 px minimum (10 px Inter was hard to read; 12.5 px was off-scale).
+        sizes = {float(v) for v in re.findall(r"font-size:\s*([\d.]+)px", css + html)}
+        self.assertLessEqual(sizes, {11.0, 12.0, 13.0, 14.0, 16.0, 20.0, 26.0})
+        chart_sizes = {int(v) for v in re.findall(r"\bsize:\s*(\d+)\b", scripts["charts.js"])}
+        self.assertGreaterEqual(min(chart_sizes), 11)
+        # Bold only where it means something: 700 for the product name alone, weights Inter loads.
+        self.assertEqual(len(re.findall(r"font-weight:\s*700", css)), 1)
+        self.assertNotRegex(css, r"font-weight:\s*[1-3]00")
+        # Two brand faces at most in the header: Space Grotesk for RapidFOAM, Inter for the rest.
+        self.assertNotIn("Barlow", css + html)
+
     def test_studio_stylesheet_structure_is_intact(self):
         # A scripted colour edit once dropped every @media/@keyframes wrapper and the brace closing
         # :root, so the narrow-window rules applied at every width (hidden brand text, broken layout).

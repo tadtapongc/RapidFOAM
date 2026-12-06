@@ -207,6 +207,117 @@ class TestWebAPI(unittest.TestCase):
             self.assertLessEqual(n, 7200)  # coarser than the grid; reduction is tested in test_geometry_preview
             again = asyncio.run(api_get_case_stl_file("_test_case_stl_preview", "big.stl"))
             self.assertEqual(Path(again.path), preview)  # cached, not rebuilt
+            # The copy's own box is up to a cell smaller: the original's exact bounds travel with it.
+            for r in (res, again):
+                bounds = [float(v) for v in r.headers["x-rapidfoam-bounds"].split(",")]
+                self.assertEqual(len(bounds), 6)
+                for got, want in zip(bounds, [0.0, 0.0, 0.0, 1.0, 0.0, 1.0]):
+                    self.assertAlmostEqual(got, want, places=6)
+
+    def _library(self):
+        """A temporary project root with an stl/ folder, for the library endpoints."""
+        from rapidfoam.web.routers import stl as stl_router
+
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: shutil.rmtree(root, ignore_errors=True))
+        (root / "stl").mkdir()
+        for target, value in (("PROJECT_ROOT", root), ("_PREVIEW_DIR", root / "previews")):
+            p = patch.object(stl_router, target, value)
+            p.start()
+            self.addCleanup(p.stop)
+        return stl_router, root / "stl"
+
+    @staticmethod
+    def _plate_stl(path, n=40):
+        from rapidfoam.geometry.stl import write_stl
+
+        h = 2.0 / n
+        facets = []
+        for i in range(n):
+            for j in range(n):
+                a, b = (i * h, 0.5, j * h), ((i + 1) * h, 0.5, j * h)
+                c, d = ((i + 1) * h, 0.5, (j + 1) * h), (i * h, 0.5, (j + 1) * h)
+                facets += [((0.0, 1.0, 0.0), a, b, c), ((0.0, 1.0, 0.0), a, c, d)]
+        write_stl(path, path.stem, facets)
+
+    def test_library_stl_sends_a_display_copy_with_exact_bounds(self):
+        # Regression: uploading the DrivAer body in Case setup sent 650 MB back to the browser and froze it.
+        stl_router, lib = self._library()
+        self._plate_stl(lib / "car.stl")
+        with patch.object(stl_router, "PREVIEW_MIN_BYTES", 0):
+            res = asyncio.run(api_get_stl_file("car.stl"))
+        self.assertNotEqual(Path(res.path).resolve(), (lib / "car.stl").resolve())
+        self.assertIn("of 3200 triangles", res.headers["x-rapidfoam-preview"])
+        bounds = [float(v) for v in res.headers["x-rapidfoam-bounds"].split(",")]
+        for got, want in zip(bounds, [0.0, 0.5, 0.0, 2.0, 0.5, 2.0]):
+            self.assertAlmostEqual(got, want, places=6)
+        small = asyncio.run(api_get_stl_file("car.stl"))  # under the limit: the file itself
+        self.assertEqual(Path(small.path).resolve(), (lib / "car.stl").resolve())
+
+    def test_stl_list_parses_each_file_version_once(self):
+        # Regression: every listing re-parsed every STL inside the event loop (about a minute for the
+        # DrivAer files), which stalled the whole Studio.
+        import os
+
+        from rapidfoam.geometry.stl import stl_info as real_stl_info
+
+        stl_router, lib = self._library()
+        self._plate_stl(lib / "car.stl")
+        with patch.object(stl_router, "stl_info", side_effect=real_stl_info) as spy:
+            first = asyncio.run(api_stl_list())
+            second = asyncio.run(api_stl_list())
+            self.assertEqual(spy.call_count, 1)
+            self.assertEqual(first, second)
+            self.assertEqual(first[0]["triangles"], 3200)
+            st = (lib / "car.stl").stat()
+            os.utime(lib / "car.stl", ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))  # a new version
+            asyncio.run(api_stl_list())
+            self.assertEqual(spy.call_count, 2)
+
+        # Requests arriving together (the page lists the library from several places) share one parse.
+        import threading
+        import time
+
+        def slow_info(path):
+            time.sleep(0.3)
+            return real_stl_info(path)
+
+        os.utime(lib / "car.stl", ns=(st.st_atime_ns, st.st_mtime_ns + 2 * 10**9))
+        with patch.object(stl_router, "stl_info", side_effect=slow_info) as spy:
+            threads = [threading.Thread(target=stl_router._stl_info_cached, args=(lib / "car.stl",))
+                       for _ in range(3)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            self.assertEqual(spy.call_count, 1)
+
+        # A server restart (empty memory cache) reads the saved result instead of parsing again.
+        stl_router._info_cache.clear()
+        with patch.object(stl_router, "stl_info", side_effect=real_stl_info) as spy:
+            after_restart = asyncio.run(api_stl_list())
+            self.assertEqual(spy.call_count, 0)
+            self.assertEqual(after_restart, first)
+
+    def test_stl_upload_streams_to_disk_and_reports_bounds(self):
+        import io
+
+        from fastapi import UploadFile
+
+        from rapidfoam.web.routers.stl import api_stl_upload
+
+        stl_router, lib = self._library()
+        src = Path(tempfile.mkdtemp()) / "body.stl"
+        self.addCleanup(lambda: shutil.rmtree(src.parent, ignore_errors=True))
+        self._plate_stl(src)
+        data = src.read_bytes()
+        res = asyncio.run(api_stl_upload(UploadFile(file=io.BytesIO(data), filename="body.stl")))
+        self.assertTrue(res["success"])
+        self.assertEqual(res["filename"], "body.stl")
+        self.assertEqual(res["size_bytes"], len(data))
+        self.assertEqual(res["triangles"], 3200)
+        self.assertEqual((lib / "body.stl").read_bytes(), data)
+        self.assertEqual(list(lib.glob("*.part")), [])
 
     def test_case_stl_rejects_bad_names(self):
         for case_name, filename, code in (
@@ -1011,6 +1122,27 @@ class TestWebAPI(unittest.TestCase):
         self.assertIn("max", res["domain_box"])
         self.assertEqual(len(res["domain_box"]["min"]), 3)
         self.assertEqual(len(res["domain_box"]["max"]), 3)
+
+    def test_domain_box_analyses_each_stl_version_once(self):
+        # Regression: every domain-box request re-analysed every configured STL inside the event loop
+        # (minutes for the DrivAer files), freezing the Studio on each geometry or config change.
+        from rapidfoam.geometry.stl import stl_analyze_full as real_analyze
+        from rapidfoam.web.routers import case as case_router
+
+        _, lib = self._library()
+        self._plate_stl(lib / "car.stl")
+        p = patch.object(case_router, "PROJECT_ROOT", lib.parent)
+        p.start()
+        self.addCleanup(p.stop)
+        req = DomainBoxRequest(config={"flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+                                       "stl_files": ["car.stl"]})
+        with patch.object(case_router, "stl_analyze_full", side_effect=real_analyze) as spy:
+            first = asyncio.run(api_geometry_domain_box(req))
+            second = asyncio.run(api_geometry_domain_box(req))
+        self.assertEqual(spy.call_count, 1)
+        self.assertEqual(first, second)  # shared cached statistics are not accumulated into
+        for got, want in zip(first["bounds"]["max"], [2.0, 0.5, 2.0]):
+            self.assertAlmostEqual(got, want, places=6)
 
     def test_ground_clearance_styles(self):
         """Test 2 + 1 ground clearance styles: None (touching CAD bottom), Relative, and Absolute."""

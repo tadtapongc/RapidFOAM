@@ -63,7 +63,8 @@ def _bounds(path: Path) -> tuple[Vertex, Vertex]:
 
 
 def write_preview_stl(src: Path, dst: Path, cells_across: int = DEFAULT_CELLS_ACROSS) -> dict:
-    """Write a simplified binary STL of ``src`` to ``dst``; return triangle counts and the cell size."""
+    """Write a simplified binary STL of ``src`` to ``dst``; return triangle counts, the cell size and the
+    exact bounds of ``src``."""
     src, dst = Path(src), Path(dst)
     lo, hi = _bounds(src)
     if not all(math.isfinite(x) for x in lo + hi):
@@ -115,4 +116,10 @@ def write_preview_stl(src: Path, dst: Path, cells_across: int = DEFAULT_CELLS_AC
             norm = math.sqrt(nx * nx + ny * ny + nz * nz) or 1.0
             f.write(pack(nx / norm, ny / norm, nz / norm, *p, *q, *r))
     tmp.replace(dst)
-    return {"triangles_in": n_in, "triangles_out": len(tris), "cell_size": cell}
+    # The exact bounds of the original: the copy's are up to one cell smaller (cluster centroids).
+    return {
+        "triangles_in": n_in,
+        "triangles_out": len(tris),
+        "cell_size": cell,
+        "bounds": {"min": list(lo), "max": list(hi)},
+    }

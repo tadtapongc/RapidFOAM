@@ -5,10 +5,12 @@ from __future__ import annotations
 import asyncio
 import json
 import shlex
+import threading
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
+from fastapi.concurrency import run_in_threadpool
 
 from rapidfoam.config import effective_config, find_stl, validate
 from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index
@@ -38,6 +40,46 @@ from rapidfoam.web.state import (
 
 router = APIRouter()
 
+# stl_analyze_full streams the whole file (minutes for the 2 GB of DrivAer STLs). Case setup asks for the
+# domain box on every geometry or config change, and this ran inside the event loop, so the whole Studio
+# froze each time. Results are kept per file version and computed in a worker thread, once.
+_analysis_cache: dict[tuple[str, int, int], Any] = {}
+_analysis_locks: dict[tuple[str, int, int], threading.Lock] = {}
+_analysis_guard = threading.Lock()
+
+
+def _analyze_cached(p: Path) -> Any:
+    st = p.stat()
+    key = (str(p.resolve()), st.st_size, st.st_mtime_ns)
+    with _analysis_guard:
+        hit = _analysis_cache.get(key)
+        lock = _analysis_locks.setdefault(key, threading.Lock())
+    if hit is not None:
+        return hit
+    with lock:
+        with _analysis_guard:
+            hit = _analysis_cache.get(key)
+        if hit is None:
+            hit = stl_analyze_full(p)
+            with _analysis_guard:
+                _analysis_cache[key] = hit
+    return hit
+
+
+def _analyze_stls(names: list[str]) -> list[tuple[str, Any]]:
+    """(stem, analysis) for each configured STL found in stl/; unreadable files are skipped."""
+    out = []
+    for sname in names:
+        safe_sname = Path(sname).name
+        stem = safe_sname.rsplit(".", 1)[0] if "." in safe_sname else safe_sname
+        p = find_stl(PROJECT_ROOT / "stl", safe_sname)
+        if p and p.is_file():
+            try:
+                out.append((stem, _analyze_cached(p)))
+            except Exception:
+                continue
+    return out
+
 
 @router.post("/api/geometry/domain-box")
 async def api_geometry_domain_box(req: DomainBoxRequest) -> dict[str, Any]:
@@ -49,7 +91,7 @@ async def api_geometry_domain_box(req: DomainBoxRequest) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=f"Invalid configuration format: {exc}") from exc
 
     # Gather STL edge and crease-angle statistics for feature-based auto-sizing
-    # (and bounds when the caller did not supply them), one streaming pass per file.
+    # (and bounds when the caller did not supply them), one streaming pass per file version.
     feature_stats = EdgeStats()
     angle_stats = FeatureAngleStats()
     stats_by_stem: dict[str, EdgeStats] = {}
@@ -57,23 +99,16 @@ async def api_geometry_domain_box(req: DomainBoxRequest) -> dict[str, Any]:
     have_stats = False
     computed_min = [float("inf")] * 3
     computed_max = [float("-inf")] * 3
-    for sname in cfg.get("stl_files", []):
-        safe_sname = Path(sname).name
-        stem = safe_sname.rsplit(".", 1)[0] if "." in safe_sname else safe_sname
-        p = find_stl(PROJECT_ROOT / "stl", safe_sname)
-        if p and p.is_file():
-            try:
-                _, _, b, stats, angles = stl_analyze_full(p)
-            except Exception:
-                continue
-            feature_stats.merge(stats)
-            angle_stats.merge(angles)
-            stats_by_stem[stem] = stats
-            extents_by_stem[stem] = [b[1][i] - b[0][i] for i in range(3)]
-            have_stats = True
-            for i in range(3):
-                computed_min[i] = min(computed_min[i], b[0][i])
-                computed_max[i] = max(computed_max[i], b[1][i])
+    for stem, analysis in await run_in_threadpool(_analyze_stls, list(cfg.get("stl_files", []))):
+        _, _, b, stats, angles = analysis
+        feature_stats.merge(stats)
+        angle_stats.merge(angles)
+        stats_by_stem[stem] = stats
+        extents_by_stem[stem] = [b[1][i] - b[0][i] for i in range(3)]
+        have_stats = True
+        for i in range(3):
+            computed_min[i] = min(computed_min[i], b[0][i])
+            computed_max[i] = max(computed_max[i], b[1][i])
 
     bounds_tuple = None
     if req.bounds and "min" in req.bounds and "max" in req.bounds:

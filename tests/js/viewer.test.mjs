@@ -377,3 +377,26 @@ test('setMirror(null) removes the reflection and the clipping', () => {
   viewer.setMirror({ axis: 'xy', coord: 0, keep: 1 }); // not an axis: no mirror
   assert.equal(viewer.mirrorMeshes.length, 0);
 });
+
+test('a display copy reports the original exact bounds, not its own smaller box', () => {
+  const viewer = makeViewer();
+  class V3 { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } }
+  class Box3 {
+    constructor(min = new V3(Infinity, Infinity, Infinity), max = new V3(-Infinity, -Infinity, -Infinity)) {
+      this.min = min; this.max = max;
+    }
+    union(b) {
+      this.min = new V3(Math.min(this.min.x, b.min.x), Math.min(this.min.y, b.min.y), Math.min(this.min.z, b.min.z));
+      this.max = new V3(Math.max(this.max.x, b.max.x), Math.max(this.max.y, b.max.y), Math.max(this.max.z, b.max.z));
+      return this;
+    }
+  }
+  Object.assign(viewer._window.THREE, { Vector3: V3, Box3 });
+  const copyBox = new Box3(new V3(0.01, 0.01, 0.01), new V3(4.59, 1.99, 1.39)); // one cell inside
+  viewer.stlMeshes = new Map([
+    ['body.stl', { geometry: { boundingBox: copyBox }, userData: { exactBounds: { min: [0, 0, 0], max: [4.6, 2, 1.4] } } }],
+    ['small.stl', { geometry: { boundingBox: new Box3(new V3(-1, 0.5, 0.5), new V3(0, 1, 1)) }, userData: {} }],
+  ]);
+  const box = viewer.getCombinedBoundingBox();
+  assert.deepEqual([Array.from(box.min), Array.from(box.max)], [[-1, 0, 0], [4.6, 2, 1.4]]);
+});

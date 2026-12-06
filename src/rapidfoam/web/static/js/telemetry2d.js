@@ -102,7 +102,7 @@ class Aero2DView {
     // Fill each projected triangle as its own primitive. A single Path2D of a
     // closed surface cancels (front/back faces wind oppositely); per-triangle
     // fills union correctly into a solid silhouette. Done once, then cached.
-    g.fillStyle = '#6b7a94';
+    g.fillStyle = '#7f7f89';
     for (let i = 0; i + 8 < positions.length; i += 9) {
       const x0 = toX(positions[i + flowIdx]);
       const y0 = toY(positions[i + upIdx]);
@@ -170,8 +170,8 @@ class Aero2DView {
   }
 
   _label(ctx, x, y, text, color) {
-    const fontSize = Math.max(9, Math.round(12 * this.contentScale));
-    ctx.font = `600 ${fontSize}px Inter, sans-serif`;
+    const fontSize = Math.max(11, Math.round(12 * this.contentScale));
+    ctx.font = `500 ${fontSize}px Inter, sans-serif`;
     const width = ctx.measureText(text).width;
     const boxHeight = fontSize + 6;
     const cssW = ctx.canvas.clientWidth;
@@ -231,7 +231,7 @@ class Aero2DView {
     } else if (payload.groundClearance) {
       groundV = vMin - payload.groundClearance;
     }
-    ctx.strokeStyle = 'rgba(100, 116, 139, 0.55)';
+    ctx.strokeStyle = 'rgba(128, 128, 138, 0.55)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, toY(groundV));
@@ -245,14 +245,14 @@ class Aero2DView {
       const yGround = toY(groundV);
       ctx.save();
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.9)';
+      ctx.strokeStyle = 'rgba(220, 220, 224, 0.9)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(xCop, 8);
       ctx.lineTo(xCop, yGround);
       ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = '#e2e8f0';
+      ctx.fillStyle = '#dcdce0';
       ctx.beginPath();
       ctx.moveTo(xCop, yGround);
       ctx.lineTo(xCop - 5, yGround + 8);
@@ -260,7 +260,7 @@ class Aero2DView {
       ctx.closePath();
       ctx.fill();
       this._label(ctx, xCop + 6, Math.max(26, yGround - 6),
-        `CoP ${balance.cop_pct_wheelbase}% WB`, '#e2e8f0');
+        `CoP ${balance.cop_pct_wheelbase}% WB`, '#dcdce0');
     }
 
     // Freestream flow direction indicator (air travel direction).
@@ -270,10 +270,10 @@ class Aero2DView {
       const flowLen = 64 * this.contentScale;
       const flowStartX = flowSign > 0 ? 28 : cssW - 28;
       const flowEndX = flowStartX + flowSign * flowLen;
-      this._arrow(ctx, flowStartX, flowY, flowEndX, flowY, 'rgba(148, 163, 184, 0.85)', 2);
+      this._arrow(ctx, flowStartX, flowY, flowEndX, flowY, 'rgba(165, 165, 173, 0.85)', 2);
       // Label below the arrow so it never clips at the top edge.
       this._label(ctx, Math.max(6, Math.min(flowStartX, flowEndX)), flowY + 22,
-        'flow', 'rgba(148, 163, 184, 0.95)');
+        'flow', 'rgba(165, 165, 173, 0.95)');
     }
 
     if (!this.data || !this.data.force || !this.data.cofr) return;
@@ -293,7 +293,7 @@ class Aero2DView {
     const clampX = (x) => Math.min(Math.max(x, 4), cssW - 92);
     const clampY = (y) => Math.min(Math.max(y, 16), cssH - 6);
 
-    ctx.fillStyle = '#e2e8f0';
+    ctx.fillStyle = '#dcdce0';
     ctx.beginPath();
     ctx.arc(cx, cy, 3.5 * this.contentScale, 0, Math.PI * 2);
     ctx.fill();

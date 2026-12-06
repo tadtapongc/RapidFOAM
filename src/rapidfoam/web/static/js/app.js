@@ -142,6 +142,10 @@ const TELEMETRY_HELP = {
   },
 };
 
+// STLs above this size are not parsed in the page: the server sends a display copy (routers/stl.py,
+// PREVIEW_MIN_BYTES).
+const LARGE_STL_BYTES = 40 * 1024 * 1024;
+
 class CFDApp {
   /** Signed up direction of a case: opposite to its downforce axis ('-y' -> '+y', '-z' -> '+z'). */
   static upFromDownforce(downforceAxis) {
@@ -1842,10 +1846,9 @@ class CFDApp {
 
     for (const filename of stlsToLoad) {
       try {
-        const res = await fetch(`/api/stl/file/${encodeURIComponent(filename)}`);
-        if (!res.ok) continue;
-        const buffer = await res.arrayBuffer();
-        this.viewer.addSTLFromArrayBuffer(buffer, filename);
+        const stl = await this.fetchStlForViewer(`/api/stl/file/${encodeURIComponent(filename)}`);
+        if (!stl) continue;
+        this.viewer.addSTLFromArrayBuffer(stl.buffer, filename, { bounds: stl.bounds });
       } catch (err) {
         console.warn(`Could not load STL '${filename}' from server:`, err);
       }
@@ -1911,12 +1914,17 @@ class CFDApp {
           }
         }
 
-        // 1. Preview in Three.js locally via ArrayBuffer without overwriting other parts
-        const buffer = await file.arrayBuffer();
-        if (this.viewer) {
-          this.viewer.addSTLFromArrayBuffer(buffer, targetFilename);
+        // 1. Preview in Three.js locally without overwriting other parts. A large file (the DrivAer body
+        //    is 650 MB of ASCII) would freeze the page if parsed here: it is uploaded first and shown
+        //    from the server's display copy instead (step 3).
+        const large = file.size > LARGE_STL_BYTES;
+        if (!large) {
+          const buffer = await file.arrayBuffer();
+          if (this.viewer) this.viewer.addSTLFromArrayBuffer(buffer, targetFilename);
+          loadedCount++;
+        } else {
+          this.showToast(`Uploading ${file.name} (${(file.size / 1048576).toFixed(0)} MB)…`, 'info');
         }
-        loadedCount++;
 
         // 2. Upload to server stl/ directory
         const formData = new FormData();
@@ -1937,6 +1945,15 @@ class CFDApp {
           );
           if (!this.activeConfig.stl_files.includes(targetFilename)) {
             this.activeConfig.stl_files.push(targetFilename);
+          }
+          // 3. Large file: show the server's display copy (built once; about 20 s for the DrivAer body).
+          if (large && this.viewer) {
+            this.showToast(`Preparing a display copy of ${targetFilename}…`, 'info');
+            const stl = await this.fetchStlForViewer(`/api/stl/file/${encodeURIComponent(targetFilename)}`);
+            if (stl) {
+              this.viewer.addSTLFromArrayBuffer(stl.buffer, targetFilename, { bounds: stl.bounds });
+              loadedCount++;
+            }
           }
         }
       } catch (err) {
@@ -3347,6 +3364,21 @@ class CFDApp {
   }
 
   // A case's STL: its own copy in cases/<case>/constant/triSurface/ first, then stl/ (server side).
+  /** Exact bounds from a display-copy response header ("xmin,ymin,zmin,xmax,ymax,zmax"), or null. */
+  static parseBoundsHeader(value) {
+    const v = String(value || '').split(',').map(Number);
+    if (v.length !== 6 || !v.every(Number.isFinite)) return null;
+    return { min: v.slice(0, 3), max: v.slice(3) };
+  }
+
+  /** Fetch an STL for a viewer: the buffer, plus the original's exact bounds when it is a display copy. */
+  async fetchStlForViewer(url) {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const bounds = CFDApp.parseBoundsHeader(res.headers && res.headers.get('X-RapidFOAM-Bounds'));
+    return { buffer: await res.arrayBuffer(), bounds };
+  }
+
   caseStlUrl(caseName, name) {
     return `/api/stl/case/${encodeURIComponent(caseName)}/${encodeURIComponent(name)}`;
   }
@@ -3596,10 +3628,9 @@ class CFDApp {
     for (const name of stlFiles) {
       if (this.telemetry3dCase !== requestedCase) { clearTimeout(slowNote); return; } // switched away mid-load
       try {
-        const res = await fetch(this.caseStlUrl(requestedCase, name));
-        if (!res.ok) continue;
-        const buffer = await res.arrayBuffer();
-        if (this.telemetryViewer.addSTLFromArrayBuffer(buffer, name)) loaded += 1;
+        const stl = await this.fetchStlForViewer(this.caseStlUrl(requestedCase, name));
+        if (!stl) continue;
+        if (this.telemetryViewer.addSTLFromArrayBuffer(stl.buffer, name, { bounds: stl.bounds })) loaded += 1;
       } catch (err) { /* skip unreadable STL */ }
     }
     clearTimeout(slowNote);
