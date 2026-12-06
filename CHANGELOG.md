@@ -7,7 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Studio "Can I trust this result?" card** (`/api/telemetry/trust`), above the telemetry KPIs: one
+  verdict — usable, usable with warnings, running, or not usable — with the checks behind it, each
+  with a text state (OK / INFO / WARN / FAIL / N/A). *Usable* and the run status use exactly the rule
+  of the benchmark scoring (`evaluate_case`; the shared helpers `run_status`, `is_usable`,
+  `mesh_fatal_issues`), tested to agree on converged, diverged, running, completed, bad-mesh and
+  bad-surface cases. The monitor's own verdict (`monitor_status.json`, `log.convergenceMonitor`) is
+  now part of the cluster telemetry read.
+- **Drift and spread of the averaged forces** (`trend` in `/api/telemetry/forces`, shown under the
+  drag and downforce KPIs). The ±% criterion only looks at the last 200 iterations; a run can pass
+  it and still drift. The trend is a least-squares fit over the last 1000 iterations (at most half
+  the run, so a run that converged early is not judged on its start-up), as a % of the average;
+  0.5–2 % is shown as information, 2 % or more as a warning. The spread is half the range of the
+  averages of four blocks of the window. On the recorded runs: Ahmed 0°/12.5°/25°/35° drag −1.1 to
+  −1.8 % (info); Ahmed 0° and 35° downforce +4.3 % and +5.1 %, Tyrrell drag −2.3 % and +3.5 %,
+  DrivAer lift −3.5 % with a ±5.4 % spread (warnings).
+- **Turbulence clipping counter** (`bounding` in `/api/telemetry/solver`, shown in Solver Health):
+  how often k-ω SST had to clip negative k/ω. The Ahmed runs clip only during start-up; the Tyrrell
+  y+ 1 runs (h/c 0.224: 71 of the last 100 iterations) and DrivAer `standard` (every iteration to the end) still clip
+  at the end, which is reported as a warning.
+
 ### Fixed
+- **The Studio no longer says "Solving" for a finished run.** The status line and header pill looked
+  only at whether the forces had converged, so a run that reached `endTime` without converging (the
+  DrivAer `standard` run, 2500/2500) still read "Solving". They now show the run status by the rule of
+  `evaluate_case` — converged, diverged, finished without converging, or solving — returned by
+  `/api/telemetry/forces` as `run_status`. The pill also shows the case's own convergence threshold
+  instead of a fixed ±0.5 %.
+- **Studio ETA for cluster-only cases.** The solver panel read `end_time` only from a local config,
+  so a case that lives only on the cluster showed no end time and no ETA. It now uses the case's
+  `case_config.json` from the cluster.
+- **The Studio's force ±% uses the case's monitor window and threshold** (`monitor.window`,
+  `monitor.threshold`) like the monitor and `evaluate_case`, instead of always 200 iterations / 0.5 %.
 - **Studio mesh panel no longer stalls on large local cases.** Every 5 s poll re-decoded all of
   snappy's layer fields to compute first-layer coverage (147 MB, 1.6–1.9 s on DrivAer), blocking the
   web server meanwhile. The result is now cached per set of files and recomputed only when a file's
@@ -34,6 +66,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`surfaceCheck`) remains the leak gate for the STL.
 
 ### Changed
+- **Studio header.** The main tabs are plain text next to the brand, with the active one underlined
+  (no icons, no layout shift when switching), and `aria-selected` now follows the active tab. The
+  cluster status and the "Cluster SSH" button are one control — "Disconnected · Connect", or
+  "Connected to <host>" — that opens the connection dialog. Labels stay on one line in narrow windows.
+- **Studio corners follow one rule:** outer boxes (panels, frames) are square and the cards inside them
+  are round. The Telemetry KPI cards and the Archive stat cards now sit in a square frame, and the
+  Archive table panel is square like the other panels.
 - **DrivAer `fine` is not run in stage 1** of the sensitivity studies: what makes the `standard` run
   unusable does not depend on the preset, and the run would need a large-memory node. Recorded with
   the reason in `benchmarks/README.md` §9.

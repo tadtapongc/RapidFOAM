@@ -46,6 +46,31 @@ def _clean_float(val: Any) -> float | None:
     return f if math.isfinite(f) else None
 
 
+def monitor_status_from_texts(
+    status_text: str | None = None, log_text: str | None = None
+) -> dict[str, Any] | None:
+    """Monitor outcome from the *contents* of ``monitor_status.json`` / ``log.convergenceMonitor``.
+
+    Shared by :func:`read_monitor_status` (files on disk) and the Studio, which
+    receives the same files' text from the cluster.
+    """
+    if status_text:
+        try:
+            raw = json.loads(status_text)
+            if isinstance(raw, dict) and isinstance(raw.get("status"), str):
+                return raw
+        except ValueError:
+            pass
+    if log_text:
+        div_matches = _DIVERGING_RE.findall(log_text)
+        if div_matches:
+            return {"status": "diverged", "iteration": int(div_matches[-1]), "source": "log"}
+        conv_matches = _CONVERGED_RE.findall(log_text)
+        if conv_matches:
+            return {"status": "converged", "iteration": int(conv_matches[-1]), "source": "log"}
+    return None
+
+
 def read_monitor_status(case_dir: str | Path) -> dict[str, Any] | None:
     """Read structured outcome from ``monitor_status.json`` or ``log.convergenceMonitor``.
 
@@ -53,31 +78,23 @@ def read_monitor_status(case_dir: str | Path) -> dict[str, Any] | None:
     or ``None`` when neither file records a monitor stop.
     """
     base = Path(case_dir)
+    status_text = log_text = None
     status_path = base / "monitor_status.json"
     if status_path.is_file():
         try:
-            raw = json.loads(status_path.read_text(encoding="utf-8"))
-            if isinstance(raw, dict) and isinstance(raw.get("status"), str):
-                return raw
-        except (OSError, ValueError):
-            pass
-
+            status_text = status_path.read_text(encoding="utf-8")
+        except OSError:
+            status_text = None
     log_path = base / "log.convergenceMonitor"
     if log_path.is_file():
         try:
-            text = log_path.read_text(encoding="utf-8", errors="replace")
+            log_text = log_path.read_text(encoding="utf-8", errors="replace")
         except OSError:
-            return None
-        div_matches = _DIVERGING_RE.findall(text)
-        if div_matches:
-            return {"status": "diverged", "iteration": int(div_matches[-1]), "source": "log"}
-        conv_matches = _CONVERGED_RE.findall(text)
-        if conv_matches:
-            return {"status": "converged", "iteration": int(conv_matches[-1]), "source": "log"}
-    return None
+            log_text = None
+    return monitor_status_from_texts(status_text, log_text)
 
 
-def _mesh_fatal_issues(mesh: dict[str, Any]) -> list[str]:
+def mesh_fatal_issues(mesh: dict[str, Any]) -> list[str]:
     """Return fatal finite-volume mesh defects that invalidate a CFD result.
 
     ``checkMesh -allGeometry -allTopology`` routinely flags snapped 2:1 octree
@@ -112,6 +129,39 @@ def _mesh_fatal_issues(mesh: dict[str, Any]) -> list[str]:
         if any(tok in low for tok in ("pyramid", "zero or negative", "negative volume")):
             fatal.append(str(failure))
     return fatal
+
+
+_mesh_fatal_issues = mesh_fatal_issues  # backwards-compatible private name
+
+
+def run_status(
+    monitor_state: str | None,
+    converged: bool,
+    forces_available: bool,
+    iterations: int,
+    latest_time: float | None,
+    end_time: float | None,
+) -> str:
+    """Run outcome: ``diverged`` / ``converged`` / ``completed`` / ``incomplete`` / ``no_data``.
+
+    ``completed`` = reached ``endTime`` without meeting the convergence criterion.
+    """
+    if monitor_state == "diverged":
+        return "diverged"
+    if monitor_state == "converged" or converged:
+        return "converged"
+    if forces_available:
+        if end_time is not None and (
+            iterations >= end_time or (latest_time is not None and latest_time >= end_time)
+        ):
+            return "completed"
+        return "incomplete"
+    return "no_data"
+
+
+def is_usable(status: str, forces_available: bool, mesh_fatal: list[str], surface_ok: bool) -> bool:
+    """Whether a run's forces may be used: not diverged, forces present, no fatal mesh or surface defect."""
+    return bool(status != "diverged" and forces_available and not mesh_fatal and surface_ok)
 
 
 def _read_coefficients(case_dir: Path, sym_factor: float) -> tuple[float | None, float | None]:
@@ -151,9 +201,7 @@ def evaluate_case(
     sym = is_symmetry_case(config_path=cfg_path_str, case_dir=base)
     sym_factor = 2.0 if sym else 1.0
 
-    mon_cfg = cfg.get("monitor", {}) if isinstance(cfg, dict) else {}
-    mon_window = int(mon_cfg.get("window", 200)) if isinstance(mon_cfg, dict) else 200
-    mon_threshold = float(mon_cfg.get("threshold", 0.5)) if isinstance(mon_cfg, dict) else 0.5
+    mon_window, mon_threshold = caseconfig.monitor_settings(cfg)
 
     monitor_status = read_monitor_status(base)
 
@@ -231,33 +279,24 @@ def evaluate_case(
     # Overall run outcome
     end_time = caseconfig.solver_end_time(cfg)
     mon_state = monitor_status.get("status") if isinstance(monitor_status, dict) else None
-    if mon_state == "diverged":
-        status = "diverged"
-    elif mon_state == "converged" or forces_block["converged"]:
-        status = "converged"
-    elif forces_block["available"]:
-        latest = forces_block["latest_time"]
-        if end_time is not None and (
-            forces_block["iterations"] >= end_time
-            or (latest is not None and latest >= end_time)
-        ):
-            status = "completed"
-        else:
-            status = "incomplete"
-    else:
-        status = "no_data"
+    status = run_status(
+        mon_state,
+        bool(forces_block["converged"]),
+        bool(forces_block["available"]),
+        int(forces_block["iterations"]),
+        forces_block["latest_time"],
+        end_time,
+    )
 
-    mesh_fatal = _mesh_fatal_issues(mesh)
+    mesh_fatal = mesh_fatal_issues(mesh)
     mesh_usable = not mesh_fatal
     surface_ok = (not surface.get("available")) or bool(surface.get("ok"))
-    usable = bool(
-        status != "diverged"
-        and forces_block["available"]
+    forces_ok = bool(
+        forces_block["available"]
         and forces_block["drag_N"] is not None
         and forces_block["downforce_N"] is not None
-        and mesh_usable
-        and surface_ok
     )
+    usable = is_usable(status, forces_ok, mesh_fatal, surface_ok)
 
     return {
         "case_dir": str(base),
@@ -292,4 +331,11 @@ def evaluate_case(
     }
 
 
-__all__ = ["evaluate_case", "read_monitor_status"]
+__all__ = [
+    "evaluate_case",
+    "is_usable",
+    "mesh_fatal_issues",
+    "monitor_status_from_texts",
+    "read_monitor_status",
+    "run_status",
+]

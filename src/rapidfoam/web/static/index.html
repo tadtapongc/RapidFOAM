@@ -34,33 +34,20 @@
     
     <div class="nav-center">
       <nav class="nav-tabs" role="tablist">
-        <button class="nav-tab active" data-tab="config-tab" id="tab-btn-config" role="tab" aria-selected="true">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-          <span>Case Setup</span>
-        </button>
-        <button class="nav-tab" data-tab="cluster-tab" id="tab-btn-cluster" role="tab" aria-selected="false">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
-          <span>Cluster & Jobs</span>
-        </button>
-        <button class="nav-tab" data-tab="telemetry-tab" id="tab-btn-telemetry" role="tab" aria-selected="false">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-          <span>Telemetry</span>
-        </button>
-        <button class="nav-tab" data-tab="cases-tab" id="tab-btn-cases" role="tab" aria-selected="false">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-          <span>Archive</span>
-        </button>
+        <button class="nav-tab active" data-tab="config-tab" id="tab-btn-config" role="tab" aria-selected="true">Case Setup</button>
+        <button class="nav-tab" data-tab="cluster-tab" id="tab-btn-cluster" role="tab" aria-selected="false">Cluster &amp; Jobs</button>
+        <button class="nav-tab" data-tab="telemetry-tab" id="tab-btn-telemetry" role="tab" aria-selected="false">Telemetry</button>
+        <button class="nav-tab" data-tab="cases-tab" id="tab-btn-cases" role="tab" aria-selected="false">Archive</button>
       </nav>
     </div>
 
     <div class="nav-actions">
-      <div class="cluster-badge" id="cluster-status-badge">
-        <span class="status-dot disconnected"></span>
+      <!-- One control for the cluster: shows the connection state and opens the SSH dialog. -->
+      <button type="button" class="conn-control" id="btn-open-ssh-modal" aria-haspopup="dialog"
+              title="Connect to the HPC cluster">
+        <span class="status-dot disconnected" aria-hidden="true"></span>
         <span class="status-text">Disconnected</span>
-      </div>
-      <button class="btn btn-secondary btn-sm" id="btn-open-ssh-modal">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        <span>Cluster SSH</span>
+        <span class="conn-action">Connect</span>
       </button>
     </div>
   </header>
@@ -1133,17 +1120,35 @@
 
       <div class="alert alert-danger" id="telemetry-error-banner" style="display: none;" role="alert"></div>
 
+      <!-- Can I trust this result? -->
+      <div class="panel trust-panel" id="trust-panel" data-help="trust">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h3>Can I trust this result?</h3>
+            <span class="panel-subtitle">Same usable rule as the benchmark scoring; warnings do not block use</span>
+          </div>
+          <div class="panel-header-actions">
+            <span class="badge badge-subtle" id="trust-verdict">--</span>
+          </div>
+        </div>
+        <ul class="trust-checks" id="trust-checks">
+          <li class="trust-check text-muted">No run selected</li>
+        </ul>
+      </div>
+
       <!-- Telemetry KPIs -->
-      <div class="kpi-grid kpi-grid-6" data-help="kpis">
+      <div class="kpi-grid kpi-grid-6 card-frame" data-help="kpis">
         <div class="kpi-card">
           <div class="kpi-title" id="kpi-downforce-title">Downforce (-Fy)</div>
           <div class="kpi-val" id="kpi-downforce">-- <span class="kpi-unit">N</span></div>
           <div class="kpi-sub" id="kpi-downforce-variation">±--% variation</div>
+          <div class="kpi-sub kpi-trend" id="kpi-downforce-trend"></div>
         </div>
         <div class="kpi-card">
           <div class="kpi-title" id="kpi-drag-title">Drag (-Fz)</div>
           <div class="kpi-val" id="kpi-drag">-- <span class="kpi-unit">N</span></div>
           <div class="kpi-sub" id="kpi-drag-variation">±--% variation</div>
+          <div class="kpi-sub kpi-trend" id="kpi-drag-trend"></div>
         </div>
         <div class="kpi-card highlight">
           <div class="kpi-title" id="kpi-ld-title">Aero Efficiency (-Fy / -Fz)</div>
@@ -1496,6 +1501,10 @@
               <div class="solver-stat-label">Continuity (global)</div>
               <div class="solver-stat-value monospace" id="solver-continuity">--</div>
             </div>
+            <div class="solver-stat">
+              <div class="solver-stat-label">Turbulence clipping</div>
+              <div class="solver-stat-value monospace" id="solver-clipping">--</div>
+            </div>
           </div>
           <div class="chart-container solver-health-chart">
             <canvas id="chart-solver-health"></canvas>
@@ -1703,7 +1712,7 @@
       <div class="archive-dashboard">
         
         <!-- Summary Stats Overview Cards -->
-        <div class="archive-stats-grid">
+        <div class="archive-stats-grid card-frame">
           <div class="archive-stat-card">
             <div class="stat-label">Total Cases</div>
             <div class="stat-val" id="stat-total-cases">0</div>

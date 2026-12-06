@@ -188,6 +188,22 @@ def solver_end_time(cfg: dict[str, Any] | None) -> Optional[float]:
     return None
 
 
+def monitor_settings(cfg: dict[str, Any] | None) -> tuple[int, float]:
+    """Convergence-monitor ``(window, threshold %)`` from a case config (defaults 200, 0.5)."""
+    window, threshold = 200, 0.5
+    mon = cfg.get("monitor") if isinstance(cfg, dict) else None
+    if isinstance(mon, dict):
+        try:
+            window = int(mon.get("window", window))
+        except (TypeError, ValueError):
+            pass
+        try:
+            threshold = float(mon.get("threshold", threshold))
+        except (TypeError, ValueError):
+            pass
+    return window, threshold
+
+
 def solver_end_time_from_case(
     config_path: str | Path | None = None,
     case_dir: str | Path | None = None,

@@ -46,6 +46,8 @@ from rapidfoam.postproc.layerfields import (
     first_layer_coverage,
 )
 from rapidfoam.postproc.residuals import find_residual_files, read_residuals
+from rapidfoam.postproc.runhealth import assess_run, force_trend, parse_bounding
+from rapidfoam.postproc.summary import monitor_status_from_texts, read_monitor_status, run_status
 from rapidfoam.postproc.surfacecheck import (
     check_surface,
     find_surfacecheck_logs,
@@ -61,7 +63,6 @@ from rapidfoam.web.services.telemetry import (
     _lateral_axis_index,
     _latest_vector,
     _load_reference_quantities,
-    _load_solver_end_time,
     _load_stl_files,
     _load_vehicle_geometry,
     _per_part_forces,
@@ -93,6 +94,39 @@ from rapidfoam.web.state import ALLOWED_LOG_TYPES, CASE_NAME_REGEX, PROJECT_ROOT
 log = logging.getLogger("rapidfoam.web")
 
 router = APIRouter()
+
+
+def _bundled_case_config(bundle: dict[str, str]) -> Optional[dict[str, Any]]:
+    """The cluster case's ``case_config.json`` from a telemetry bundle, if present."""
+    for path, text in bundle.items():
+        if path.endswith("/case_config.json"):
+            try:
+                parsed = json.loads(text)
+            except ValueError:
+                return None
+            return parsed if isinstance(parsed, dict) else None
+    return None
+
+
+def _case_config(case_name: str, bundle: dict[str, str]) -> Optional[dict[str, Any]]:
+    """Case config: the cluster copy when the case is remote, else the local one."""
+    cfg = _bundled_case_config(bundle) if bundle else None
+    if cfg is None:
+        cfg = caseconfig.read_case_config(
+            config_path=str(PROJECT_ROOT / "configs" / f"{case_name}.json"),
+            case_dir=PROJECT_ROOT / "cases" / case_name,
+        )
+    return cfg
+
+
+def _monitor_status(case_name: str, bundle: dict[str, str]) -> Optional[dict[str, Any]]:
+    """The convergence monitor's verdict: from the bundle for a cluster case, else from disk."""
+    if bundle:
+        status_text = next((v for p, v in bundle.items() if p.endswith("/monitor_status.json")), None)
+        log_text = next((v for p, v in bundle.items() if p.endswith("/log.convergenceMonitor")), None)
+        return monitor_status_from_texts(status_text, log_text)
+    local_case = PROJECT_ROOT / "cases" / case_name
+    return read_monitor_status(local_case) if local_case.is_dir() else None
 
 
 def _assemble_force_segments(
@@ -207,16 +241,7 @@ async def api_telemetry_forces(
         remote_bundle = await _read_remote_telemetry(case_name)
         remote_status = remote_telemetry_status(case_name)
 
-    bundled_cfg: Optional[dict[str, Any]] = None
-    for path, text in remote_bundle.items():
-        if path.endswith("/case_config.json"):
-            try:
-                parsed = json.loads(text)
-                if isinstance(parsed, dict):
-                    bundled_cfg = parsed
-            except ValueError:
-                bundled_cfg = None
-            break
+    bundled_cfg = _bundled_case_config(remote_bundle)
 
     if bundled_cfg is not None:
         drag_idx, drag_sign, df_idx, df_sign, drag_axis_name, df_axis_name = axis_config_from_dict(bundled_cfg)
@@ -374,8 +399,31 @@ async def api_telemetry_forces(
     if is_sym and force_cols:
         force_cols = _project_force_columns_for_symmetry(force_cols, lateral_idx)
 
-    converged, d_pct, f_pct, d_avg, f_avg = check_convergence(drags, downforces)
+    # Same window/threshold as the case's convergence monitor (and evaluate_case).
+    case_cfg = _case_config(case_name, remote_bundle)
+    mon_window, mon_threshold = caseconfig.monitor_settings(case_cfg)
+    converged, d_pct, f_pct, d_avg, f_avg = check_convergence(
+        drags, downforces, window=mon_window, threshold=mon_threshold
+    )
+    # Run outcome by the rule of evaluate_case (and the trust card): a run that
+    # reached endTime without converging is "completed", not still solving.
+    monitor = _monitor_status(case_name, remote_bundle)
+    status = run_status(
+        monitor.get("status") if isinstance(monitor, dict) else None,
+        converged,
+        True,
+        len(times),
+        times[-1],
+        caseconfig.solver_end_time(case_cfg),
+    )
     ld_ratio = abs(f_avg / d_avg) if abs(d_avg) > 1e-3 else 0.0
+    # Is the averaged value still drifting, and how much does it move between
+    # blocks of the averaging window? Downforce is scaled against at least a
+    # quarter of the drag, as the monitor does, so a near-zero lift is not inflated.
+    trend = {
+        "drag": force_trend(drags, window=mon_window),
+        "downforce": force_trend(downforces, window=mon_window, scale_floor=0.25 * abs(d_avg)),
+    }
 
     # ---- Components (force + moment), scaled to full-car if symmetric ----
     moment_times, moment_rows, moment_header = parse_tabular_dat(moment_segments)
@@ -496,11 +544,16 @@ async def api_telemetry_forces(
         "total_iterations": len(times),
         "latest_iteration": times[-1] if times else 0,
         "converged": converged,
+        "run_status": status,
+        "end_time": caseconfig.solver_end_time(case_cfg),
         "drag_avg": round(d_avg, 3),
         "downforce_avg": round(f_avg, 3),
         "drag_pct": round(d_pct, 3),
         "downforce_pct": round(f_pct, 3),
         "ld_ratio": round(ld_ratio, 3),
+        "monitor_window": mon_window,
+        "monitor_threshold": mon_threshold,
+        "trend": trend,
         "reference": reference,
         "stl_files": stl_files,
         "vehicle": vehicle,
@@ -706,6 +759,7 @@ async def api_telemetry_solver(case_name: str) -> dict[str, Any]:
 
     content = ""
     solverinfo_text = ""
+    bundle: dict[str, str] = {}
     local_case = PROJECT_ROOT / "cases" / case_name
     if should_read_remote(case_name, local_case):
         bundle = await _read_remote_telemetry(case_name)
@@ -758,10 +812,9 @@ async def api_telemetry_solver(case_name: str) -> dict[str, Any]:
             iterations_per_second = it1 / et1
 
     elapsed = execution_time[-1] if execution_time and execution_time[-1] is not None else None
-    cfg_path = str(PROJECT_ROOT / "configs" / f"{case_name}.json")
-    if not Path(cfg_path).is_file():
-        cfg_path = None
-    end_time = _load_solver_end_time(cfg_path, local_case if local_case.is_dir() else None)
+    # The cluster copy of case_config.json for a remote case (the local config
+    # alone left end_time, and so the ETA, empty for cluster-only cases).
+    end_time = caseconfig.solver_end_time(_case_config(case_name, bundle))
     remaining = (end_time - iterations[-1]) if end_time is not None else None
     eta_seconds = (
         remaining / iterations_per_second
@@ -784,6 +837,7 @@ async def api_telemetry_solver(case_name: str) -> dict[str, Any]:
         "eta_seconds": round(eta_seconds, 1) if eta_seconds is not None else None,
         "latest_continuity_global": latest_continuity,
         "latest_linear_iters": linear_iters[-1],
+        "bounding": parse_bounding(content),
         "equations": equations,
         "series": {
             "iterations": [iterations[i] for i in sub_indices],
@@ -962,6 +1016,48 @@ async def api_telemetry_surface(case_name: str) -> dict[str, Any]:
         **surface_check_policy_from_dict(config_dict),
     )
     return {"has_data": True, "case_name": case_name, **summary}
+
+
+@router.get("/api/telemetry/trust")
+async def api_telemetry_trust(case_name: str) -> dict[str, Any]:
+    """One "can I trust this result?" verdict, with the checks behind it.
+
+    Combines the run outcome, mesh, surface, force drift/spread and turbulence
+    clipping. ``usable``/``status`` use exactly the rule of
+    ``postproc.summary.evaluate_case``, so the Studio never disagrees with the
+    benchmark scoring.
+    """
+    if not CASE_NAME_REGEX.match(case_name):
+        raise HTTPException(status_code=400, detail="Invalid case_name")
+
+    forces = await api_telemetry_forces(case_name, max_points=2)
+    solver = await api_telemetry_solver(case_name)
+    mesh = await api_telemetry_mesh(case_name)
+    surface = await api_telemetry_surface(case_name)
+
+    local_case = PROJECT_ROOT / "cases" / case_name
+    bundle: dict[str, str] = {}
+    if should_read_remote(case_name, local_case):
+        bundle = await _read_remote_telemetry(case_name)
+    monitor = _monitor_status(case_name, bundle)
+    end_time = caseconfig.solver_end_time(_case_config(case_name, bundle))
+
+    has_forces = bool(forces.get("has_data"))
+    yplus = mesh.get("y_plus") if isinstance(mesh.get("y_plus"), dict) else {}
+    report = assess_run(
+        monitor=monitor,
+        forces_available=has_forces,
+        converged=bool(forces.get("converged")),
+        iterations=int(forces.get("total_iterations") or 0),
+        latest_iteration=forces.get("latest_iteration") if has_forces else None,
+        end_time=end_time,
+        mesh=mesh if mesh.get("has_data") else None,
+        surface=surface if surface.get("has_data") else None,
+        trend=forces.get("trend"),
+        bounding=solver.get("bounding"),
+        yplus_missed=yplus.get("missed") or (),
+    )
+    return {"case_name": case_name, "monitor": monitor, **report}
 
 
 @router.get("/api/telemetry/grid")

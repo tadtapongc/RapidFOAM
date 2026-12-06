@@ -151,62 +151,92 @@ body.dark-theme {
 }
 
 /* Segmented Tab Navigation */
+/* Main tabs: plain text next to the brand, the active one underlined.
+   The underline is an inset shadow, so switching tabs never shifts the layout. */
+.nav-center {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: stretch;
+  margin-left: 20px;
+  padding-left: 20px;
+  position: relative;
+}
+.nav-center::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 13px;
+  bottom: 13px;
+  width: 1px;
+  background: var(--border-default);
+}
 .nav-tabs {
   display: flex;
-  background: var(--bg-canvas);
-  padding: 3px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  gap: 2px;
+  align-items: stretch;
+  gap: 22px;
 }
-
 .nav-tab {
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: transparent;
+  background: none;
   border: none;
+  border-radius: 0;
+  padding: 0 2px;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: inset 0 -2px 0 transparent;
+  transition: color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.nav-tab:hover { color: var(--text-primary); }
+.nav-tab, .conn-control { white-space: nowrap; }
+.nav-tab.active {
+  color: var(--text-primary);
+  box-shadow: inset 0 -2px 0 var(--border-focus);
+}
+.nav-tab:focus { outline: none; }
+.nav-tab:focus-visible {
+  outline: 1px solid var(--border-focus);
+  outline-offset: -10px;
+  border-radius: var(--radius-xs);
+}
+
+@media (max-width: 900px) {
+  .brand-divider, .brand-sub { display: none; }
+  .nav-center { margin-left: 14px; padding-left: 14px; }
+  .nav-tabs { gap: 16px; }
+}
+@media (max-width: 640px) {
+  .nav-tabs { gap: 12px; }
+  .nav-tab { font-size: 12px; }
+  .conn-control .conn-action { display: none; }
+}
+
+/* Cluster connection: one control for the state and the dialog. */
+.conn-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  background: transparent;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 500;
-  padding: 5px 12px;
-  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
 }
-
-.nav-tab:hover {
-  color: var(--text-primary);
-  background: var(--bg-surface-hover);
-}
-
-.nav-tab.active {
-  color: var(--text-primary);
-  background: var(--bg-surface-raised);
-  border: 1px solid var(--border-default);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-
-/* Action Area & Cluster Status */
-.nav-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.cluster-badge {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  background: var(--bg-canvas);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  font-size: 11px;
-  font-family: var(--font-mono);
-  color: var(--text-secondary);
-}
+.conn-control:hover { background: var(--bg-surface-hover); border-color: var(--border-hover); }
+.conn-control:focus { outline: none; }
+.conn-control:focus-visible { outline: 1px solid var(--border-focus); outline-offset: 2px; }
+.conn-control .conn-action { color: var(--text-primary); font-weight: 500; }
+.conn-control .conn-action::before { content: "·"; color: var(--text-tertiary); margin-right: 7px; font-weight: 400; }
+.conn-control.is-connected { color: var(--text-primary); }
+.conn-control.is-connected .conn-action { display: none; }
 
 .status-dot {
   width: 7px;
@@ -217,7 +247,6 @@ body.dark-theme {
 
 .status-dot.connected {
   background-color: var(--accent-success);
-  box-shadow: 0 0 6px var(--accent-success);
 }
 
 .status-dot.disconnected {
@@ -337,6 +366,10 @@ body.dark-theme {
   overflow: hidden;
 }
 
+/* Corners: outer boxes (panels, frames, docked bars) are square; boxes that sit
+   inside them with a gap around them (cards, stats, buttons, inputs) are round,
+   using --radius-sm (cards) or --radius-xs (chips). A strip that runs edge to
+   edge inside a panel (header, console, table) stays square. */
 .panel {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -1387,6 +1420,16 @@ body.dark-theme {
   color: var(--text-tertiary);
 }
 
+.convergence-status-pill.stopped {
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.1);
+  color: #fbbf24;
+}
+
+.convergence-status-pill.stopped .pill-dot {
+  background: #fbbf24;
+}
+
 .convergence-status-pill.error {
   border-color: rgba(239, 68, 68, 0.4);
   background: rgba(239, 68, 68, 0.1);
@@ -1406,6 +1449,14 @@ body.dark-theme {
   padding: 16px;
   flex-shrink: 0;
 }
+
+/* A square frame around a row of round cards that is not inside a panel. */
+.card-frame {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+.kpi-grid.card-frame { margin: 16px; padding: 12px; }
+.archive-stats-grid.card-frame { padding: 12px; }
 
 .kpi-card {
   background: var(--bg-surface);
@@ -1569,7 +1620,7 @@ body.dark-theme {
 
 .solver-stat-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 12px;
 }
 
@@ -1624,6 +1675,33 @@ body.dark-theme {
   letter-spacing: 0.03em;
   color: var(--text-tertiary);
 }
+
+/* Can I trust this result? */
+.trust-panel { margin: 16px 16px 0; flex-shrink: 0; } /* the KPI grid below has its own 16px padding */
+.trust-checks {
+  list-style: none;
+  margin: 0;
+  padding: 8px 16px 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 4px 16px;
+  font-size: 12px;
+}
+.trust-check { display: flex; gap: 8px; align-items: baseline; color: var(--text-secondary); }
+.trust-check-state {
+  flex: 0 0 auto;
+  min-width: 40px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.trust-check-name { flex: 0 0 auto; color: var(--text-primary); font-weight: 600; }
+.trust-state-ok { color: #4ade80; }
+.trust-state-info { color: var(--text-tertiary); }
+.trust-state-warn { color: #fbbf24; }
+.trust-state-fail { color: #f87171; }
+.trust-state-na { color: var(--text-tertiary); }
+.kpi-trend { font-size: 11px; }
 
 .mesh-metric-pass { color: #4ade80; }
 .mesh-metric-usable { color: #fbbf24; }
@@ -2216,7 +2294,6 @@ body.dark-theme {
   flex-direction: column;
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 

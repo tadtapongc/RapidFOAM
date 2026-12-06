@@ -1783,3 +1783,123 @@ test('Studio form round-trips slurm.exclude and overrides.monitor controls', asy
   assert.equal(app.activeConfig.slurm.exclude, undefined);
   assert.equal(app.activeConfig.overrides?.monitor, undefined);
 });
+
+// ------------------------------------------------- Trust card, trend, clipping
+
+const TRUST_BODY = '<span id="trust-verdict"></span><ul id="trust-checks"></ul>';
+
+test('renderTrust shows the verdict and every check with a text state', async () => {
+  const app = await makeApp(TRUST_BODY);
+  app.renderTrust({
+    verdict: 'usable_with_warnings',
+    checks: [
+      { name: 'Run outcome', state: 'ok', detail: 'forces converged' },
+      { name: 'Downforce average', state: 'warn', detail: 'trend +4.29 %' },
+      { name: 'Mesh', state: 'na', detail: 'no checkMesh report' },
+    ],
+  });
+  const doc = app._window.document;
+  const badge = doc.getElementById('trust-verdict');
+  assert.equal(badge.textContent, 'USABLE — WITH WARNINGS');
+  assert.ok(badge.className.includes('mesh-quality-badge-warn'));
+  const items = [...doc.querySelectorAll('#trust-checks li')].map((li) => li.textContent);
+  assert.deepEqual(items, [
+    'OKRun outcomeforces converged',
+    'WARNDownforce averagetrend +4.29 %',
+    'N/AMeshno checkMesh report',
+  ]);
+});
+
+test('renderTrust escapes check text and maps unknown states to N/A', async () => {
+  const app = await makeApp(TRUST_BODY);
+  app.renderTrust({ verdict: 'not_usable', checks: [{ name: '<b>x</b>', state: 'bogus', detail: '<img>' }] });
+  const list = app._window.document.getElementById('trust-checks');
+  assert.equal(list.querySelector('b'), null);
+  assert.equal(list.querySelector('img'), null);
+  assert.ok(list.textContent.startsWith('N/A'));
+  assert.equal(app._window.document.getElementById('trust-verdict').textContent, 'NOT USABLE');
+});
+
+test('formatTrend marks a drift of 2 % or more and shows the spread', async () => {
+  const app = await makeApp();
+  assert.equal(
+    app.formatTrend({ available: true, drift_pct: -3.46, span: 1000, level: 'warn', direction: 'falling', spread_pct: 5.36 }),
+    'DRIFTING −3.46%/1000 it · spread ±5.36%',
+  );
+  assert.equal(
+    app.formatTrend({ available: true, drift_pct: 0.2, span: 300, level: 'ok', direction: 'steady', spread_pct: 0.1 }),
+    'steady +0.20%/300 it · spread ±0.10%',
+  );
+  assert.equal(app.formatTrend({ available: false, note: 'needs at least 400 iterations (12 so far)' }),
+    'Trend: needs at least 400 iterations (12 so far)');
+  assert.equal(app.formatTrend(undefined), '');
+});
+
+test('formatBounding distinguishes persistent, start-up only and none', async () => {
+  const app = await makeApp();
+  assert.equal(app.formatBounding({ available: true, persistent: true, recent_iterations_with_bounding: 71, recent_window: 100 }),
+    '71/100 recent it');
+  assert.equal(app.formatBounding({ available: true, persistent: false, last_iteration: 44 }), 'start-up only (≤ 44)');
+  assert.equal(app.formatBounding({ available: true, persistent: false, last_iteration: null, partial: true, log_first_iteration: 300 }),
+    'none since 300');
+  assert.equal(app.formatBounding({ available: false }), '--');
+});
+
+test('renderSolverHealth fills the clipping stat', async () => {
+  const app = await makeApp('<span id="solver-clipping"></span>');
+  app.renderSolverHealth({
+    latest_continuity_global: 1e-6,
+    bounding: { available: true, persistent: true, recent_iterations_with_bounding: 100, recent_window: 100 },
+  });
+  assert.equal(app._window.document.getElementById('solver-clipping').textContent, '100/100 recent it');
+});
+
+test('runStatusDisplay does not call a finished, unconverged run "Solving"', async () => {
+  const app = await makeApp();
+  const finished = app.runStatusDisplay({ run_status: 'completed', latest_iteration: 2500 });
+  assert.equal(finished.status, 'Finished — not converged');
+  assert.equal(finished.pill, 'FINISHED, NOT CONVERGED (Iter 2500)');
+  assert.equal(finished.pillClass, 'stopped');
+  assert.equal(app.runStatusDisplay({ run_status: 'diverged', latest_iteration: 812 }).pill, 'DIVERGED (Iter 812)');
+  assert.equal(app.runStatusDisplay({ run_status: 'converged', monitor_threshold: 1 }).pill, 'CONVERGED (±1%)');
+  assert.equal(app.runStatusDisplay({ run_status: 'incomplete', latest_iteration: 40 }).status, 'Solving');
+  // Older server without run_status: fall back to the converged flag.
+  assert.equal(app.runStatusDisplay({ converged: true }).status, 'Converged');
+});
+
+// ---------------------------------------------------------------- Header
+
+const CONN_BODY = `
+  <button id="btn-open-ssh-modal" class="conn-control">
+    <span class="status-dot disconnected"></span><span class="status-text">Disconnected</span>
+    <span class="conn-action">Connect</span>
+  </button>`;
+
+test('cluster control says the state in words and hides Connect once connected', async () => {
+  const app = await makeApp(CONN_BODY);
+  const btn = app._window.document.getElementById('btn-open-ssh-modal');
+  app.updateClusterStatusBadge(true, 'user1', 'chula.example.ac.th');
+  assert.equal(btn.querySelector('.status-text').textContent, 'Connected to chula');
+  assert.ok(btn.classList.contains('is-connected'));
+  assert.ok(btn.querySelector('.status-dot').classList.contains('connected'));
+  assert.ok(btn.title.includes('user1@chula.example.ac.th'));
+  app.updateClusterStatusBadge(false);
+  assert.equal(btn.querySelector('.status-text').textContent, 'Disconnected');
+  assert.ok(!btn.classList.contains('is-connected'));
+});
+
+test('switching tabs moves aria-selected with the active tab', async () => {
+  const app = await makeApp(`
+    <nav role="tablist">
+      <button class="nav-tab active" data-tab="a-tab" role="tab" aria-selected="true">A</button>
+      <button class="nav-tab" data-tab="b-tab" role="tab" aria-selected="false">B</button>
+    </nav>
+    <section class="tab-pane active" id="a-tab"></section><section class="tab-pane" id="b-tab"></section>`);
+  const doc = app._window.document;
+  app.bindNavigation();
+  const [a, b] = doc.querySelectorAll('.nav-tab');
+  b.click();
+  assert.equal(b.getAttribute('aria-selected'), 'true');
+  assert.equal(a.getAttribute('aria-selected'), 'false');
+  assert.ok(doc.getElementById('b-tab').classList.contains('active'));
+});

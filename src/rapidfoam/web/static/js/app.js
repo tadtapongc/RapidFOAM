@@ -3,11 +3,25 @@
  */
 
 const TELEMETRY_HELP = {
+  trust: {
+    title: 'Can I trust this result?',
+    html: `<p>One verdict from the checks below. <strong>Usable</strong> follows exactly the rule of the benchmark scoring
+      (<code>evaluate_case</code>): not diverged, forces present, no fatal mesh defect, surface passed.</p>
+      <ul>
+        <li><strong>FAIL</strong> blocks use: divergence, a fatal mesh defect (open patches, negative volume, skewness &gt; 6,
+          non-orthogonality &gt; 75) or a failed surfaceCheck.</li>
+        <li><strong>WARN</strong> does not block but needs a look: not converged at endTime, a force still drifting 2 % or more,
+          k/omega still clipped near the end of the run, y+ off target.</li>
+        <li><strong>INFO</strong> is a slow drift (0.5–2 %), common in steady RANS.</li>
+        <li>Refreshed every third telemetry poll (about 15 s).</li>
+      </ul>`,
+  },
   kpis: {
     title: 'KPI Metrics',
     html: `<p>Averaged over the last 200 iterations (not the final instant).</p>
       <ul>
         <li><strong>Downforce / Drag</strong> — force in Newtons on the configured axes; the sub-line is the ±% variation over the window.</li>
+        <li><strong>Trend line</strong> — fitted drift of the force over the last 1000 iterations (at most half the run), and the spread of the averaged value between four blocks of the window. A run can pass the ±% criterion and still drift; <strong>DRIFTING</strong> marks 2 % or more.</li>
         <li><strong>L/D</strong> — downforce ÷ drag (aero efficiency), higher is better.</li>
         <li><strong>Cd / Cl</strong> — speed-independent coefficients: <code>C = F / (0.5·ρ·V²·Aref)</code>.</li>
         <li><strong>Solver Iteration</strong> — current iteration and status.</li>
@@ -330,8 +344,12 @@ class CFDApp {
     const tabs = document.querySelectorAll('.nav-tab');
     tabs.forEach((tab) => {
       tab.addEventListener('click', () => {
-        tabs.forEach((t) => t.classList.remove('active'));
+        tabs.forEach((t) => {
+          t.classList.remove('active');
+          t.setAttribute('aria-selected', 'false');
+        });
         tab.classList.add('active');
+        tab.setAttribute('aria-selected', 'true');
 
         const targetId = tab.dataset.tab;
         document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
@@ -2682,21 +2700,26 @@ class CFDApp {
 
   updateClusterStatusBadge(connected, user = '', host = '') {
     this.clusterConnected = connected;
-    const badge = document.getElementById('cluster-status-badge');
+    // The header's cluster control: state in words plus a dot, and it opens the SSH dialog.
+    const badge = document.getElementById('btn-open-ssh-modal');
     if (!badge) return;
 
     const dot = badge.querySelector('.status-dot');
     const text = badge.querySelector('.status-text');
+    badge.classList.toggle('is-connected', !!connected);
 
     if (connected) {
       dot.className = 'status-dot connected';
-      text.textContent = `${user}@${host.split('.')[0]}`;
+      const hostShort = host ? host.split('.')[0] : '';
+      text.textContent = hostShort ? `Connected to ${hostShort}` : 'Connected';
+      badge.title = user && host ? `${user}@${host}: open the cluster connection` : 'Open the cluster connection';
       if (host) this.setValText('disp-cluster-host', host);
       if (user) this.setValText('disp-cluster-user', user);
       this.setValText('disp-slurm-status', 'Active & Ready');
     } else {
       dot.className = 'status-dot disconnected';
       text.textContent = 'Disconnected';
+      badge.title = 'Connect to the HPC cluster';
       this.setValText('disp-slurm-status', 'Disconnected');
     }
   }
@@ -3209,6 +3232,10 @@ class CFDApp {
       compTbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted">${caseName ? 'Loading…' : 'No component data'}</td></tr>`;
     }
 
+    this.setValText('kpi-drag-trend', '');
+    this.setValText('kpi-downforce-trend', '');
+    this._trustPollCount = 0;
+    this.resetTrust(caseName ? 'Loading…' : 'No run selected');
     this.resetSolverHealth();
     this.resetMeshQuality();
     this.resetGridStudy();
@@ -3619,18 +3646,16 @@ class CFDApp {
           this.setValText('kpi-downforce-variation', `±${data.downforce_pct}% variation`);
           this.setKpiVal('kpi-drag', data.drag_avg, 'N');
           this.setValText('kpi-drag-variation', `±${data.drag_pct}% variation`);
+          const trend = data.trend || {};
+          this.setValText('kpi-drag-trend', this.formatTrend(trend.drag));
+          this.setValText('kpi-downforce-trend', this.formatTrend(trend.downforce));
           this.setValText('kpi-ld', data.ld_ratio);
           this.setValText('kpi-iter', data.latest_iteration);
-          if (statusSub) statusSub.textContent = data.converged ? 'Status: Converged' : 'Status: Solving';
-
+          const runState = this.runStatusDisplay(data);
+          if (statusSub) statusSub.textContent = `Status: ${runState.status}`;
           if (pill) {
-            if (data.converged) {
-              pill.className = 'convergence-status-pill converged';
-              pill.querySelector('.pill-text').textContent = 'CONVERGED (±0.5%)';
-            } else {
-              pill.className = 'convergence-status-pill running';
-              pill.querySelector('.pill-text').textContent = `Solving (Iter ${data.latest_iteration})`;
-            }
+            pill.className = `convergence-status-pill ${runState.pillClass}`;
+            pill.querySelector('.pill-text').textContent = runState.pill;
           }
 
           this.renderCoefficientKpis(data);
@@ -3641,7 +3666,7 @@ class CFDApp {
               this.charts.updateForces(data.series, data.drag_axis, data.downforce_axis, {
                 downforceAvg: data.downforce_avg,
                 dragAvg: data.drag_avg,
-                threshold: 0.5,
+                threshold: data.monitor_threshold || 0.5,
               });
             }
             const coeffAvailable = !!(data.coefficients && data.coefficients.available);
@@ -3688,6 +3713,8 @@ class CFDApp {
           this.setValText('kpi-downforce-variation', '±--% variation');
           this.setKpiVal('kpi-drag', '--', 'N');
           this.setValText('kpi-drag-variation', '±--% variation');
+          this.setValText('kpi-drag-trend', '');
+          this.setValText('kpi-downforce-trend', '');
           this.setValText('kpi-ld', '--');
           this.setValText('kpi-iter', '0');
           this.resetTelemetryKpis(data);
@@ -3801,7 +3828,24 @@ class CFDApp {
         if (!isStale()) this.showTelemetryError(err.message);
       }
 
-      // 6. Tail log (guarded against case switches)
+      // 6. Trust verdict: it re-reads forces, solver log, mesh and surface on
+      // the server, so it is refreshed every third poll (and on the first).
+      if (!this._trustPollCount) this._trustPollCount = 0;
+      if (this._trustPollCount % 3 === 0) {
+        try {
+          const res = await this.fetchWithTimeout(`/api/telemetry/trust?case_name=${encodeURIComponent(caseName)}`);
+          if (!res.ok) throw new Error(`Trust check request failed (HTTP ${res.status})`);
+          const trustData = await res.json();
+          if (isStale()) return;
+          this.renderTrust(trustData);
+        } catch (err) {
+          console.error('Trust telemetry poll failed:', err);
+          if (!isStale()) this.resetTrust('Trust check unavailable');
+        }
+      }
+      this._trustPollCount += 1;
+
+      // 7. Tail log (guarded against case switches)
       await this.fetchLogTail(caseName, reqId);
     } finally {
       clearTimeout(this._telemetryInFlightTimer);
@@ -3832,6 +3876,92 @@ class CFDApp {
     return `${secs}s`;
   }
 
+  // Status line and header pill from the server's run_status (the rule of
+  // evaluate_case): converged / diverged / completed (endTime reached without
+  // converging) / incomplete (still running). Falls back to the converged flag.
+  runStatusDisplay(data) {
+    const iter = data.latest_iteration;
+    const threshold = data.monitor_threshold || 0.5;
+    const status = data.run_status || (data.converged ? 'converged' : 'incomplete');
+    switch (status) {
+      case 'converged':
+        return { status: 'Converged', pill: `CONVERGED (±${threshold}%)`, pillClass: 'converged' };
+      case 'diverged':
+        return { status: 'Diverged', pill: `DIVERGED (Iter ${iter})`, pillClass: 'error' };
+      case 'completed':
+        return {
+          status: 'Finished — not converged',
+          pill: `FINISHED, NOT CONVERGED (Iter ${iter})`,
+          pillClass: 'stopped',
+        };
+      default:
+        return { status: 'Solving', pill: `Solving (Iter ${iter})`, pillClass: 'running' };
+    }
+  }
+
+  // "trend −1.19 %/1000 it · spread ±0.03 %" under a force KPI, from force_trend().
+  formatTrend(info) {
+    if (!info) return '';
+    if (!info.available) return info.note ? `Trend: ${info.note}` : '';
+    const drift = Number(info.drift_pct);
+    const sign = drift > 0 ? '+' : (drift < 0 ? '−' : '');
+    const word = info.level === 'warn' ? 'DRIFTING ' : (info.direction === 'steady' ? 'steady ' : '');
+    return `${word}${sign}${Math.abs(drift).toFixed(2)}%/${info.span} it · spread ±${Number(info.spread_pct).toFixed(2)}%`;
+  }
+
+  // Turbulence clipping ("bounding k/omega") summary from parse_bounding().
+  formatBounding(info) {
+    if (!info || !info.available) return '--';
+    if (info.persistent) {
+      return `${info.recent_iterations_with_bounding}/${info.recent_window} recent it`;
+    }
+    if (info.last_iteration !== null && info.last_iteration !== undefined) {
+      return `start-up only (≤ ${info.last_iteration})`;
+    }
+    return info.partial ? `none since ${info.log_first_iteration}` : 'none';
+  }
+
+  resetTrust(message) {
+    const badge = document.getElementById('trust-verdict');
+    if (badge) {
+      badge.className = 'badge badge-subtle';
+      badge.textContent = '--';
+    }
+    const list = document.getElementById('trust-checks');
+    if (list) {
+      list.innerHTML = `<li class="trust-check text-muted">${this.escapeHtml(message || 'No run selected')}</li>`;
+    }
+  }
+
+  renderTrust(data) {
+    const verdicts = {
+      usable: ['USABLE', 'mesh-quality-badge-ok'],
+      usable_with_warnings: ['USABLE — WITH WARNINGS', 'mesh-quality-badge-warn'],
+      running: ['RUNNING — NO BLOCKER YET', ''],
+      not_usable: ['NOT USABLE', 'mesh-quality-badge-bad'],
+    };
+    const [label, cls] = verdicts[data && data.verdict] || ['--', ''];
+    const badge = document.getElementById('trust-verdict');
+    if (badge) {
+      badge.className = `badge badge-subtle ${cls}`.trim();
+      badge.textContent = label;
+    }
+    const list = document.getElementById('trust-checks');
+    if (!list) return;
+    const checks = (data && Array.isArray(data.checks)) ? data.checks : [];
+    if (!checks.length) {
+      list.innerHTML = '<li class="trust-check text-muted">No checks available</li>';
+      return;
+    }
+    const stateLabel = { ok: 'OK', info: 'INFO', warn: 'WARN', fail: 'FAIL', na: 'N/A' };
+    list.innerHTML = checks.map((check) => {
+      const state = Object.prototype.hasOwnProperty.call(stateLabel, check.state) ? check.state : 'na';
+      return `<li class="trust-check"><span class="trust-check-state trust-state-${state}">${stateLabel[state]}</span>`
+        + `<span class="trust-check-name">${this.escapeHtml(check.name || '')}</span>`
+        + `<span class="trust-check-detail">${this.escapeHtml(check.detail || '')}</span></li>`;
+    }).join('');
+  }
+
   renderSolverHealth(data) {
     this.setValText(
       'solver-iter-rate',
@@ -3846,6 +3976,7 @@ class CFDApp {
       'solver-continuity',
       continuity === null || continuity === undefined ? '--' : Number(continuity).toExponential(2),
     );
+    this.setValText('solver-clipping', this.formatBounding(data.bounding));
     const hasContinuity = continuity !== null && continuity !== undefined && isFinite(Number(continuity));
     const badge = document.getElementById('solver-health-badge');
     if (badge) {
@@ -3890,7 +4021,7 @@ class CFDApp {
   }
 
   resetSolverHealth() {
-    ['solver-iter-rate', 'solver-elapsed', 'solver-eta', 'solver-continuity'].forEach((id) => {
+    ['solver-iter-rate', 'solver-elapsed', 'solver-eta', 'solver-continuity', 'solver-clipping'].forEach((id) => {
       this.setValText(id, '--');
     });
     this.setValText('solver-health-badge', '--');
