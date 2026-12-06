@@ -106,11 +106,19 @@ def _display_preview(src: Path) -> tuple[Path, dict]:
 
 
 async def _stl_display_response(p: Path) -> FileResponse:
-    """The file itself when small; otherwise its display copy, with the original's exact bounds."""
+    """The file itself when small; otherwise its display copy, with the original's exact bounds.
+
+    ``no-cache``: the URL is the file name, so a browser reusing its copy unasked could show the old
+    geometry after an STL is uploaded again under the same name.
+    """
     if p.stat().st_size <= PREVIEW_MIN_BYTES:
-        return FileResponse(path=p, media_type="application/octet-stream", filename=p.name)
+        return FileResponse(path=p, media_type="application/octet-stream", filename=p.name,
+                            headers={"Cache-Control": "no-cache"})
     preview, info = await run_in_threadpool(_display_preview, p)
-    headers = {"X-RapidFOAM-Preview": f"{info['triangles_out']} of {info['triangles_in']} triangles"}
+    headers = {
+        "Cache-Control": "no-cache",
+        "X-RapidFOAM-Preview": f"{info['triangles_out']} of {info['triangles_in']} triangles",
+    }
     bounds = info.get("bounds")
     if bounds:
         headers["X-RapidFOAM-Bounds"] = ",".join(repr(float(v)) for v in [*bounds["min"], *bounds["max"]])

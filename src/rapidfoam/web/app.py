@@ -14,6 +14,9 @@ from typing import Optional
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
+from starlette.responses import Response
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from rapidfoam import __version__
 from rapidfoam.web.routers import case as _case_router
@@ -34,9 +37,43 @@ _ROUTERS = (
 )
 
 
+# STL bodies are served as-is: up to 40 MB of ASCII or a binary preview, compressed for nothing on the
+# local connection the Studio is bound to. Text (the front end, JSON, CSV) is gzipped.
+_NO_GZIP_PREFIXES = ("/api/stl/file/", "/api/stl/case/")
+
+
+class _TextGZipMiddleware:
+    """``GZipMiddleware`` for every response except the STL routes (by path, so it holds on any Starlette)."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+        self.gzip = GZipMiddleware(app, minimum_size=1024, compresslevel=6)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and not scope["path"].startswith(_NO_GZIP_PREFIXES):
+            await self.gzip(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
+
+
+class _RevalidatedStaticFiles(StaticFiles):
+    """The front end with ``Cache-Control: no-cache``.
+
+    The scripts have no version in their URL, and without the header a browser may reuse a cached
+    ``app.js`` for a while without asking, so a restarted, updated Studio could run stale code.
+    ``no-cache`` still caches: the browser asks every time and an unchanged file is a 304.
+    """
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        response.headers.setdefault("Cache-Control", "no-cache")
+        return response
+
+
 def create_app() -> FastAPI:
-    """Assemble the FastAPI app: CORS, routers and the static front end."""
+    """Assemble the FastAPI app: CORS, compression, routers and the static front end."""
     application = FastAPI(title="RapidFOAM Studio", version=__version__)
+    application.add_middleware(_TextGZipMiddleware)
 
     # Restrict CORS to local origins only to protect credentials and SSH operations
     application.add_middleware(
@@ -51,7 +88,7 @@ def create_app() -> FastAPI:
 
     static_dir = Path(__file__).parent / "static"
     if static_dir.is_dir():
-        application.mount("/", StaticFiles(directory=str(static_dir), html=True), name="static")
+        application.mount("/", _RevalidatedStaticFiles(directory=str(static_dir), html=True), name="static")
     return application
 
 

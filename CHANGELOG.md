@@ -29,6 +29,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at the end, which is reported as a warning.
 
 ### Fixed
+- **The browser no longer runs a stale Studio after an update.** The scripts have no version in their
+  URL and were sent without `Cache-Control`, so a browser could reuse its cached `app.js` without asking;
+  STLs, served by file name, could likewise show the old geometry after a re-upload. Both now carry
+  `Cache-Control: no-cache`: the browser asks every time, and an unchanged file is a 304.
+- **Text responses are gzipped** (front end, JSON, CSV; 1 KiB and up, level 6). A page load moves about
+  100 KB instead of 425 KB (`app.js`: 237 KB → 57 KB). STL routes are left uncompressed: the files are
+  large, and the Studio only serves its own machine.
+- **CI runs lint, type check, package build and the coverage gate once** (Linux, Python 3.12, with the
+  plotting extra) instead of on all 12 OS/Python legs, which now install only `.[web]` and run the tests.
+  pip and npm downloads are cached, and a new push to a pull request cancels its older run.
 - **Studio requests no longer block each other on these calls.** Deleting a case (`shutil.rmtree`), the
   cluster check when uploading an STL (an SFTP round trip behind the shared SSH lock), saving cluster
   settings (`icacls` on Windows) and parsing `log.simpleFoam` for Solver Health ran on the server's event
