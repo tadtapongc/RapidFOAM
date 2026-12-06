@@ -2224,7 +2224,9 @@ function recordingContext() {
     lineTo(x, y) { ctx.current[ctx.current.length - 1].push([x, y]); },
     closePath() {},
     fill(rule) { ctx.fills.push(rule); ctx.tris.push(...ctx.current); ctx.current = []; },
+    drawImage(src, x, y) { ctx.selfDraws.push([src === ctx.canvas, x, y]); },
   });
+  ctx.selfDraws = [];
   return ctx;
 }
 
@@ -2233,7 +2235,7 @@ test('the 2D silhouette is filled in batches of same-wound triangles', async () 
   await loadAppScripts(dom);
   const window = loadScript(dom, 'telemetry2d.js', ['Aero2DView']);
   const ctx = recordingContext();
-  window.HTMLCanvasElement.prototype.getContext = () => ctx;
+  window.HTMLCanvasElement.prototype.getContext = function getContext() { ctx.canvas = this; return ctx; };
   const { Aero2DView } = window;
   Aero2DView.SILHOUETTE_BATCH = 2;
   // Front and back face of a quad (opposite winding) plus a degenerate triangle.
@@ -2249,8 +2251,12 @@ test('the 2D silhouette is filled in batches of same-wound triangles', async () 
   for (const [[x0, y0], [x1, y1], [x2, y2]] of ctx.tris) {
     assert.ok((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0) > 0, 'every triangle wound the same way');
   }
+  // Seams between separately anti-aliased batches are made opaque by self-drawing.
+  assert.deepEqual(ctx.selfDraws, Array(Aero2DView.SILHOUETTE_SOLID_PASSES).fill([true, 0, 0]));
+  assert.ok(Aero2DView.SILHOUETTE_SOLID_PASSES >= 1);
   ctx.fills.length = 0;
   ctx.tris.length = 0;
+  ctx.selfDraws.length = 0;
   Aero2DView.SILHOUETTE_BATCH = 1;
   Aero2DView.prototype._buildSilhouette.call({ contentScale: 1 }, 100, 100, positions, 0, 1);
   assert.equal(ctx.fills.length, 2, 'a full batch is flushed before the next starts');

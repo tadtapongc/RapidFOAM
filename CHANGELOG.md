@@ -49,8 +49,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the viewer, and the files download in parallel.
 - **Telemetry 2D silhouette draws in batches.** It filled each projected triangle separately (hundreds
   of thousands of canvas calls on a full car) and rebuilt on every step of a window resize. Triangles are
-  now turned to the same winding and filled 4096 at a time. The resize redraw is debounced, and
-  `destroy()` removes its listener.
+  now turned to the same winding and filled 32 at a time. Measured on the DrivAer car (765k triangles,
+  Chrome): 2.8 s → 0.3 s. Large batches were slower (4096: 4.5–5.6 s against 1.5 s at the same size)
+  and left the seams between batches see-through, so the canvas is drawn onto itself twice to make
+  them opaque. The resize redraw is debounced, and `destroy()` removes its listener.
 - **Telemetry 2D and 3D views show the geometry of local cases.** They looked for the STL files only
   in the project `stl/` folder, so a case whose STLs are in its own `constant/triSurface/` (every
   benchmark case) showed "Geometry is not available locally (cluster-only case)". A new endpoint,

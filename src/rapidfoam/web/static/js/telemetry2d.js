@@ -99,12 +99,13 @@ class Aero2DView {
     const g = canvas.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Fill the projected triangles in large batches. Front and back faces of a
+    // Fill the projected triangles in small batches. Front and back faces of a
     // closed surface project with opposite winding and would cancel in one path,
     // so every triangle is first turned to the same winding: under the nonzero
-    // rule overlapping same-wound triangles then union into a solid silhouette,
-    // identical to filling them one by one but with one fill per batch instead
-    // of one per triangle (hundreds of thousands on a full car). Done once, cached.
+    // rule overlapping same-wound triangles then union into one shape. Measured on
+    // the DrivAer car (765k triangles, Chrome): one fill per triangle 1.5 s,
+    // batches of 16-64 about 0.15 s, batches of 1024+ slower again (1.1-5 s).
+    // Done once per geometry and size, then cached.
     g.fillStyle = '#868990';
     let inBatch = 0;
     g.beginPath();
@@ -133,6 +134,13 @@ class Aero2DView {
       }
     }
     if (inBatch > 0) g.fill('nonzero');
+
+    // Each batch is anti-aliased on its own, so the seams between batches stay
+    // partly transparent and the body looks speckled. Drawing the canvas onto
+    // itself builds those seams up to opaque, as filling every triangle
+    // separately did by painting each pixel many times over.
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    for (let k = 0; k < Aero2DView.SILHOUETTE_SOLID_PASSES; k += 1) g.drawImage(canvas, 0, 0);
 
     return { canvas, toX, toY, vMin, dpr };
   }
@@ -344,7 +352,9 @@ class Aero2DView {
   }
 }
 
-// Triangles per fill() when drawing the silhouette (bounds one path's size).
-Aero2DView.SILHOUETTE_BATCH = 4096;
+// Triangles per fill() when drawing the silhouette (see _buildSilhouette).
+Aero2DView.SILHOUETTE_BATCH = 32;
+// Self-draws that make the seams between batches opaque (see _buildSilhouette).
+Aero2DView.SILHOUETTE_SOLID_PASSES = 2;
 
 window.Aero2DView = Aero2DView;
