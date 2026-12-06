@@ -257,6 +257,15 @@ async def api_telemetry_forces(
         is_sym = is_symmetry_case(config_path=cfg_path, case_dir=case_dir)
     sym_scale = 2.0 if is_sym else 1.0
     lateral_idx = _lateral_axis_index(drag_idx, df_idx)
+    symmetry = None
+    if is_sym:
+        sym_cfg = bundled_cfg if bundled_cfg is not None else caseconfig.read_case_config(
+            config_path=cfg_path, case_dir=case_dir
+        )
+        # A half model found only from polyMesh/boundary has no config to say more: assume the default.
+        symmetry = caseconfig.symmetry_cut(sym_cfg, lateral_idx) or {
+            "axis": "xyz"[lateral_idx], "coord": None, "keep": 1,
+        }
     reference = _load_reference_quantities(cfg_path, case_dir)
     stl_files = _load_stl_files(cfg_path, case_dir)
     vehicle = _load_vehicle_geometry(cfg_path, case_dir)
@@ -538,6 +547,7 @@ async def api_telemetry_forces(
         "has_data": True,
         "case_name": case_name,
         "is_symmetry": is_sym,
+        "symmetry": symmetry,
         "remote_status": remote_status,
         "drag_axis": drag_axis_name,
         "downforce_axis": df_axis_name,

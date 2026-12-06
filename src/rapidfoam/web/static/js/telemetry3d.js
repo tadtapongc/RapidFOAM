@@ -12,11 +12,11 @@ class AeroVectorLayer {
     viewer.scene.add(this.group);
 
     this.colors = {
-      force: 0x38bdf8,
-      moment: 0xa855f7,
-      drag: 0xf43f5e,
-      downforce: 0x00d2ff,
-      side: 0x10b981,
+      force: 0xe2e8f0,
+      moment: 0xd28e05,
+      drag: 0xe76624,
+      downforce: 0x338ced,
+      side: 0x00a888,
     };
   }
 
@@ -46,17 +46,21 @@ class AeroVectorLayer {
     return v;
   }
 
+  // Value label at an arrow tip: plain coloured text on a dark chip, about a third of the model size.
   _label(text, colorCss, size) {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 64;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = 'rgba(10, 12, 18, 0.85)';
-    ctx.fillRect(0, 0, 256, 64);
-    ctx.strokeStyle = colorCss;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(1.5, 1.5, 253, 61);
-    ctx.font = 'bold 30px Inter, sans-serif';
+    ctx.fillStyle = 'rgba(10, 12, 18, 0.8)';
+    if (ctx.roundRect) {
+      ctx.beginPath();
+      ctx.roundRect(0, 8, 256, 48, 6);
+      ctx.fill();
+    } else {
+      ctx.fillRect(0, 8, 256, 48);
+    }
+    ctx.font = '500 28px Inter, sans-serif';
     ctx.fillStyle = colorCss;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -68,7 +72,7 @@ class AeroVectorLayer {
       map: texture, transparent: true, depthTest: true, depthWrite: false,
     });
     const sprite = new THREE.Sprite(material);
-    const width = 1.15 * size;
+    const width = 0.35 * size;
     sprite.scale.set(width, width * 0.25, 1);
     return sprite;
   }
@@ -83,7 +87,7 @@ class AeroVectorLayer {
 
     if (labelText) {
       const sprite = this._label(labelText, labelColor || '#e2e8f0', size);
-      sprite.position.copy(origin).add(direction.clone().multiplyScalar(length + 0.12 * size));
+      sprite.position.copy(origin).add(direction.clone().multiplyScalar(length + 0.06 * size));
       this.group.add(sprite);
     }
   }
@@ -92,7 +96,7 @@ class AeroVectorLayer {
     const radius = 0.018 * size;
     const sphere = new THREE.Mesh(
       new THREE.SphereGeometry(radius, 16, 16),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+      new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }),
     );
     sphere.position.copy(origin);
     this.group.add(sphere);
@@ -128,7 +132,7 @@ class AeroVectorLayer {
     if (show.force) {
       const mag = F.length();
       this._addArrow(origin, F.clone(), mag * forceUnit, this.colors.force, size,
-        `F ${mag.toFixed(0)} N`, '#38bdf8');
+        `F ${mag.toFixed(0)} N`, '#e2e8f0');
     }
 
     if (show.components) {
@@ -137,9 +141,9 @@ class AeroVectorLayer {
         this._addArrow(origin, dir, Math.abs(value) * forceUnit, color, size,
           `${label} ${value.toFixed(0)} N`, cssColor);
       };
-      component(d, dragC, this.colors.drag, 'Drag', '#f43f5e');
-      component(lift, dfC, this.colors.downforce, 'DF', '#00d2ff');
-      component(side, sideC, this.colors.side, 'Side', '#10b981');
+      component(d, dragC, this.colors.drag, 'Drag', '#e76624');
+      component(lift, dfC, this.colors.downforce, 'DF', '#338ced');
+      component(side, sideC, this.colors.side, 'Side', '#00a888');
     }
 
     if (show.moment && moment) {
@@ -151,7 +155,7 @@ class AeroVectorLayer {
       const momentUnit = (0.45 * size * scale) / momentRef;
       const mag = M.length();
       this._addArrow(origin, M.clone(), mag * momentUnit, this.colors.moment, size,
-        `M ${mag.toFixed(0)} N·m`, '#a855f7');
+        `M ${mag.toFixed(0)} N·m`, '#d28e05');
     }
   }
 }

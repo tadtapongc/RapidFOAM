@@ -21,14 +21,14 @@ const TELEMETRY_HELP = {
     html: `<p>Averaged over the last 200 iterations (not the final instant).</p>
       <ul>
         <li><strong>Downforce / Drag</strong> — force in Newtons on the configured axes; the sub-line is the ±% variation over the window.</li>
-        <li><strong>Trend line</strong> — fitted drift of the force over the last 1000 iterations (at most half the run), and the spread of the averaged value between four blocks of the window. A run can pass the ±% criterion and still drift; <strong>DRIFTING</strong> marks 2 % or more.</li>
+        <li><strong>Trend line</strong> — fitted drift of the force over the last 1000 iterations (at most half the run), and the spread of the averaged value between four blocks of the window. A run can pass the ±% criterion and still drift; <strong>drifting</strong> marks 2 % or more.</li>
         <li><strong>L/D</strong> — downforce ÷ drag (aero efficiency), higher is better.</li>
         <li><strong>Cd / Cl</strong> — speed-independent coefficients: <code>C = F / (0.5·ρ·V²·Aref)</code>.</li>
-        <li><strong>Solver Iteration</strong> — current iteration and status.</li>
+        <li><strong>Solver iteration</strong> — current iteration and status.</li>
       </ul>`,
   },
   forces: {
-    title: 'Aerodynamic Force History',
+    title: 'Aerodynamic force history',
     html: `<p>Downforce (left axis, N) and Drag (right axis, N) versus iteration.</p>
       <ul>
         <li>Faint lines = every raw iteration; <strong>bold lines</strong> = 35-iteration moving average. Read the bold lines.</li>
@@ -37,7 +37,7 @@ const TELEMETRY_HELP = {
       </ul>`,
   },
   coefficients: {
-    title: 'Aerodynamic Coefficients',
+    title: 'Aerodynamic coefficients',
     html: `<p>Dimensionless force and moment coefficients versus iteration.</p>
       <ul>
         <li><strong>Cd</strong> drag, <strong>Cl</strong> lift/downforce, <strong>Cs</strong> side force.</li>
@@ -55,7 +55,7 @@ const TELEMETRY_HELP = {
       </ul>`,
   },
   residuals: {
-    title: 'Equation Residuals',
+    title: 'Equation residuals',
     html: `<p>Initial residual of each equation per outer iteration (logarithmic scale).</p>
       <ul>
         <li>Lines: <code>p, Ux, Uy, Uz, k, omega</code>. Each gridline is 10×.</li>
@@ -64,7 +64,7 @@ const TELEMETRY_HELP = {
       </ul>`,
   },
   solver: {
-    title: 'Solver Health',
+    title: 'Solver health',
     html: `<p>Continuity, linear-solver effort, and timing from <code>log.simpleFoam</code>.</p>
       <ul>
         <li><strong>Continuity (global)</strong> — per-step mass imbalance (dimensionless, can be negative). Healthy is &lt; 1e-4; &gt; 1e-2 is high.</li>
@@ -73,7 +73,7 @@ const TELEMETRY_HELP = {
       </ul>`,
   },
   'coeff-summary': {
-    title: 'Coefficient Summary',
+    title: 'Coefficient summary',
     html: `<p>Tabular view of the coefficients.</p>
       <ul>
         <li><strong>Latest</strong> — last iteration value.</li>
@@ -92,7 +92,7 @@ const TELEMETRY_HELP = {
       </ul>`,
   },
   references: {
-    title: 'Reference Values (Post-Run)',
+    title: 'Reference values (post-run)',
     html: `<p>Recalculate coefficients without re-running the solver.</p>
       <ul>
         <li>Edit <code>Aref</code>, <code>lRef</code>, <code>ρ</code>, <code>V</code>, or <code>CofR</code>, then Apply.</li>
@@ -130,7 +130,7 @@ const TELEMETRY_HELP = {
       </ul>`,
   },
   gridstudy: {
-    title: 'Grid Independence',
+    title: 'Grid independence',
     html: `<p>Compares three meshes of a case to check the forces are mesh-converged.</p>
       <ul>
         <li>Enter the case <strong>base</strong> name (e.g. <code>wing</code>) and Run. It first looks for a <strong>refinement ladder</strong> (<code>wing_cpl20</code>, <code>wing_cpl30</code>, <code>wing_cpl45</code>) — a valid ladder where only mesh density varies — and otherwise for the fidelity cases <code>wing_fast</code> / <code>wing_standard</code> / <code>wing_fine</code>.</li>
@@ -143,6 +143,18 @@ const TELEMETRY_HELP = {
 };
 
 class CFDApp {
+  /** Signed up direction of a case: opposite to its downforce axis ('-y' -> '+y', '-z' -> '+z'). */
+  static upFromDownforce(downforceAxis) {
+    const m = /^([+-]?)([xyz])$/i.exec(String(downforceAxis || '-y').trim());
+    if (!m) return '+y';
+    return `${m[1] === '+' ? '-' : '+'}${m[2].toLowerCase()}`;
+  }
+
+  /** Label a force along the downforce axis: positive is downforce, negative is lift. */
+  static liftWord(value) {
+    return value >= 0 ? `Downforce ${value.toFixed(0)} N` : `Lift ${(-value).toFixed(0)} N`;
+  }
+
   constructor() {
     this.viewer = null;
     this.charts = null;
@@ -165,6 +177,12 @@ class CFDApp {
     try {
       this.telemetry3dExpanded = window.localStorage.getItem('rapidfoam.telemetry3d') === '1';
     } catch (err) { /* storage unavailable */ }
+    this.telemetry2dExpanded = false; // hidden by default, like the 3D view
+    try {
+      this.telemetry2dExpanded = window.localStorage.getItem('rapidfoam.telemetry2d') === '1';
+    } catch (err) { /* storage unavailable */ }
+    this._telemetry2dData = null;
+    this._telemetry2dPendingCase = null;
     this.telemetry2dView = null;
     this.telemetry2dCase = null;
     this._telemetry2dStlFiles = [];
@@ -309,6 +327,7 @@ class CFDApp {
     this.initTelemetryHelp();
     this.applyTelemetry3DPanelState();
     this.initTelemetry2D();
+    this.applyTelemetry2DPanelState();
     this.bindCasesArchiveEvents();
 
     // 3. Load initial data from backend
@@ -1176,7 +1195,7 @@ class CFDApp {
     const editor = document.getElementById('raw-json-editor');
     if (editor && document.activeElement !== editor) {
       editor.value = JSON.stringify(this.activeConfig, null, 4);
-      this.setJsonStatus('JSON Valid & Synced', true);
+      this.setJsonStatus('JSON valid & synced', true);
     }
   }
 
@@ -1232,7 +1251,7 @@ class CFDApp {
       this.updateDomainBoxVisualization();
       this.isSyncingFromJson = false;
 
-      this.setJsonStatus('Live Synced with Form', true);
+      this.setJsonStatus('Synced with the form', true);
       if (showToast) {
         // Pretty-format valid JSON on manual click
         editor.value = JSON.stringify(parsed, null, 4);
@@ -1240,7 +1259,7 @@ class CFDApp {
       }
     } catch (err) {
       this.isSyncingFromJson = false;
-      this.setJsonStatus(`Syntax Error: ${err.message}`, false);
+      this.setJsonStatus(`Syntax error: ${err.message}`, false);
       if (showToast) {
         this.showToast(`Invalid JSON: ${err.message}`, 'error');
       }
@@ -1393,20 +1412,20 @@ class CFDApp {
       if (el) el.placeholder = text;
     };
 
-    setPlaceholder('cfg-override-basecell', `Auto / Preset (${p.base_cell})`);
+    setPlaceholder('cfg-override-basecell', `Auto / preset (${p.base_cell})`);
     setPlaceholder('cfg-override-surf-min', `Min (${p.surf_min})`);
     setPlaceholder('cfg-override-surf-max', `Max (${p.surf_max})`);
-    setPlaceholder('cfg-override-edge', `Auto / Preset (${p.edge})`);
-    setPlaceholder('cfg-override-nearwake', `Auto / Preset (${p.nearwake})`);
-    setPlaceholder('cfg-override-farwake', `Auto / Preset (${p.farwake})`);
-    setPlaceholder('cfg-override-featurecells', `Auto / Preset (${p.featurecells})`);
-    setPlaceholder('cfg-override-maxsurflevel', `Auto / Preset (${p.maxsurflevel})`);
-    setPlaceholder('cfg-override-solver-endtime', `Auto / Preset (${p.endtime})`);
-    setPlaceholder('cfg-override-solver-writeinterval', `Auto / Preset (${p.writeint})`);
-    setPlaceholder('cfg-override-layer-nlayers', `Auto / Preset (${p.n_layers})`);
-    setPlaceholder('cfg-override-layer-expansion', `Auto / Preset (${p.expansion})`);
-    setPlaceholder('cfg-override-layer-yplus', `Auto / Preset (y+ ${p.yplus})`);
-    setPlaceholder('cfg-override-layer-firstlayer', 'Auto / Preset');
+    setPlaceholder('cfg-override-edge', `Auto / preset (${p.edge})`);
+    setPlaceholder('cfg-override-nearwake', `Auto / preset (${p.nearwake})`);
+    setPlaceholder('cfg-override-farwake', `Auto / preset (${p.farwake})`);
+    setPlaceholder('cfg-override-featurecells', `Auto / preset (${p.featurecells})`);
+    setPlaceholder('cfg-override-maxsurflevel', `Auto / preset (${p.maxsurflevel})`);
+    setPlaceholder('cfg-override-solver-endtime', `Auto / preset (${p.endtime})`);
+    setPlaceholder('cfg-override-solver-writeinterval', `Auto / preset (${p.writeint})`);
+    setPlaceholder('cfg-override-layer-nlayers', `Auto / preset (${p.n_layers})`);
+    setPlaceholder('cfg-override-layer-expansion', `Auto / preset (${p.expansion})`);
+    setPlaceholder('cfg-override-layer-yplus', `Auto / preset (y+ ${p.yplus})`);
+    setPlaceholder('cfg-override-layer-firstlayer', 'Auto / preset');
   }
 
   async loadFidelityPresets() {
@@ -1432,17 +1451,32 @@ class CFDApp {
     }
   }
 
+  // Preset card lines, built from the settings the generator applies (server presets), so
+  // the UI cannot drift from FIDELITY_PRESETS. Cell counts and run times are not shown: they
+  // depend on the geometry, and the old estimates disagreed with measured runs.
+  fidelityCardLines(preset) {
+    const mesh = preset.mesh || {};
+    const layers = preset.layers || {};
+    const solver = preset.solver || {};
+    const first = [];
+    if (mesh.cells_per_length) first.push(`Base cell L/${mesh.cells_per_length}`);
+    if (layers.n_layers) first.push(`${layers.n_layers} layers`);
+    const second = [];
+    if (layers.y_plus_target !== null && layers.y_plus_target !== undefined) second.push(`y+ ≈ ${layers.y_plus_target}`);
+    if (solver.end_time) second.push(`${solver.end_time} iterations`);
+    return [first.join(' · '), second.join(' · ')];
+  }
+
   updateFidelityCards() {
-    // Keep the card cell/time text sourced from the server presets so the UI
-    // cannot drift from FIDELITY_PRESETS in the backend.
     if (!this.fidelityPresets) return;
     document.querySelectorAll('.fidelity-card').forEach((card) => {
       const preset = this.fidelityPresets[card.dataset.fidelity];
       if (!preset) return;
+      const [settings, solve] = this.fidelityCardLines(preset);
       const cellsEl = card.querySelector('.card-cells');
       const timeEl = card.querySelector('.card-time');
-      if (cellsEl && preset.cell_estimate) cellsEl.textContent = preset.cell_estimate;
-      if (timeEl && preset.runtime_estimate) timeEl.textContent = preset.runtime_estimate;
+      if (cellsEl && settings) cellsEl.textContent = settings;
+      if (timeEl && solve) timeEl.textContent = solve;
     });
   }
 
@@ -1762,10 +1796,11 @@ class CFDApp {
           ? Number(this.activeConfig.symmetry_plane)
           : null;
         const flowDir = this.activeConfig.flow?.direction || '-z';
-        const upAxis = (this.activeConfig.outputs?.downforce_axis || '-y').replace(/^[+-]/, '').toLowerCase();
+        const upSigned = CFDApp.upFromDownforce(this.activeConfig.outputs?.downforce_axis);
+        const upAxis = upSigned.slice(1);
         const flowAxisName = flowDir.replace(/^[+-]/, '').toLowerCase();
         const latAxis = ['x', 'y', 'z'].find((a) => a !== flowAxisName && a !== upAxis) || 'x';
-        this.viewer.updateDomainBox(data.domain_box.min, data.domain_box.max, sym, flowDir, upAxis, latAxis);
+        this.viewer.updateDomainBox(data.domain_box.min, data.domain_box.max, sym, flowDir, upSigned, latAxis);
         if (autoFit) {
           this.viewer.fitView('domain');
           const btnFitDomain = document.getElementById('btn-fit-domain');
@@ -1852,13 +1887,13 @@ class CFDApp {
           const suggestedName = `${stem}_v2${ext}`;
 
           const decision = await this.showConfirmDialog({
-            title: `⚠️ STL File Already Exists: ${file.name}`,
+            title: `${file.name} already exists`,
             message: `A geometry file named "${file.name}" already exists ${loc}.`,
             warning: `Overwriting will replace the surface geometry for all future simulation cases referencing this filename.`,
             severity: 'warning',
             allowRename: true,
             suggestedName: suggestedName,
-            confirmText: 'Overwrite File',
+            confirmText: 'Overwrite file',
             confirmClass: 'btn-warning',
             cancelText: 'Skip / Cancel',
           });
@@ -1931,8 +1966,8 @@ class CFDApp {
     if (countBadge) countBadge.textContent = `${stlList.length} files`;
 
     const STL_CHIP_COLORS = [
-      '#38bdf8', '#34d399', '#f472b6', '#a78bfa',
-      '#fbbf24', '#2dd4bf', '#f87171', '#60a5fa'
+      '#338ced', '#e76624', '#00a888', '#d28e05',
+      '#e24d8b', '#0aac23', '#9887ef', '#eb6263'
     ];
 
     stlList.forEach((filename, idx) => {
@@ -2083,12 +2118,12 @@ class CFDApp {
     const check = await this.checkCaseNameExists(caseName);
     if (check && check.exists) {
       const decision = await this.showConfirmDialog({
-        title: `⚠️ Case Already Exists: "${caseName}"`,
+        title: `Case "${caseName}" already exists`,
         message: `A case named "${caseName}" was found in your local cases/ directory or configs.`,
         warning: `Generating locally will overwrite the existing case directory and system dictionaries in cases/${caseName}/.`,
         severity: 'warning',
         allowRename: false,
-        confirmText: 'Overwrite Case',
+        confirmText: 'Overwrite case',
         confirmClass: 'btn-warning',
         cancelText: 'Cancel & Change Name',
       });
@@ -2175,8 +2210,8 @@ class CFDApp {
     const genLocal = document.getElementById('btn-generate-local');
     const submit = document.getElementById('btn-submit-case');
     const grid = this.runMode === 'grid';
-    if (genLocal) genLocal.textContent = grid ? 'Generate Grid Study (3 cases)' : 'Generate Locally';
-    if (submit) submit.textContent = grid ? 'Launch Grid Study (3 jobs)' : 'Launch Simulation on Cluster';
+    if (genLocal) genLocal.textContent = grid ? 'Generate grid study (3 cases)' : 'Generate locally';
+    if (submit) submit.textContent = grid ? 'Launch grid study (3 jobs)' : 'Launch simulation on cluster';
   }
 
   renderStudyPreview() {
@@ -2227,19 +2262,19 @@ class CFDApp {
     if (existing.length > 0) {
       let warningMsg = `These study cases already exist and will be overwritten: ${existing.join(', ')}. Overwriting replaces their dictionaries, mesh setup, and simulation logs.`;
       let severity = 'warning';
-      let confirmBtnText = willSubmit ? 'Overwrite & Submit All' : 'Overwrite 3 Cases';
+      let confirmBtnText = willSubmit ? 'Overwrite and submit all' : 'Overwrite 3 cases';
       let confirmBtnClass = 'btn-warning';
       let confirmAction = 'confirm';
 
       if (anyRunning) {
-        warningMsg = `🚨 CRITICAL: One or more study cases are currently RUNNING or PENDING on the SLURM cluster (${existing.join(', ')}). Overwriting now may crash or corrupt the active simulation run.`;
+        warningMsg = `Some of these cases are running or queued on the cluster (${existing.join(', ')}). Overwriting them now can break those runs.`;
         severity = 'danger';
-        confirmBtnText = 'Force Overwrite';
+        confirmBtnText = 'Overwrite anyway';
         confirmBtnClass = 'btn-danger-solid';
       }
 
       const decision0 = await this.showConfirmDialog({
-        title: `⚠️ Study Cases Already Exist`,
+        title: 'Study cases already exist',
         message: `The grid study "${base}" would reuse ${existing.length} existing case name${existing.length > 1 ? 's' : ''}.`,
         warning: warningMsg,
         severity: severity,
@@ -2306,7 +2341,7 @@ class CFDApp {
         ok === levels.length ? 'success' : 'warning',
       );
       if (resultEl) {
-        const names = variants.map((v) => `${v.ok ? '✓' : '✗'} ${v.case_name}`).join('  ');
+        const names = variants.map((v) => (v.ok ? v.case_name : `${v.case_name} (failed)`)).join(', ');
         resultEl.textContent = `Grid study "${data.base}": ${names}. View results in Telemetry → Grid Independence.`;
       }
       await this.loadCasesArchive();
@@ -2332,7 +2367,7 @@ class CFDApp {
       return this.generateRefinementStudy(submitToCluster);
     }
     if (submitToCluster && !this.clusterConnected) {
-      this.showToast('Please connect to the cluster via SSH first!', 'error');
+      this.showToast('Connect to the cluster first.', 'error');
       this.openSSHModal();
       return;
     }
@@ -2344,18 +2379,18 @@ class CFDApp {
     if (check && check.exists) {
       let warningMsg = `A case named "${caseName}" already exists. Overwriting will replace existing case dictionaries, mesh setup, and simulation logs.`;
       let severity = 'warning';
-      let confirmBtnText = 'Overwrite & Submit';
+      let confirmBtnText = 'Overwrite and submit';
       let confirmBtnClass = 'btn-warning';
 
       if (check.is_running) {
-        warningMsg = `🚨 CRITICAL: Case "${caseName}" is currently RUNNING or PENDING on the SLURM cluster! Overwriting now may crash or corrupt the active simulation run.`;
+        warningMsg = `Case "${caseName}" is running or queued on the cluster. Overwriting it now can break that run.`;
         severity = 'danger';
-        confirmBtnText = 'Force Overwrite';
+        confirmBtnText = 'Overwrite anyway';
         confirmBtnClass = 'btn-danger-solid';
       }
 
       const decision = await this.showConfirmDialog({
-        title: `⚠️ Case Already Exists: "${caseName}"`,
+        title: `Case "${caseName}" already exists`,
         message: `Case "${caseName}" was found ${check.cluster_exists && check.local_exists ? 'both locally and on the cluster' : check.cluster_exists ? 'on the remote cluster' : 'in local storage'}.`,
         warning: warningMsg,
         severity: severity,
@@ -2402,7 +2437,7 @@ class CFDApp {
         if (slurmRes && slurmRes.job_id) {
           this.showToast(`Simulation submitted. SLURM Job ID: ${slurmRes.job_id}`, 'success');
         } else {
-          this.showToast(`Generated case ${data.case_name} on cluster!`, 'success');
+          this.showToast(`Generated case ${data.case_name} on the cluster.`, 'success');
         }
         // Switch to Telemetry tab to monitor (set the case first so the tab
         // activation fetches the newly generated case).
@@ -2424,7 +2459,7 @@ class CFDApp {
   // Reusable Confirmation Modal
   // -------------------------------------------------------------
   showConfirmDialog({
-    title = '⚠️ Confirmation Required',
+    title = 'Confirm',
     message = '',
     warning = '',
     severity = 'warning',
@@ -2605,7 +2640,7 @@ class CFDApp {
         pwHint.style.display = cfg.has_saved_password ? 'block' : 'none';
       }
     } else {
-      this.setValText('disp-cluster-host', 'Not Configured');
+      this.setValText('disp-cluster-host', 'Not configured');
       this.setValText('disp-cluster-user', '--');
       this.setValText('disp-remote-repo', '--');
     }
@@ -2666,7 +2701,7 @@ class CFDApp {
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Connection failed');
 
-      succAlert.textContent = `Connected to ${data.remote_host || host}! Python: ${data.remote_python}`;
+      succAlert.textContent = `Connected to ${data.remote_host || host}. Python ${data.remote_python}`;
       succAlert.style.display = 'block';
       this.updateClusterStatusBadge(true, username, host);
       this.showToast(`Connected to ${host}`, 'success');
@@ -2966,6 +3001,15 @@ class CFDApp {
     document.getElementById('select-log-type')?.addEventListener('change', () => this.fetchLogTail());
     document.getElementById('btn-export-telemetry')?.addEventListener('click', () => this.exportTelemetry());
 
+    // 2D aero load controls
+    document.getElementById('td2-toggle')?.addEventListener('click', () => {
+      this.telemetry2dExpanded = !this.telemetry2dExpanded;
+      try {
+        window.localStorage.setItem('rapidfoam.telemetry2d', this.telemetry2dExpanded ? '1' : '0');
+      } catch (err) { /* storage unavailable */ }
+      this.applyTelemetry2DPanelState();
+    });
+
     // 3D aero load controls
     document.getElementById('td-toggle')?.addEventListener('click', () => {
       this.telemetry3dExpanded = !this.telemetry3dExpanded;
@@ -3018,7 +3062,7 @@ class CFDApp {
       this.telemetryPollingActive = !this.telemetryPollingActive;
       if (this.telemetryPollingActive) {
         if (liveDot) liveDot.className = 'live-dot active';
-        if (liveText) liveText.textContent = 'Live Sync (5s)';
+        if (liveText) liveText.textContent = 'Live sync (5s)';
         this.showToast('Telemetry live polling resumed', 'info');
         this.pollTelemetry();
       } else {
@@ -3203,7 +3247,7 @@ class CFDApp {
 
     this.setValText('kpi-downforce-title', 'Downforce');
     this.setValText('kpi-drag-title', 'Drag');
-    this.setValText('kpi-ld-title', 'Aero Efficiency');
+    this.setValText('kpi-ld-title', 'Aero efficiency');
     this.setKpiVal('kpi-downforce', '--', 'N');
     this.setValText('kpi-downforce-variation', '±--% variation');
     this.setKpiVal('kpi-drag', '--', 'N');
@@ -3256,7 +3300,7 @@ class CFDApp {
     if (pill) {
       pill.className = 'convergence-status-pill standby';
       const text = pill.querySelector('.pill-text');
-      if (text) text.textContent = caseName ? `LOADING ${caseName}` : 'Awaiting Data';
+      if (text) text.textContent = caseName ? `Loading ${caseName}` : 'Awaiting data';
     }
   }
 
@@ -3270,7 +3314,7 @@ class CFDApp {
     if (pill) {
       pill.className = 'convergence-status-pill error';
       const text = pill.querySelector('.pill-text');
-      if (text) text.textContent = 'TELEMETRY ERROR';
+      if (text) text.textContent = 'Telemetry error';
     }
   }
 
@@ -3302,9 +3346,62 @@ class CFDApp {
     });
   }
 
+  // A case's STL: its own copy in cases/<case>/constant/triSurface/ first, then stl/ (server side).
+  caseStlUrl(caseName, name) {
+    return `/api/stl/case/${encodeURIComponent(caseName)}/${encodeURIComponent(name)}`;
+  }
+
+  // Overlay over the 2D/3D view: a loading note while STLs download (large ones are simplified on the
+  // server the first time, which takes up to a minute), or why there is no geometry.
+  setGeometryOverlay(which, state, text) {
+    const empty = document.getElementById(`telemetry-${which}-empty`);
+    const desc = document.getElementById(`telemetry-${which}-empty-desc`);
+    if (!empty) return;
+    const title = empty.querySelector('.empty-title');
+    if (state === 'hidden') {
+      empty.style.display = 'none';
+      return;
+    }
+    if (title) title.textContent = state === 'loading' ? 'Loading geometry' : `${which.toUpperCase()} geometry unavailable`;
+    if (desc) desc.textContent = text || '';
+    empty.style.display = 'flex';
+  }
+
+  geometryLoadingNote(which, requestedCase, isCurrent) {
+    return setTimeout(() => {
+      if (isCurrent()) {
+        this.setGeometryOverlay(which, 'loading',
+          'Large STL files are simplified for display the first time they are opened, which can take up to a minute.');
+      }
+    }, 1000);
+  }
+
+  missingGeometryText(caseName) {
+    return `The STL files for this case are not on this computer (looked in cases/${caseName}/constant/triSurface/ and stl/).`;
+  }
+
+  applyTelemetry2DPanelState() {
+    const panel = document.getElementById('telemetry-2d-panel');
+    const btn = document.getElementById('td2-toggle');
+    if (panel) panel.classList.toggle('collapsed', !this.telemetry2dExpanded);
+    if (btn) btn.textContent = this.telemetry2dExpanded ? 'Hide 2D' : 'Show 2D';
+    if (!this.telemetry2dExpanded) return;
+    // Shown: load the geometry it skipped while hidden, then draw the latest data.
+    const select = document.getElementById('telemetry-case-select');
+    const caseName = this._telemetry2dPendingCase || (select ? select.value : '');
+    this.ensureTelemetry2D(caseName, this._telemetry2dStlFiles);
+    this.telemetry2dView?.resize();
+    if (this._telemetry2dData) this.updateTelemetry2D(this._telemetry2dData);
+  }
+
   ensureTelemetry2D(caseName, stlFiles) {
     if (stlFiles) this._telemetry2dStlFiles = stlFiles;
     if (!caseName) return;
+    if (!this.telemetry2dExpanded) { // hidden: fetch nothing until it is shown
+      this._telemetry2dPendingCase = caseName;
+      return;
+    }
+    this._telemetry2dPendingCase = null;
     if (this.telemetry2dCase === caseName) return;
     this.telemetry2dCase = caseName;
     if (!this.telemetry2dView) this.initTelemetry2D();
@@ -3332,10 +3429,11 @@ class CFDApp {
 
     const chunks = [];
     let total = 0;
+    const slowNote = this.geometryLoadingNote('2d', requestedCase, () => this.telemetry2dCase === requestedCase);
     for (const name of stlFiles) {
-      if (this.telemetry2dCase !== requestedCase) return; // switched away mid-load
+      if (this.telemetry2dCase !== requestedCase) { clearTimeout(slowNote); return; } // switched away mid-load
       try {
-        const res = await fetch(`/api/stl/file/${encodeURIComponent(name)}`);
+        const res = await fetch(this.caseStlUrl(requestedCase, name));
         if (!res.ok) continue;
         const buffer = await res.arrayBuffer();
         const geometry = new THREE.STLLoader().parse(buffer);
@@ -3347,10 +3445,10 @@ class CFDApp {
         }
       } catch (err) { /* skip unreadable STL */ }
     }
+    clearTimeout(slowNote);
     if (this.telemetry2dCase !== requestedCase) return;
     if (total === 0) {
-      if (desc) desc.textContent = 'Geometry is not available locally (cluster-only case).';
-      if (empty) empty.style.display = 'flex';
+      this.setGeometryOverlay('2d', 'unavailable', this.missingGeometryText(requestedCase));
       this.telemetry2dView?.setGeometry(null);
       return;
     }
@@ -3367,11 +3465,12 @@ class CFDApp {
       const oldest = this._telemetry2dGeomCache.keys().next().value;
       this._telemetry2dGeomCache.delete(oldest);
     }
-    if (empty) empty.style.display = 'none';
+    this.setGeometryOverlay('2d', 'hidden');
     this.telemetry2dView?.setGeometry(positions);
   }
 
   updateTelemetry2D(data) {
+    this._telemetry2dData = data || null; // replayed when the hidden view is shown
     if (!this.telemetry2dView) return;
     const comps = (data && data.components) || {};
     const forceVec = (comps.force && (comps.force.average || comps.force.latest)) || null;
@@ -3399,13 +3498,9 @@ class CFDApp {
     });
     this.renderAeroBalance(data);
 
-    const flowIdx = Math.max(0, dragVec.findIndex((v) => v !== 0));
-    const upIdx = Math.max(0, dfVec.findIndex((v) => v !== 0));
     const force = forceVec.total;
-    this.setValText(
-      'telemetry-2d-status',
-      `Drag ${Math.abs(force[flowIdx]).toFixed(0)} N · Downforce ${Math.abs(force[upIdx]).toFixed(0)} N · avg`,
-    );
+    const along = (v) => force[0] * v[0] + force[1] * v[1] + force[2] * v[2];
+    this.setValText('telemetry-2d-status', `Drag ${along(dragVec).toFixed(0)} N · ${CFDApp.liftWord(along(dfVec))} · avg`);
   }
 
   disposeTelemetryViewer() {
@@ -3480,6 +3575,10 @@ class CFDApp {
     if (!this.telemetryViewer) return;
     const requestedCase = this.telemetry3dCase;
     this.telemetryViewer.clearSTLs();
+    // Only this case's symmetry (from its telemetry) may mirror its parts; never the previous case's.
+    const mirror = this._telemetryMirror && this._telemetryMirror.case === requestedCase
+      ? this._telemetryMirror.spec : null;
+    this.telemetryViewer.setMirror(mirror);
     if (this.telemetryLayer) this.telemetryLayer.clear();
     this._telemetry3dPayload = null;
 
@@ -3493,23 +3592,26 @@ class CFDApp {
     }
 
     let loaded = 0;
+    const slowNote = this.geometryLoadingNote('3d', requestedCase, () => this.telemetry3dCase === requestedCase);
     for (const name of stlFiles) {
-      if (this.telemetry3dCase !== requestedCase) return; // switched away mid-load
+      if (this.telemetry3dCase !== requestedCase) { clearTimeout(slowNote); return; } // switched away mid-load
       try {
-        const res = await fetch(`/api/stl/file/${encodeURIComponent(name)}`);
+        const res = await fetch(this.caseStlUrl(requestedCase, name));
         if (!res.ok) continue;
         const buffer = await res.arrayBuffer();
         if (this.telemetryViewer.addSTLFromArrayBuffer(buffer, name)) loaded += 1;
       } catch (err) { /* skip unreadable STL */ }
     }
+    clearTimeout(slowNote);
     if (this.telemetry3dCase !== requestedCase) return;
 
     if (loaded === 0) {
-      if (desc) desc.textContent = 'Geometry is not available locally (cluster-only case).';
-      if (empty) empty.style.display = 'flex';
+      this.setGeometryOverlay('3d', 'unavailable', this.missingGeometryText(requestedCase));
       return;
     }
-    if (empty) empty.style.display = 'none';
+    this.setGeometryOverlay('3d', 'hidden');
+    this.updateMirrorNote();
+    if (this._telemetryFrame) this.telemetryViewer.setFrame(...this._telemetryFrame);
     this.telemetryViewer.setViewAngle('iso', 'model');
 
     const box = this.telemetryViewer.getCombinedBoundingBox();
@@ -3524,7 +3626,37 @@ class CFDApp {
     }
   }
 
+  /** Symmetry cut to mirror for a half-model case, or null for a full model. */
+  static mirrorSpec(data) {
+    if (!data || !data.is_symmetry) return null;
+    const s = data.symmetry;
+    if (s && /^[xyz]$/.test(String(s.axis))) return { axis: s.axis, coord: s.coord ?? null, keep: s.keep };
+    // Older server: no cut given. The lateral axis is the one that is neither flow nor up.
+    const used = [data.drag_axis, data.downforce_axis].map((a) => String(a || '').replace(/[^xyz]/gi, '').toLowerCase());
+    const axis = ['x', 'y', 'z'].find((a) => !used.includes(a)) || 'x';
+    return { axis, coord: null, keep: 1 };
+  }
+
+  updateMirrorNote() {
+    const note = document.getElementById('telemetry-3d-mirror-note');
+    if (!note) return;
+    const v = this.telemetryViewer;
+    const on = !!(v && v.mirrorSpec && v.mirrorMeshes && v.mirrorMeshes.length);
+    note.hidden = !on;
+    note.textContent = on
+      ? `Half model: mirrored at ${v.mirrorSpec.axis} = ${Number(v.mirrorCoord).toFixed(3)} m for display`
+      : '';
+  }
+
   updateTelemetry3D(data) {
+    if (data && data.case_name) {
+      const spec = CFDApp.mirrorSpec(data);
+      this._telemetryMirror = { case: data.case_name, spec };
+      if (this.telemetryViewer && data.case_name === this.telemetry3dCase) {
+        this.telemetryViewer.setMirror(spec);
+        this.updateMirrorNote();
+      }
+    }
     const comps = (data && data.components) || {};
     const forceVec = (comps.force && (comps.force.average || comps.force.latest)) || null;
     const momentVec = (comps.moment && (comps.moment.average || comps.moment.latest)) || null;
@@ -3544,6 +3676,12 @@ class CFDApp {
       this.telemetry3dModelSize = Math.max(
         box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2],
       ) || 1;
+    }
+
+    const frame = [data.drag_axis || '-z', CFDApp.upFromDownforce(data.downforce_axis)];
+    this._telemetryFrame = frame;
+    if (this.telemetryViewer && this.telemetryViewer.setFrame(...frame) && this.telemetryViewer.stlMeshes?.size) {
+      this.telemetryViewer.setViewAngle('iso', 'model'); // frame changed after the geometry loaded
     }
 
     this._telemetry3dPayload = {
@@ -3619,6 +3757,24 @@ class CFDApp {
     const statusSub = document.getElementById('kpi-status-sub');
 
     try {
+      // 0. Trust verdict, started first: its panel is at the top of the page and the server builds it
+      // from its own reads (forces, solver log, mesh, surface), so it needs nothing from the requests
+      // below. It is heavy, so it is refreshed every third poll (and on the first).
+      if (!this._trustPollCount) this._trustPollCount = 0;
+      const trustRequest = this._trustPollCount % 3 === 0 ? (async () => {
+        try {
+          const res = await this.fetchWithTimeout(`/api/telemetry/trust?case_name=${encodeURIComponent(caseName)}`);
+          if (!res.ok) throw new Error(`Trust check request failed (HTTP ${res.status})`);
+          const trustData = await res.json();
+          if (isStale()) return;
+          this.renderTrust(trustData);
+        } catch (err) {
+          console.error('Trust telemetry poll failed:', err);
+          if (!isStale()) this.resetTrust('Trust check unavailable');
+        }
+      })() : null;
+      this._trustPollCount += 1;
+
       // 1. Fetch Forces / Coefficients / Components
       try {
         const refQuery = this.telemetryRefQuery();
@@ -3639,7 +3795,7 @@ class CFDApp {
           const dfAxisLabel = data.downforce_axis || '-y';
           this.setValText('kpi-downforce-title', `Downforce (${dfAxisLabel})`);
           this.setValText('kpi-drag-title', `Drag (${dragAxisLabel})`);
-          this.setValText('kpi-ld-title', `Aero Efficiency (${dfAxisLabel} / ${dragAxisLabel})`);
+          this.setValText('kpi-ld-title', `Aero efficiency (${dfAxisLabel} / ${dragAxisLabel})`);
           this.setValText('chart-force-axes', `Downforce: ${dfAxisLabel} | Drag: ${dragAxisLabel}`);
 
           this.setKpiVal('kpi-downforce', data.downforce_avg, 'N');
@@ -3706,7 +3862,7 @@ class CFDApp {
 
           this.setValText('kpi-downforce-title', 'Downforce (-Fy)');
           this.setValText('kpi-drag-title', 'Drag (-Fz)');
-          this.setValText('kpi-ld-title', 'Aero Efficiency (-Fy / -Fz)');
+          this.setValText('kpi-ld-title', 'Aero efficiency (-Fy / -Fz)');
           this.setValText('chart-force-axes', 'Downforce: -y | Drag: -z');
 
           this.setKpiVal('kpi-downforce', '--', 'N');
@@ -3828,22 +3984,8 @@ class CFDApp {
         if (!isStale()) this.showTelemetryError(err.message);
       }
 
-      // 6. Trust verdict: it re-reads forces, solver log, mesh and surface on
-      // the server, so it is refreshed every third poll (and on the first).
-      if (!this._trustPollCount) this._trustPollCount = 0;
-      if (this._trustPollCount % 3 === 0) {
-        try {
-          const res = await this.fetchWithTimeout(`/api/telemetry/trust?case_name=${encodeURIComponent(caseName)}`);
-          if (!res.ok) throw new Error(`Trust check request failed (HTTP ${res.status})`);
-          const trustData = await res.json();
-          if (isStale()) return;
-          this.renderTrust(trustData);
-        } catch (err) {
-          console.error('Trust telemetry poll failed:', err);
-          if (!isStale()) this.resetTrust('Trust check unavailable');
-        }
-      }
-      this._trustPollCount += 1;
+      // 6. The trust verdict started in step 0; the poll is not done until it has landed.
+      if (trustRequest) await trustRequest;
 
       // 7. Tail log (guarded against case switches)
       await this.fetchLogTail(caseName, reqId);
@@ -3885,17 +4027,17 @@ class CFDApp {
     const status = data.run_status || (data.converged ? 'converged' : 'incomplete');
     switch (status) {
       case 'converged':
-        return { status: 'Converged', pill: `CONVERGED (±${threshold}%)`, pillClass: 'converged' };
+        return { status: 'Converged', pill: `Converged (±${threshold}%)`, pillClass: 'converged' };
       case 'diverged':
-        return { status: 'Diverged', pill: `DIVERGED (Iter ${iter})`, pillClass: 'error' };
+        return { status: 'Diverged', pill: `Diverged (iteration ${iter})`, pillClass: 'error' };
       case 'completed':
         return {
           status: 'Finished — not converged',
-          pill: `FINISHED, NOT CONVERGED (Iter ${iter})`,
+          pill: `Finished, not converged (iteration ${iter})`,
           pillClass: 'stopped',
         };
       default:
-        return { status: 'Solving', pill: `Solving (Iter ${iter})`, pillClass: 'running' };
+        return { status: 'Solving', pill: `Solving (iteration ${iter})`, pillClass: 'running' };
     }
   }
 
@@ -3905,7 +4047,7 @@ class CFDApp {
     if (!info.available) return info.note ? `Trend: ${info.note}` : '';
     const drift = Number(info.drift_pct);
     const sign = drift > 0 ? '+' : (drift < 0 ? '−' : '');
-    const word = info.level === 'warn' ? 'DRIFTING ' : (info.direction === 'steady' ? 'steady ' : '');
+    const word = info.level === 'warn' ? 'drifting ' : (info.direction === 'steady' ? 'steady ' : '');
     return `${word}${sign}${Math.abs(drift).toFixed(2)}%/${info.span} it · spread ±${Number(info.spread_pct).toFixed(2)}%`;
   }
 
@@ -3935,10 +4077,10 @@ class CFDApp {
 
   renderTrust(data) {
     const verdicts = {
-      usable: ['USABLE', 'mesh-quality-badge-ok'],
-      usable_with_warnings: ['USABLE — WITH WARNINGS', 'mesh-quality-badge-warn'],
-      running: ['RUNNING — NO BLOCKER YET', ''],
-      not_usable: ['NOT USABLE', 'mesh-quality-badge-bad'],
+      usable: ['Usable', 'mesh-quality-badge-ok'],
+      usable_with_warnings: ['Usable, with warnings', 'mesh-quality-badge-warn'],
+      running: ['Running, no blocker yet', ''],
+      not_usable: ['Not usable', 'mesh-quality-badge-bad'],
     };
     const [label, cls] = verdicts[data && data.verdict] || ['--', ''];
     const badge = document.getElementById('trust-verdict');
@@ -4448,10 +4590,10 @@ class CFDApp {
     const coeffRows = [
       ['Cd', 'Drag'],
       ['Cl', 'Lift'],
-      ['Cs', 'Side Force'],
-      ['CmPitch', 'Pitch Moment'],
-      ['CmRoll', 'Roll Moment'],
-      ['CmYaw', 'Yaw Moment'],
+      ['Cs', 'Side force'],
+      ['CmPitch', 'Pitch moment'],
+      ['CmRoll', 'Roll moment'],
+      ['CmYaw', 'Yaw moment'],
     ];
     const coeffTbody = document.getElementById('coeff-summary-tbody');
     if (coeffTbody) {
@@ -4683,9 +4825,9 @@ class CFDApp {
         if (gci && gci.cl_pct !== null && gci.cl_pct !== undefined) parts.push(`GCI(Cl) ±${gci.cl_pct}%`);
       }
       let hasWarning = false;
-      if (data.monotonic && data.monotonic.cd === false) { parts.push('⚠ Cd not monotone'); hasWarning = true; }
-      if (data.monotonic && data.monotonic.cl === false) { parts.push('⚠ Cl not monotone'); hasWarning = true; }
-      if (data.refinement_uniform === false) { parts.push('⚠ non-uniform ladder (r approximate)'); hasWarning = true; }
+      if (data.monotonic && data.monotonic.cd === false) { parts.push('Cd not monotone'); hasWarning = true; }
+      if (data.monotonic && data.monotonic.cl === false) { parts.push('Cl not monotone'); hasWarning = true; }
+      if (data.refinement_uniform === false) { parts.push('non-uniform ladder (r approximate)'); hasWarning = true; }
       richEl.textContent = parts.length ? `Richardson: ${parts.join(' · ')}` : '';
       richEl.className = `field-hint ${hasWarning ? 'mesh-metric-usable' : ''}`.trim();
     }
@@ -4693,7 +4835,7 @@ class CFDApp {
     // Refinement studies pin the near-wall/solver settings; if they differ the
     // Richardson estimate is not strictly valid, so say so.
     if (refinement && data.pinned_consistent === false) {
-      setPinned('⚠ Near-wall/solver settings differ between levels — Richardson p is not strictly valid.', false);
+      setPinned('Near-wall/solver settings differ between levels — Richardson p is not strictly valid.', false);
     } else if (refinement) {
       setPinned('Near-wall/solver settings are pinned and consistent across the ladder.', true);
     }
@@ -4919,8 +5061,8 @@ class CFDApp {
             this.archiveCases.forEach((c) => {
               const opt = document.createElement('option');
               opt.value = c.name;
-              const statusIcon = c.converged ? '✓' : (c.status && c.status.toLowerCase() === 'solving') ? '⚡' : '○';
-              opt.textContent = `${statusIcon} ${c.name} (${c.location})`;
+              const state = c.converged ? ', converged' : (c.status && c.status.toLowerCase() === 'solving') ? ', solving' : '';
+              opt.textContent = `${c.name} (${c.location}${state})`;
               select.appendChild(opt);
             });
             if (currentVal && this.archiveCases.some(c => c.name === currentVal)) {
@@ -4992,30 +5134,22 @@ class CFDApp {
       // Status Badge
       const statusLower = (c.status || '').toLowerCase();
       let badgeClass = 'status-ready';
-      let statusIcon = '○';
       if (c.converged || statusLower === 'converged') {
         badgeClass = 'status-converged';
-        statusIcon = '●';
       } else if (statusLower === 'solving') {
         badgeClass = 'status-solving';
-        statusIcon = '⚡';
       } else if (statusLower === 'completed') {
         badgeClass = 'status-completed';
-        statusIcon = '✓';
       } else if (statusLower === 'meshing' || statusLower === 'meshed') {
         badgeClass = 'status-meshed';
-        statusIcon = '⬡';
       } else if (statusLower === 'queued') {
         badgeClass = 'status-queued';
-        statusIcon = '⏱';
       } else if (statusLower === 'completing') {
         badgeClass = 'status-completing';
-        statusIcon = '⏳';
       } else if (statusLower === 'failed') {
         badgeClass = 'status-failed';
-        statusIcon = '✕';
       }
-      const statusBadge = `<span class="status-badge ${badgeClass}">${statusIcon} ${this.escapeHtml(c.status || 'Ready')}</span>`;
+      const statusBadge = `<span class="status-badge ${badgeClass}">${this.escapeHtml(c.status || 'Ready')}</span>`;
 
       // Flow conditions
       let velDisplay = '--';
@@ -5037,9 +5171,9 @@ class CFDApp {
       if (c.downforce !== null && c.downforce !== undefined && c.drag !== null && c.drag !== undefined) {
         aeroHtml = `
           <div class="aero-results-pills">
-            <span class="aero-pill downforce" title="Downforce (-Fy)">Fy: <strong>${c.downforce} N</strong></span>
-            <span class="aero-pill drag" title="Drag (-Fz)">Fz: <strong>${c.drag} N</strong></span>
-            <span class="aero-pill ld" title="Aero Efficiency (-Fy / -Fz)">L/D: <strong>${c.ld_ratio !== null ? c.ld_ratio : '--'}</strong></span>
+            <span class="aero-pill downforce" title="Force along the case's downforce axis; negative is lift">Downforce: <strong>${c.downforce} N</strong></span>
+            <span class="aero-pill drag" title="Force along the case's drag axis">Drag: <strong>${c.drag} N</strong></span>
+            <span class="aero-pill ld" title="Downforce / drag">L/D: <strong>${c.ld_ratio !== null ? c.ld_ratio : '--'}</strong></span>
           </div>
         `;
       }
@@ -5092,8 +5226,8 @@ class CFDApp {
         <td>${locDateHtml}</td>
         <td>
           <div class="action-btn-group">
-            <button class="btn btn-outline btn-xs btn-inspect-case" title="Inspect Live Telemetry">📊 Live Telemetry</button>
-            ${isClusterOnly ? `<button class="btn btn-outline btn-xs btn-download-case" title="Download case from cluster to local cases/">⬇ Download</button>` : ''}
+            <button class="btn btn-outline btn-xs btn-inspect-case" title="Open this case in Telemetry">Open in Telemetry</button>
+            ${isClusterOnly ? `<button class="btn btn-outline btn-xs btn-download-case" title="Download case from cluster to local cases/">Download</button>` : ''}
           </div>
         </td>
       `;

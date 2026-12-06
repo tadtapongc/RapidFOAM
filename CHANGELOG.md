@@ -29,6 +29,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at the end, which is reported as a warning.
 
 ### Fixed
+- **Telemetry 2D and 3D views show the geometry of local cases.** They looked for the STL files only
+  in the project `stl/` folder, so a case whose STLs are in its own `constant/triSurface/` (every
+  benchmark case) showed "Geometry is not available locally (cluster-only case)". A new endpoint,
+  `/api/stl/case/{case}/{file}`, serves the case's own copy (what was meshed) and falls back to `stl/`.
+  When neither has the file, the message names both folders.
+- **Large geometry no longer stalls the Telemetry views.** The DrivAer body STL is 650 MB of ASCII; the
+  browser tried to download and parse it whole (over 1.4 GB of memory) and drew nothing. STLs over
+  40 MB are now sent as a simplified display copy (`geometry/preview.py`: vertex clustering on a grid
+  of 1/400 of the longest extent; DrivAer body 2.7 M → 0.48 M triangles, 24 MB). The copy is built once
+  per file version (about 20 s for the DrivAer body) and cached in the system temp folder; it is never
+  meshed or used for forces. The views say "Loading geometry" while they wait. The 3D force and moment
+  labels are also smaller (a third of the model size instead of wider than it) and plain.
+- **3D views follow the case's own axes.** The camera always assumed the default frame (flow −z, up +y),
+  so a z-up case such as the DrivAer notchback (flow +x, downforce −z) was shown lying on its side. The
+  Case setup and Telemetry viewers now take flow from the drag axis and up from the opposite of the
+  downforce axis; the iso, side, top and front views and the ground grid use that frame. Dragging with
+  the mouse turns the model about the case's up axis (the orbit controls are rebuilt when the frame
+  changes, since three.js fixes their axis when they are created), and the top view no longer swaps
+  the camera's up axis. Default-frame cases look as before.
+- **Half models are drawn whole in Telemetry 3D.** A symmetry case was drawn from its raw STLs, so the
+  Ahmed benchmarks showed the full body with only the two stilts of the meshed half. The view now clips
+  every part to the meshed side of the symmetry plane and adds a darker mirror image of it: the full car
+  the solver represents, matching the full-car forces Telemetry already reports. Nothing outside the
+  domain is drawn. A note says "Half model: mirrored at x = 0.000 m for display". The telemetry
+  payload has a new `symmetry` field (`axis`, `coord`, `keep`) from `core.caseconfig.symmetry_cut`.
+- **"Can I trust this result?" fills in first.** Its panel is at the top of Telemetry, but it was
+  requested last, after the forces, residuals, solver, mesh and surface requests had each finished. It
+  is now requested at the start of each refresh, alongside the forces (the server builds the verdict
+  from its own reads), so it no longer waits for the panels below it. Still refreshed every third poll.
+- **Lift is called lift.** The Telemetry 2D header and arrow showed the size of the up-axis force as
+  "Downforce" even when the car made lift (DrivAer: "Downforce 145 N" for 145 N of lift). They now show
+  the force along the downforce axis and say "Lift" when it is negative. The Archive pills said "Fy:" and
+  "Fz:" for downforce and drag, which only matched the default frame; they now say "Downforce" and "Drag".
 - **The Studio no longer says "Solving" for a finished run.** The status line and header pill looked
   only at whether the forces had converged, so a run that reached `endTime` without converging (the
   DrivAer `standard` run, 2500/2500) still read "Solving". They now show the run status by the rule of
@@ -66,6 +99,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`surfaceCheck`) remains the leak gate for the STL.
 
 ### Changed
+- **Telemetry 2D view is hidden by default**, like the 3D view. "Show 2D" opens it (the choice is
+  remembered in the browser); while hidden it downloads no geometry.
 - **Studio header.** The main tabs are plain text next to the brand, with the active one underlined
   (no icons, no layout shift when switching), and `aria-selected` now follows the active tab. The
   cluster status and the "Cluster SSH" button are one control — "Disconnected · Connect", or
@@ -73,6 +108,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Studio corners follow one rule:** outer boxes (panels, frames) are square and the cards inside them
   are round. The Telemetry KPI cards and the Archive stat cards now sit in a square frame, and the
   Archive table panel is square like the other panels.
+- **Preset cards show the preset's settings, not cell or run-time estimates.** The cards read the base
+  cell, layer count, y+ target and iteration count from the server presets. The old "~9-13M cells,
+  ~1-2 hrs" estimates are no longer shown, because measured runs disagree with them (DrivAer `standard`:
+  21.8 M cells, 15 h on 32 cores). A hint under the cards gives those measured figures.
+- **Preset cost figures are measured, not guessed.** The cell and run-time figures in
+  `meshing/presets.py` and the README fidelity table now come from the stage 1 preset runs
+  (`benchmarks/README.md` §9): `standard` took 3.5–8.4 M cells and 1–2 h on 16 cores for the Tyrrell
+  wing and 21.8 M cells and 14.9 h on 32 cores for DrivAer, against the old "~9–13 M, ~1–2 h". `fine`
+  has no finished run, so it says "not measured yet". The unused `n_cells_target` values are removed
+  from the presets and from `/api/config`.
+- **Plainer Studio styling.** No emoji icons; no glow, pulse or blur effects; a solid download progress
+  bar. The 3D viewer uses a grey grid and domain outline with small "Inlet", "Outlet" and "Symmetry"
+  labels. Labels, headings and buttons use sentence case instead of uppercase or Title Case, and
+  warnings no longer use "CRITICAL" or exclamation marks. The trust verdict and run-status pill read
+  "Usable, with warnings" and "Diverged (iteration 812)". Monospace is kept for code, logs, paths and
+  coordinates; numbers in tables and cards use tabular figures.
+- **Studio colours.** Status colours have one shade each (green, amber, red, blue for running) and are
+  used only for state. Decorative sky, indigo, violet and pink are gone: preset and location chips,
+  force pills and "meshed"/"queued" badges are neutral, and a finished-but-not-converged run is amber.
+  Charts, force arrows and STL files use one colour-blind-checked palette with fixed meanings in every
+  view (downforce/lift blue, drag orange, side force aqua, pitch moment yellow) instead of neon cyan
+  and pink.
 - **DrivAer `fine` is not run in stage 1** of the sensitivity studies: what makes the `standard` run
   unusable does not depend on the preset, and the run would need a large-memory node. Recorded with
   the reason in `benchmarks/README.md` §9.

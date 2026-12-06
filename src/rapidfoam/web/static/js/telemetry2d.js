@@ -245,14 +245,14 @@ class Aero2DView {
       const yGround = toY(groundV);
       ctx.save();
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.9)';
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.9)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(xCop, 8);
       ctx.lineTo(xCop, yGround);
       ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = '#f59e0b';
+      ctx.fillStyle = '#e2e8f0';
       ctx.beginPath();
       ctx.moveTo(xCop, yGround);
       ctx.lineTo(xCop - 5, yGround + 8);
@@ -260,7 +260,7 @@ class Aero2DView {
       ctx.closePath();
       ctx.fill();
       this._label(ctx, xCop + 6, Math.max(26, yGround - 6),
-        `CoP ${balance.cop_pct_wheelbase}% WB`, '#f59e0b');
+        `CoP ${balance.cop_pct_wheelbase}% WB`, '#e2e8f0');
     }
 
     // Freestream flow direction indicator (air travel direction).
@@ -270,10 +270,10 @@ class Aero2DView {
       const flowLen = 64 * this.contentScale;
       const flowStartX = flowSign > 0 ? 28 : cssW - 28;
       const flowEndX = flowStartX + flowSign * flowLen;
-      this._arrow(ctx, flowStartX, flowY, flowEndX, flowY, 'rgba(56, 189, 248, 0.85)', 2);
+      this._arrow(ctx, flowStartX, flowY, flowEndX, flowY, 'rgba(148, 163, 184, 0.85)', 2);
       // Label below the arrow so it never clips at the top edge.
       this._label(ctx, Math.max(6, Math.min(flowStartX, flowEndX)), flowY + 22,
-        'flow', 'rgba(56, 189, 248, 0.95)');
+        'flow', 'rgba(148, 163, 184, 0.95)');
     }
 
     if (!this.data || !this.data.force || !this.data.cofr) return;
@@ -293,7 +293,7 @@ class Aero2DView {
     const clampX = (x) => Math.min(Math.max(x, 4), cssW - 92);
     const clampY = (y) => Math.min(Math.max(y, 16), cssH - 6);
 
-    ctx.fillStyle = '#38bdf8';
+    ctx.fillStyle = '#e2e8f0';
     ctx.beginPath();
     ctx.arc(cx, cy, 3.5 * this.contentScale, 0, Math.PI * 2);
     ctx.fill();
@@ -302,27 +302,29 @@ class Aero2DView {
     const dragLen = Math.min(Math.abs(Fflow) * unitPx, Math.max(0, dragAvail));
     if (this.show.drag && dragLen > 2) {
       const ex = cx + Math.sign(Fflow) * dragLen;
-      this._arrow(ctx, cx, cy, ex, cy, '#f43f5e', 2.4);
+      this._arrow(ctx, cx, cy, ex, cy, '#e76624', 2.4);
       this._label(ctx, clampX(Math.min(cx, ex)), clampY(cy - 10),
-        `Drag ${Math.abs(Fflow).toFixed(0)} N`, '#f43f5e');
+        `Drag ${Math.abs(Fflow).toFixed(0)} N`, '#e76624');
     }
 
     const dfAvail = Fup >= 0 ? (cy - margin) : (cssH - margin - cy);
     const dfLen = Math.min(Math.abs(Fup) * unitPx, Math.max(0, dfAvail));
     if (this.show.downforce && dfLen > 2) {
       const ey = cy - Math.sign(Fup) * dfLen;
-      this._arrow(ctx, cx, cy, cx, ey, '#00d2ff', 2.4);
+      this._arrow(ctx, cx, cy, cx, ey, '#338ced', 2.4);
+      // Fup is the raw up-axis component; downforce is its projection on the downforce axis.
+      const dfValue = Fup * (this.data.dfVec ? this.data.dfVec[upIdx] || -1 : -1);
       this._label(ctx, clampX(cx + 8), clampY(Math.min(cy, ey)),
-        `Downforce ${Math.abs(Fup).toFixed(0)} N`, '#00d2ff');
+        dfValue >= 0 ? `Downforce ${dfValue.toFixed(0)} N` : `Lift ${(-dfValue).toFixed(0)} N`, '#338ced');
     }
 
     if (this.show.pitch && M) {
       const pitchValue = M[latIdx] * pitchSign;
       const maxRadius = Math.min(cx, cssW - cx, cy, cssH - cy) - margin;
       const radius = Math.max(14, Math.min(0.16 * cssH * this.contentScale, maxRadius));
-      this._arcArrow(ctx, cx, cy, radius, pitchValue > 0, '#a855f7');
+      this._arcArrow(ctx, cx, cy, radius, pitchValue > 0, '#d28e05');
       this._label(ctx, clampX(cx + radius + 6), clampY(cy - radius),
-        `Pitch ${pitchValue.toFixed(0)} N·m`, '#a855f7');
+        `Pitch ${pitchValue.toFixed(0)} N·m`, '#d28e05');
     }
   }
 }

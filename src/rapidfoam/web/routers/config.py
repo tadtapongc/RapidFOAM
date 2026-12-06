@@ -29,7 +29,6 @@ async def api_config_defaults() -> dict[str, Any]:
             name: {
                 "desc": p.get("desc", ""),
                 "cell_estimate": p.get("cell_estimate", ""),
-                "n_cells_target": p.get("n_cells_target", 0),
                 "runtime_estimate": p.get("runtime_estimate", ""),
                 "layers": {
                     "y_plus_target": p.get("y_plus_target"),

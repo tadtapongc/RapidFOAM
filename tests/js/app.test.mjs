@@ -678,7 +678,7 @@ test('buildConfigFromVisualForm omits symmetry_plane for a blank field (full car
 
 // ------------------------------------------- Fidelity cards (data-driven)
 
-test('updateFidelityCards sources cell/time text from the server presets', async () => {
+test('updateFidelityCards shows the preset settings, not cell/time estimates', async () => {
   const app = await makeApp(`
     <label class="fidelity-card" data-fidelity="fast">
       <span class="card-cells">stale</span><span class="card-time">stale</span>
@@ -688,16 +688,23 @@ test('updateFidelityCards sources cell/time text from the server presets', async
     </label>
   `);
   app.fidelityPresets = {
-    fast: { cell_estimate: '~3-5M cells', runtime_estimate: '~10-20 min' },
-    standard: { cell_estimate: '~9-13M cells', runtime_estimate: '~1-2 hrs' },
+    fast: {
+      cell_estimate: '~3-5M cells', runtime_estimate: '~10-20 min',
+      mesh: { cells_per_length: 20 }, layers: { n_layers: 5, y_plus_target: 50 }, solver: { end_time: 800 },
+    },
+    standard: {
+      cell_estimate: '~9-13M cells',
+      mesh: { cells_per_length: 37.5 }, layers: { n_layers: 20, y_plus_target: 1 }, solver: { end_time: 2500 },
+    },
   };
   app.updateFidelityCards();
   const doc = app._window.document;
   const fast = doc.querySelector('.fidelity-card[data-fidelity="fast"]');
-  assert.equal(fast.querySelector('.card-cells').textContent, '~3-5M cells');
-  assert.equal(fast.querySelector('.card-time').textContent, '~10-20 min');
+  assert.equal(fast.querySelector('.card-cells').textContent, 'Base cell L/20 · 5 layers');
+  assert.equal(fast.querySelector('.card-time').textContent, 'y+ ≈ 50 · 800 iterations');
   const std = doc.querySelector('.fidelity-card[data-fidelity="standard"]');
-  assert.equal(std.querySelector('.card-cells').textContent, '~9-13M cells');
+  assert.equal(std.querySelector('.card-cells').textContent, 'Base cell L/37.5 · 20 layers');
+  assert.ok(!doc.body.textContent.includes('M cells'));
 });
 
 test('updateFidelityCards is a no-op without presets', async () => {
@@ -1388,11 +1395,11 @@ test('footer action buttons relabel for grid mode', async () => {
   installFormStubs(app);
   app.activeConfig = { case_name: 'wing' };
   app.setRunMode('grid');
-  assert.equal(app._window.document.getElementById('btn-generate-local').textContent, 'Generate Grid Study (3 cases)');
-  assert.equal(app._window.document.getElementById('btn-submit-case').textContent, 'Launch Grid Study (3 jobs)');
+  assert.equal(app._window.document.getElementById('btn-generate-local').textContent, 'Generate grid study (3 cases)');
+  assert.equal(app._window.document.getElementById('btn-submit-case').textContent, 'Launch grid study (3 jobs)');
   app.setRunMode('normal');
-  assert.equal(app._window.document.getElementById('btn-generate-local').textContent, 'Generate Locally');
-  assert.equal(app._window.document.getElementById('btn-submit-case').textContent, 'Launch Simulation on Cluster');
+  assert.equal(app._window.document.getElementById('btn-generate-local').textContent, 'Generate locally');
+  assert.equal(app._window.document.getElementById('btn-submit-case').textContent, 'Launch simulation on cluster');
 });
 
 test('study preview follows the live case-name field', async () => {
@@ -1479,7 +1486,7 @@ test('grid study warns when variant case names already exist and cancels', async
   app.fetchWithTimeout = async () => { posted = true; return { ok: true, json: async () => ({}) }; };
   app.showToast = () => {};
   await app.generateRefinementStudy(false);
-  assert.ok(seen.some((t2) => t2.includes('Study Cases Already Exist')));
+  assert.ok(seen.some((t2) => t2.includes('Study cases already exist')));
   assert.equal(posted, false, 'must not POST when the user cancels');
 });
 
@@ -1730,7 +1737,7 @@ test('Studio form round-trips flow.ground_mode, solver.reconstruct, mesh_params.
 
   // Placeholder fallback reflects standard 2500 iterations
   app.updateOverridePlaceholders('standard');
-  assert.equal(doc.getElementById('cfg-override-solver-endtime').placeholder, 'Auto / Preset (2500)');
+  assert.equal(doc.getElementById('cfg-override-solver-endtime').placeholder, 'Auto / preset (2500)');
 
   // Populate from form -> activeConfig
   doc.getElementById('cfg-flow-ground-mode').value = 'fixed';
@@ -1800,7 +1807,7 @@ test('renderTrust shows the verdict and every check with a text state', async ()
   });
   const doc = app._window.document;
   const badge = doc.getElementById('trust-verdict');
-  assert.equal(badge.textContent, 'USABLE — WITH WARNINGS');
+  assert.equal(badge.textContent, 'Usable, with warnings');
   assert.ok(badge.className.includes('mesh-quality-badge-warn'));
   const items = [...doc.querySelectorAll('#trust-checks li')].map((li) => li.textContent);
   assert.deepEqual(items, [
@@ -1817,14 +1824,14 @@ test('renderTrust escapes check text and maps unknown states to N/A', async () =
   assert.equal(list.querySelector('b'), null);
   assert.equal(list.querySelector('img'), null);
   assert.ok(list.textContent.startsWith('N/A'));
-  assert.equal(app._window.document.getElementById('trust-verdict').textContent, 'NOT USABLE');
+  assert.equal(app._window.document.getElementById('trust-verdict').textContent, 'Not usable');
 });
 
 test('formatTrend marks a drift of 2 % or more and shows the spread', async () => {
   const app = await makeApp();
   assert.equal(
     app.formatTrend({ available: true, drift_pct: -3.46, span: 1000, level: 'warn', direction: 'falling', spread_pct: 5.36 }),
-    'DRIFTING −3.46%/1000 it · spread ±5.36%',
+    'drifting −3.46%/1000 it · spread ±5.36%',
   );
   assert.equal(
     app.formatTrend({ available: true, drift_pct: 0.2, span: 300, level: 'ok', direction: 'steady', spread_pct: 0.1 }),
@@ -1858,10 +1865,10 @@ test('runStatusDisplay does not call a finished, unconverged run "Solving"', asy
   const app = await makeApp();
   const finished = app.runStatusDisplay({ run_status: 'completed', latest_iteration: 2500 });
   assert.equal(finished.status, 'Finished — not converged');
-  assert.equal(finished.pill, 'FINISHED, NOT CONVERGED (Iter 2500)');
+  assert.equal(finished.pill, 'Finished, not converged (iteration 2500)');
   assert.equal(finished.pillClass, 'stopped');
-  assert.equal(app.runStatusDisplay({ run_status: 'diverged', latest_iteration: 812 }).pill, 'DIVERGED (Iter 812)');
-  assert.equal(app.runStatusDisplay({ run_status: 'converged', monitor_threshold: 1 }).pill, 'CONVERGED (±1%)');
+  assert.equal(app.runStatusDisplay({ run_status: 'diverged', latest_iteration: 812 }).pill, 'Diverged (iteration 812)');
+  assert.equal(app.runStatusDisplay({ run_status: 'converged', monitor_threshold: 1 }).pill, 'Converged (±1%)');
   assert.equal(app.runStatusDisplay({ run_status: 'incomplete', latest_iteration: 40 }).status, 'Solving');
   // Older server without run_status: fall back to the converged flag.
   assert.equal(app.runStatusDisplay({ converged: true }).status, 'Converged');
@@ -1902,4 +1909,118 @@ test('switching tabs moves aria-selected with the active tab', async () => {
   assert.equal(b.getAttribute('aria-selected'), 'true');
   assert.equal(a.getAttribute('aria-selected'), 'false');
   assert.ok(doc.getElementById('b-tab').classList.contains('active'));
+});
+
+// --------------------------------------------- Telemetry geometry comes from the case folder
+
+test('2D telemetry loads STLs from the case and names the folders when none are found', async () => {
+  const app = await makeApp(`
+    <div id="telemetry-2d-empty" style="display:none"><div id="telemetry-2d-empty-desc"></div></div>
+  `);
+  const urls = [];
+  app._window.fetch = async (url) => { urls.push(url); return { ok: false }; };
+  app._window.THREE = { STLLoader: class { parse() { return { attributes: { position: { array: [] } } }; } } };
+  app.telemetry2dCase = 'bench_zerihan_double_datum_h0395';
+  app.telemetry2dView = { setGeometry() {} };
+  await app.loadTelemetry2DGeometry(['wing.stl', 'flap.stl']);
+  assert.equal(urls[0], '/api/stl/case/bench_zerihan_double_datum_h0395/wing.stl');
+  assert.equal(urls[1], '/api/stl/case/bench_zerihan_double_datum_h0395/flap.stl');
+  const doc = app._window.document;
+  assert.equal(doc.getElementById('telemetry-2d-empty').style.display, 'flex');
+  const text = doc.getElementById('telemetry-2d-empty-desc').textContent;
+  assert.ok(text.includes('cases/bench_zerihan_double_datum_h0395/constant/triSurface/'), text);
+  assert.ok(!text.includes('cluster-only'), text);
+});
+
+// ---------------------------------------------------------------- Case frame and lift labels
+
+test('upFromDownforce flips the sign of the downforce axis', async () => {
+  const app = await makeApp();
+  const C = app._window.CFDApp;
+  assert.equal(C.upFromDownforce('-y'), '+y');
+  assert.equal(C.upFromDownforce('-z'), '+z');
+  assert.equal(C.upFromDownforce('+z'), '-z');
+  assert.equal(C.upFromDownforce(undefined), '+y');
+  assert.equal(C.upFromDownforce('bogus'), '+y');
+});
+
+test('liftWord calls a negative downforce lift', async () => {
+  const app = await makeApp();
+  const C = app._window.CFDApp;
+  assert.equal(C.liftWord(120.4), 'Downforce 120 N');
+  assert.equal(C.liftWord(-145.5), 'Lift 146 N');
+});
+
+test('mirrorSpec mirrors half models only, using the server cut when given', async () => {
+  const app = await makeApp();
+  const C = app._window.CFDApp;
+  assert.equal(C.mirrorSpec({ is_symmetry: false }), null);
+  const given = C.mirrorSpec({ is_symmetry: true, symmetry: { axis: 'y', coord: 0.2, keep: -1 } });
+  assert.deepEqual([given.axis, given.coord, given.keep], ['y', 0.2, -1]);
+  // Older server without the cut: the lateral axis is neither flow nor up.
+  const guessed = C.mirrorSpec({ is_symmetry: true, drag_axis: '+x', downforce_axis: '-z' });
+  assert.deepEqual([guessed.axis, guessed.coord, guessed.keep], ['y', null, 1]);
+});
+
+test('2D view is hidden by default and loads its geometry only when shown', async () => {
+  const app = await makeApp(
+    '<div class="panel telemetry-2d-panel collapsed" id="telemetry-2d-panel"></div>'
+    + '<button id="td2-toggle">Show 2D</button><select id="telemetry-case-select"><option value="caseA" selected>caseA</option></select>',
+  );
+  app._telemetry2dGeomCache = new Map();
+  app.initTelemetry2D = () => {};
+  const loads = [];
+  app.loadTelemetry2DGeometry = (files) => loads.push(files);
+
+  assert.ok(!app.telemetry2dExpanded);
+  app.ensureTelemetry2D('caseA', ['a.stl']);
+  assert.equal(loads.length, 0); // nothing fetched while hidden
+  app.applyTelemetry2DPanelState();
+  const doc = app._window.document;
+  assert.ok(doc.getElementById('telemetry-2d-panel').classList.contains('collapsed'));
+  assert.equal(doc.getElementById('td2-toggle').textContent, 'Show 2D');
+
+  app.telemetry2dExpanded = true;
+  app.applyTelemetry2DPanelState();
+  assert.equal(doc.getElementById('telemetry-2d-panel').classList.contains('collapsed'), false);
+  assert.equal(doc.getElementById('td2-toggle').textContent, 'Hide 2D');
+  assert.deepEqual(loads.map((f) => Array.from(f)), [['a.stl']]);
+});
+
+test('pollTelemetry asks for the trust verdict first, not after the other five requests', async () => {
+  const app = await makeApp(`
+    <select id="telemetry-case-select"><option value="case_a" selected>case_a</option></select>
+    <span id="telemetry-error-banner"></span>
+    <div id="telemetry-convergence-pill"><span class="pill-text"></span></div>
+  `);
+  app._window.console.error = () => {};
+  const calls = [];
+  let releaseForces;
+  const forcesHeld = new Promise((resolve) => { releaseForces = resolve; });
+  app._window.fetch = async (url) => {
+    const target = String(url);
+    calls.push(target.replace(/^.*\/api\/telemetry\/(\w+).*$/, '$1'));
+    if (target.includes('/api/telemetry/forces')) {
+      await forcesHeld; // a slow forces read must not hold up the verdict
+      return { ok: true, json: async () => ({ has_data: false }) };
+    }
+    if (target.includes('/api/telemetry/trust')) {
+      return { ok: true, json: async () => ({ status: 'usable' }) };
+    }
+    return { ok: true, json: async () => ({ has_data: false }) };
+  };
+  const rendered = [];
+  app.renderTrust = (data) => rendered.push(data.status);
+  app.fetchLogTail = async () => {};
+
+  const poll = app.pollTelemetry();
+  for (let i = 0; i < 20; i += 1) await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(calls.slice(0, 2).sort(), ['forces', 'trust']);
+  assert.deepEqual(rendered, ['usable']); // drawn while forces is still loading
+  releaseForces();
+  await poll;
+  assert.equal(calls.filter((c) => c === 'trust').length, 1);
+
+  await app.pollTelemetry(); // second poll: the verdict is refreshed every third poll only
+  assert.equal(calls.filter((c) => c === 'trust').length, 1);
 });

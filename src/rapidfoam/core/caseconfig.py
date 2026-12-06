@@ -134,6 +134,33 @@ def has_symmetry(cfg: dict[str, Any] | None) -> bool:
     return False
 
 
+def symmetry_cut(cfg: dict[str, Any] | None, lateral_idx: int) -> dict[str, Any] | None:
+    """Where a half model is cut, for display: ``{"axis", "coord", "keep"}`` or ``None``.
+
+    ``axis`` is the lateral axis name, ``coord`` the symmetry-plane coordinate (``None`` when the config
+    does not give one; the mesher then takes it from the geometry), and ``keep`` the meshed side:
+    ``+1`` when the domain lies at coordinates >= the plane (symmetry on the ``-axis`` face, the
+    default), ``-1`` when the symmetry patch is on the ``+axis`` face.
+    """
+    if not has_symmetry(cfg):
+        return None
+    assert isinstance(cfg, dict)
+    axis = "xyz"[lateral_idx]
+    faces = cfg.get("domain_faces") if isinstance(cfg.get("domain_faces"), dict) else {}
+
+    def is_sym(face: str) -> bool:
+        return "symmetry" in str(faces.get(face, "")).lower()
+
+    keep = -1 if is_sym(f"+{axis}") and not is_sym(f"-{axis}") else 1
+    coord = None
+    for key in ("symmetry_plane", "centerline"):
+        value = cfg.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            coord = float(value)
+            break
+    return {"axis": axis, "coord": coord, "keep": keep}
+
+
 def has_symmetry_for_case(
     config_path: str | Path | None = None,
     case_dir: str | Path | None = None,

@@ -34,8 +34,8 @@
     
     <div class="nav-center">
       <nav class="nav-tabs" role="tablist">
-        <button class="nav-tab active" data-tab="config-tab" id="tab-btn-config" role="tab" aria-selected="true">Case Setup</button>
-        <button class="nav-tab" data-tab="cluster-tab" id="tab-btn-cluster" role="tab" aria-selected="false">Cluster &amp; Jobs</button>
+        <button class="nav-tab active" data-tab="config-tab" id="tab-btn-config" role="tab" aria-selected="true">Case setup</button>
+        <button class="nav-tab" data-tab="cluster-tab" id="tab-btn-cluster" role="tab" aria-selected="false">Cluster &amp; jobs</button>
         <button class="nav-tab" data-tab="telemetry-tab" id="tab-btn-telemetry" role="tab" aria-selected="false">Telemetry</button>
         <button class="nav-tab" data-tab="cases-tab" id="tab-btn-cases" role="tab" aria-selected="false">Archive</button>
       </nav>
@@ -63,7 +63,7 @@
         <div class="panel viewer-panel" id="viewer-panel">
           <div class="panel-header">
             <div class="panel-title-wrap">
-              <h3>Geometry & Domain</h3>
+              <h3>Geometry & domain</h3>
             </div>
             <div class="panel-header-actions">
               <label class="btn btn-outline btn-xs" for="stl-file-input">
@@ -105,7 +105,7 @@
               <span class="axis-item axis-z"><span class="axis-dot"></span>+Z</span>
             </div>
             <div class="viewer-domain-info" id="viewer-domain-badge" style="display: none;">
-              <span class="badge-title">Domain Bounds:</span>
+              <span class="badge-title">Domain bounds:</span>
               <span id="domain-dims-text">--</span>
             </div>
             <div class="viewer-canvas-placeholder" id="viewer-empty-msg">
@@ -116,14 +116,14 @@
           <!-- STL File List & Scale Alerts -->
           <div class="stl-manager">
             <div class="stl-list-header">
-              <span>Active Geometries</span>
+              <span>Active geometries</span>
               <span class="badge" id="active-stl-count">0 files</span>
             </div>
             <div class="stl-chip-list" id="stl-chip-list">
               <!-- Loaded dynamically -->
             </div>
             <div class="alert alert-warning" id="scale-warning" style="display: none;">
-              <strong>Unit Alert:</strong> Dimensions exceed 20 m. OpenFOAM expects coordinates in meters (m). Verify CAD export scaling.
+              <strong>Unit alert:</strong> Dimensions exceed 20 m. OpenFOAM expects coordinates in meters (m). Verify CAD export scaling.
             </div>
           </div>
         </div>
@@ -132,7 +132,7 @@
         <div class="panel config-panel">
           <div class="panel-header">
             <div class="config-header-left">
-              <h3>Case Configuration</h3>
+              <h3>Case configuration</h3>
               <div class="config-file-picker" title="Active configuration file in configs/">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                 <select id="select-template" class="config-select-pill">
@@ -143,7 +143,7 @@
               </div>
             </div>
             <div class="panel-header-actions">
-              <button class="btn btn-outline btn-xs" id="btn-toggle-json-drawer">JSON Code</button>
+              <button class="btn btn-outline btn-xs" id="btn-toggle-json-drawer">JSON code</button>
               <button class="btn btn-ghost btn-xs" id="btn-reset-defaults">Reset</button>
             </div>
           </div>
@@ -151,8 +151,8 @@
           <!-- Sub-Tabs for Configuration Categories -->
           <div class="sub-nav-tabs">
             <button class="sub-tab active" data-subtab="subtab-general">General</button>
-            <button class="sub-tab" data-subtab="subtab-flow">Flow & Axes</button>
-            <button class="sub-tab" data-subtab="subtab-domain">Domain & Ground</button>
+            <button class="sub-tab" data-subtab="subtab-flow">Flow & axes</button>
+            <button class="sub-tab" data-subtab="subtab-domain">Domain & ground</button>
             <button class="sub-tab" data-subtab="subtab-slurm">Parallel & SLURM</button>
             <button class="sub-tab" data-subtab="subtab-expert">Overrides</button>
           </div>
@@ -164,55 +164,58 @@
             <div class="subtab-content active" id="subtab-general">
               <div class="form-grid">
                 <div class="form-group col-span-2">
-                  <label for="cfg-case-name">Case Directory Name <span class="required">*</span></label>
+                  <label for="cfg-case-name">Case directory name <span class="required">*</span></label>
                   <input type="text" id="cfg-case-name" class="input" placeholder="e.g. my_case" required>
                   <span class="field-hint">Target directory name created inside <code>cases/&lt;case_name&gt;/</code>.</span>
                 </div>
 
                 <div class="form-group col-span-2" id="fidelity-cards-group">
-                  <label>Run Configuration</label>
+                  <label>Run configuration</label>
                   <div class="fidelity-cards">
                     <label class="fidelity-card" data-fidelity="fast">
                       <input type="radio" name="cfg-fidelity" value="fast">
                       <div class="card-body">
-                        <div class="card-title">Fast Preview</div>
-                        <div class="card-cells">~3–5M cells</div>
-                        <div class="card-time">~10–20 min</div>
-                        <div class="card-desc">Rapid validation & geometry orientation check</div>
+                        <div class="card-title">Fast</div>
+                        <div class="card-cells">Base cell L/20 · 5 layers</div>
+                        <div class="card-time">y+ ≈ 50 · 800 iterations</div>
+                        <div class="card-desc">Quick look to check the setup and orientation.</div>
                       </div>
                     </label>
 
                     <label class="fidelity-card selected" data-fidelity="standard">
                       <input type="radio" name="cfg-fidelity" value="standard" checked>
                       <div class="card-body">
-                        <div class="card-title">Standard (Recommended)</div>
-                        <div class="card-cells">~9–13M cells</div>
-                        <div class="card-time">~1–2 hrs</div>
-                        <div class="card-desc">Production aerodynamic balance & force calculation</div>
+                        <div class="card-title">Standard <span class="card-tag">default</span></div>
+                        <div class="card-cells">Base cell L/30 · 8 layers</div>
+                        <div class="card-time">y+ ≈ 30 · 2500 iterations</div>
+                        <div class="card-desc">For force results.</div>
                       </div>
                     </label>
 
                     <label class="fidelity-card" data-fidelity="fine">
                       <input type="radio" name="cfg-fidelity" value="fine">
                       <div class="card-body">
-                        <div class="card-title">Fine Mesh</div>
-                        <div class="card-cells">~20–28M cells</div>
-                        <div class="card-time">~4–6 hrs</div>
-                        <div class="card-desc">High-resolution boundary layer & wake vortex capture</div>
+                        <div class="card-title">Fine</div>
+                        <div class="card-cells">Base cell L/37.5 · 20 layers</div>
+                        <div class="card-time">y+ ≈ 1 · 2500 iterations</div>
+                        <div class="card-desc">Wall-resolved layers, for wings near the ground.</div>
                       </div>
                     </label>
 
                     <label class="fidelity-card" data-mode="grid">
                       <input type="radio" name="cfg-fidelity" value="grid">
                       <div class="card-body">
-                        <div class="card-title">Grid Study</div>
+                        <div class="card-title">Grid study</div>
                         <div class="card-cells">3 cases</div>
-                        <div class="card-time">coarse → fine</div>
-                        <div class="card-desc">Three mesh densities from one pinned physics setup</div>
+                        <div class="card-time">Coarse, medium, fine</div>
+                        <div class="card-desc">Three mesh densities with the same physics.</div>
                       </div>
                     </label>
                   </div>
                   <span class="field-hint" id="cfg-run-mode-hint">Generate a single case at the chosen fidelity.</span>
+                  <span class="field-hint">L is the longest STL extent. Cell count and run time depend on the
+                    geometry: DrivAer <code>standard</code> took 21.8 M cells and 14.9 h on 32 cores; the Tyrrell
+                    wing <code>standard</code> 3.5–8.4 M cells and 1–2 h on 16 cores.</span>
                 </div>
 
                 <!-- Grid-study settings (shown only in grid mode) -->
@@ -224,7 +227,7 @@
                   </div>
                   <div class="form-grid">
                     <div class="form-group">
-                      <label for="cfg-study-base-preset">Base Preset</label>
+                      <label for="cfg-study-base-preset">Base preset</label>
                       <select id="cfg-study-base-preset" class="input">
                         <option value="fast">Fast (y+ ~50, 5 layers, 800 iters)</option>
                         <option value="standard" selected>Standard (y+ ~30, 8 layers, 2500 iters)</option>
@@ -233,12 +236,12 @@
                       <span class="field-hint">Sets the pinned near-wall y+/layers and end time shared by all three cases.</span>
                     </div>
                     <div class="form-group">
-                      <label for="cfg-study-levels">Refinement Levels (cells/length)</label>
+                      <label for="cfg-study-levels">Refinement levels (cells/length)</label>
                       <input type="text" id="cfg-study-levels" class="input" value="20, 30, 45" placeholder="20, 30, 45">
                       <span class="field-hint">Coarse, medium, fine background resolution (comma-separated, ascending).</span>
                     </div>
                     <div class="form-group">
-                      <label for="cfg-study-corefine">Co-refine Surface</label>
+                      <label for="cfg-study-corefine">Co-refine surface</label>
                       <select id="cfg-study-corefine" class="input">
                         <option value="off" selected>Off (background only)</option>
                         <option value="on">On (also step surface/edge level)</option>
@@ -259,7 +262,7 @@
               <div class="form-grid">
                 
                 <div class="form-group col-span-2">
-                  <label>Freestream Velocity</label>
+                  <label>Freestream velocity</label>
                   <div class="dual-input-row">
                     <div class="input-with-unit">
                       <input type="number" id="cfg-flow-velocity-ms" class="input" step="0.01" value="16.67">
@@ -276,42 +279,42 @@
                 </div>
 
                 <div class="form-group">
-                  <label for="cfg-flow-direction">Flow Direction Vector</label>
+                  <label for="cfg-flow-direction">Flow direction vector</label>
                   <select id="cfg-flow-direction" class="input">
-                    <option value="-z" selected>-z (Default: Flow travels toward -Z)</option>
-                    <option value="+z">+z (Flow travels toward +Z)</option>
-                    <option value="+x">+x (Flow travels along +X)</option>
-                    <option value="-x">-x (Flow travels along -X)</option>
-                    <option value="+y">+y (Flow travels along +Y)</option>
-                    <option value="-y">-y (Flow travels along -Y)</option>
+                    <option value="-z" selected>-z (default: flow travels toward -Z)</option>
+                    <option value="+z">+z (flow travels toward +Z)</option>
+                    <option value="+x">+x (flow travels along +X)</option>
+                    <option value="-x">-x (flow travels along -X)</option>
+                    <option value="+y">+y (flow travels along +Y)</option>
+                    <option value="-y">-y (flow travels along -Y)</option>
                   </select>
                 </div>
 
                 <div class="form-group">
-                  <label>Road Boundary Condition</label>
+                  <label>Road boundary condition</label>
                   <label class="switch-control">
                     <input type="checkbox" id="cfg-flow-ground" checked>
                     <span class="switch-slider"></span>
-                    <span class="switch-label">Moving Ground Wall</span>
+                    <span class="switch-label">Moving ground wall</span>
                   </label>
                   <span class="field-hint">Applies freestream velocity matching road motion.</span>
                 </div>
 
                 <div class="form-group">
-                  <label for="cfg-flow-ground-mode">Ground BC Override (Optional)</label>
+                  <label for="cfg-flow-ground-mode">Ground BC override (optional)</label>
                   <select id="cfg-flow-ground-mode" class="input">
-                    <option value="auto" selected>Auto (follow Moving Ground switch)</option>
+                    <option value="auto" selected>Auto (follow the moving ground wall setting)</option>
                     <option value="moving">Moving (freestream road)</option>
                     <option value="fixed">Fixed (stationary wind-tunnel floor / noSlip)</option>
                     <option value="slip">Slip (free-air)</option>
                   </select>
-                  <span class="field-hint">Use Fixed for stationary wind-tunnel benchmarks (e.g. Ahmed body).</span>
+                  <span class="field-hint">Use "Fixed" for stationary wind-tunnel benchmarks (e.g. Ahmed body).</span>
                 </div>
 
                 <div class="form-group">
-                  <label for="cfg-outputs-drag">Drag Axis Direction</label>
+                  <label for="cfg-outputs-drag">Drag axis direction</label>
                   <select id="cfg-outputs-drag" class="input">
-                    <option value="-z" selected>-z (Along freestream travel axis)</option>
+                    <option value="-z" selected>-z (along freestream travel axis)</option>
                     <option value="+z">+z</option>
                     <option value="+x">+x</option>
                     <option value="-x">-x</option>
@@ -319,10 +322,10 @@
                 </div>
 
                 <div class="form-group">
-                  <label for="cfg-outputs-downforce">Downforce Axis Direction</label>
+                  <label for="cfg-outputs-downforce">Downforce axis direction</label>
                   <select id="cfg-outputs-downforce" class="input">
-                    <option value="-y" selected>-y (Toward road floor)</option>
-                    <option value="+y">+y (Aircraft lift)</option>
+                    <option value="-y" selected>-y (toward road floor)</option>
+                    <option value="+y">+y (aircraft lift)</option>
                     <option value="-z">-z</option>
                     <option value="+z">+z</option>
                   </select>
@@ -336,49 +339,49 @@
               <div class="form-grid">
                 
                 <div class="form-group col-span-2">
-                  <label for="cfg-domain-box">Virtual Wind Tunnel Domain</label>
+                  <label for="cfg-domain-box">Virtual wind tunnel domain</label>
                   <select id="cfg-domain-box" class="input">
-                    <option value="auto" selected>auto (Derive automatically: 4L upstream, 8L wake, 4H ceiling)</option>
-                    <option value="custom">Custom Domain Coordinates (Explicit min/max bounds)</option>
+                    <option value="auto" selected>auto (derive automatically: 4L upstream, 8L wake, 4H ceiling)</option>
+                    <option value="custom">Custom domain coordinates (explicit min/max bounds)</option>
                   </select>
                 </div>
 
                 <div id="custom-domain-container" class="col-span-2 form-grid" style="display: none;">
                   <div class="form-group">
-                    <label for="cfg-domain-min">Min Bounds [X, Y, Z]</label>
+                    <label for="cfg-domain-min">Min bounds [X, Y, Z]</label>
                     <input type="text" id="cfg-domain-min" class="input" placeholder="[-2.0, 0.0, -8.0]">
                   </div>
                   <div class="form-group">
-                    <label for="cfg-domain-max">Max Bounds [X, Y, Z]</label>
+                    <label for="cfg-domain-max">Max bounds [X, Y, Z]</label>
                     <input type="text" id="cfg-domain-max" class="input" placeholder="[2.0, 3.0, 4.0]">
                   </div>
                 </div>
 
                 <div class="form-group">
-                  <label for="cfg-symmetry-plane">Symmetry Plane Coordinate</label>
+                  <label for="cfg-symmetry-plane">Symmetry plane coordinate</label>
                   <div class="input-with-action">
                     <div class="input-with-unit">
                       <input type="number" id="cfg-symmetry-plane" class="input domain-calc-trigger" step="0.0001" value="0.0">
                       <span class="unit-label">m</span>
                     </div>
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-auto-sym-inline" title="Calculate center ((Xmin + Xmax) / 2)">
-                      Auto Center
+                      Auto center
                     </button>
                   </div>
                   <span class="field-hint">Centerline coordinate (0.0 for origin-centered models).</span>
                 </div>
 
                 <div class="form-group col-span-2">
-                  <label for="cfg-ground-style">Ground Elevation Control</label>
+                  <label for="cfg-ground-style">Ground elevation control</label>
                   <select id="cfg-ground-style" class="input domain-calc-trigger">
                     <option value="none" selected>Default: Snap road to lowest STL vertex</option>
-                    <option value="relative">Style 1: Relative Ride Height (Gap below lowest STL vertex)</option>
-                    <option value="absolute">Style 2: Absolute Road Coordinate (Fixed CAD elevation)</option>
+                    <option value="relative">Style 1: Relative ride height (gap below lowest STL vertex)</option>
+                    <option value="absolute">Style 2: Absolute road coordinate (fixed CAD elevation)</option>
                   </select>
                 </div>
 
                 <div class="form-group" id="group-ground-relative" style="display: none;">
-                  <label for="cfg-ground-clearance">Style 1: Ride Height Gap</label>
+                  <label for="cfg-ground-clearance">Style 1: Ride height gap</label>
                   <div class="input-with-unit">
                     <input type="number" id="cfg-ground-clearance" class="input domain-calc-trigger" step="0.001" placeholder="0.035">
                     <span class="unit-label">m</span>
@@ -387,7 +390,7 @@
                 </div>
 
                 <div class="form-group" id="group-ground-absolute" style="display: none;">
-                  <label for="cfg-ground-plane">Style 2: Absolute Road Coordinate</label>
+                  <label for="cfg-ground-plane">Style 2: Absolute road coordinate</label>
                   <div class="input-with-unit">
                     <input type="number" id="cfg-ground-plane" class="input domain-calc-trigger" step="0.001" placeholder="0.0">
                     <span class="unit-label">m</span>
@@ -397,10 +400,10 @@
 
                 <!-- 6 Domain Faces -->
                 <div class="form-group col-span-2">
-                  <label>Domain Boundary Faces</label>
+                  <label>Domain boundary faces</label>
                   <div class="faces-grid">
                     <div class="face-box">
-                      <span class="face-tag">-X Face</span>
+                      <span class="face-tag">-X face</span>
                       <select id="cfg-face-neg-x" class="input input-sm">
                         <option value="symmetry" selected>symmetry</option>
                         <option value="farField">farField</option>
@@ -410,7 +413,7 @@
                       </select>
                     </div>
                     <div class="face-box">
-                      <span class="face-tag">+X Face</span>
+                      <span class="face-tag">+X face</span>
                       <select id="cfg-face-pos-x" class="input input-sm">
                         <option value="farField" selected>farField</option>
                         <option value="symmetry">symmetry</option>
@@ -420,7 +423,7 @@
                       </select>
                     </div>
                     <div class="face-box">
-                      <span class="face-tag">-Y Face (Floor)</span>
+                      <span class="face-tag">-Y face (floor)</span>
                       <select id="cfg-face-neg-y" class="input input-sm">
                         <option value="ground" selected>ground</option>
                         <option value="farField">farField</option>
@@ -428,14 +431,14 @@
                       </select>
                     </div>
                     <div class="face-box">
-                      <span class="face-tag">+Y Face (Ceiling)</span>
+                      <span class="face-tag">+Y face (ceiling)</span>
                       <select id="cfg-face-pos-y" class="input input-sm">
                         <option value="farField" selected>farField</option>
                         <option value="ground">ground</option>
                       </select>
                     </div>
                     <div class="face-box">
-                      <span class="face-tag">+Z Face (Inlet)</span>
+                      <span class="face-tag">+Z face (inlet)</span>
                       <select id="cfg-face-pos-z" class="input input-sm">
                         <option value="inlet" selected>inlet</option>
                         <option value="outlet">outlet</option>
@@ -443,7 +446,7 @@
                       </select>
                     </div>
                     <div class="face-box">
-                      <span class="face-tag">-Z Face (Outlet)</span>
+                      <span class="face-tag">-Z face (outlet)</span>
                       <select id="cfg-face-neg-z" class="input input-sm">
                         <option value="outlet" selected>outlet</option>
                         <option value="inlet">inlet</option>
@@ -455,7 +458,7 @@
 
                 <!-- 6b Boundary patch names -->
                 <div class="form-group col-span-2">
-                  <label>Boundary Patch Names</label>
+                  <label>Boundary patch names</label>
                   <div class="triple-input-row">
                     <input type="text" id="cfg-patch-inlet" class="input input-sm" placeholder="inlet">
                     <input type="text" id="cfg-patch-outlet" class="input input-sm" placeholder="outlet">
@@ -468,7 +471,7 @@
 
                 <!-- 6c Surface integrity check -->
                 <div class="form-group col-span-2 overrides-section-header">
-                  <h4 class="section-subtitle">Surface Integrity Check</h4>
+                  <h4 class="section-subtitle">Surface integrity check</h4>
                   <span class="field-hint">Runs surfaceCheck before meshing. Report-only unless "Enforce" aborts the run on a defect.</span>
                 </div>
                 <div class="form-group"><label><input type="checkbox" id="cfg-surface-enabled" checked> Enabled</label></div>
@@ -492,7 +495,7 @@
               <div class="form-grid">
                 
                 <div class="form-group">
-                  <label for="cfg-parallel-procs">MPI Decomposition Cores</label>
+                  <label for="cfg-parallel-procs">MPI decomposition cores</label>
                   <select id="cfg-parallel-procs" class="input">
                     <option value="8">8 Cores</option>
                     <option value="16">16 Cores</option>
@@ -503,9 +506,9 @@
                 </div>
 
                 <div class="form-group">
-                  <label for="cfg-parallel-method">Decomposition Method</label>
+                  <label for="cfg-parallel-method">Decomposition method</label>
                   <select id="cfg-parallel-method" class="input">
-                    <option value="scotch" selected>scotch (Graph partitioning)</option>
+                    <option value="scotch" selected>scotch (graph partitioning)</option>
                     <option value="hierarchical">hierarchical</option>
                   </select>
                 </div>
@@ -513,45 +516,45 @@
                 <div class="form-group">
                   <label for="cfg-slurm-qos">SLURM QoS</label>
                   <select id="cfg-slurm-qos" class="input">
-                    <option value="cu_hpc" selected>cu_hpc (Priority queue)</option>
-                    <option value="cu_long">cu_long (Extended run)</option>
+                    <option value="cu_hpc" selected>cu_hpc (priority queue)</option>
+                    <option value="cu_long">cu_long (extended run)</option>
                     <option value="normal">normal</option>
                   </select>
                 </div>
 
                 <div class="form-group">
-                  <label for="cfg-slurm-partition">SLURM Partition</label>
+                  <label for="cfg-slurm-partition">SLURM partition</label>
                   <input type="text" id="cfg-slurm-partition" class="input" value="cpu">
                 </div>
 
                 <div class="form-group">
-                  <label for="cfg-slurm-time">Walltime Limit</label>
-                    <input type="text" id="cfg-slurm-time" class="input" placeholder="Auto / Preset (fast 04:00 / std 08:00 / fine 14:00)">
+                  <label for="cfg-slurm-time">Walltime limit</label>
+                    <input type="text" id="cfg-slurm-time" class="input" placeholder="Auto / preset (fast 04:00 / std 08:00 / fine 14:00)">
                 </div>
 
                 <div class="form-group">
-                  <label for="cfg-slurm-mem">Memory Per Core</label>
-                    <input type="text" id="cfg-slurm-mem" class="input" placeholder="Auto / Preset (fast 2G / std 2G / fine 4G)">
+                  <label for="cfg-slurm-mem">Memory per core</label>
+                    <input type="text" id="cfg-slurm-mem" class="input" placeholder="Auto / preset (fast 2G / std 2G / fine 4G)">
                 </div>
 
                 <div class="form-group">
-                  <label for="cfg-slurm-cpus">CPUs Per Task</label>
+                  <label for="cfg-slurm-cpus">CPUs per task</label>
                   <input type="number" id="cfg-slurm-cpus" class="input" min="1" step="1" value="1">
                 </div>
 
                 <div class="form-group">
-                  <label for="cfg-slurm-exclude">Exclude Nodes (Optional)</label>
+                  <label for="cfg-slurm-exclude">Exclude nodes (optional)</label>
                   <input type="text" id="cfg-slurm-exclude" class="input" placeholder="e.g. cpu-dx360m4-[01-02]">
                   <span class="field-hint">Written as <code>#SBATCH --exclude=...</code> to skip incompatible/bad nodes.</span>
                 </div>
 
                 <div class="form-group col-span-2">
-                  <label for="cfg-slurm-source">OpenFOAM Environment Source Script</label>
+                  <label for="cfg-slurm-source">OpenFOAM environment source script</label>
                   <input type="text" id="cfg-slurm-source" class="input" value="$HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc">
                 </div>
 
                 <div class="form-group col-span-2">
-                  <label for="cfg-slurm-modules">Environment Modules (Comma-separated)</label>
+                  <label for="cfg-slurm-modules">Environment modules (comma-separated)</label>
                   <input type="text" id="cfg-slurm-modules" class="input" value="GCC/11.3.0, OpenMPI/4.1.4-GCC-11.3.0">
                 </div>
 
@@ -565,11 +568,11 @@
                 <div class="form-group col-span-2">
                   <div class="overrides-banner">
                     <div class="overrides-banner-content">
-                      <span class="overrides-banner-title">Selective Dictionary Overrides</span>
+                      <span class="overrides-banner-title">Selective dictionary overrides</span>
                       <span class="overrides-banner-desc">Leave any field blank to follow the selected fidelity preset &amp; universal defaults. Values entered here selectively override presets (matching <code>configs/config.json</code>).
                         <br>Solver-coupled internals (<code>schemes</code>, <code>linear_solvers</code>, <code>relaxation</code>, <code>simple</code>, <code>wall_functions</code>, <code>snap</code>, and the snappy layer/mesh_quality knobs) are intentionally not shown: the generator sets them per fidelity preset. Edit them via the JSON drawer or <code>DEFAULT_CONFIG</code> if needed.</span>
                     </div>
-                    <button type="button" class="btn btn-outline btn-xs" id="btn-clear-all-overrides" title="Reset all overrides to blank / preset defaults">Clear All Overrides</button>
+                    <button type="button" class="btn btn-outline btn-xs" id="btn-clear-all-overrides" title="Reset all overrides to blank / preset defaults">Clear all overrides</button>
                   </div>
                 </div>
 
@@ -578,47 +581,47 @@
                   
                   <!-- 1. Solver & Iteration Overrides -->
                   <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">1. Solver &amp; Iteration Overrides</h4>
+                    <h4 class="section-subtitle">1. Solver &amp; iteration overrides</h4>
                     <span class="field-hint">simpleFoam execution limits and output cadence. Leave blank to follow fidelity preset.</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-solver-endtime">End Time (Iterations)</label>
+                    <label for="cfg-override-solver-endtime">End time (iterations)</label>
                     <div class="input-with-unit">
-                      <input type="number" id="cfg-override-solver-endtime" class="input" step="1" min="1" placeholder="Auto / Preset (2500)">
+                      <input type="number" id="cfg-override-solver-endtime" class="input" step="1" min="1" placeholder="Auto / preset (2500)">
                       <span class="unit-label">iters</span>
                     </div>
                     <span class="field-hint">Max simpleFoam iterations</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-solver-writeinterval">Write Interval</label>
+                    <label for="cfg-override-solver-writeinterval">Write interval</label>
                     <div class="input-with-unit">
-                      <input type="number" id="cfg-override-solver-writeinterval" class="input" step="1" min="1" placeholder="Auto / Preset (500)">
+                      <input type="number" id="cfg-override-solver-writeinterval" class="input" step="1" min="1" placeholder="Auto / preset (500)">
                       <span class="unit-label">iters</span>
                     </div>
                     <span class="field-hint">Solution write-out frequency</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-solver-purgewrite">Purge Write</label>
+                    <label for="cfg-override-solver-purgewrite">Purge write</label>
                     <input type="number" id="cfg-override-solver-purgewrite" class="input" step="1" min="0" placeholder="Auto (2)">
                     <span class="field-hint">Retain last N timesteps on disk (0 = keep all)</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-solver-reconstruct">Parallel Reconstruction</label>
+                    <label for="cfg-override-solver-reconstruct">Parallel reconstruction</label>
                     <select id="cfg-override-solver-reconstruct" class="input">
                       <option value="auto" selected>Auto (default: latest)</option>
-                      <option value="latest">Latest Time (-latestTime)</option>
-                      <option value="all">All Written Times</option>
+                      <option value="latest">Latest time (-latestTime)</option>
+                      <option value="all">All written times</option>
                       <option value="none">None (forces &amp; logs only)</option>
                     </select>
                     <span class="field-hint">Latest saves disk &amp; time on HPC; None skips reconstructPar for sweeps.</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-monitor-threshold">Convergence Threshold</label>
+                    <label for="cfg-override-monitor-threshold">Convergence threshold</label>
                     <div class="input-with-unit">
                       <input type="number" id="cfg-override-monitor-threshold" class="input" step="0.05" min="0.01" placeholder="Auto (0.5)">
                       <span class="unit-label">%</span>
@@ -627,7 +630,7 @@
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-monitor-window">Convergence Window</label>
+                    <label for="cfg-override-monitor-window">Convergence window</label>
                     <div class="input-with-unit">
                       <input type="number" id="cfg-override-monitor-window" class="input" step="10" min="20" placeholder="Auto (200)">
                       <span class="unit-label">iters</span>
@@ -636,7 +639,7 @@
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-monitor-miniters">Min Iterations Before Cut</label>
+                    <label for="cfg-override-monitor-miniters">Min iterations before cut</label>
                     <div class="input-with-unit">
                       <input type="number" id="cfg-override-monitor-miniters" class="input" step="50" min="20" placeholder="Auto (300)">
                       <span class="unit-label">iters</span>
@@ -645,7 +648,7 @@
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-monitor-faildiv">Fail Job on Divergence</label>
+                    <label for="cfg-override-monitor-faildiv">Fail job on divergence</label>
                     <select id="cfg-override-monitor-faildiv" class="input">
                       <option value="auto" selected>Auto (default: on)</option>
                       <option value="on">On (exit code 2)</option>
@@ -656,12 +659,12 @@
 
                   <!-- 2. Aerodynamic Force References Overrides -->
                   <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">2. Aerodynamic Force References Overrides</h4>
+                    <h4 class="section-subtitle">2. Aerodynamic force references overrides</h4>
                     <span class="field-hint">Reference dimensions and moment center for force coefficients (Cd, Cl, Cm).</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-ref-aref">Reference Area (Aref)</label>
+                    <label for="cfg-override-ref-aref">Reference area (Aref)</label>
                     <div class="input-with-unit">
                       <input type="number" id="cfg-override-ref-aref" class="input" step="any" placeholder="Auto (1.0)">
                       <span class="unit-label">m&sup2;</span>
@@ -670,7 +673,7 @@
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-ref-lref">Reference Length (lRef)</label>
+                    <label for="cfg-override-ref-lref">Reference length (lRef)</label>
                     <div class="input-with-unit">
                       <input type="number" id="cfg-override-ref-lref" class="input" step="any" placeholder="Auto (1.0)">
                       <span class="unit-label">m</span>
@@ -679,7 +682,7 @@
                   </div>
 
                   <div class="form-group col-span-2">
-                    <label>Center of Rotation (CofR) [X, Y, Z] (m)</label>
+                    <label>Center of rotation (CofR) [X, Y, Z] (m)</label>
                     <div class="triple-input-row">
                       <input type="number" id="cfg-override-ref-cofr-x" class="input" step="any" placeholder="X: 0.0">
                       <input type="number" id="cfg-override-ref-cofr-y" class="input" step="any" placeholder="Y: 0.0">
@@ -690,7 +693,7 @@
 
                   <!-- 2b Vehicle geometry (persisted to case config) -->
                   <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">Vehicle Geometry (aero balance)</h4>
+                    <h4 class="section-subtitle">Vehicle geometry (aero balance)</h4>
                     <span class="field-hint">Persisted to the case config; used for center-of-pressure / front-rear aero load split.</span>
                   </div>
 
@@ -700,24 +703,24 @@
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-vehicle-frontpct">Static Front Weight (%)</label>
+                    <label for="cfg-vehicle-frontpct">Static front weight (%)</label>
                     <input type="number" id="cfg-vehicle-frontpct" class="input" step="any" min="0" max="100" placeholder="unset">
                   </div>
 
                   <!-- 3. Mesh Parameter Overrides -->
                   <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">3. Mesh Parameter Overrides</h4>
+                    <h4 class="section-subtitle">3. Mesh parameter overrides</h4>
                     <span class="field-hint">Custom cell refinement levels overriding fidelity presets. Leave empty to use active fidelity preset.</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-basecell">Base Cell Size (m)</label>
-                    <input type="number" id="cfg-override-basecell" class="input" step="0.01" placeholder="Auto / Preset (0.10)">
+                    <label for="cfg-override-basecell">Base cell size (m)</label>
+                    <input type="number" id="cfg-override-basecell" class="input" step="0.01" placeholder="Auto / preset (0.10)">
                     <span class="field-hint">Background hex cell size</span>
                   </div>
 
                   <div class="form-group">
-                    <label>Surface Refinement Levels [min, max]</label>
+                    <label>Surface refinement levels [min, max]</label>
                     <div class="dual-input-row">
                       <input type="number" id="cfg-override-surf-min" class="input" min="1" max="10" placeholder="Min (4)">
                       <input type="number" id="cfg-override-surf-max" class="input" min="1" max="10" placeholder="Max (5)">
@@ -726,37 +729,37 @@
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-edge">Edge Refinement Level</label>
-                    <input type="number" id="cfg-override-edge" class="input" min="1" max="10" placeholder="Auto / Preset (6)">
+                    <label for="cfg-override-edge">Edge refinement level</label>
+                    <input type="number" id="cfg-override-edge" class="input" min="1" max="10" placeholder="Auto / preset (6)">
                     <span class="field-hint">Feature edge refinement level</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-nearwake">Near Wake Refinement Level</label>
-                    <input type="number" id="cfg-override-nearwake" class="input" min="0" max="8" placeholder="Auto / Preset (3)">
+                    <label for="cfg-override-nearwake">Near wake refinement level</label>
+                    <input type="number" id="cfg-override-nearwake" class="input" min="0" max="8" placeholder="Auto / preset (3)">
                     <span class="field-hint">Refinement immediately behind geometry</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-farwake">Far Wake Refinement Level</label>
-                    <input type="number" id="cfg-override-farwake" class="input" min="0" max="8" placeholder="Auto / Preset (1)">
+                    <label for="cfg-override-farwake">Far wake refinement level</label>
+                    <input type="number" id="cfg-override-farwake" class="input" min="0" max="8" placeholder="Auto / preset (1)">
                     <span class="field-hint">Refinement level down to outlet</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-featurecells">Cells Across Smallest Feature</label>
-                    <input type="number" id="cfg-override-featurecells" class="input" step="0.5" min="1" max="20" placeholder="Auto / Preset (4)">
+                    <label for="cfg-override-featurecells">Cells across smallest feature</label>
+                    <input type="number" id="cfg-override-featurecells" class="input" step="0.5" min="1" max="20" placeholder="Auto / preset (4)">
                     <span class="field-hint">Target cells spanning the smallest feature (auto-sizing only)</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-maxsurflevel">Max Surface Level Cap</label>
-                    <input type="number" id="cfg-override-maxsurflevel" class="input" min="1" max="14" placeholder="Auto / Preset (7)">
+                    <label for="cfg-override-maxsurflevel">Max surface level cap</label>
+                    <input type="number" id="cfg-override-maxsurflevel" class="input" min="1" max="14" placeholder="Auto / preset (7)">
                     <span class="field-hint">Hard refinement cap protecting the cell budget; warns when auto-sizing clamps here</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-grading">Background Grading</label>
+                    <label for="cfg-override-grading">Background grading</label>
                     <select id="cfg-override-grading" class="input">
                       <option value="auto" selected>Auto (preset: off)</option>
                       <option value="on">On (grade to ground/symmetry)</option>
@@ -766,25 +769,25 @@
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-grading-ratio">Grading Ratio</label>
+                    <label for="cfg-override-grading-ratio">Grading ratio</label>
                     <input type="number" id="cfg-override-grading-ratio" class="input" step="0.1" min="1" max="20" placeholder="Auto (3.0)">
                     <span class="field-hint">Far/near cell-size ratio used by auto grading</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-feature-angle">Feature Edge Extraction Angle</label>
+                    <label for="cfg-override-feature-angle">Feature edge extraction angle</label>
                     <input type="number" id="cfg-override-feature-angle" class="input" min="1" max="180" step="1" placeholder="Auto (140)">
                     <span class="field-hint">Included angle (deg) for surfaceFeatureExtract: edges sharper than this are kept for snapping. Lower captures subtler creases but risks cosmetic CAD seams.</span>
                   </div>
 
                   <!-- 4. Boundary Layer Mesh Overrides -->
                   <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">4. Boundary Layer Mesh Overrides</h4>
+                    <h4 class="section-subtitle">4. Boundary layer mesh overrides</h4>
                     <span class="field-hint">snappyHexMesh prism layer inflation controls for near-wall boundary layer resolution (y+).</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-layer-mode">Near-Wall Target</label>
+                    <label for="cfg-override-layer-mode">Near-wall target</label>
                     <select id="cfg-override-layer-mode" class="input">
                       <option value="auto" selected>Auto (preset y+)</option>
                       <option value="yplus">y+ target</option>
@@ -795,43 +798,43 @@
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-layer-yplus">y+ Target</label>
-                    <input type="number" id="cfg-override-layer-yplus" class="input" step="any" min="0.1" max="200" placeholder="Auto / Preset (30)">
-                    <span class="field-hint">Preset: fast 50, standard 30 (wall-function-bridged), fine 1 (low-y+, wall-function-bridged). The first layer is capped by maxFaceThicknessRatio x the finest surface cell, so the realised y+ can be lower; enable "Fit y+ to Target" to meet it.</span>
+                    <label for="cfg-override-layer-yplus">y+ target</label>
+                    <input type="number" id="cfg-override-layer-yplus" class="input" step="any" min="0.1" max="200" placeholder="Auto / preset (30)">
+                    <span class="field-hint">Preset: fast 50, standard 30 (wall-function-bridged), fine 1 (low-y+, wall-function-bridged). The first layer is capped by maxFaceThicknessRatio x the finest surface cell, so the realised y+ can be lower; enable "Fit y+ to target" to meet it.</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-layer-nlayers">Number of Layers (n_layers)</label>
-                    <input type="number" id="cfg-override-layer-nlayers" class="input" min="0" max="20" placeholder="Auto / Preset (8)">
+                    <label for="cfg-override-layer-nlayers">Number of layers (n_layers)</label>
+                    <input type="number" id="cfg-override-layer-nlayers" class="input" min="0" max="20" placeholder="Auto / preset (8)">
                     <span class="field-hint">Total prism layers on STL surfaces (0 = disable layer extrusion)</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-layer-expansion">Expansion Ratio</label>
-                    <input type="number" id="cfg-override-layer-expansion" class="input" step="0.01" min="1.0" max="2.0" placeholder="Auto / Preset">
+                    <label for="cfg-override-layer-expansion">Expansion ratio</label>
+                    <input type="number" id="cfg-override-layer-expansion" class="input" step="0.01" min="1.0" max="2.0" placeholder="Auto / preset">
                     <span class="field-hint">Geometric growth ratio between successive layers (fast 1.15, standard/fine 1.10). A shorter stack fits tight regions better and improves coverage (measured on the full car: standard 1.10 lifted full-stack coverage from 44% to 50% at equal quality).</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-layer-firstlayer">First Layer Thickness (m)</label>
-                    <input type="number" id="cfg-override-layer-firstlayer" class="input" step="any" min="0" placeholder="Auto / Preset">
+                    <label for="cfg-override-layer-firstlayer">First layer thickness (m)</label>
+                    <input type="number" id="cfg-override-layer-firstlayer" class="input" step="any" min="0" placeholder="Auto / preset">
                     <span class="field-hint">Metres in absolute mode; fraction of cell size in relative mode. The allowed layer is also capped by maxFaceThicknessRatio (default 0.5) x the local face.</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-layer-minthickness">Minimum Overall Thickness</label>
+                    <label for="cfg-override-layer-minthickness">Minimum overall thickness</label>
                     <input type="number" id="cfg-override-layer-minthickness" class="input" step="any" min="0" placeholder="Auto (ratio-derived)">
                     <span class="field-hint">Same units as the first layer. Leave unset to derive it from min_thickness_ratio; setting it explicitly wins.</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-layer-minratio">Min Thickness Ratio</label>
-                    <input type="number" id="cfg-override-layer-minratio" class="input" step="0.05" min="0.05" max="1" placeholder="Auto / Preset (0.35)">
+                    <label for="cfg-override-layer-minratio">Min thickness ratio</label>
+                    <input type="number" id="cfg-override-layer-minratio" class="input" step="0.05" min="0.05" max="1" placeholder="Auto / preset (0.35)">
                     <span class="field-hint">Fraction of the derived first layer used as minThickness. Default 0.35 lets snappy keep partial stacks and improves layer coverage on hard geometry (thinner/partial prisms). 1.0 restores the all-or-nothing full-first-layer gate.</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-layer-ground">Ground Boundary Layers</label>
+                    <label for="cfg-override-layer-ground">Ground boundary layers</label>
                     <select id="cfg-override-layer-ground" class="input">
                       <option value="auto" selected>Auto (preset: off)</option>
                       <option value="on">On</option>
@@ -841,7 +844,7 @@
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-layer-twopass">Two-Pass Layering</label>
+                    <label for="cfg-override-layer-twopass">Two-pass layering</label>
                     <select id="cfg-override-layer-twopass" class="input">
                       <option value="auto" selected>Auto (preset: on)</option>
                       <option value="on">On</option>
@@ -851,7 +854,7 @@
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-layer-yplusfit">Fit y+ to Target</label>
+                    <label for="cfg-override-layer-yplusfit">Fit y+ to target</label>
                     <select id="cfg-override-layer-yplusfit" class="input">
                       <option value="auto" selected>Auto (preset: off)</option>
                       <option value="on">On</option>
@@ -867,12 +870,12 @@
                   <!-- Per-surface refinement (geometry-derived + manual overrides) -->
                   <div class="form-group col-span-2">
                     <div class="overrides-section-header">
-                      <h4 class="section-subtitle">Per-Surface Refinement</h4>
+                      <h4 class="section-subtitle">Per-surface refinement</h4>
                       <span class="field-hint">Effective surface/edge level and layer count per STL. Geometry-derived (auto-size) shown as "auto"; manual <code>mesh_regions</code> overrides as "manual".</span>
                     </div>
                   </div>
                   <div class="form-group">
-                    <label for="cfg-override-autosize">Feature-Based Auto-Sizing</label>
+                    <label for="cfg-override-autosize">Feature-based auto-sizing</label>
                     <select id="cfg-override-autosize" class="input">
                       <option value="auto" selected>Auto (preset: off)</option>
                       <option value="on">On</option>
@@ -881,7 +884,7 @@
                     <span class="field-hint">On: derive each STL's surface/edge level from its own feature size (large parts coarse, small parts fine). Never coarsens the preset.</span>
                   </div>
                   <div class="form-group">
-                    <label for="cfg-override-autogap">Automatic Gap Refinement</label>
+                    <label for="cfg-override-autogap">Automatic gap refinement</label>
                     <select id="cfg-override-autogap" class="input">
                       <option value="auto" selected>Auto (default: on)</option>
                       <option value="on">On (4 cells across narrow gaps)</option>
@@ -934,7 +937,7 @@
 
                   <!-- 5. Fluid Property Overrides -->
                   <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">5. Fluid Property Overrides</h4>
+                    <h4 class="section-subtitle">5. Fluid property overrides</h4>
                     <span class="field-hint">Physical medium properties. Defaults to sea-level air at 20&deg;C.</span>
                   </div>
 
@@ -948,7 +951,7 @@
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-fluid-nu">Kinematic Viscosity (&nu;)</label>
+                    <label for="cfg-override-fluid-nu">Kinematic viscosity (&nu;)</label>
                     <div class="input-with-unit">
                       <input type="number" id="cfg-override-fluid-nu" class="input" step="any" placeholder="Auto (1.516e-5)">
                       <span class="unit-label">m&sup2;/s</span>
@@ -958,37 +961,37 @@
 
                   <!-- 6. Turbulence Modeling Overrides -->
                   <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">6. Turbulence Modeling Overrides</h4>
+                    <h4 class="section-subtitle">6. Turbulence modeling overrides</h4>
                     <span class="field-hint">RANS closure model and freestream inlet turbulence estimation.</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-turb-model">Turbulence Model</label>
+                    <label for="cfg-override-turb-model">Turbulence model</label>
                     <select id="cfg-override-turb-model" class="input">
-                      <option value="">Auto / Preset (kOmegaSST)</option>
-                      <option value="kOmegaSST">kOmegaSST (Recommended / Universal)</option>
-                      <option value="SpalartAllmaras">SpalartAllmaras (1-Equation)</option>
-                      <option value="kEpsilon">kEpsilon (Standard 2-Equation)</option>
+                      <option value="">Auto / preset (kOmegaSST)</option>
+                      <option value="kOmegaSST">kOmegaSST (recommended / universal)</option>
+                      <option value="SpalartAllmaras">SpalartAllmaras (1-equation)</option>
+                      <option value="kEpsilon">kEpsilon (standard 2-equation)</option>
                       <option value="realizableKE">realizableKE</option>
                     </select>
                     <span class="field-hint">RAS model in turbulenceProperties</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-turb-intensity">Turbulence Intensity (I)</label>
+                    <label for="cfg-override-turb-intensity">Turbulence intensity (I)</label>
                     <input type="number" id="cfg-override-turb-intensity" class="input" step="any" placeholder="Auto (0.005)">
                     <span class="field-hint">Ratio of velocity fluctuation (0.005 = 0.5%)</span>
                   </div>
 
                   <div class="form-group">
-                    <label for="cfg-override-turb-nut-ratio">Turbulent Viscosity Ratio (&nu;<sub>t</sub> / &nu;)</label>
+                    <label for="cfg-override-turb-nut-ratio">Turbulent viscosity ratio (&nu;<sub>t</sub> / &nu;)</label>
                     <input type="number" id="cfg-override-turb-nut-ratio" class="input" step="any" placeholder="Auto (10)">
                     <span class="field-hint">Freestream nut ratio (default 10)</span>
                   </div>
 
                   <!-- 7. Diagnostic field outputs -->
                   <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">7. Diagnostic Field Outputs</h4>
+                    <h4 class="section-subtitle">7. Diagnostic field outputs</h4>
                     <span class="field-hint">Extra fields/reductions for ParaView (open test.foam) and telemetry. Wall pressure is the p boundary. Vorticity adds a volume field (~5&ndash;6&nbsp;MB per write per million cells).</span>
                   </div>
                   <div class="form-group"><label><input type="checkbox" id="cfg-field-wall-shear" checked> Wall shear stress field</label></div>
@@ -1006,9 +1009,9 @@
           <!-- Action Footer -->
           <div class="config-actions-bar">
             <button class="btn btn-outline" id="btn-validate-config">Validate</button>
-            <button class="btn btn-secondary" id="btn-save-config">Save Config</button>
-            <button class="btn btn-secondary" id="btn-generate-local">Generate Locally</button>
-            <button class="btn btn-primary" id="btn-submit-case">Launch Simulation on Cluster</button>
+            <button class="btn btn-secondary" id="btn-save-config">Save config</button>
+            <button class="btn btn-secondary" id="btn-generate-local">Generate locally</button>
+            <button class="btn btn-primary" id="btn-submit-case">Launch simulation on cluster</button>
           </div>
 
         </div>
@@ -1018,16 +1021,16 @@
       <!-- Raw JSON Editor Drawer -->
       <aside class="json-drawer" id="json-drawer">
         <div class="drawer-header">
-          <h4>JSON Configuration</h4>
+          <h4>JSON configuration</h4>
           <div class="drawer-actions">
             <button class="btn btn-ghost btn-xs" id="btn-copy-json">Copy</button>
-            <button class="btn btn-ghost btn-xs" id="btn-apply-json">Apply to Form</button>
+            <button class="btn btn-ghost btn-xs" id="btn-apply-json">Apply to form</button>
             <button class="btn btn-ghost btn-xs" id="btn-close-drawer">Close</button>
           </div>
         </div>
         <div class="drawer-body">
           <textarea id="raw-json-editor" spellcheck="false"></textarea>
-          <div id="json-parse-status" class="json-status ok">JSON Valid & Synced</div>
+          <div id="json-parse-status" class="json-status ok">JSON valid & synced</div>
         </div>
       </aside>
     </section>
@@ -1040,24 +1043,24 @@
         <!-- Cluster Connection Status Card -->
         <div class="panel">
           <div class="panel-header">
-            <h3>HPC Cluster Status</h3>
-            <button class="btn btn-secondary btn-sm" id="btn-reconnect-ssh">Test Connection</button>
+            <h3>HPC cluster status</h3>
+            <button class="btn btn-secondary btn-sm" id="btn-reconnect-ssh">Test connection</button>
           </div>
           <div class="cluster-summary-grid">
             <div class="metric-card">
-              <div class="metric-label">Target Host</div>
-              <div class="metric-value monospace" id="disp-cluster-host">Not Configured</div>
+              <div class="metric-label">Target host</div>
+              <div class="metric-value monospace" id="disp-cluster-host">Not configured</div>
             </div>
             <div class="metric-card">
-              <div class="metric-label">SSH User</div>
+              <div class="metric-label">SSH user</div>
               <div class="metric-value monospace" id="disp-cluster-user">--</div>
             </div>
             <div class="metric-card">
-              <div class="metric-label">SLURM Status</div>
+              <div class="metric-label">SLURM status</div>
               <div class="metric-value" id="disp-slurm-status">Disconnected</div>
             </div>
             <div class="metric-card">
-              <div class="metric-label">Remote Project Path</div>
+              <div class="metric-label">Remote project path</div>
               <div class="metric-value small monospace" id="disp-remote-repo">--</div>
             </div>
           </div>
@@ -1066,9 +1069,9 @@
         <!-- SLURM Job Queue Table -->
         <div class="panel col-span-2">
           <div class="panel-header">
-            <h3>SLURM Queue</h3>
+            <h3>SLURM queue</h3>
             <div class="panel-header-actions">
-              <button class="btn btn-ghost btn-xs" id="btn-refresh-queue">Refresh Queue</button>
+              <button class="btn btn-ghost btn-xs" id="btn-refresh-queue">Refresh queue</button>
             </div>
           </div>
           <div class="table-responsive">
@@ -1076,11 +1079,11 @@
               <thead>
                 <tr>
                   <th>Job ID</th>
-                  <th>Job Name</th>
+                  <th>Job name</th>
                   <th>Partition</th>
                   <th>Status</th>
                   <th>Elapsed</th>
-                  <th>Time Limit</th>
+                  <th>Time limit</th>
                   <th>Nodes</th>
                   <th>Action</th>
                 </tr>
@@ -1100,21 +1103,21 @@
     <section class="tab-pane" id="telemetry-tab">
       <div class="telemetry-top-bar">
         <div class="case-picker">
-          <label for="telemetry-case-select">Monitored Case:</label>
+          <label for="telemetry-case-select">Monitored case:</label>
           <select id="telemetry-case-select" class="input input-sm telemetry-case-dropdown">
             <option value="">(Select case)</option>
           </select>
           <button class="btn btn-ghost btn-xs" id="btn-refresh-telemetry" title="Refresh convergence metrics">Refresh</button>
           <button class="btn btn-outline btn-xs btn-live-toggle" id="btn-toggle-telemetry-polling" title="Toggle live telemetry polling">
             <span class="live-dot active" id="telemetry-live-dot"></span>
-            <span id="telemetry-live-text">Live Sync (5s)</span>
+            <span id="telemetry-live-text">Live sync (5s)</span>
           </button>
           <button class="btn btn-secondary btn-xs" id="btn-export-telemetry" title="Export force &amp; coefficient histories as CSV">Export CSV</button>
         </div>
 
         <div class="convergence-status-pill" id="telemetry-convergence-pill">
           <span class="pill-dot"></span>
-          <span class="pill-text">Awaiting Data</span>
+          <span class="pill-text">Awaiting data</span>
         </div>
       </div>
 
@@ -1151,22 +1154,22 @@
           <div class="kpi-sub kpi-trend" id="kpi-drag-trend"></div>
         </div>
         <div class="kpi-card highlight">
-          <div class="kpi-title" id="kpi-ld-title">Aero Efficiency (-Fy / -Fz)</div>
+          <div class="kpi-title" id="kpi-ld-title">Aero efficiency (-Fy / -Fz)</div>
           <div class="kpi-val" id="kpi-ld">--</div>
-          <div class="kpi-sub">Lift-to-Drag Ratio (L/D)</div>
+          <div class="kpi-sub">Lift-to-drag ratio (L/D)</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-title">Drag Coefficient</div>
+          <div class="kpi-title">Drag coefficient</div>
           <div class="kpi-val monospace" id="kpi-cd">--</div>
           <div class="kpi-sub" id="kpi-cd-sub">Cd window avg --</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-title">Lift Coefficient</div>
+          <div class="kpi-title">Lift coefficient</div>
           <div class="kpi-val monospace" id="kpi-cl">--</div>
           <div class="kpi-sub" id="kpi-cl-sub">Cl window avg --</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-title">Solver Iteration</div>
+          <div class="kpi-title">Solver iteration</div>
           <div class="kpi-val monospace" id="kpi-iter">0</div>
           <div class="kpi-sub" id="kpi-status-sub">Status: Standby</div>
         </div>
@@ -1176,7 +1179,7 @@
       <div class="panel ref-editor-panel" data-help="references">
         <div class="panel-header">
           <div class="panel-title-group">
-            <h3>Reference Values (Post-Run)</h3>
+            <h3>Reference values (post-run)</h3>
             <span class="panel-subtitle">Recompute Cd / Cl / Cs / Cm without re-running. Blank fields use the case config.</span>
           </div>
           <div class="panel-header-actions">
@@ -1186,19 +1189,19 @@
         </div>
         <div class="ref-editor-body" id="ref-editor-body" style="display: none;">
           <div class="ref-editor-grid">
-            <label class="ref-field">Reference Area Aref (m²)
+            <label class="ref-field">Reference area Aref (m²)
               <input type="number" step="any" id="ref-aref" class="input input-sm" placeholder="1.0">
             </label>
-            <label class="ref-field">Reference Length lRef (m)
+            <label class="ref-field">Reference length lRef (m)
               <input type="number" step="any" id="ref-lref" class="input input-sm" placeholder="1.0">
             </label>
-            <label class="ref-field">Air Density ρ (kg/m³)
+            <label class="ref-field">Air density ρ (kg/m³)
               <input type="number" step="any" id="ref-rho" class="input input-sm" placeholder="1.225">
             </label>
-            <label class="ref-field">Freestream Velocity V (m/s)
+            <label class="ref-field">Freestream velocity V (m/s)
               <input type="number" step="any" id="ref-velocity" class="input input-sm" placeholder="16.67">
             </label>
-            <label class="ref-field col-span-3">Center of Rotation CofR (m)
+            <label class="ref-field col-span-3">Center of rotation CofR (m)
               <div class="ref-cofr-row">
                 <input type="number" step="any" id="ref-cofr-x" class="input input-sm" placeholder="X: 0.0">
                 <input type="number" step="any" id="ref-cofr-y" class="input input-sm" placeholder="Y: 0.0">
@@ -1207,28 +1210,29 @@
             </label>
           </div>
           <div class="ref-editor-actions">
-            <button class="btn btn-primary btn-xs" id="btn-apply-refs">Apply &amp; Recompute</button>
-            <button class="btn btn-ghost btn-xs" id="btn-reset-refs">Reset to Config</button>
+            <button class="btn btn-primary btn-xs" id="btn-apply-refs">Apply &amp; recompute</button>
+            <button class="btn btn-ghost btn-xs" id="btn-reset-refs">Reset to config</button>
             <span class="panel-subtitle" id="ref-effective-summary">Effective: ρ -- · V -- · Aref -- · lRef --</span>
           </div>
         </div>
       </div>
 
       <!-- 2D Aero Load (Side View) -->
-      <div class="panel telemetry-2d-panel" data-help="aero2d">
+      <div class="panel telemetry-2d-panel collapsed" id="telemetry-2d-panel" data-help="aero2d">
         <div class="panel-header">
           <div class="panel-title-group">
-            <h3>2D Aero Load — Side View</h3>
-            <span class="panel-subtitle" id="telemetry-2d-status">Drag · Downforce · Pitch moment at CofR</span>
+            <h3>2D aero load — side view</h3>
+            <span class="panel-subtitle" id="telemetry-2d-status">Drag · downforce · pitch moment at CofR</span>
           </div>
           <div class="panel-header-actions">
-            <label class="td-toggle"><input type="checkbox" id="td2-model" checked> Model</label>
-            <label class="td-toggle"><input type="checkbox" id="td2-flow" checked> Flow</label>
-            <label class="td-toggle"><input type="checkbox" id="td2-drag" checked> Drag</label>
-            <label class="td-toggle"><input type="checkbox" id="td2-downforce" checked> Downforce</label>
-            <label class="td-toggle"><input type="checkbox" id="td2-pitch" checked> Pitch</label>
-            <label class="td-toggle"><input type="checkbox" id="td2-cop" checked> CoP</label>
-            <label class="td-scale">Scale <input type="range" id="td2-scale" min="0.2" max="3" step="0.1" value="1"></label>
+            <button class="btn btn-ghost btn-xs" id="td2-toggle" title="Show or hide the 2D view">Show 2D</button>
+            <label class="td-toggle td-2d-only"><input type="checkbox" id="td2-model" checked> Model</label>
+            <label class="td-toggle td-2d-only"><input type="checkbox" id="td2-flow" checked> Flow</label>
+            <label class="td-toggle td-2d-only"><input type="checkbox" id="td2-drag" checked> Drag</label>
+            <label class="td-toggle td-2d-only"><input type="checkbox" id="td2-downforce" checked> Downforce</label>
+            <label class="td-toggle td-2d-only"><input type="checkbox" id="td2-pitch" checked> Pitch</label>
+            <label class="td-toggle td-2d-only"><input type="checkbox" id="td2-cop" checked> CoP</label>
+            <label class="td-scale td-2d-only">Scale <input type="range" id="td2-scale" min="0.2" max="3" step="0.1" value="1"></label>
           </div>
         </div>
         <div class="telemetry-2d-balance">
@@ -1239,8 +1243,7 @@
         <div class="telemetry-2d-viewport" id="telemetry-2d-viewport">
           <canvas id="telemetry-2d-canvas"></canvas>
           <div class="chart-empty-overlay" id="telemetry-2d-empty" style="display: none;">
-            <div class="empty-icon">📐</div>
-            <div class="empty-title">2D Geometry Unavailable</div>
+            <div class="empty-title">2D geometry unavailable</div>
             <div class="empty-desc" id="telemetry-2d-empty-desc">Load a case whose STL is available in stl/ to draw the side view.</div>
           </div>
         </div>
@@ -1250,7 +1253,7 @@
       <div class="panel telemetry-3d-panel collapsed" id="telemetry-3d-panel" data-help="aero3d">
         <div class="panel-header">
           <div class="panel-title-group">
-            <h3>3D Aero Load</h3>
+            <h3>3D aero load</h3>
             <span class="panel-subtitle" id="telemetry-3d-status">Force &amp; moment vectors at CofR</span>
           </div>
           <div class="panel-header-actions">
@@ -1270,10 +1273,10 @@
         <div class="telemetry-3d-viewport-wrap" id="telemetry-3d-body">
           <div class="telemetry-3d-viewport" id="telemetry-viewer-container">
             <div class="chart-empty-overlay" id="telemetry-3d-empty" style="display: none;">
-              <div class="empty-icon">🧭</div>
-              <div class="empty-title">3D Geometry Unavailable</div>
+              <div class="empty-title">3D geometry unavailable</div>
               <div class="empty-desc" id="telemetry-3d-empty-desc">Load a case whose STL is available in stl/ to see 3D force vectors.</div>
             </div>
+            <div class="viewer-note" id="telemetry-3d-mirror-note" hidden></div>
           </div>
         </div>
       </div>
@@ -1283,8 +1286,8 @@
         <div class="panel" data-help="forces">
           <div class="panel-header">
             <div class="panel-title-group">
-              <h3>Aerodynamic Force History</h3>
-              <span class="panel-subtitle" id="chart-force-subtitle">Raw vs Smoothed (Moving Avg)</span>
+              <h3>Aerodynamic force history</h3>
+              <span class="panel-subtitle" id="chart-force-subtitle">Raw vs smoothed (moving avg)</span>
             </div>
             <div class="panel-header-actions">
               <span class="badge badge-subtle" id="chart-force-axes">Downforce: -y | Drag: -z</span>
@@ -1293,8 +1296,7 @@
           <div class="chart-container" id="chart-forces-container">
             <canvas id="chart-forces"></canvas>
             <div class="chart-empty-overlay" id="forces-empty-overlay" style="display: none;">
-              <div class="empty-icon">📊</div>
-              <div class="empty-title" id="forces-empty-title">No Force Data Yet</div>
+              <div class="empty-title" id="forces-empty-title">No force data yet</div>
               <div class="empty-desc" id="forces-empty-desc">Case is generated and ready to solve. Execute solver to stream live forces.</div>
               <div class="empty-action" id="forces-empty-action">
                 <code>./Allrun.parallel</code>
@@ -1306,15 +1308,14 @@
         <div class="panel" data-help="coefficients">
           <div class="panel-header">
             <div class="panel-title-group">
-              <h3>Aerodynamic Coefficients</h3>
+              <h3>Aerodynamic coefficients</h3>
               <span class="panel-subtitle">Cd · Cl · Cs · Cm (forceCoeffs)</span>
             </div>
           </div>
           <div class="chart-container" id="chart-coefficients-container">
             <canvas id="chart-coefficients"></canvas>
             <div class="chart-empty-overlay" id="coeff-empty-overlay" style="display: none;">
-              <div class="empty-icon">🧮</div>
-              <div class="empty-title">Coefficients Awaiting Data</div>
+              <div class="empty-title">Coefficients awaiting data</div>
               <div class="empty-desc">Cd, Cl, Cs and moment coefficients appear once the solver writes forceCoeffs output.</div>
             </div>
           </div>
@@ -1323,15 +1324,14 @@
         <div class="panel" data-help="components">
           <div class="panel-header">
             <div class="panel-title-group">
-              <h3>Latest Pressure vs Viscous Breakdown</h3>
+              <h3>Latest pressure vs viscous breakdown</h3>
               <span class="panel-subtitle">Force [N] and moment [N·m] split</span>
             </div>
           </div>
           <div class="chart-container" id="chart-components-container">
             <canvas id="chart-components"></canvas>
             <div class="chart-empty-overlay" id="components-empty-overlay" style="display: none;">
-              <div class="empty-icon">🧩</div>
-              <div class="empty-title">No Component Data</div>
+              <div class="empty-title">No component data</div>
               <div class="empty-desc">Pressure and viscous contributions are read from force.dat / moment.dat.</div>
             </div>
           </div>
@@ -1340,15 +1340,14 @@
         <div class="panel" data-help="components">
           <div class="panel-header">
             <div class="panel-title-group">
-              <h3>Component History</h3>
+              <h3>Component history</h3>
               <span class="panel-subtitle">Pressure vs viscous contributions over iterations</span>
             </div>
           </div>
           <div class="chart-container" id="chart-component-history-container">
             <canvas id="chart-component-history"></canvas>
             <div class="chart-empty-overlay" id="component-history-empty-overlay" style="display: none;">
-              <div class="empty-icon">🧩</div>
-              <div class="empty-title">No Component History</div>
+              <div class="empty-title">No component history</div>
               <div class="empty-desc">Per-iteration pressure/viscous breakdown from force.dat / moment.dat.</div>
             </div>
           </div>
@@ -1357,15 +1356,14 @@
         <div class="panel" data-help="residuals">
           <div class="panel-header">
             <div class="panel-title-group">
-              <h3>Equation Residuals</h3>
-              <span class="panel-subtitle">Logarithmic Initial Residuals (p, U, k, ω)</span>
+              <h3>Equation residuals</h3>
+              <span class="panel-subtitle">Logarithmic initial residuals (p, U, k, ω)</span>
             </div>
           </div>
           <div class="chart-container" id="chart-residuals-container">
             <canvas id="chart-residuals"></canvas>
             <div class="chart-empty-overlay" id="residuals-empty-overlay" style="display: none;">
-              <div class="empty-icon">📉</div>
-              <div class="empty-title">Residuals Awaiting Solver</div>
+              <div class="empty-title">Residuals awaiting solver</div>
               <div class="empty-desc">Convergence monitor will plot equation residuals as simpleFoam iterates.</div>
             </div>
           </div>
@@ -1377,14 +1375,14 @@
         <div class="panel analysis-panel" data-help="coeff-summary">
           <div class="panel-header">
             <div class="panel-title-group">
-              <h3>Coefficient Summary</h3>
+              <h3>Coefficient summary</h3>
               <span class="panel-subtitle" id="coeff-source-badge">Source: --</span>
             </div>
           </div>
           <div class="table-responsive">
             <table class="data-table mini-table" id="coeff-summary-table">
               <thead>
-                <tr><th>Coefficient</th><th>Latest</th><th>Window Avg</th><th>Variation</th></tr>
+                <tr><th>Coefficient</th><th>Latest</th><th>Window avg</th><th>Variation</th></tr>
               </thead>
               <tbody id="coeff-summary-tbody">
                 <tr><td colspan="4" class="text-center text-muted">No coefficient data</td></tr>
@@ -1396,7 +1394,7 @@
         <div class="panel analysis-panel" data-help="component-table">
           <div class="panel-header">
             <div class="panel-title-group">
-              <h3>Force &amp; Moment Breakdown</h3>
+              <h3>Force &amp; moment breakdown</h3>
               <span class="panel-subtitle" id="reference-conditions">ρ -- · U -- · Aref --</span>
             </div>
           </div>
@@ -1415,7 +1413,7 @@
         <div class="panel analysis-panel" id="per-part-panel">
           <div class="panel-header">
             <div class="panel-title-group">
-              <h3>Build-up by Component</h3>
+              <h3>Build-up by component</h3>
               <span class="panel-subtitle" id="per-part-subtitle">forces_&lt;part&gt; (multi-part geometry only)</span>
             </div>
           </div>
@@ -1436,7 +1434,7 @@
       <div class="panel solver-health-panel" id="grid-study-panel" data-help="gridstudy">
         <div class="panel-header">
           <div class="panel-title-group">
-            <h3>Grid Independence</h3>
+            <h3>Grid independence</h3>
             <span class="panel-subtitle" id="grid-study-subtitle">Compare a fidelity (&lt;base&gt;_fast/_standard/_fine) or refinement (&lt;base&gt;_cpl&lt;N&gt;) ladder</span>
           </div>
           <div class="panel-header-actions">
@@ -1476,7 +1474,7 @@
       <div class="panel solver-health-panel" data-help="solver">
         <div class="panel-header">
           <div class="panel-title-group">
-            <h3>Solver Health</h3>
+            <h3>Solver health</h3>
             <span class="panel-subtitle">Continuity, linear-solver effort, and timing</span>
           </div>
           <div class="panel-header-actions">
@@ -1509,8 +1507,7 @@
           <div class="chart-container solver-health-chart">
             <canvas id="chart-solver-health"></canvas>
             <div class="chart-empty-overlay" id="solver-health-empty-overlay" style="display: none;">
-              <div class="empty-icon">🩺</div>
-              <div class="empty-title">No Solver Diagnostics</div>
+              <div class="empty-title">No solver diagnostics</div>
               <div class="empty-desc">Continuity, linear iterations, and timing appear once log.simpleFoam has solver output.</div>
             </div>
           </div>
@@ -1531,7 +1528,7 @@
       <div class="panel solver-health-panel">
         <div class="panel-header">
           <div class="panel-title-group">
-            <h3>Surface Integrity</h3>
+            <h3>Surface integrity</h3>
             <span class="panel-subtitle">surfaceCheck report (report-only — never stops the run)</span>
           </div>
           <div class="panel-header-actions">
@@ -1587,7 +1584,7 @@
       <div class="panel solver-health-panel">
         <div class="panel-header">
           <div class="panel-title-group">
-            <h3>Mesh Quality</h3>
+            <h3>Mesh quality</h3>
             <span class="panel-subtitle">checkMesh metrics &amp; boundary-layer coverage</span>
           </div>
           <div class="panel-header-actions">
@@ -1616,7 +1613,7 @@
 
           <div class="mesh-quality-grid">
             <div class="mesh-quality-card">
-              <h4 class="mesh-quality-card-title">checkMesh Metrics</h4>
+              <h4 class="mesh-quality-card-title">checkMesh metrics</h4>
               <div class="table-responsive">
                 <table class="data-table mini-table" id="mesh-metrics-table">
                   <thead>
@@ -1630,7 +1627,7 @@
             </div>
 
             <div class="mesh-quality-card">
-              <h4 class="mesh-quality-card-title">Boundary Layers</h4>
+              <h4 class="mesh-quality-card-title">Boundary layers</h4>
               <div class="table-responsive">
                 <table class="data-table mini-table" id="mesh-layer-table">
                   <thead>
@@ -1645,7 +1642,7 @@
             </div>
 
             <div class="mesh-quality-card">
-              <h4 class="mesh-quality-card-title">Boundary Patches</h4>
+              <h4 class="mesh-quality-card-title">Boundary patches</h4>
               <div class="table-responsive">
                 <table class="data-table mini-table" id="mesh-patch-table">
                   <thead>
@@ -1659,7 +1656,7 @@
             </div>
 
             <div class="mesh-quality-card">
-              <h4 class="mesh-quality-card-title">Cell Types</h4>
+              <h4 class="mesh-quality-card-title">Cell types</h4>
               <div class="table-responsive">
                 <table class="data-table mini-table" id="mesh-celltype-table">
                   <thead>
@@ -1682,24 +1679,24 @@
       <div class="panel console-panel" data-help="logs">
         <div class="panel-header">
           <div class="panel-title-group">
-            <h3>Solver & Meshing Log Console</h3>
+            <h3>Solver & meshing log console</h3>
             <span class="panel-subtitle" id="console-log-status">Showing latest lines</span>
           </div>
           <div class="panel-header-actions">
             <select id="select-log-type" class="input input-xs">
-              <option value="simpleFoam">log.simpleFoam (Solver)</option>
-              <option value="snappyHexMesh">log.snappyHexMesh (Mesher Pass 1)</option>
-              <option value="snappyHexMesh.layering">log.snappyHexMesh.layering (Pass 2 Layers)</option>
-              <option value="checkMesh">log.checkMesh (Mesh Check)</option>
-              <option value="potentialFoam">log.potentialFoam (Init)</option>
-              <option value="blockMesh">log.blockMesh (Background)</option>
+              <option value="simpleFoam">log.simpleFoam (solver)</option>
+              <option value="snappyHexMesh">log.snappyHexMesh (mesher pass 1)</option>
+              <option value="snappyHexMesh.layering">log.snappyHexMesh.layering (pass 2 layers)</option>
+              <option value="checkMesh">log.checkMesh (mesh check)</option>
+              <option value="potentialFoam">log.potentialFoam (init)</option>
+              <option value="blockMesh">log.blockMesh (background)</option>
               <option value="convergenceMonitor">log.convergenceMonitor</option>
             </select>
             <label class="console-autoscroll-label">
               <input type="checkbox" id="chk-console-autoscroll" checked> Auto-scroll
             </label>
             <button class="btn btn-secondary btn-xs" id="btn-copy-log" title="Copy console text">Copy</button>
-            <button class="btn btn-ghost btn-xs" id="btn-tail-log">Tail Latest</button>
+            <button class="btn btn-ghost btn-xs" id="btn-tail-log">Tail latest</button>
           </div>
         </div>
         <pre class="console-box" id="console-output">Waiting for solver output...</pre>
@@ -1714,22 +1711,22 @@
         <!-- Summary Stats Overview Cards -->
         <div class="archive-stats-grid card-frame">
           <div class="archive-stat-card">
-            <div class="stat-label">Total Cases</div>
+            <div class="stat-label">Total cases</div>
             <div class="stat-val" id="stat-total-cases">0</div>
-            <div class="stat-sub">Local & Cluster storage</div>
+            <div class="stat-sub">Local & cluster storage</div>
           </div>
           <div class="archive-stat-card stat-converged">
-            <div class="stat-label">Converged & Solved</div>
+            <div class="stat-label">Converged & solved</div>
             <div class="stat-val" id="stat-converged-cases">0</div>
             <div class="stat-sub">Aerodynamic forces verified</div>
           </div>
           <div class="archive-stat-card stat-active">
-            <div class="stat-label">Active / Solving</div>
+            <div class="stat-label">Active / solving</div>
             <div class="stat-val" id="stat-solving-cases">0</div>
             <div class="stat-sub">Simulations running</div>
           </div>
           <div class="archive-stat-card stat-ready">
-            <div class="stat-label">Ready / Meshed</div>
+            <div class="stat-label">Ready / meshed</div>
             <div class="stat-val" id="stat-ready-cases">0</div>
             <div class="stat-sub">Awaiting simpleFoam solve</div>
           </div>
@@ -1739,7 +1736,7 @@
         <div class="panel archive-table-panel">
           <div class="panel-header archive-panel-header">
             <div class="archive-header-left">
-              <h3>Simulation Cases Archive</h3>
+              <h3>Simulation cases archive</h3>
               <span class="badge" id="archive-count-badge">0 cases</span>
             </div>
             
@@ -1765,12 +1762,12 @@
             <table class="data-table archive-table" id="archive-table">
               <thead>
                 <tr>
-                  <th>Case & Setup</th>
+                  <th>Case & setup</th>
                   <th>Status</th>
-                  <th>Flow Conditions</th>
-                  <th>Aerodynamic Results</th>
+                  <th>Flow conditions</th>
+                  <th>Aerodynamic results</th>
                   <th>Progress</th>
-                  <th>Location & Modified</th>
+                  <th>Location & modified</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -1791,7 +1788,7 @@
     <div class="modal-backdrop" id="modal-backdrop"></div>
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3>Cluster SSH Credentials</h3>
+        <h3>Cluster SSH credentials</h3>
         <button class="btn-close" id="btn-close-ssh-modal" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
@@ -1799,7 +1796,7 @@
         
         <form id="ssh-connect-form" onsubmit="return false;">
           <div class="form-group">
-            <label for="ssh-host">Cluster Hostname</label>
+            <label for="ssh-host">Cluster hostname</label>
             <input type="text" id="ssh-host" class="input" placeholder="e.g. cluster.university.edu" required>
           </div>
 
@@ -1811,16 +1808,16 @@
           <div class="form-group">
             <label for="ssh-password">Password</label>
             <input type="password" id="ssh-password" class="input" placeholder="Enter password (leave blank to use saved session)">
-            <span class="field-hint" id="ssh-saved-pw-hint" style="display:none; color: #38bdf8; font-weight: 500;">✓ Saved password available in local session</span>
+            <span class="field-hint" id="ssh-saved-pw-hint" style="display:none;">Saved password available in local session</span>
           </div>
 
           <div class="form-group">
-            <label for="ssh-keypath">Private Key Path (Optional)</label>
+            <label for="ssh-keypath">Private key path (optional)</label>
             <input type="text" id="ssh-keypath" class="input" placeholder="e.g. ~/.ssh/id_rsa">
           </div>
 
           <div class="form-group">
-            <label for="ssh-remotepath">Remote Repository Root</label>
+            <label for="ssh-remotepath">Remote repository root</label>
             <input type="text" id="ssh-remotepath" class="input" placeholder="e.g. /home/user/RapidFOAM" required>
           </div>
 
@@ -1837,7 +1834,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-outline" id="btn-cancel-ssh">Cancel</button>
-        <button class="btn btn-primary" id="btn-connect-ssh-submit">Connect & Test</button>
+        <button class="btn btn-primary" id="btn-connect-ssh-submit">Connect & test</button>
       </div>
     </div>
   </div>
@@ -1847,7 +1844,7 @@
     <div class="modal-backdrop" id="confirm-modal-backdrop"></div>
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3 id="confirm-modal-title">⚠️ Confirmation Required</h3>
+        <h3 id="confirm-modal-title">Confirm</h3>
         <button class="btn-close" id="btn-close-confirm-modal" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
@@ -1856,11 +1853,11 @@
         
         <div id="confirm-modal-rename-container" style="display: none; margin-top: 10px; background: var(--bg-surface-raised); padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
           <label style="font-size: 11px; font-weight: 600; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 6px;">
-            Or Save with a New Name:
+            Or save with a new name:
           </label>
           <div style="display: flex; gap: 8px;">
             <input type="text" id="confirm-modal-new-name" class="form-input" style="flex: 1; font-family: monospace;" placeholder="new_name.stl">
-            <button class="btn btn-secondary btn-sm" id="btn-confirm-rename" type="button">Use New Name</button>
+            <button class="btn btn-secondary btn-sm" id="btn-confirm-rename" type="button">Use new name</button>
           </div>
         </div>
       </div>

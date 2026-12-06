@@ -653,6 +653,64 @@ class ProjectTest(unittest.TestCase):
         write_control_dict(cfg, case)
         self.assertIn("pitchAxis       (1 0 0);", (case / "system/controlDict").read_text())
 
+    def test_studio_stylesheet_structure_is_intact(self):
+        # A scripted colour edit once dropped every @media/@keyframes wrapper and the brace closing
+        # :root, so the narrow-window rules applied at every width (hidden brand text, broken layout).
+        import re
+
+        css = (Path(__file__).resolve().parents[1] / "src/rapidfoam/web/static/css/style.css").read_text(
+            encoding="utf-8")
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        depth = 0
+        for ch in css:
+            depth += {"{": 1, "}": -1}.get(ch, 0)
+            self.assertGreaterEqual(depth, 0)
+        self.assertEqual(depth, 0)
+        root = css[css.index(":root {"):]
+        self.assertNotIn("{", root[len(":root {"):root.index("}")])
+        self.assertGreaterEqual(len(re.findall(r"^@media \(max-width: \d+px\) \{", css, re.M)), 9)
+        narrow = re.search(r"@media \(max-width: 640px\) \{(.*?)\n\}", css, re.S)
+        self.assertIsNotNone(narrow)
+        self.assertIn(".conn-control .conn-action { display: none; }", narrow.group(1))
+        self.assertEqual(len(re.findall(r"^\.conn-control \.conn-action \{ display: none; \}", css, re.M)), 0)
+
+    def test_preset_cost_figures_are_measured_or_marked_unmeasured(self):
+        # The presets once claimed "~9-13M cells, ~1-2 hrs" for standard; DrivAer standard measured
+        # 21.8 M cells and 14.9 h. Cost figures must come from recorded runs or say they have none.
+        from rapidfoam.meshing.presets import FIDELITY_PRESETS
+
+        for name, preset in FIDELITY_PRESETS.items():
+            with self.subTest(preset=name):
+                self.assertNotIn("n_cells_target", preset)
+                for key in ("cell_estimate", "runtime_estimate"):
+                    text = preset[key]
+                    ok = text.endswith(" measured") or text == "not measured yet"
+                    self.assertTrue(ok, f"{name}.{key} = {text!r}")
+                    self.assertNotIn("~", text)
+
+
+class SymmetryCutTest(unittest.TestCase):
+    """The Telemetry 3D view drew the full Ahmed body with only the meshed half's two stilts."""
+
+    def test_default_half_model_keeps_the_positive_side(self):
+        from rapidfoam.core.caseconfig import symmetry_cut
+
+        cfg = {"symmetry_plane": 0.0, "domain_faces": {"-x": "symmetry", "+x": "farField"}}
+        self.assertEqual(symmetry_cut(cfg, 0), {"axis": "x", "coord": 0.0, "keep": 1})
+
+    def test_symmetry_on_the_positive_face_keeps_the_negative_side(self):
+        from rapidfoam.core.caseconfig import symmetry_cut
+
+        cfg = {"centerline": -0.1, "domain_faces": {"-y": "farField", "+y": "symmetry"}}
+        self.assertEqual(symmetry_cut(cfg, 1), {"axis": "y", "coord": -0.1, "keep": -1})
+
+    def test_full_model_has_no_cut(self):
+        from rapidfoam.core.caseconfig import symmetry_cut
+
+        cfg = {"symmetry_plane": 0.0, "domain_faces": {"-x": "farField", "+x": "farField"}}
+        self.assertIsNone(symmetry_cut(cfg, 0))
+        self.assertIsNone(symmetry_cut({}, 0))
+
 
 if __name__ == "__main__":
     unittest.main()

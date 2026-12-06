@@ -409,15 +409,18 @@ there only as commented-out blocks; all are still validated.
 
 ### Fidelity presets
 
-| Preset | Base cell* | Surface levels | Edge level | Layers | y+ target | Max iterations | Typical cells | Rough runtime** |
+| Preset | Base cell* | Surface levels | Edge level | Layers | y+ target | Max iterations | Measured cells** | Measured wall time** |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `fast` | L / 20 | 3–4 | 5 | 5 | ~50 | 800 | ~3–5 M | ~10–20 min |
-| `standard` | L / 30 | 4–5 | 6 | 8 | ~30 | 2500 | ~9–13 M | ~1–2 h |
-| `fine` | L / 37.5 | 4–5 | 7 | 20 | ~1 | 2500 | ~20–28 M | ~4–6 h |
+| `fast` | L / 20 | 3–4 | 5 | 5 | ~50 | 800 | 0.34–0.61 M (≈1 m models); 2.36 M (DrivAer) | 3–16 min on 16 cores; 47 min on 32 cores |
+| `standard` | L / 30 | 4–5 | 6 | 8 | ~30 | 2500 | 3.5–8.4 M (Tyrrell wing); 21.8 M (DrivAer) | 1.0–2.1 h on 16 cores; 14.9 h on 32 cores |
+| `fine` | L / 37.5 | 4–5 | 7 | 20 | ~1 | 2500 | not measured yet | not measured yet |
 
-\* L = longest STL extent (0.15 / 0.10 / 0.08 m for a ~3 m car). \*\* Guidance only, for a full car
-on ~32 cores; it depends on geometry, cores and convergence. The benchmark cases (≈1 m models) used
-2–6 M cells at `standard` and 5–8 M on the wall-resolved Tyrrell wing.
+\* L = longest STL extent (0.15 / 0.10 / 0.08 m for a ~3 m car). \*\* From the stage 1 preset runs
+in [`benchmarks/README.md` §9](benchmarks/README.md#9-sensitivity-studies): Ahmed body and Tyrrell 026
+wing (≈1 m models) and the full-size DrivAer notchback. Cell count grows with geometry size and
+detail, and wall time also with cores and convergence, so treat these as examples, not a prediction.
+The earlier estimates in this table (~9–13 M cells and ~1–2 h for `standard` on a full car) were
+not based on runs and were too low.
 
 ---
 

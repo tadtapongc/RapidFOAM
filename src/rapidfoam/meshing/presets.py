@@ -10,11 +10,11 @@ from typing import Any, Callable
 
 FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
     "fast": {
-        # Quick turnaround for iterative design (~10-20 min on 32 cores, ~3-5M cells)
+        # Quick look. Measured (benchmarks/README.md §9, stage 1): 0.34-0.61 M cells and 3-16 min on
+        # 16 cores for the ~1 m Tyrrell wing and Ahmed body; 2.36 M cells and 47 min on 32 cores for DrivAer.
         "desc": "Quick iterative design turnaround",
-        "cell_estimate": "~3-5M cells",
-        "n_cells_target": 4000000,
-        "runtime_estimate": "~10-20 min",
+        "cell_estimate": "0.3-2.4 M cells measured",
+        "runtime_estimate": "3-50 min measured",
         "cells_per_length": 20,        # base cell = longest STL extent / 20
         "surface_level": [3, 4],       # 18.75mm - 9.38mm surface cells at ~3m model
         "edge_level": 5,               # 4.69mm at edges
@@ -52,11 +52,11 @@ FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
         "far_wake_level": 1,
     },
     "standard": {
-        # Balanced — optimal for FSAE aero (~1-2 hrs on 32 cores, sweet spot: ~9-13M cells)
+        # Default. Measured (benchmarks/README.md §9, stage 1): 3.5-8.4 M cells and 1.0-2.1 h on 16 cores
+        # for the Tyrrell wing; 21.8 M cells and 14.9 h on 32 cores for the full DrivAer car.
         "desc": "Balanced accuracy and speed for FSAE aero",
-        "cell_estimate": "~9-13M cells",
-        "n_cells_target": 11000000,
-        "runtime_estimate": "~1-2 hrs",
+        "cell_estimate": "3.5-22 M cells measured",
+        "runtime_estimate": "1-15 h measured",
         "cells_per_length": 30,        # base cell = longest STL extent / 30
         "surface_level": [4, 5],       # 6.25mm bodywork, 3.125mm fine features
         "edge_level": 6,               # 1.56mm at sharp aero edges (wings/gurneys)
@@ -96,12 +96,12 @@ FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
         "far_wake_level": 1,           # downstream transport (saves cells)
     },
     "fine": {
-        # Wall-resolved low-Re tier (~4-6 hours, ~20-28M cells on 32 cores)
+        # Wall-resolved low-Re tier. No plain-preset run has finished yet, so there is no measured
+        # cell count or run time (benchmarks/README.md §9).
         "desc": "Wall-resolved tier (y+ ~ 1 first cell, fine near-wall stack); "
                 "pair with a low-Re-consistent wall treatment and validate",
-        "cell_estimate": "~20-28M cells",
-        "n_cells_target": 24000000,
-        "runtime_estimate": "~4-6 hrs",
+        "cell_estimate": "not measured yet",
+        "runtime_estimate": "not measured yet",
         "cells_per_length": 37.5,      # base cell = longest STL extent / 37.5
         "surface_level": [4, 5],       # keep tangential cells, layers carry the near-wall work
         "edge_level": 7,               # 0.68mm at sharp aero edges (trailing edges, gurneys)

@@ -2,15 +2,11 @@
  * 3D Geometry & Wind Tunnel Inspector using Three.js
  */
 
+// One colour per STL file, in a fixed order: the validated dark categorical palette
+// (blue, orange, aqua, yellow, magenta, green, violet, red). Keep in step with STL_CHIP_COLORS in app.js.
 const STL_PALETTE = [
-  0x38bdf8, // Sky Cyan (Aero Primary)
-  0x34d399, // Mint Emerald
-  0xf472b6, // Rose Pink
-  0xa78bfa, // Indigo Lavender
-  0xfbbf24, // Amber Gold
-  0x2dd4bf, // Marine Teal
-  0xf87171, // Coral Red
-  0x60a5fa, // Electric Blue
+  0x338ced, 0xe76624, 0x00a888, 0xd28e05,
+  0xe24d8b, 0x0aac23, 0x9887ef, 0xeb6263,
 ];
 
 class STLViewer {
@@ -35,6 +31,9 @@ class STLViewer {
     this.controls = null;
     this.stlGroup = null;
     this.stlMeshes = new Map(); // filename -> THREE.Mesh
+    this.mirrorSpec = null; // half model shown mirrored: { axis, coord, keep }
+    this.mirrorMeshes = [];
+    this.mirrorCoord = null;
     this.bboxHelper = null;
     this.domainBoxGroup = null;
     this.groundGrid = null;
@@ -54,8 +53,76 @@ class STLViewer {
     this.domainMax = null;
     this.flowDirection = '-z';
     this.symPlaneCoord = null;
+    // Case frame for the camera presets: flow direction, up (opposite to downforce) and lateral.
+    // Default is RapidFOAM's frame (flow -z, up +y); a DrivAer-style case is flow +x, up +z.
+    this.frame = STLViewer.frameVectors('-z', '+y');
 
     this.init();
+  }
+
+  // Unit vectors {flow, up, lat} for a flow direction ('+x') and an up axis ('+z'); lat = flow x up,
+  // so the side view shows the flow running left to right in every frame.
+  static frameVectors(flowDirection, upAxis) {
+    const vec = (s, fallback) => {
+      const t = String(s || fallback).trim().toLowerCase();
+      const name = t.replace(/[^xyz]/g, '') || fallback.replace(/[^xyz]/g, '');
+      const v = [0, 0, 0];
+      v['xyz'.indexOf(name)] = t.startsWith('-') ? -1 : 1;
+      return v;
+    };
+    const flow = vec(flowDirection, '-z');
+    let up = vec(upAxis, '+y');
+    if (flow.findIndex((c) => c !== 0) === up.findIndex((c) => c !== 0)) up = flow[1] ? [0, 0, 1] : [0, 1, 0];
+    const lat = [
+      flow[1] * up[2] - flow[2] * up[1],
+      flow[2] * up[0] - flow[0] * up[2],
+      flow[0] * up[1] - flow[1] * up[0],
+    ];
+    return { flow, up, lat };
+  }
+
+  _makeControls() {
+    if (typeof THREE === 'undefined' || typeof THREE.OrbitControls === 'undefined' || !this.renderer) return;
+    const old = this.controls;
+    const controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxDistance = old ? old.maxDistance : 1500;
+    if (old) {
+      controls.target.copy(old.target);
+      try { old.dispose(); } catch (err) { /* no-op */ }
+    }
+    this.controls = controls;
+    controls.update();
+  }
+
+  setFrame(flowDirection, upAxis) {
+    const next = STLViewer.frameVectors(flowDirection, upAxis);
+    const changed = JSON.stringify(next) !== JSON.stringify(this.frame);
+    this.frame = next;
+    if (changed && this.camera) {
+      this.camera.up.set(...next.up);
+      // OrbitControls (r128) fixes its orbit axis from camera.up when it is built; rebuild it so a
+      // mouse drag turns the model about the case's up axis, not world y.
+      if (this.controls) this._makeControls();
+    }
+    if (this.groundGrid) {
+      const upIdx = next.up.findIndex((c) => c !== 0);
+      this.groundGrid.rotation.set(0, 0, 0);
+      if (upIdx === 0) this.groundGrid.rotation.set(0, 0, -Math.PI / 2);
+      else if (upIdx === 2) this.groundGrid.rotation.set(Math.PI / 2, 0, 0);
+    }
+    return changed;
+  }
+
+  // center + a*lat + b*up + c*(upstream), in the case frame.
+  _framePoint(center, dist, a, b, c) {
+    const { flow, up, lat } = this.frame;
+    return new THREE.Vector3(
+      center.x + dist * (a * lat[0] + b * up[0] - c * flow[0]),
+      center.y + dist * (a * lat[1] + b * up[1] - c * flow[1]),
+      center.z + dist * (a * lat[2] + b * up[2] - c * flow[2]),
+    );
   }
 
   get currentMesh() {
@@ -97,21 +164,17 @@ class STLViewer {
     this.container.appendChild(this.renderer.domElement);
 
     // 4. Controls
-    if (typeof THREE.OrbitControls !== 'undefined') {
-      this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
-      this.controls.enableDamping = true;
-      this.controls.dampingFactor = 0.05;
-      this.controls.maxDistance = 1500;
-    }
+    this.camera.up.set(...this.frame.up);
+    this._makeControls();
 
-    // 5. Lighting (Studio Aero lighting)
+    // 5. Lighting
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.45);
     this.scene.add(ambientLight);
 
     const hemiLight = new THREE.HemisphereLight(0xffffff, 0x1e293b, 0.75);
     this.scene.add(hemiLight);
 
-    const dirLight1 = new THREE.DirectionalLight(0x00d2ff, 0.65);
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.6);
     dirLight1.position.set(20, 30, 25);
     this.scene.add(dirLight1);
 
@@ -229,45 +292,43 @@ class STLViewer {
 
   createGroundGrid() {
     if (this.groundGrid) this.scene.remove(this.groundGrid);
-    this.groundGrid = new THREE.GridHelper(60, 60, 0x00d2ff, 0x1e293b);
+    this.groundGrid = new THREE.GridHelper(60, 60, 0x334155, 0x1e293b);
     this.groundGrid.position.set(0, 0, 0);
     this.groundGrid.visible = this.showGround;
     this.scene.add(this.groundGrid);
   }
 
-  createCanvasTextSprite(text, color = '#00f0ff', bgColor = 'rgba(15, 23, 42, 0.88)') {
+  // Small text label for a domain face. Plain text on a dark chip, sized to the text.
+  createCanvasTextSprite(text, color = '#cbd5e1', bgColor = 'rgba(15, 23, 42, 0.8)') {
     const canvas = document.createElement('canvas');
-    canvas.width = 320;
-    canvas.height = 80;
+    canvas.width = 256;
+    canvas.height = 64;
     const ctx = canvas.getContext('2d');
+    const font = '500 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.font = font;
+    const textWidth = Math.min(240, (ctx.measureText ? ctx.measureText(text).width : 120) + 28);
+    const x0 = (256 - textWidth) / 2;
 
-    // Rounded background container
     ctx.fillStyle = bgColor;
     ctx.beginPath();
     if (ctx.roundRect) {
-      ctx.roundRect(4, 4, 312, 72, 12);
+      ctx.roundRect(x0, 12, textWidth, 40, 6);
     } else {
-      ctx.rect(4, 4, 312, 72);
+      ctx.rect(x0, 12, textWidth, 40);
     }
     ctx.fill();
 
-    // Border
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 4;
-    ctx.stroke();
-
-    // Typography
-    ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.font = font;
     ctx.fillStyle = color;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 160, 40);
+    ctx.fillText(text, 128, 33);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.minFilter = THREE.LinearFilter;
     const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false });
     const sprite = new THREE.Sprite(spriteMat);
-    sprite.scale.set(3.8, 0.95, 1.0);
+    sprite.scale.set(2.0, 0.5, 1.0);
     return sprite;
   }
 
@@ -290,7 +351,7 @@ class STLViewer {
       this.flowArrow.traverse((child) => this.disposeObject(child));
       this.flowArrow = null;
     }
-    const color = 0x00e5ff;
+    const color = 0xcbd5e1;
     const dirNorm = direction.clone().normalize();
     this.flowArrow = new THREE.ArrowHelper(dirNorm, origin, length, color, length * 0.25, length * 0.15);
     this.flowArrow.visible = this.showFlow;
@@ -321,7 +382,7 @@ class STLViewer {
       const colorIdx = this.stlMeshes.size % STL_PALETTE.length;
       const color = STL_PALETTE[colorIdx];
 
-      // Material: Sleek aerodynamic metallic finish with DoubleSide for thin aero surfaces
+      // Material: DoubleSide so thin aero surfaces render from both sides
       const material = new THREE.MeshStandardMaterial({
         color: color,
         metalness: 0.35,
@@ -335,6 +396,7 @@ class STLViewer {
       mesh.userData = { filename, colorIdx, originalColor: color };
       this.stlGroup.add(mesh);
       this.stlMeshes.set(filename, mesh);
+      if (this.mirrorSpec) this._applyMirror();
 
       // Recompute combined bounding box of all active parts
       const info = this.recomputeOverallBoundingBox();
@@ -356,12 +418,14 @@ class STLViewer {
       this.stlGroup.remove(mesh);
       this.disposeObject(mesh);
       this.stlMeshes.delete(filename);
+      if (this.mirrorSpec) this._applyMirror();
       return this.recomputeOverallBoundingBox();
     }
     return null;
   }
 
   clearSTLs() {
+    this._clearMirrors();
     for (const mesh of this.stlMeshes.values()) {
       this.stlGroup.remove(mesh);
       this.disposeObject(mesh);
@@ -399,7 +463,7 @@ class STLViewer {
     combinedBBox.getSize(size);
 
     // Add Model Bounding Box Helper (Warm Golden Amber for instant visual distinction)
-    this.bboxHelper = new THREE.Box3Helper(combinedBBox, 0xf59e0b);
+    this.bboxHelper = new THREE.Box3Helper(combinedBBox, 0x94a3b8);
     this.bboxHelper.visible = this.showBounds;
     this.scene.add(this.bboxHelper);
 
@@ -466,6 +530,78 @@ class STLViewer {
     return combinedBBox;
   }
 
+  /**
+   * Show a half model as the full car the solver represents: clip each part to the meshed side of the
+   * symmetry plane and add a darker mirror image of that side. ``spec`` is ``{ axis: 'x'|'y'|'z',
+   * coord, keep: +1|-1 }`` (``coord`` null: taken from the geometry like the mesher does) or null to
+   * show the STLs as they are. Parts are re-mirrored as they load.
+   */
+  setMirror(spec) {
+    const next = spec && /^[xyz]$/.test(String(spec.axis))
+      ? { axis: String(spec.axis), coord: spec.coord ?? null, keep: spec.keep < 0 ? -1 : 1 }
+      : null;
+    if (JSON.stringify(next) === JSON.stringify(this.mirrorSpec)) return; // telemetry polls repeat it
+    this.mirrorSpec = next;
+    this._applyMirror();
+  }
+
+  _clearMirrors() {
+    for (const m of this.mirrorMeshes || []) {
+      if (this.stlGroup) this.stlGroup.remove(m);
+      if (m.material && m.material.dispose) m.material.dispose(); // the geometry is the original's
+    }
+    this.mirrorMeshes = [];
+    this.mirrorCoord = null;
+  }
+
+  _applyMirror() {
+    this._clearMirrors();
+    for (const mesh of this.stlMeshes.values()) {
+      mesh.material.clippingPlanes = null;
+      mesh.material.needsUpdate = true;
+    }
+    const spec = this.mirrorSpec;
+    const idx = spec ? 'xyz'.indexOf(spec.axis) : -1;
+    if (idx < 0 || !this.stlGroup || !this.stlMeshes.size) return;
+
+    const keep = spec.keep;
+    let coord = Number(spec.coord);
+    if (spec.coord === null || !Number.isFinite(coord)) {
+      // As the mesher does with no plane given: 0 when the geometry starts there, else its edge.
+      let edge = keep > 0 ? Infinity : -Infinity;
+      for (const mesh of this.stlMeshes.values()) {
+        const bb = mesh.geometry.boundingBox;
+        if (!bb) continue;
+        edge = keep > 0 ? Math.min(edge, bb.min.getComponent(idx)) : Math.max(edge, bb.max.getComponent(idx));
+      }
+      coord = !Number.isFinite(edge) || Math.abs(edge) < 0.05 ? 0 : edge;
+    }
+    this.mirrorCoord = coord;
+
+    const n = [0, 0, 0];
+    n[idx] = keep;
+    // three.js keeps the side where normal . p + constant >= 0.
+    const keptSide = new THREE.Plane(new THREE.Vector3(n[0], n[1], n[2]), -keep * coord);
+    const mirrorSide = new THREE.Plane(new THREE.Vector3(-n[0], -n[1], -n[2]), keep * coord);
+    if (this.renderer) this.renderer.localClippingEnabled = true;
+
+    for (const mesh of this.stlMeshes.values()) {
+      mesh.material.clippingPlanes = [keptSide];
+      mesh.material.needsUpdate = true;
+      const material = mesh.material.clone();
+      material.clippingPlanes = [mirrorSide];
+      material.color.multiplyScalar(0.6); // darker: this half is a reflection, not meshed geometry
+      const mirror = new THREE.Mesh(mesh.geometry, material);
+      mirror.scale.setComponent(idx, -1);
+      mirror.position.setComponent(idx, 2 * coord); // p -> 2c - p
+      mirror.name = `${mesh.name} (mirror)`;
+      mirror.userData = { mirrorOf: mesh.name };
+      mirror.raycast = () => {}; // hover and picking act on the real part only
+      this.stlGroup.add(mirror);
+      this.mirrorMeshes.push(mirror);
+    }
+  }
+
   highlightSTL(filename) {
     const mesh = this.stlMeshes.get(filename);
     if (!mesh) return;
@@ -475,7 +611,7 @@ class STLViewer {
       : mesh.material.color.getHex();
 
     mesh.material.color.setHex(0xffffff);
-    mesh.material.emissive.setHex(0x38bdf8);
+    mesh.material.emissive.setHex(0x1f4f85);
     mesh.material.emissiveIntensity = 0.6;
 
     setTimeout(() => {
@@ -488,7 +624,7 @@ class STLViewer {
   fitView(target = 'domain') {
     this.currentFocusTarget = target;
     const fov = this.camera.fov * (Math.PI / 180);
-    this.camera.up.set(0, 1, 0);
+    this.camera.up.set(...this.frame.up);
 
     if (target === 'domain' && this.domainMin && this.domainMax) {
       const minVec = new THREE.Vector3(...this.domainMin);
@@ -500,7 +636,7 @@ class STLViewer {
       // Framing distance with ample padding so all 40m tunnel boundaries and badges are visible
       const dist = Math.abs(maxDim / 2 / Math.tan(fov / 2)) * 1.35;
 
-      this.camera.position.set(center.x + dist * 0.75, center.y + dist * 0.48, center.z + dist * 0.85);
+      this.camera.position.copy(this._framePoint(center, dist, 0.75, 0.48, 0.85));
       this.camera.lookAt(center);
 
       if (this.controls) {
@@ -518,7 +654,7 @@ class STLViewer {
         const maxDim = Math.max(size.x, size.y, size.z);
         const dist = Math.abs(maxDim / 2 / Math.tan(fov / 2)) * 1.8;
 
-        this.camera.position.set(center.x + dist * 0.8, center.y + dist * 0.6, center.z + dist);
+        this.camera.position.copy(this._framePoint(center, dist, 0.8, 0.6, 1.0));
         this.camera.lookAt(center);
 
         if (this.controls) {
@@ -526,7 +662,7 @@ class STLViewer {
           this.controls.update();
         }
       } else {
-        this.camera.position.set(15, 12, 28);
+        this.camera.position.copy(this._framePoint(new THREE.Vector3(0, 0, 0), 1, 15, 12, 28));
         this.camera.lookAt(0, 0, 0);
         if (this.controls) {
           this.controls.target.set(0, 0, 0);
@@ -565,18 +701,19 @@ class STLViewer {
       }
     }
 
+    // Presets in the case frame: top looks down the up axis with the flow pointing up the screen,
+    // side looks along the lateral axis, front looks downstream at the nose.
+    // camera.up stays on the case's up axis (the mouse orbit turns about it). Top is tilted a hair
+    // upstream so the flow still points up the screen without changing camera.up.
+    this.camera.up.set(...this.frame.up);
     if (angle === 'top') {
-      this.camera.up.set(0, 0, -1);
-      this.camera.position.set(center.x, center.y + dist * 1.25, center.z);
-    } else {
-      this.camera.up.set(0, 1, 0);
-      if (angle === 'side') {
-        this.camera.position.set(center.x + dist * 1.25, center.y, center.z);
-      } else if (angle === 'front') {
-        this.camera.position.set(center.x, center.y, center.z + dist * 1.25);
-      } else { // iso
-        this.camera.position.set(center.x + dist * 0.75, center.y + dist * 0.48, center.z + dist * 0.85);
-      }
+      this.camera.position.copy(this._framePoint(center, dist, 0, 1.25, 0.002));
+    } else if (angle === 'side') {
+      this.camera.position.copy(this._framePoint(center, dist, 1.25, 0, 0));
+    } else if (angle === 'front') {
+      this.camera.position.copy(this._framePoint(center, dist, 0, 0, 1.25));
+    } else { // iso
+      this.camera.position.copy(this._framePoint(center, dist, 0.75, 0.48, 0.85));
     }
 
     this.camera.lookAt(center);
@@ -623,6 +760,7 @@ class STLViewer {
     this.domainMax = domainMax;
     this.symPlaneCoord = symPlane;
     this.flowDirection = flowDirection || '-z';
+    this.setFrame(this.flowDirection, /^[+-]/.test(upAxis || '') ? upAxis : `+${upAxis || 'y'}`);
 
     const axisToIdx = { x: 0, y: 1, z: 2 };
     const flowIdx = axisToIdx[(this.flowDirection || '-z').replace(/^[+-]/, '').toLowerCase()] ?? 2;
@@ -644,14 +782,14 @@ class STLViewer {
     // Update origin axes scale according to domain scale
     this.updateOriginAxesScale(Math.max(size.x, size.y, size.z));
 
-    // 1. Vibrant Neon Cyan Domain Wireframe Cage
-    const wireHelper = new THREE.Box3Helper(box3, 0x00f0ff);
+    // 1. Domain outline
+    const wireHelper = new THREE.Box3Helper(box3, 0x64748b);
     this.domainBoxGroup.add(wireHelper);
 
-    // 2. Corner Accent Spheres (Emphasize domain box vertices clearly in 3D)
+    // 2. Small markers on the domain corners
     const sphereRadius = Math.max(0.08, Math.min(size.x, size.y, size.z) * 0.018);
     const sphereGeo = new THREE.SphereGeometry(sphereRadius, 10, 10);
-    const sphereMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const sphereMat = new THREE.MeshBasicMaterial({ color: 0x64748b });
     const corners = [
       new THREE.Vector3(minVec.x, minVec.y, minVec.z),
       new THREE.Vector3(maxVec.x, minVec.y, minVec.z),
@@ -718,7 +856,7 @@ class STLViewer {
     const inletMat = new THREE.MeshBasicMaterial({
       color: 0x0284c7,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.12,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -727,7 +865,7 @@ class STLViewer {
     inletMesh.position.copy(inletPos);
     this.domainBoxGroup.add(inletMesh);
 
-    const inletBadge = this.createCanvasTextSprite('INLET  ➔', '#00f0ff', 'rgba(15, 23, 42, 0.9)');
+    const inletBadge = this.createCanvasTextSprite('Inlet');
     inletBadge.position.copy(inletPos);
     if (flowAxis === 'z') inletBadge.position.z += (flowSign < 0 ? 0.2 : -0.2);
     else if (flowAxis === 'x') inletBadge.position.x += (flowSign < 0 ? 0.2 : -0.2);
@@ -738,7 +876,7 @@ class STLViewer {
     const outletMat = new THREE.MeshBasicMaterial({
       color: 0xea580c,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.12,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -747,14 +885,14 @@ class STLViewer {
     outletMesh.position.copy(outletPos);
     this.domainBoxGroup.add(outletMesh);
 
-    const outletBadge = this.createCanvasTextSprite('➔  OUTLET', '#f97316', 'rgba(30, 20, 15, 0.9)');
+    const outletBadge = this.createCanvasTextSprite('Outlet');
     outletBadge.position.copy(outletPos);
     if (flowAxis === 'z') outletBadge.position.z += (flowSign < 0 ? -0.2 : 0.2);
     else if (flowAxis === 'x') outletBadge.position.x += (flowSign < 0 ? -0.2 : 0.2);
     else if (flowAxis === 'y') outletBadge.position.y += (flowSign < 0 ? -0.2 : 0.2);
     this.domainBoxGroup.add(outletBadge);
 
-    // 6. Ground Face (Dark road surface on the domain's up axis)
+    // 6. Ground face on the domain's up axis
     const [groundW, groundH] = this.planeExtentsForNormal(upIdx);
     const groundPlaneGeo = new THREE.PlaneGeometry(size['xyz'[groundW]], size['xyz'[groundH]]);
     const groundMat = new THREE.MeshBasicMaterial({
@@ -784,9 +922,9 @@ class STLViewer {
       const [symW, symH] = this.planeExtentsForNormal(latIdx);
       const symGeo = new THREE.PlaneGeometry(size['xyz'[symW]], size['xyz'[symH]]);
       const symMat = new THREE.MeshBasicMaterial({
-        color: 0x06b6d4,
+        color: 0x64748b,
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.1,
         side: THREE.DoubleSide,
         depthWrite: false,
       });
@@ -797,7 +935,7 @@ class STLViewer {
       symMesh.position.copy(symPos);
       this.domainBoxGroup.add(symMesh);
 
-      const symBadge = this.createCanvasTextSprite(`SYMMETRY (${symPlane}m)`, '#38bdf8', 'rgba(15, 23, 42, 0.85)');
+      const symBadge = this.createCanvasTextSprite(`Symmetry, ${symPlane} m`);
       const symBadgePos = center.clone();
       symBadgePos['xyz'[latIdx]] = symPlane;
       symBadgePos['xyz'[upIdx]] = maxVec['xyz'[upIdx]] - 0.4;

@@ -31,7 +31,12 @@ from rapidfoam.web.routers.config import (
     api_config_load_file,
     api_config_templates,
 )
-from rapidfoam.web.routers.stl import api_get_stl_file, api_stl_check_exists, api_stl_list
+from rapidfoam.web.routers.stl import (
+    api_get_case_stl_file,
+    api_get_stl_file,
+    api_stl_check_exists,
+    api_stl_list,
+)
 from rapidfoam.web.routers.telemetry import (
     api_telemetry_export,
     api_telemetry_forces,
@@ -150,6 +155,70 @@ class TestWebAPI(unittest.TestCase):
         res = asyncio.run(api_get_stl_file("sample_wing.stl"))
         self.assertEqual(res.status_code, 200)
         self.assertTrue(Path(res.path).exists())
+
+    def test_case_stl_prefers_the_case_copy(self):
+        # Regression: the Telemetry 2D/3D views only read stl/, so a local case whose STLs live in
+        # constant/triSurface/ was shown as "Geometry is not available locally (cluster-only case)".
+        case = Path("cases/_test_case_stl_lookup")
+        self.addCleanup(lambda: shutil.rmtree(case, ignore_errors=True))
+        tri = case / "constant" / "triSurface"
+        tri.mkdir(parents=True)
+        (tri / "sample_wing.stl").write_text("solid case_copy\nendsolid case_copy\n")
+        (tri / "only_here.stl").write_text("solid only_here\nendsolid only_here\n")
+
+        res = asyncio.run(api_get_case_stl_file("_test_case_stl_lookup", "sample_wing.stl"))
+        self.assertEqual(Path(res.path).resolve(), (tri / "sample_wing.stl").resolve())
+        res = asyncio.run(api_get_case_stl_file("_test_case_stl_lookup", "only_here.stl"))
+        self.assertEqual(Path(res.path).name, "only_here.stl")
+        # Not in the case: falls back to the project stl/ folder.
+        (tri / "sample_wing.stl").unlink()
+        res = asyncio.run(api_get_case_stl_file("_test_case_stl_lookup", "sample_wing.stl"))
+        self.assertEqual(Path(res.path).resolve(), self.sample_stl.resolve())
+
+    def test_case_stl_sends_a_display_copy_of_large_files(self):
+        # Regression: the DrivAer body (650 MB ASCII) was sent whole and the browser could not parse it.
+        from rapidfoam.geometry.stl import write_stl
+        from rapidfoam.web.routers import stl as stl_router
+
+        case = Path("cases/_test_case_stl_preview")
+        self.addCleanup(lambda: shutil.rmtree(case, ignore_errors=True))
+        tri = case / "constant" / "triSurface"
+        tri.mkdir(parents=True)
+        h = 1.0 / 60
+        facets = []
+        for i in range(60):
+            for j in range(60):
+                a, b = (i * h, 0.0, j * h), ((i + 1) * h, 0.0, j * h)
+                c, d = ((i + 1) * h, 0.0, (j + 1) * h), (i * h, 0.0, (j + 1) * h)
+                facets += [((0.0, 1.0, 0.0), a, b, c), ((0.0, 1.0, 0.0), a, c, d)]
+        write_stl(tri / "big.stl", "big", facets)
+
+        small = asyncio.run(api_get_case_stl_file("_test_case_stl_preview", "big.stl"))
+        self.assertEqual(Path(small.path).resolve(), (tri / "big.stl").resolve())  # under the limit: as is
+
+        with patch.object(stl_router, "PREVIEW_MIN_BYTES", 0), \
+                patch.object(stl_router, "_PREVIEW_DIR", Path(tempfile.mkdtemp())):
+            res = asyncio.run(api_get_case_stl_file("_test_case_stl_preview", "big.stl"))
+            preview = Path(res.path)
+            self.assertNotEqual(preview.resolve(), (tri / "big.stl").resolve())
+            self.assertIn("of 7200 triangles", res.headers["x-rapidfoam-preview"])
+            n = int.from_bytes(preview.read_bytes()[80:84], "little")
+            self.assertEqual(preview.stat().st_size, 84 + 50 * n)
+            self.assertLessEqual(n, 7200)  # coarser than the grid; reduction is tested in test_geometry_preview
+            again = asyncio.run(api_get_case_stl_file("_test_case_stl_preview", "big.stl"))
+            self.assertEqual(Path(again.path), preview)  # cached, not rebuilt
+
+    def test_case_stl_rejects_bad_names(self):
+        for case_name, filename, code in (
+            ("bad;name", "wing.stl", 400),
+            ("../etc", "wing.stl", 400),
+            ("_test_case_stl_lookup", "case_config.json", 400),
+            ("_no_such_case_", "../../pyproject.stl", 404),
+        ):
+            with self.subTest(case=case_name, file=filename):
+                with self.assertRaises(HTTPException) as ctx:
+                    asyncio.run(api_get_case_stl_file(case_name, filename))
+                self.assertEqual(ctx.exception.status_code, code)
 
     def test_validation_endpoint(self):
         """Test generating/validating a config."""
@@ -1614,6 +1683,28 @@ class TestWebAPI(unittest.TestCase):
         # downforce = -(-100) * 2 = 200 N; drag = -(-40) * 2 = 80 N
         self.assertAlmostEqual(res["downforce_avg"], 200.0, places=1)
         self.assertAlmostEqual(res["drag_avg"], 80.0, places=1)
+
+    def test_telemetry_reports_where_a_half_model_is_cut(self):
+        """The 3D view mirrors the meshed half: telemetry names the plane and the meshed side."""
+        case_name = "test_case_sym_cut"
+        case_dir = Path("cases") / case_name
+        forces_dir = case_dir / "postProcessing" / "forces" / "0"
+        forces_dir.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(lambda: shutil.rmtree(case_dir, ignore_errors=True))
+        (case_dir / "case_config.json").write_text(json.dumps({
+            "case_name": case_name,
+            "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+            "symmetry_plane": 0.25,
+            "domain_faces": {"-x": "farField", "+x": "symmetry", "-y": "ground", "+y": "farField",
+                             "-z": "outlet", "+z": "inlet"},
+        }))
+        rows = ["# Time total_x total_y total_z pressure_x pressure_y pressure_z viscous_x viscous_y viscous_z\n"]
+        rows += [f"{i} 0 -100 -40 0 -100 -40 0 0 0\n" for i in range(1, 25)]
+        (forces_dir / "force.dat").write_text("".join(rows))
+
+        res = asyncio.run(api_telemetry_forces(case_name))
+        self.assertTrue(res["is_symmetry"])
+        self.assertEqual(res["symmetry"], {"axis": "x", "coord": 0.25, "keep": -1})
 
     def test_symmetry_projection_cancels_out_of_plane(self):
         """Half-car symmetry cancels side force and roll/yaw for the full car."""

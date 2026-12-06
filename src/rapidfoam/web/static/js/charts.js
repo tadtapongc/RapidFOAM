@@ -20,7 +20,7 @@ const convergenceBandPlugin = {
       const bottom = Math.min(chartArea.bottom, Math.max(yTop, yBottom));
       if (bottom <= top) return;
       ctx.save();
-      ctx.fillStyle = band.color || 'rgba(16, 185, 129, 0.10)';
+      ctx.fillStyle = band.color || 'rgba(148, 163, 184, 0.08)';
       ctx.fillRect(chartArea.left, top, chartArea.right - chartArea.left, bottom - top);
       ctx.restore();
     });
@@ -76,7 +76,7 @@ class TelemetryCharts {
           {
             label: 'Downforce (-Fy)',
             data: [],
-            borderColor: 'rgba(0, 210, 255, 0.35)',
+            borderColor: 'rgba(51, 140, 237, 0.35)',
             backgroundColor: 'transparent',
             borderWidth: 1.2,
             pointRadius: 0,
@@ -87,8 +87,8 @@ class TelemetryCharts {
           {
             label: 'Downforce (Smoothed)',
             data: [],
-            borderColor: '#00d2ff',
-            backgroundColor: 'rgba(0, 210, 255, 0.08)',
+            borderColor: '#338ced',
+            backgroundColor: 'rgba(51, 140, 237, 0.08)',
             borderWidth: 2.2,
             pointRadius: 0,
             pointHoverRadius: 5,
@@ -98,7 +98,7 @@ class TelemetryCharts {
           {
             label: 'Drag (-Fz)',
             data: [],
-            borderColor: 'rgba(244, 63, 94, 0.35)',
+            borderColor: 'rgba(231, 102, 36, 0.35)',
             backgroundColor: 'transparent',
             borderWidth: 1.2,
             pointRadius: 0,
@@ -109,8 +109,8 @@ class TelemetryCharts {
           {
             label: 'Drag (Smoothed)',
             data: [],
-            borderColor: '#f43f5e',
-            backgroundColor: 'rgba(244, 63, 94, 0.08)',
+            borderColor: '#e76624',
+            backgroundColor: 'rgba(231, 102, 36, 0.08)',
             borderWidth: 2.2,
             pointRadius: 0,
             pointHoverRadius: 5,
@@ -142,7 +142,7 @@ class TelemetryCharts {
           },
           tooltip: {
             backgroundColor: '#0c0e14',
-            titleColor: '#38bdf8',
+            titleColor: '#f1f5f9',
             bodyColor: '#f1f5f9',
             borderColor: '#252c3c',
             borderWidth: 1,
@@ -167,16 +167,16 @@ class TelemetryCharts {
             type: 'linear',
             display: true,
             position: 'left',
-            title: { display: true, text: 'Downforce (N)', color: '#00d2ff', font: { size: 10, weight: 'bold' } },
-            ticks: { color: '#00d2ff', font: { family: "'JetBrains Mono', monospace", size: 10 } },
+            title: { display: true, text: 'Downforce (N)', color: '#338ced', font: { size: 10, weight: 'bold' } },
+            ticks: { color: '#338ced', font: { family: "'JetBrains Mono', monospace", size: 10 } },
             grid: { color: '#161b26' },
           },
           y1: {
             type: 'linear',
             display: true,
             position: 'right',
-            title: { display: true, text: 'Drag (N)', color: '#f43f5e', font: { size: 10, weight: 'bold' } },
-            ticks: { color: '#f43f5e', font: { family: "'JetBrains Mono', monospace", size: 10 } },
+            title: { display: true, text: 'Drag (N)', color: '#e76624', font: { size: 10, weight: 'bold' } },
+            ticks: { color: '#e76624', font: { family: "'JetBrains Mono', monospace", size: 10 } },
             grid: { drawOnChartArea: false },
           },
         },
@@ -193,12 +193,12 @@ class TelemetryCharts {
       data: {
         labels: [],
         datasets: [
-          { label: 'p', data: [], borderColor: '#38bdf8', borderWidth: 1.8, pointRadius: 0, spanGaps: true },
-          { label: 'Ux', data: [], borderColor: '#a855f7', borderWidth: 1.8, pointRadius: 0, spanGaps: true },
-          { label: 'Uy', data: [], borderColor: '#10b981', borderWidth: 1.8, pointRadius: 0, spanGaps: true },
-          { label: 'Uz', data: [], borderColor: '#f59e0b', borderWidth: 1.8, pointRadius: 0, spanGaps: true },
-          { label: 'k', data: [], borderColor: '#ec4899', borderWidth: 1.8, pointRadius: 0, spanGaps: true },
-          { label: 'omega', data: [], borderColor: '#6366f1', borderWidth: 1.8, pointRadius: 0, spanGaps: true },
+          { label: 'p', data: [], borderColor: '#338ced', borderWidth: 1.8, pointRadius: 0, spanGaps: true },
+          { label: 'Ux', data: [], borderColor: '#e76624', borderWidth: 1.8, pointRadius: 0, spanGaps: true },
+          { label: 'Uy', data: [], borderColor: '#00a888', borderWidth: 1.8, pointRadius: 0, spanGaps: true },
+          { label: 'Uz', data: [], borderColor: '#d28e05', borderWidth: 1.8, pointRadius: 0, spanGaps: true },
+          { label: 'k', data: [], borderColor: '#e24d8b', borderWidth: 1.8, pointRadius: 0, spanGaps: true },
+          { label: 'omega', data: [], borderColor: '#9887ef', borderWidth: 1.8, pointRadius: 0, spanGaps: true },
         ],
       },
       options: {
@@ -219,7 +219,7 @@ class TelemetryCharts {
           },
           tooltip: {
             backgroundColor: '#0c0e14',
-            titleColor: '#38bdf8',
+            titleColor: '#f1f5f9',
             bodyColor: '#f1f5f9',
             borderColor: '#252c3c',
             borderWidth: 1,
@@ -244,7 +244,7 @@ class TelemetryCharts {
             type: 'logarithmic',
             suggestedMin: 1e-6,
             suggestedMax: 1.0,
-            title: { display: true, text: 'Initial Residual', color: '#94a3b8', font: { size: 10 } },
+            title: { display: true, text: 'Initial residual', color: '#94a3b8', font: { size: 10 } },
             ticks: {
               color: '#64748b',
               font: { family: "'JetBrains Mono', monospace", size: 10 },
@@ -275,12 +275,12 @@ class TelemetryCharts {
       data: {
         labels: [],
         datasets: [
-          { label: 'Cd', data: [], borderColor: '#f43f5e', borderWidth: 2, pointRadius: 0, tension: 0.2 },
-          { label: 'Cl', data: [], borderColor: '#00d2ff', borderWidth: 2, pointRadius: 0, tension: 0.2 },
-          { label: 'Cs', data: [], borderColor: '#10b981', borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
-          { label: 'CmPitch', data: [], borderColor: '#a855f7', borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
-          { label: 'CmRoll', data: [], borderColor: '#f59e0b', borderWidth: 1.4, pointRadius: 0, tension: 0.2, hidden: true },
-          { label: 'CmYaw', data: [], borderColor: '#6366f1', borderWidth: 1.4, pointRadius: 0, tension: 0.2, hidden: true },
+          { label: 'Cd', data: [], borderColor: '#e76624', borderWidth: 2, pointRadius: 0, tension: 0.2 },
+          { label: 'Cl', data: [], borderColor: '#338ced', borderWidth: 2, pointRadius: 0, tension: 0.2 },
+          { label: 'Cs', data: [], borderColor: '#00a888', borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
+          { label: 'CmPitch', data: [], borderColor: '#d28e05', borderWidth: 1.8, pointRadius: 0, tension: 0.2 },
+          { label: 'CmRoll', data: [], borderColor: '#e24d8b', borderWidth: 1.4, pointRadius: 0, tension: 0.2, hidden: true },
+          { label: 'CmYaw', data: [], borderColor: '#9887ef', borderWidth: 1.4, pointRadius: 0, tension: 0.2, hidden: true },
         ],
       },
       options: {
@@ -302,7 +302,7 @@ class TelemetryCharts {
           },
           tooltip: {
             backgroundColor: '#0c0e14',
-            titleColor: '#38bdf8',
+            titleColor: '#f1f5f9',
             bodyColor: '#f1f5f9',
             borderColor: '#252c3c',
             borderWidth: 1,
@@ -346,16 +346,16 @@ class TelemetryCharts {
           {
             label: 'Viscous',
             data: [],
-            backgroundColor: 'rgba(168, 85, 247, 0.75)',
-            borderColor: '#a855f7',
+            backgroundColor: 'rgba(231, 102, 36, 0.75)',
+            borderColor: '#e76624',
             borderWidth: 1,
             stack: 'components',
           },
           {
             label: 'Pressure',
             data: [],
-            backgroundColor: 'rgba(0, 210, 255, 0.75)',
-            borderColor: '#00d2ff',
+            backgroundColor: 'rgba(51, 140, 237, 0.75)',
+            borderColor: '#338ced',
             borderWidth: 1,
             stack: 'components',
           },
@@ -379,7 +379,7 @@ class TelemetryCharts {
           },
           tooltip: {
             backgroundColor: '#0c0e14',
-            titleColor: '#38bdf8',
+            titleColor: '#f1f5f9',
             bodyColor: '#f1f5f9',
             borderColor: '#252c3c',
             borderWidth: 1,
@@ -400,7 +400,7 @@ class TelemetryCharts {
             grid: { display: false },
           },
           y: {
-            title: { display: true, text: 'Latest Contribution [N] / [N·m]', color: '#94a3b8', font: { size: 10 } },
+            title: { display: true, text: 'Latest contribution [N] / [N·m]', color: '#94a3b8', font: { size: 10 } },
             ticks: { color: '#64748b', font: { family: "'JetBrains Mono', monospace", size: 10 } },
             grid: { color: '#161b26' },
           },
@@ -417,18 +417,18 @@ class TelemetryCharts {
     // each dataset carries its source explicitly. Force pressure per axis shows
     // by default; the rest are one legend click away.
     const specs = [
-      ['force', 'pressure_x', 'F pressure x', '#00d2ff', false],
-      ['force', 'pressure_y', 'F pressure y', '#22d3ee', false],
-      ['force', 'pressure_z', 'F pressure z', '#38bdf8', false],
-      ['force', 'viscous_x', 'F viscous x', '#a855f7', true],
-      ['force', 'viscous_y', 'F viscous y', '#c084fc', true],
-      ['force', 'viscous_z', 'F viscous z', '#d8b4fe', true],
-      ['moment', 'pressure_x', 'M pressure x', '#f59e0b', true],
-      ['moment', 'pressure_y', 'M pressure y', '#fbbf24', true],
-      ['moment', 'pressure_z', 'M pressure z', '#fcd34d', true],
-      ['moment', 'viscous_x', 'M viscous x', '#10b981', true],
-      ['moment', 'viscous_y', 'M viscous y', '#34d399', true],
-      ['moment', 'viscous_z', 'M viscous z', '#6ee7b7', true],
+      ['force', 'pressure_x', 'F pressure x', '#1f6fc4', false],
+      ['force', 'pressure_y', 'F pressure y', '#338ced', false],
+      ['force', 'pressure_z', 'F pressure z', '#7ab4f2', false],
+      ['force', 'viscous_x', 'F viscous x', '#b84d17', true],
+      ['force', 'viscous_y', 'F viscous y', '#e76624', true],
+      ['force', 'viscous_z', 'F viscous z', '#f0955f', true],
+      ['moment', 'pressure_x', 'M pressure x', '#007a63', true],
+      ['moment', 'pressure_y', 'M pressure y', '#00a888', true],
+      ['moment', 'pressure_z', 'M pressure z', '#45c9ab', true],
+      ['moment', 'viscous_x', 'M viscous x', '#a06b00', true],
+      ['moment', 'viscous_y', 'M viscous y', '#d28e05', true],
+      ['moment', 'viscous_z', 'M viscous z', '#e8b445', true],
     ];
     this._componentHistorySpecs = specs;
 
@@ -464,7 +464,7 @@ class TelemetryCharts {
           },
           tooltip: {
             backgroundColor: '#0c0e14',
-            titleColor: '#38bdf8',
+            titleColor: '#f1f5f9',
             bodyColor: '#f1f5f9',
             borderColor: '#252c3c',
             borderWidth: 1,
@@ -507,7 +507,7 @@ class TelemetryCharts {
           {
             label: 'Continuity (global)',
             data: [],
-            borderColor: '#f59e0b',
+            borderColor: '#338ced',
             backgroundColor: 'transparent',
             borderWidth: 1.8,
             pointRadius: 0,
@@ -516,9 +516,9 @@ class TelemetryCharts {
             spanGaps: true,
           },
           {
-            label: 'Linear Iterations / step',
+            label: 'Linear iterations / step',
             data: [],
-            borderColor: '#a855f7',
+            borderColor: '#e76624',
             backgroundColor: 'transparent',
             borderWidth: 1.6,
             pointRadius: 0,
@@ -546,7 +546,7 @@ class TelemetryCharts {
           },
           tooltip: {
             backgroundColor: '#0c0e14',
-            titleColor: '#38bdf8',
+            titleColor: '#f1f5f9',
             bodyColor: '#f1f5f9',
             borderColor: '#252c3c',
             borderWidth: 1,
@@ -574,16 +574,16 @@ class TelemetryCharts {
             position: 'left',
             suggestedMin: 1e-8,
             suggestedMax: 1.0,
-            title: { display: true, text: 'Continuity (global)', color: '#f59e0b', font: { size: 10, weight: 'bold' } },
-            ticks: { color: '#f59e0b', font: { family: "'JetBrains Mono', monospace", size: 10 } },
+            title: { display: true, text: 'Continuity (global)', color: '#338ced', font: { size: 10, weight: 'bold' } },
+            ticks: { color: '#338ced', font: { family: "'JetBrains Mono', monospace", size: 10 } },
             grid: { color: '#161b26' },
           },
           y1: {
             type: 'linear',
             position: 'right',
             beginAtZero: true,
-            title: { display: true, text: 'Linear Iterations', color: '#a855f7', font: { size: 10, weight: 'bold' } },
-            ticks: { color: '#a855f7', font: { family: "'JetBrains Mono', monospace", size: 10 } },
+            title: { display: true, text: 'Linear iterations', color: '#e76624', font: { size: 10, weight: 'bold' } },
+            ticks: { color: '#e76624', font: { family: "'JetBrains Mono', monospace", size: 10 } },
             grid: { drawOnChartArea: false },
           },
         },
@@ -628,8 +628,8 @@ class TelemetryCharts {
       this.forcesChart.options.plugins.convergenceBand = {
         enabled: hasBands,
         bands: [
-          { axisId: 'y', value: convergence ? convergence.downforceAvg : null, pct: threshold, color: 'rgba(0, 210, 255, 0.10)' },
-          { axisId: 'y1', value: convergence ? convergence.dragAvg : null, pct: threshold, color: 'rgba(244, 63, 94, 0.10)' },
+          { axisId: 'y', value: convergence ? convergence.downforceAvg : null, pct: threshold, color: 'rgba(51, 140, 237, 0.10)' },
+          { axisId: 'y1', value: convergence ? convergence.dragAvg : null, pct: threshold, color: 'rgba(231, 102, 36, 0.10)' },
         ],
       };
     }
