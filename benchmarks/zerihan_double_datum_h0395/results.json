@@ -1,0 +1,91 @@
+{
+  "benchmark": "zerihan_double_datum_h0395",
+  "title": "Zerihan Double-Element Wing (Tyrrell 026 main + flap), datum flap, in Ground Effect (h/c = 0.395, transition free)",
+  "case_dir": "cases/bench_zerihan_double_datum_h0395",
+  "passed": false,
+  "usable": true,
+  "status": "converged",
+  "force_basis": "total",
+  "force_basis_error": null,
+  "cd_total": 0.23881,
+  "cd_ref": 0.198,
+  "cd_sim": 0.23881,
+  "cd_error_pct": 20.61,
+  "cd_tolerance_pct": 20.0,
+  "cd_ok": false,
+  "cl_ref": 2.12,
+  "cl_sim": 1.92908,
+  "cl_error_pct": 9.01,
+  "cl_tolerance_pct": 10.0,
+  "cl_ok": true,
+  "forces": {
+    "drag_N": 55.027761907,
+    "downforce_N": 444.50233402,
+    "iterations": 873,
+    "parts": {
+      "endplate": {
+        "drag_N": 2.0821771241,
+        "downforce_N": 2.5005257593,
+        "drag_variation_pct": 1.2227068439724722,
+        "downforce_variation_pct": 0.07660576952169017
+      },
+      "flap": {
+        "drag_N": 48.410365131,
+        "downforce_N": 118.876773076,
+        "drag_variation_pct": 0.6168533312895332,
+        "downforce_variation_pct": 0.5734789482922439
+      },
+      "wing": {
+        "drag_N": 4.535219661,
+        "downforce_N": 323.12503516,
+        "drag_variation_pct": 1.575922317823097,
+        "downforce_variation_pct": 0.47020760222050323
+      }
+    }
+  },
+  "mesh_verdict": "bad",
+  "mesh_cells": 20415745,
+  "yplus": {
+    "available": true,
+    "target": null,
+    "patches": {
+      "ground": {
+        "min": 0.040321074,
+        "max": 917.274239,
+        "average": 24.3605393,
+        "time": 873.0,
+        "status": "off_target"
+      },
+      "wing": {
+        "min": 0.0443603666,
+        "max": 112.878757,
+        "average": 1.51141211,
+        "time": 873.0,
+        "status": "off_target"
+      },
+      "flap": {
+        "min": 0.0354529997,
+        "max": 81.181178,
+        "average": 1.37264074,
+        "time": 873.0,
+        "status": "off_target"
+      },
+      "endplate": {
+        "min": 0.0542845451,
+        "max": 115.723418,
+        "average": 5.56860317,
+        "time": 873.0,
+        "status": "off_target"
+      }
+    },
+    "off_target": [
+      "ground",
+      "wing",
+      "flap",
+      "endplate"
+    ],
+    "note": "no y+ target configured; showing realised values only"
+  },
+  "git_sha": "4932fed",
+  "recorded_utc": "2026-12-06T01:03:59Z"
+}

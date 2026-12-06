@@ -63,6 +63,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   re-checked against the thesis's Figure 21.
 
 ### Changed
+- **Recorded the three Zerihan double-element wing benchmarks and DrivAer notchback (`standard`):**
+  all three double-element wall-resolved runs converged (18.7–20.4 M cells, 777–1156 iters,
+  `usable=True`) and each missed one tolerance band (`datum_h0395`: Cl −9.0 % pass, Cd +20.6 %
+  fail; `datum_h0158`: Cl −12.2 % fail, Cd +11.4 % pass; `low_h0395`: Cl −4.4 % pass, Cd +31.0 %
+  fail; height/flap Cl ratios match free-transition measurements within 3.5–4.8 %). DrivAer
+  notchback (`standard` preset, split floor at `x = -2.339 m`, 21.8 M cells, 15.1 h) gave whole-car
+  Cd = 0.2775 (+8.8 % vs 0.255, within ±10 %; unscored lift +0.074 vs +0.087) with drag settled
+  (±0.35 %) and lift oscillating (±7.5 %, `completed`), but failed `usable` due to local skewness
+  (15.95), open touching sub-assembly patches and 5,628 self-intersections in the workshop STL.
 - **Ahmed 0° and 12.5° benchmarks run at their reference's conditions:** 60 m/s with ν = 1.46 × 10⁻⁵ m²/s
   (Re_L = 4.29 × 10⁶, as in Ahmed et al. 1984, their only source) instead of 40 m/s. 25° and 35° stay at
   40 m/s, the speed of their scored reference (Meile et al. 2011).

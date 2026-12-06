@@ -89,11 +89,19 @@ NACA cases use the `standard` preset; the Tyrrell wing uses a wall-resolved mesh
 | Tyrrell 026 wing, h/c 0.448 | Wind tunnel (Zerihan 2001) | Cl 0.91, Cd 0.037 | Cl 0.812, Cd 0.0463 | −10.8 %, +25.0 % | ❌ Fail (Cl, Cd) |
 | Tyrrell 026 wing, h/c 0.224 | Wind tunnel (Zerihan 2001) | Cl 1.19, Cd 0.047 | Cl 1.072, Cd 0.0556 | −9.9 %, +18.3 % | ✅ Pass (only just) |
 | Tyrrell 026 wing, h/c 0.112 | Wind tunnel (Zerihan 2001) | Cl 1.39, Cd 0.066 | Cl 1.240, Cd 0.0684 | −10.8 %, +3.6 % | ❌ Fail (Cl) |
+| Zerihan double-element, datum, h/c 0.395 | Wind tunnel (Zerihan 2001, free trans.) | Cl 2.12, Cd 0.198 | Cl 1.929, Cd 0.2388 | −9.0 %, +20.6 % | ❌ Fail (Cd) |
+| Zerihan double-element, datum, h/c 0.158 | Wind tunnel (Zerihan 2001, free trans.) | Cl 2.80, Cd 0.253 | Cl 2.460, Cd 0.2818 | −12.2 %, +11.4 % | ❌ Fail (Cl) |
+| Zerihan double-element, flap −8.5°, h/c 0.395 | Wind tunnel (Zerihan 2001, free trans.) | Cl 1.46, Cd 0.102 | Cl 1.396, Cd 0.1336 | −4.4 %, +31.0 % | ❌ Fail (Cd) |
+| DrivAer notchback full car (`standard`) | Wind tunnel (Hupertz 2021 / AutoCFD5) | Cd 0.255 | Cd 0.2775 | +8.8 % (±10 %) | ❌ Fail* (`usable=False`) |
 | NACA 0012 wing, AR 6, α = 8° | Airfoil data + lifting-line theory | Cl 0.625, Cd 0.044 | Cl 0.579, Cd 0.0395 | −7.4 %, −10.2 % | ✅ Pass (theory estimate) |
 | NACA 4412 in ground effect, h/c 0.15 | Engineering estimate (not a measurement) | Cl 1.25 | Cl 1.019 | −18.5 % (±25 %) | ✅ Pass (regression only) |
 
-Tyrrell bands are ±10 % on Cl and ±20 % on Cd. Three double-element (wing + flap) cases from the same
-thesis are set up on the same y⁺ ≈ 1 mesh but not run yet.
+Tyrrell and Zerihan double-element bands are ±10 % on Cl and ±20 % on Cd (the double-element
+measurements are free-transition, whereas k-ω SST is fully turbulent; height and flap-angle Cl
+ratios match within 3.5–4.8 %). On DrivAer notchback (`standard` preset, split floor at
+x = −2.339 m, 21.8 M cells), whole-car Cd (+8.8 %) sits within ±10 % (DrivAerML's SRS CFD is
++7.5 %), but the automated verdict is **Fail** (`usable=False`) because of local skewness (15.95),
+individually open touching sub-assembly patches and 5,628 self-intersections in the workshop STL.
 
 \* These runs reached their iteration limit (2500; 4500 at 35°) without meeting the monitor's
 ±0.5 % criterion and are recorded as `completed`, not converged. Body drag had settled (ε 0.09–0.12 %
@@ -176,14 +184,16 @@ Being honest about these is part of trusting the results:
 - **ASCII STL in metres only.** Binary STL is rejected; convert in CAD.
 - **y+ sizing is an estimate.** The flat-plate friction-velocity correlation is typically 30–40 %
   off on a real car; always check the realised values with `read_forces.py --yplus`.
-- **Nine of the ten recorded benchmark meshes are rated *Bad* for real, local defects** (see
+- **Thirteen of the fourteen recorded benchmark meshes are rated *Bad* for real, local defects** (see
   [Mesh quality](#mesh-quality-and-remediation)). On the Ahmed and NACA 4412 cases the *Bad* rating
   comes from boundary layers that largely fail on thin appendages (30–36 % of the target layers on the
   Ahmed stilts when last measured, before the stilt-position correction, and 46 % on the 4412
   endplate; below 50 % counts as a hard failure); the Ahmed
   meshes also have a few near-zero-determinant cells and a non-orthogonality just over 65°. On the wall-resolved Tyrrell
-  meshes, relaxing the layer gate leaves about 4000 faces with poor decomposition tets in 5 M cells.
-  The free-air NACA 0012 mesh is *Marginal*. All pass the solver-usability check, but the effect of
+  and Zerihan double-element meshes, relaxing the layer gate leaves poor decomposition tets
+  (about 4000 faces in 5 M cells on Tyrrell). On DrivAer (`standard`, 21.8 M cells), local skewness
+  reaches 15.95 alongside open touching sub-assembly patches and self-intersections in the workshop STL.
+  The free-air NACA 0012 mesh is *Marginal*. All except DrivAer pass the solver-usability check, and the effect of
   these defects on the forces has not been isolated.
 - **CI does not run OpenFOAM.** It checks case generation and the parsers; real solves are run on HPC
   and recorded in `benchmarks/`.
