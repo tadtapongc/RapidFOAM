@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Studio telemetry no longer times out on large cluster cases** ("Cluster fetch failed: timed out
+  after 12s"). Every telemetry poll fetched snappy's layer fields (`meshDiagnostics/*/nSurfaceLayers`,
+  base64) along with the forces and residuals; they hold a value for every cell, reaching 100–330 MB
+  on fine and full-car meshes. They are now left out of the shared read, which drops to about 1 MB
+  (2 s on the cluster for the Ahmed `fine` case). The mesh panel fetches them separately after a size
+  probe, only when under 8 MB, and caches the result; above that it says the first-layer coverage was
+  not fetched and why (download the case to see it).
 - **Benchmark results record the case path with forward slashes on every OS.** On Windows,
   `run_benchmark.py evaluate --record` and `sensitivity.py evaluate` wrote `cases\…`, which does not
   resolve on the Linux cluster or in CI.

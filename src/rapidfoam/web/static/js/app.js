@@ -4154,6 +4154,9 @@ class CFDApp {
       firstNote = `First layer: ${Math.round(firstCoverage * 100)}% of `
         + `${Number(firstBody.faces || 0).toLocaleString()} wetted faces carry a prism layer`
         + (hist ? ` (hist ${hist})` : '');
+    } else if (firstLayer.remote_bytes && firstLayer.note) {
+      // Cluster case whose layer fields were too large to fetch live: say why.
+      firstNote = `First layer: ${firstLayer.note}`;
     }
     const fieldNote = fieldParts.length ? `Field diagnostics: ${fieldParts.join(' | ')}` : '';
     this.setValText(

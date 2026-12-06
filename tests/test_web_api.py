@@ -1973,6 +1973,95 @@ class TestWebAPI(unittest.TestCase):
         self.assertIn("tail -n 100", captured[0])
         self.assertEqual(res["cases/x/postProcessing/forces/0/force.dat"], "row1")
 
+    def test_read_remote_bundle_size_mode_sends_only_the_size(self):
+        c = ClusterSSHClient()
+        c.remote_repo_path = "/repo"
+        captured = []
+
+        def mock_run(cmd, timeout=30.0):
+            captured.append(cmd)
+            return (0, f"{FILE_BEGIN}cases/x/meshDiagnostics/p0/nSurfaceLayers\n123\n{FILE_END}\n", "")
+
+        with patch.object(ClusterSSHClient, "is_connected", new_callable=PropertyMock, return_value=True):
+            with patch.object(c, "run_command", side_effect=mock_run):
+                res = c.read_remote_bundle([("cases/x/meshDiagnostics/*/nSurfaceLayers", None, "size")])
+        self.assertIn('wc -c < "$f"', captured[0])
+        self.assertNotIn("base64", captured[0])
+        self.assertEqual(res["cases/x/meshDiagnostics/p0/nSurfaceLayers"], "123")
+
+    def test_telemetry_bundle_leaves_out_layer_fields(self):
+        """Regression: a full car's layer fields (~140 MB) made every telemetry read time out."""
+        from rapidfoam.web.services.telemetry import _remote_bundle_specs
+
+        specs = _remote_bundle_specs("big_case")
+        self.assertFalse(any("nSurfaceLayers" in spec[0] for spec in specs))
+        self.assertFalse(any(len(spec) > 2 and spec[2] == "base64" for spec in specs))
+
+    def _layer_fetch(self, size_bytes, field=b"FIELD"):
+        """Run read_remote_layer_fields against a fake cluster; return result and commands."""
+        import base64 as b64
+
+        from rapidfoam.web.services import telemetry as svc
+
+        captured = []
+        path = "cases/layer_case/meshDiagnostics/processor0_0/nSurfaceLayers"
+
+        def mock_run(cmd, timeout=30.0):
+            captured.append(cmd)
+            if "wc -c" in cmd:
+                body = str(size_bytes)
+            else:
+                body = b64.b64encode(field).decode()
+            return (0, f"{FILE_BEGIN}{path}\n{body}\n{FILE_END}\n", "")
+
+        with patch.object(ClusterSSHClient, "is_connected", new_callable=PropertyMock, return_value=True):
+            with patch.object(ClusterSSHClient, "run_command", side_effect=mock_run):
+                svc.clear_remote_telemetry_cache()
+                result = asyncio.run(svc.read_remote_layer_fields("layer_case"))
+                again = asyncio.run(svc.read_remote_layer_fields("layer_case"))
+        svc.clear_remote_telemetry_cache()
+        return result, again, captured
+
+    def test_large_layer_fields_are_not_fetched(self):
+        (data, status), again, captured = self._layer_fetch(141 * 1024 * 1024)
+        self.assertEqual(data, [])
+        self.assertFalse(status["fetched"])
+        self.assertEqual(status["bytes"], 141 * 1024 * 1024)
+        self.assertIn("141 MB", status["reason"])
+        self.assertIn("download the case", status["reason"])
+        self.assertEqual(len(captured), 1, "only the size probe may run")
+        self.assertEqual(again, (data, status), "the verdict is cached")
+
+    def test_small_layer_fields_are_fetched_once(self):
+        (data, status), again, captured = self._layer_fetch(5, field=b"FIELD")
+        self.assertEqual(data, [b"FIELD"])
+        self.assertTrue(status["fetched"])
+        self.assertEqual(len(captured), 2, "size probe, then one fetch")
+        self.assertIn("base64 -w0", captured[1])
+        self.assertEqual(again[0], [b"FIELD"])
+
+    def test_mesh_endpoint_explains_skipped_layer_coverage(self):
+        from rapidfoam.web.services import telemetry as svc
+
+        checkmesh = "    cells:            2000\n    Max skewness = 1.2 OK.\nMesh OK.\n"
+
+        def mock_run(cmd, timeout=30.0):
+            if "wc -c" in cmd:
+                body = f"{FILE_BEGIN}cases/big_mesh/meshDiagnostics/p0/nSurfaceLayers\n{200 * 1024 * 1024}\n"
+            else:
+                body = f"{FILE_BEGIN}cases/big_mesh/log.checkMesh\n{checkmesh}"
+            return (0, body + f"{FILE_END}\n", "")
+
+        with patch.object(ClusterSSHClient, "is_connected", new_callable=PropertyMock, return_value=True):
+            with patch.object(ClusterSSHClient, "run_command", side_effect=mock_run):
+                svc.clear_remote_telemetry_cache()
+                res = asyncio.run(api_telemetry_mesh("big_mesh"))
+        svc.clear_remote_telemetry_cache()
+        self.assertTrue(res["has_data"])
+        self.assertEqual(res["stats"]["cells"], 2000)
+        self.assertFalse(res["first_layer"]["available"])
+        self.assertIn("200 MB", res["first_layer"]["note"])
+
     def test_remote_forces_single_batched_command(self):
         """Force telemetry reads force.dat, moment.dat and coefficient.dat in one command."""
         captured = []

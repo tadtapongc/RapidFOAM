@@ -1612,6 +1612,24 @@ test('renderMeshQuality omits the first-layer note when unavailable', async () =
   assert.ok(!note.includes('First layer'), note);
 });
 
+test('renderMeshQuality explains layer coverage skipped for a large cluster case', async () => {
+  const app = await makeApp(MESH_PANEL_BODY);
+  app.renderMeshQuality({
+    stats: { cells: 100 },
+    layers: {},
+    y_plus: { available: false },
+    first_layer: {
+      available: false,
+      remote_bytes: 147849216,
+      note: 'first-layer coverage not fetched: the layer fields on the cluster are 141 MB',
+    },
+    note: 'mesh quality OK',
+  });
+  const note = app._window.document.getElementById('mesh-quality-note-yplus').textContent;
+  assert.ok(note.includes('First layer: first-layer coverage not fetched'), note);
+  assert.ok(note.includes('141 MB'), note);
+});
+
 test('renderMeshQuality surfaces per-patch first-layer coverage and thickness', async () => {
   const app = await makeApp(MESH_PANEL_BODY);
   app.renderMeshQuality({

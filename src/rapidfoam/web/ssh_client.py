@@ -455,11 +455,12 @@ class ClusterSSHClient:
 
         Args:
             specs: list of ``(glob_pattern, tail_lines)`` or
-                ``(glob_pattern, tail_lines, "base64")``. ``tail_lines=None``
-                reads the whole file; otherwise only the last N lines. A
-                ``"base64"`` spec returns the file base64-encoded, for binary
+                ``(glob_pattern, tail_lines, mode)``. ``tail_lines=None``
+                reads the whole file; otherwise only the last N lines. Mode
+                ``"base64"`` returns the file base64-encoded, for binary
                 fields (e.g. snappy's layer fields) that must survive the text
-                transport.
+                transport; mode ``"size"`` returns only the file's size in
+                bytes, so a caller can decide whether a fetch is affordable.
             report: optional dict populated with diagnostics on failure, e.g.
                 ``{"ok": False, "reason": "cd failed", "stderr": "..."}``.
 
@@ -484,6 +485,8 @@ class ClusterSSHClient:
             encoding = spec[2] if len(spec) > 2 else None
             if encoding == "base64":
                 cat_cmd = 'base64 -w0 "$f"'
+            elif encoding == "size":
+                cat_cmd = 'wc -c < "$f"'
             elif tail_lines:
                 cat_cmd = f'tail -n {max(1, int(tail_lines))} "$f"'
             else:

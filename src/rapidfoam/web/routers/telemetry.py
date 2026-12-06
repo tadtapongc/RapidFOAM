@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
-import binascii
 import json
 import logging
 import math
@@ -85,6 +83,7 @@ from rapidfoam.web.services.telemetry import (
     parse_solver_equations,
     parse_solver_info_text,
     prepare_study_root,
+    read_remote_layer_fields,
     remote_telemetry_status,
     should_read_remote,
 )
@@ -812,6 +811,7 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
     yplus_data: dict[str, dict[str, float]] = {}
     field_min_max: dict[str, Any] = {}
     layer_field_bytes: list[bytes] = []
+    layer_status: dict[str, Any] = {}
 
     # 1. Remote cluster first (only when the case is cluster-only).
     local_case = PROJECT_ROOT / "cases" / case_name
@@ -827,11 +827,8 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
         for path, text in bundle.items():
             if path.endswith("/fieldMinMax.dat"):
                 field_min_max.update(parse_field_min_max(text))
-            elif path.endswith("/nSurfaceLayers"):
-                try:
-                    layer_field_bytes.append(base64.b64decode(text, validate=True))
-                except (binascii.Error, ValueError):
-                    continue
+        # Layer fields come separately, size-checked first (they can be huge).
+        layer_field_bytes, layer_status = await read_remote_layer_fields(case_name)
         cfg_text = next(
             (value for path, value in bundle.items() if path.endswith("/case_config.json")), ""
         )
@@ -895,6 +892,10 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
     # First-layer coverage from snappy's preserved nSurfaceLayers field: the
     # per-patch average cannot show how many faces carry no prism layer at all.
     summary["first_layer"] = first_layer_coverage(layer_sources)
+    if not summary["first_layer"].get("available") and layer_status.get("reason"):
+        summary["first_layer"]["note"] = layer_status["reason"]
+        if layer_status.get("bytes"):
+            summary["first_layer"]["remote_bytes"] = layer_status["bytes"]
 
     return {"has_data": True, "case_name": case_name, **summary}
 

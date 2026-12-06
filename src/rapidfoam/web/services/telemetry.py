@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import logging
 import math
 import re
@@ -452,6 +454,7 @@ def clear_remote_telemetry_cache() -> None:
     """Drop all cached remote bundles (used between tests)."""
     with _remote_telemetry_registry_lock:
         _remote_telemetry_entries.clear()
+    _layer_field_cache.clear()
 
 
 def remote_telemetry_status(case_name: str) -> dict[str, Any]:
@@ -528,10 +531,81 @@ def _remote_bundle_specs(case_name: str) -> list[tuple[str, Any]]:
         (f"cases/{case_name}/postProcessing/yPlus/*/yPlus.dat", None),
         (f"cases/{case_name}/postProcessing/fieldMinMax/*/fieldMinMax.dat", None),
         (f"cases/{case_name}/case_config.json", None),
-        # snappy's layer fields are binary; base64 keeps them intact through the
-        # text bundle (first-layer coverage metric).
-        (f"cases/{case_name}/meshDiagnostics/*/nSurfaceLayers", None, "base64"),
+        # snappy's layer fields (meshDiagnostics/*/nSurfaceLayers) are NOT in this
+        # bundle: they hold a value for every cell and reach ~140 MB on a full car,
+        # which stalled every telemetry panel. See read_remote_layer_fields.
     ]
+
+
+# snappy's layer fields feed only the first-layer coverage metric. They are
+# fetched on their own, after a size probe, and only when small enough to come
+# back well inside the shared SSH session's time budget (the session runs one
+# command at a time, so a long transfer would stall the force/residual polls).
+# They do not change after meshing, so a result is kept for several minutes.
+_LAYER_FIELD_MAX_BYTES = 8 * 1024 * 1024
+_LAYER_FIELD_TTL = 300.0
+_LAYER_FIELD_FAILED_TTL = 15.0
+_layer_field_cache: dict[str, tuple[float, float, list[bytes], dict[str, Any]]] = {}
+
+
+async def read_remote_layer_fields(case_name: str) -> tuple[list[bytes], dict[str, Any]]:
+    """Fetch a cluster case's ``nSurfaceLayers`` fields when they are small enough.
+
+    Returns ``(field_bytes, status)``. ``status["fetched"]`` is False with a
+    human-readable ``reason`` when there is no field, the probe failed, or the
+    fields exceed ``_LAYER_FIELD_MAX_BYTES`` (then ``status["bytes"]`` is their size).
+    """
+
+    key = _remote_telemetry_key(case_name)
+    now = time.monotonic()
+    cached = _layer_field_cache.get(key)
+    if cached is not None and now - cached[0] < cached[1]:
+        return list(cached[2]), dict(cached[3])
+
+    pattern = f"cases/{case_name}/meshDiagnostics/*/nSurfaceLayers"
+    data: list[bytes] = []
+    probe_report: dict[str, Any] = {}
+    sizes = await _read_remote_bundle([(pattern, None, "size")], report=probe_report)
+    total = 0
+    for text in sizes.values():
+        try:
+            total += int(text.strip() or 0)
+        except ValueError:
+            continue
+    ttl = _LAYER_FIELD_TTL
+    if not sizes:
+        reason = probe_report.get("reason") or "no layer field on the cluster"
+        if reason == "no matching files":
+            reason = "no snappy layer field preserved on the cluster"
+        else:
+            ttl = _LAYER_FIELD_FAILED_TTL
+        status: dict[str, Any] = {"fetched": False, "reason": reason}
+    elif total > _LAYER_FIELD_MAX_BYTES:
+        mib = 1024 * 1024
+        status = {
+            "fetched": False,
+            "bytes": total,
+            "reason": (
+                f"first-layer coverage not fetched: the layer fields on the cluster are "
+                f"{total / mib:.0f} MB, over the {_LAYER_FIELD_MAX_BYTES / mib:.0f} MB live-fetch "
+                f"limit; download the case to see it"
+            ),
+        }
+    else:
+        fetch_report: dict[str, Any] = {}
+        bundle = await _read_remote_bundle([(pattern, None, "base64")], report=fetch_report)
+        for _path, text in sorted(bundle.items()):
+            try:
+                data.append(base64.b64decode(text, validate=True))
+            except (binascii.Error, ValueError):
+                continue
+        if data:
+            status = {"fetched": True, "bytes": total, "files": len(data)}
+        else:
+            ttl = _LAYER_FIELD_FAILED_TTL
+            status = {"fetched": False, "reason": fetch_report.get("reason") or "layer fields unreadable"}
+    _layer_field_cache[key] = (time.monotonic(), ttl, list(data), dict(status))
+    return data, status
 
 
 # --- Grid-study staging (cluster-aware) -----------------------------------
