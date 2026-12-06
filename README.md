@@ -17,9 +17,36 @@ reported instead of silently producing wrong numbers.
 It is the aerodynamics pipeline of **Rapidamente Formula Student** (Chulalongkorn University),
 used through a command line or a browser-based **Web Studio**.
 
-<img width="1292" height="586" alt="RapidFOAM Web Studio" src="https://github.com/user-attachments/assets/db91bb4b-5261-4cea-a793-a40dfc756ddc" />
+![RapidFOAM Web Studio — Case setup](docs/screenshots/studio_case_setup.png)
 
-https://github.com/user-attachments/assets/caced105-394c-4c8f-b6f1-86d14df9ae85
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img alt="Telemetry — Trust verdict and KPIs" src="docs/screenshots/studio_telemetry_trust.png" />
+      <br /><sub><b>Telemetry — Trust verdict &amp; KPIs</b> (usability checks, forces &amp; 2D aero load)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img alt="Telemetry — Convergence charts and residuals" src="docs/screenshots/studio_telemetry_charts.png" />
+      <br /><sub><b>Telemetry — Convergence</b> (force history, coefficients &amp; residuals)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img alt="Telemetry — Mesh quality and boundary layers" src="docs/screenshots/studio_mesh_quality.png" />
+      <br /><sub><b>Mesh quality &amp; y+</b> (<code>checkMesh</code> metrics &amp; boundary-layer coverage)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img alt="Cluster and jobs — SLURM queue and node capacity" src="docs/screenshots/studio_cluster_jobs.png" />
+      <br /><sub><b>Cluster &amp; jobs</b> (SLURM queue, QoS usage &amp; per-node free cores/memory)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img alt="Simulation cases archive" src="docs/screenshots/studio_archive.png" />
+      <br /><sub><b>Simulation archive</b> (local &amp; cluster case overview)</sub>
+    </td>
+  </tr>
+</table>
 
 > OPENFOAM® is a registered trade mark of OpenCFD Limited. This project is not approved or endorsed
 > by OpenCFD Limited — see the [trademark notice](#trademark-notice).
@@ -596,7 +623,7 @@ RapidFOAM/
 │   └── web/           # FastAPI Studio: routers, services, SSH client, static JS front end
 ├── tests/             # unit, regression, golden-snapshot and architecture tests; js/ for the front end
 ├── benchmarks/        # validation cases, reference data, recorded results
-├── docs/              # KNOWLEDGE_BASE.md — developer guide
+├── docs/              # KNOWLEDGE_BASE.md and Web Studio screenshots
 ├── configs/           # case configs (config.json is the documented example)
 ├── stl/, cases/       # your geometry and generated cases (git-ignored)
 ├── setup_case.py, read_forces.py, run_app.bat, run_app.sh
