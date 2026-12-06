@@ -322,8 +322,62 @@ def stl_info(filepath: str | Path) -> tuple[str, int, BBox]:
         FileNotFoundError: If file doesn't exist.
         ValueError: If file is binary or malformed.
     """
-    name, n_triangles, bbox, _ = stl_analyze(filepath)
-    return name, n_triangles, bbox
+    filepath = Path(filepath)
+    if not filepath.exists():
+        raise FileNotFoundError(f"STL file not found: {filepath}")
+
+    if is_binary_stl(filepath):
+        raise ValueError(
+            f"Binary STL not supported: {filepath}\n"
+            f"  Convert to ASCII in your CAD tool (SolidWorks: Save As → STL → ASCII)."
+        )
+
+    # Same rules as _analyze (which also builds edge and angle statistics this
+    # does not need, at five times the cost): bytes, and only the vertex lines
+    # are parsed. STL is ASCII, so byte and text whitespace agree.
+    name: str | None = None
+    min_x = min_y = min_z = float("inf")
+    max_x = max_y = max_z = float("-inf")
+    n_triangles = 0
+    pending = 0  # vertices of the current triangle seen so far
+    with open(filepath, "rb") as f:
+        for raw in f:
+            line = raw.strip()
+            if line[:6] == b"vertex":
+                parts = line.split()
+                if len(parts) >= 4:
+                    try:
+                        x = float(parts[1])
+                        y = float(parts[2])
+                        z = float(parts[3])
+                    except ValueError:
+                        continue
+                    if x < min_x:
+                        min_x = x
+                    if x > max_x:
+                        max_x = x
+                    if y < min_y:
+                        min_y = y
+                    if y > max_y:
+                        max_y = y
+                    if z < min_z:
+                        min_z = z
+                    if z > max_z:
+                        max_z = z
+                    pending += 1
+                    if pending == 3:
+                        n_triangles += 1
+                        pending = 0
+            elif line[:8] == b"endfacet":
+                pending = 0
+            elif name is None and line[:5] == b"solid":
+                name = line[5:].decode("utf-8", errors="replace").strip() or filepath.stem
+
+    if name is None:
+        raise ValueError(f"Not a valid ASCII STL: {filepath}")
+    if n_triangles < 1:
+        raise ValueError(f"No triangles found in {filepath}")
+    return name, n_triangles, ((min_x, min_y, min_z), (max_x, max_y, max_z))
 
 
 def read_stl(filepath: str | Path) -> tuple[str, list[Triangle]]:

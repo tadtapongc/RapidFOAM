@@ -1,9 +1,10 @@
 """Lightweight display copies of large STL files.
 
 A full-car STL can be hundreds of MB of ASCII (DrivAer body: 650 MB, 2.7 M triangles), too much for a
-browser to download and parse. ``write_preview_stl`` streams the file once for its bounding box and once
-more to merge vertices that fall in the same cell of a uniform grid (vertex clustering), then writes a
-small binary STL. The copy is for display only: it is never meshed or used for forces.
+browser to download and parse. ``write_preview_stl`` streams the file once for its bounding box (skipped when
+the caller already knows it) and once more to merge vertices that fall in the same cell of a uniform grid
+(vertex clustering), then writes a small binary STL. The copy is for display only: it is never meshed or used
+for forces.
 """
 
 from __future__ import annotations
@@ -50,23 +51,42 @@ def iter_triangles(path: Path) -> Iterator[tuple[Vertex, Vertex, Vertex]]:
 
 
 def _bounds(path: Path) -> tuple[Vertex, Vertex]:
-    lo = [math.inf] * 3
-    hi = [-math.inf] * 3
+    x0 = y0 = z0 = math.inf
+    x1 = y1 = z1 = -math.inf
     for tri in iter_triangles(path):
-        for v in tri:
-            for i in range(3):
-                if v[i] < lo[i]:
-                    lo[i] = v[i]
-                if v[i] > hi[i]:
-                    hi[i] = v[i]
-    return (lo[0], lo[1], lo[2]), (hi[0], hi[1], hi[2])
+        for x, y, z in tri:
+            if x < x0:
+                x0 = x
+            if x > x1:
+                x1 = x
+            if y < y0:
+                y0 = y
+            if y > y1:
+                y1 = y
+            if z < z0:
+                z0 = z
+            if z > z1:
+                z1 = z
+    return (x0, y0, z0), (x1, y1, z1)
 
 
-def write_preview_stl(src: Path, dst: Path, cells_across: int = DEFAULT_CELLS_ACROSS) -> dict:
+def write_preview_stl(
+    src: Path,
+    dst: Path,
+    cells_across: int = DEFAULT_CELLS_ACROSS,
+    bounds: tuple[Vertex, Vertex] | None = None,
+) -> dict:
     """Write a simplified binary STL of ``src`` to ``dst``; return triangle counts, the cell size and the
-    exact bounds of ``src``."""
+    exact bounds of ``src``.
+
+    ``bounds`` (``(min, max)``, e.g. from a cached ``stl_info``) saves the first of the two passes over the
+    file; they must be the bounds of ``src`` itself.
+    """
     src, dst = Path(src), Path(dst)
-    lo, hi = _bounds(src)
+    if bounds is None:
+        lo, hi = _bounds(src)
+    else:
+        lo, hi = tuple(bounds[0]), tuple(bounds[1])
     if not all(math.isfinite(x) for x in lo + hi):
         raise ValueError(f"{src.name}: no triangles")
     extent = max(hi[i] - lo[i] for i in range(3))

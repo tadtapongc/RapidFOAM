@@ -38,8 +38,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shared tail helper decoded the file from its first byte. It now reads backwards in 64 KiB blocks, with the
   same result as a full read: the 2000-line view of the 9 MB DrivAer `log.simpleFoam` takes 1–2 ms
   instead of 26 ms.
-- **`/api/telemetry/trust` runs its four checks concurrently.** It is no faster on the DrivAer case yet:
-  the mesh check (about 1.6 s, already off the event loop) dominates.
+- **`/api/telemetry/trust` runs its four checks concurrently**, and its mesh check reads the layer
+  fields about 6× faster (below): 1.7 s → 0.43 s on the DrivAer case.
+- **First-layer coverage reads `nSurfaceLayers` without decoding the cell values.** Only the boundary
+  patches are used, but the parser decoded and checked every cell value (16 M on DrivAer) just to find
+  where they end; it now jumps over the declared length. Binary cell data that happens to contain the
+  bytes `boundaryField` can no longer derail the parse. Patch scanning no longer copies the rest of the file
+  for every entry (40,000 patches: 87 s → under 1 s). Same results on the recorded cases: DrivAer
+  `standard` 1.70 s → 0.27 s, Zerihan 1.57 s → 0.12 s, Ahmed 0.26 s → 0.03 s.
+- **`stl_info` no longer computes edge and feature-angle statistics it throws away**, so the Studio's STL
+  library reads the DrivAer files in 17 s instead of 84 s (body: 26 s → 5 s), with identical name,
+  triangle count and bounds. The display preview of a large STL reuses those cached bounds instead of
+  reading the file twice (DrivAer body: 20.6 s → 11.1 s, byte-identical output; 15 s when the bounds are
+  not known).
 - **Cluster client.** Case downloads are compressed with gzip level 1 (`env GZIP=-1 tar -czf`; tar runs
   gzip, so a compression failure fails the download). Measured from the team's cluster on a 482 MB binary
   mesh file: 21.4 s → 10.8 s (199 MB on the wire). The default level 6 was no smaller and took 43 s, and

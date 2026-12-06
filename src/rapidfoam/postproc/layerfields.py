@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 import re
 import struct
+from collections import Counter
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -38,6 +39,12 @@ _EMPTY_LIST_RE = re.compile(r"List<scalar>\s+0\s*;")
 # Recovery when an unknown entry aborts a patch: jump to the next line-start
 # patch header so one bad entry cannot drop every following patch.
 _RECOVERY_RE = re.compile(r'\n[ \t]*"?[A-Za-z_][A-Za-z0-9_.()\-]*"?[ \t]*\n[ \t]*\{')
+_CLOSE_RE = re.compile(r"\s*\}")
+_ASCII_SCALAR_RE = re.compile(r"\s*([-+0-9.eE]+)")
+_VALUE_KIND_RE = re.compile(r"(uniform|nonuniform)\s+")
+_SEMI_RE = re.compile(r"\s*;")
+_INTERNAL_RE = re.compile(r"internalField\s+")
+_INTERNAL_LIST_RE = re.compile(r"nonuniform\s+List<scalar>\s*\n\s*(\d+)\s*\n\s*\(")
 
 
 def find_layer_field_files(base_dir: str | Path | None = None) -> list[Path]:
@@ -53,7 +60,14 @@ def find_layer_field_files(base_dir: str | Path | None = None) -> list[Path]:
 
 
 def _valid(values: list[float], bounds: tuple[float, float]) -> bool:
+    if not values:
+        return True
     lo, hi = bounds
+    # A NaN or inf anywhere makes the sum non-finite, so min/max (unreliable with
+    # NaN) only run on finite data. The per-value loop is the fallback for the
+    # rare sum that overflows on its own.
+    if math.isfinite(sum(values)):
+        return lo <= min(values) and max(values) <= hi
     return all(math.isfinite(v) and lo <= v <= hi for v in values)
 
 
@@ -95,7 +109,7 @@ def _read_ascii_scalars(
     values: list[float] = []
     cursor = start
     while len(values) < count:
-        match = re.compile(r"\s*([-+0-9.eE]+)").match(text, cursor)
+        match = _ASCII_SCALAR_RE.match(text, cursor)
         if not match:
             return None, start
         try:
@@ -112,7 +126,7 @@ def _parse_value(
     text: str, cursor: int, binary: bool, bounds: tuple[float, float]
 ) -> tuple[dict[str, Any] | None, int]:
     """Parse a ``value`` entry (uniform or nonuniform) starting at ``cursor``."""
-    kind = re.compile(r"(uniform|nonuniform)\s+").match(text, cursor)
+    kind = _VALUE_KIND_RE.match(text, cursor)
     if not kind:
         return None, cursor
     cursor = kind.end()
@@ -137,7 +151,7 @@ def _parse_value(
         return None, cursor
     close = text.find(")", end)
     cursor = close + 1 if close != -1 else end
-    semi = re.compile(r"\s*;").match(text, cursor)
+    semi = _SEMI_RE.match(text, cursor)
     if semi:
         cursor = semi.end()
     return {"values": values}, cursor
@@ -173,10 +187,17 @@ def parse_layer_field(
     text = data.decode("latin-1")  # 1:1 byte mapping keeps offsets exact
     binary = bool(re.search(r"^\s*format\s+binary\s*;", text[:2000], re.M))
 
-    internal = re.compile(r"internalField\s+").search(text)
+    internal = _INTERNAL_RE.search(text)
     if not internal:
         return {}
-    _, cursor = _parse_value(text, internal.end(), binary, bounds)
+    # The cell values are never used, only where they end: decoding and checking
+    # millions of them was most of the cost. A binary list can contain any bytes,
+    # so jump over its declared length before looking for boundaryField.
+    cursor = internal.end()
+    if binary:
+        cell_list = _INTERNAL_LIST_RE.match(text, cursor)
+        if cell_list:
+            cursor = cell_list.end() + 8 * int(cell_list.group(1))
 
     boundary = text.find("boundaryField", cursor)
     if boundary == -1:
@@ -188,7 +209,7 @@ def parse_layer_field(
 
     patches: dict[str, dict[str, Any]] = {}
     while True:
-        if text[cursor:].lstrip().startswith("}"):
+        if _CLOSE_RE.match(text, cursor):
             break
         header = _PATCH_HEADER_RE.match(text, cursor)
         if header is None:
@@ -203,8 +224,9 @@ def parse_layer_field(
         cursor = header.end()
         entry: dict[str, Any] = {}
         while True:
-            if text[cursor:].lstrip().startswith("}"):
-                cursor = text.find("}", cursor) + 1
+            close = _CLOSE_RE.match(text, cursor)
+            if close:
+                cursor = close.end()
                 break
             key = _ENTRY_RE.match(text, cursor)
             if key is None:
@@ -268,11 +290,14 @@ def first_layer_coverage(sources: Iterable[Path | bytes]) -> dict[str, Any]:
         if entry.get("uniform") is not None and not values:
             stats["uniform"] = entry["uniform"]
         if values:
-            layered = sum(1 for v in values if v >= 0.5)
+            # Layer counts take a handful of distinct values: tally those once
+            # instead of looping over millions of faces in Python.
+            tally = Counter(values)
+            layered = sum(n for value, n in tally.items() if value >= 0.5)
             histogram: dict[int, int] = {}
-            for value in values:
+            for value, n in tally.items():
                 key = int(round(value))
-                histogram[key] = histogram.get(key, 0) + 1
+                histogram[key] = histogram.get(key, 0) + n
             stats.update({
                 "faces": len(values),
                 "layered": layered,

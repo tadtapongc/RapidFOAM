@@ -94,7 +94,13 @@ def _display_preview(src: Path) -> tuple[Path, dict]:
                 return dst, json.loads(meta_path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 pass  # unreadable sidecar: rebuild both
-        info = write_preview_stl(src, dst)
+        # The library listing has usually cached the bounds already (in memory or on disk): reuse them
+        # instead of reading the whole file a second time. Binary STLs have no stl_info; they take both passes.
+        try:
+            bounds = _stl_info_cached(src)[2]
+        except (OSError, ValueError):
+            bounds = None
+        info = write_preview_stl(src, dst, bounds=bounds)
         meta_path.write_text(json.dumps(info), encoding="utf-8")
     return dst, info
 
@@ -111,7 +117,7 @@ async def _stl_display_response(p: Path) -> FileResponse:
     return FileResponse(path=preview, media_type="application/octet-stream", filename=p.name, headers=headers)
 
 
-# stl_info streams the whole file (19 s for the 650 MB DrivAer body). The library listing used to run it
+# stl_info streams the whole file (5 s for the 650 MB DrivAer body). The library listing used to run it
 # for every file on every call, inside the event loop, which stalled the whole server. Results are cached
 # per file version, and the parsing runs in a worker thread.
 _info_cache: dict[tuple[str, int, int], tuple[str, int, Any]] = {}
@@ -134,7 +140,7 @@ def _stl_info_cached(p: Path) -> tuple[str, int, Any]:
             hit = _info_cache.get(key)
         if hit is None:
             # Also kept on disk beside the display copies, so a server restart does not re-parse
-            # (84 s for the DrivAer files).
+            # (17 s for the DrivAer files).
             disk = _PREVIEW_DIR / ("info-" + hashlib.sha1(repr(key).encode()).hexdigest()[:20] + ".json")
             try:
                 name, n, (lo, hi) = json.loads(disk.read_text(encoding="utf-8"))

@@ -931,5 +931,170 @@ class LocalCasesCacheTest(unittest.TestCase):
             self.assertEqual(scans["n"], 2)
 
 
+class LayerFieldFastPathTest(unittest.TestCase):
+    """The cell values of nSurfaceLayers are jumped over, not decoded; checks stay exact."""
+
+    @staticmethod
+    def _binary_field(cell_blob: bytes, n_cells: int) -> bytes:
+        import struct
+
+        faces = struct.pack("<3d", 0.0, 1.0, 3.0)
+        return (b"FoamFile\n{\n    format      binary;\n    object      nSurfaceLayers;\n}\n\n"
+                b"internalField   nonuniform List<scalar> \n" + str(n_cells).encode() + b"\n("
+                + cell_blob + b")\n;\n\nboundaryField\n{\n    body\n    {\n        type calculated;\n"
+                b"        value nonuniform List<scalar> \n3\n(" + faces + b")\n;\n    }\n}\n")
+
+    def test_cell_bytes_spelling_boundary_field_are_jumped_over(self):
+        from rapidfoam.postproc.layerfields import parse_layer_field
+
+        # Binary cell data can hold any bytes, here the keyword itself. The old parser decoded the
+        # cells, rejected them, then searched for boundaryField from the start of the data.
+        blob = b"boundaryField{ x"
+        parsed = parse_layer_field(self._binary_field(blob, len(blob) // 8))
+        self.assertEqual(parsed, {"body": {"values": [0.0, 1.0, 3.0]}})
+
+    def test_value_check_rejects_non_finite_and_out_of_range(self):
+        from rapidfoam.postproc.layerfields import _LAYER_BOUNDS, _valid
+
+        nan, inf = float("nan"), float("inf")
+        self.assertTrue(_valid([], _LAYER_BOUNDS))
+        self.assertTrue(_valid([0.0, 3.0, 1000.0, -0.5], _LAYER_BOUNDS))
+        for bad in ([nan, 1.0], [1.0, nan], [inf], [-inf, inf], [-1.0], [1000.5], [2.0, 1e300]):
+            self.assertFalse(_valid(bad, _LAYER_BOUNDS), bad)
+        # Values in range whose sum overflows still pass, through the per-value check.
+        self.assertTrue(_valid([1e308, 1e308], (-1.0, 1e308)))
+
+    def test_coverage_counts_follow_the_per_face_rules(self):
+        from rapidfoam.postproc.layerfields import first_layer_coverage
+
+        # 0.5 counts as layered (>= 0.5) but rounds to 0 in the histogram (round half to even).
+        values = [0.5, 1.0, 0.0, 2.4, 2.6, 1.0]
+        listed = b"\n".join(repr(v).encode() for v in values)
+        field = (b"FoamFile\n{\n    format      ascii;\n}\n\ninternalField   uniform 0;\n\n"
+                 b"boundaryField\n{\n    body\n    {\n        type calculated;\n"
+                 b"        value nonuniform List<scalar> \n6\n(\n" + listed + b"\n)\n;\n    }\n}\n")
+        summary = first_layer_coverage([field])
+        self.assertEqual(summary["patches"]["body"], {
+            "faces": 6, "layered": 5, "coverage": round(5 / 6, 4), "mean": 1.25,
+            "histogram": {0: 2, 1: 2, 2: 1, 3: 1},
+        })
+        self.assertEqual(summary["body"]["histogram"], {0: 2, 1: 2, 2: 1, 3: 1})
+
+    def test_many_patches_parse_in_linear_time(self):
+        import time
+
+        from rapidfoam.postproc.layerfields import parse_layer_field
+
+        # Every patch and entry used to copy the rest of the file to look for "}": quadratic, over a
+        # minute here. Linear parsing takes well under a second.
+        n = 40000
+        patches = b"".join(b"    p%d\n    {\n        type calculated;\n        value uniform %d;\n    }\n"
+                           % (i, i % 3) for i in range(n))
+        field = (b"FoamFile\n{\n    format      ascii;\n}\n\ninternalField   uniform 0;\n\n"
+                 b"boundaryField\n{\n" + patches + b"}\n")
+        start = time.perf_counter()
+        parsed = parse_layer_field(field)
+        elapsed = time.perf_counter() - start
+        self.assertEqual(len(parsed), n)
+        self.assertEqual(parsed["p4"], {"uniform": 1.0})
+        self.assertLess(elapsed, 3.0)
+
+
+class StlInfoFastPathTest(unittest.TestCase):
+    """stl_info skips the edge/angle statistics but must give what the full analysis gives."""
+
+    FACET = ("  facet normal 0 0 1\n    outer loop\n      vertex {} 0 0\n      vertex 0 {} 0\n"
+             "      vertex 0 0 {}\n    endloop\n  endfacet\n")
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def _check_same(self, name: str, text: str, newline: str = "\n"):
+        from rapidfoam.geometry.stl import stl_analyze
+
+        path = self.tmp / name
+        path.write_bytes(text.replace("\n", newline).encode("utf-8"))
+        self.assertEqual(stl_info(path), stl_analyze(path)[:3])
+        return stl_info(path)
+
+    def test_awkward_files_match_the_full_analysis(self):
+        good = self.FACET.format(1, 2, 3) + self.FACET.format(-4, 5.5, 6e-1)
+        incomplete = "  facet normal 0 0 1\n    outer loop\n      vertex 9 9 9\n      vertex 8 8 8\n  endfacet\n"
+        bad_number = "  facet normal 0 0 1\n    outer loop\n      vertex 1 2 x\n      vertex 7 7 7\n"
+        cases = {
+            "plain.stl": "solid body\n" + good + "endsolid body\n",
+            "unnamed.stl": "solid\n" + good + "endsolid\n",
+            "tabs.stl": "solid\tbody  \n" + good.replace("      vertex", "\t\tvertex\t") + "endsolid body\n",
+            "multi.stl": "solid a\n" + good + "endsolid a\nsolid b\n" + self.FACET.format(10, 0, 0) + "endsolid b\n",
+            # Vertices of an unfinished facet still widen the box but never count as a triangle.
+            "incomplete.stl": "solid body\n" + incomplete + good + "endsolid body\n",
+            "bad_number.stl": "solid body\n" + bad_number + good + "endsolid body\n",
+        }
+        for name, text in cases.items():
+            with self.subTest(name):
+                self._check_same(name, text)
+        self.assertEqual(self._check_same("crlf.stl", cases["plain.stl"], "\r\n"),
+                         ("body", 2, ((-4.0, 0.0, 0.0), (1.0, 5.5, 3.0))))
+        self.assertEqual(stl_info(self.tmp / "unnamed.stl")[0], "unnamed")
+        self.assertEqual(stl_info(self.tmp / "incomplete.stl")[1], 2)
+        self.assertEqual(stl_info(self.tmp / "incomplete.stl")[2][1], (9.0, 9.0, 9.0))
+
+    def test_rejects_what_the_full_analysis_rejects(self):
+        import struct
+
+        from rapidfoam.geometry.stl import stl_analyze
+
+        (self.tmp / "empty.stl").write_text("solid body\nendsolid body\n")
+        (self.tmp / "junk.stl").write_text("hello\n")
+        (self.tmp / "binary.stl").write_bytes(b"\0" * 80 + struct.pack("<I", 1) + b"\0" * 50)
+        for name, error in (("empty.stl", ValueError), ("junk.stl", ValueError), ("binary.stl", ValueError),
+                            ("missing.stl", FileNotFoundError)):
+            with self.subTest(name):
+                with self.assertRaises(error):
+                    stl_analyze(self.tmp / name)
+                with self.assertRaises(error):
+                    stl_info(self.tmp / name)
+
+
+class PreviewKnownBoundsTest(unittest.TestCase):
+    """A display preview built from known bounds reads the STL once and is byte-identical."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.src = self.tmp / "car.stl"
+        tris = [((0.0, 1.0, 0.0), (i * 0.01, 0.0, 0.0), ((i + 1) * 0.01, 0.0, 0.0), (i * 0.01, 0.0, 0.3))
+                for i in range(200)]
+        write_stl(self.src, "car", tris)
+
+    def test_known_bounds_skip_the_first_pass(self):
+        from rapidfoam.geometry import preview
+
+        plain = preview.write_preview_stl(self.src, self.tmp / "a.stl", cells_across=50)
+        with patch.object(preview, "_bounds", side_effect=AssertionError("read the file twice")):
+            known = preview.write_preview_stl(self.src, self.tmp / "b.stl", cells_across=50,
+                                              bounds=stl_info(self.src)[2])
+        self.assertEqual(known, plain)
+        self.assertEqual((self.tmp / "b.stl").read_bytes(), (self.tmp / "a.stl").read_bytes())
+
+    def test_studio_passes_the_cached_library_bounds(self):
+        import struct
+
+        from rapidfoam.geometry import preview
+        from rapidfoam.web.routers import stl as stl_router
+
+        binary = self.tmp / "binary.stl"
+        with open(binary, "wb") as f:
+            f.write(b"\0" * 80 + struct.pack("<I", 1))
+            f.write(struct.pack("<12f2x", 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0))
+        with patch.object(stl_router, "_PREVIEW_DIR", self.tmp / "previews"), \
+                patch.object(stl_router, "write_preview_stl", side_effect=preview.write_preview_stl) as spy:
+            _, info = stl_router._display_preview(self.src)
+            self.assertEqual(spy.call_args.kwargs["bounds"], stl_info(self.src)[2])
+            self.assertEqual(info["triangles_in"], 200)
+            # A binary STL has no stl_info: the preview finds its own bounds.
+            _, info = stl_router._display_preview(binary)
+            self.assertIsNone(spy.call_args.kwargs["bounds"])
+            self.assertEqual(info["bounds"], {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 0.0]})
+
 if __name__ == "__main__":
     unittest.main()
