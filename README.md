@@ -101,8 +101,8 @@ Tyrrell and Zerihan double-element bands are ±10 % on Cl and ±20 % on Cd (the 
 measurements are free-transition, whereas k-ω SST is fully turbulent; height and flap-angle Cl
 ratios match within 3.5–4.8 %). On DrivAer notchback (`standard` preset, split floor at
 x = −2.339 m, 21.8 M cells), whole-car Cd (+8.8 %) sits within ±10 % (DrivAerML's SRS CFD is
-+7.5 %), but the automated verdict is **Fail** (`usable=False`) because of local skewness (15.95),
-individually open touching sub-assembly patches and 5,628 self-intersections in the workshop STL.
++7.5 %), but the automated verdict is **Fail** (`usable=False`) because of local skewness (15.95)
+and 5,628 self-intersections in the workshop STL.
 
 The shipped presets are being tested as they are, across these geometries (stage 1 of the
 [sensitivity studies](benchmarks/README.md#9-sensitivity-studies)). So far: `fast` passes Ahmed 25° drag
@@ -117,8 +117,8 @@ over the last 200 iterations); downforce still oscillated (ε 1.1–4.2 %), as i
 on an unsteady separated wake. The 0° and 12.5° cases run at 60 m/s, the speed of Ahmed's tunnel.
 
 † The DrivAer run also reached its iteration limit (2500) and is recorded as `completed`: drag had
-settled (ε 0.35 %), lift had not (ε 7.5 %). Its Fail comes from the mesh checks (local skewness
-15.95, open touching sub-assembly patches) and the self-intersecting workshop STL, not from the drag
+settled (ε 0.35 %), lift had not (ε 7.5 %). Its Fail comes from the mesh check (local skewness
+15.95) and the self-intersecting workshop STL, not from the drag
 value, which is inside its band.
 
 Ahmed Cd is **body only**: both wind-tunnel sources measured the stilts' drag separately and
@@ -205,7 +205,7 @@ Being honest about these is part of trusting the results:
   meshes also have a few near-zero-determinant cells and a non-orthogonality just over 65°. On the wall-resolved Tyrrell
   and Zerihan double-element meshes, relaxing the layer gate leaves poor decomposition tets
   (about 4000 faces in 5 M cells on Tyrrell). On DrivAer (`standard`, 21.8 M cells), local skewness
-  reaches 15.95 alongside open touching sub-assembly patches and self-intersections in the workshop STL.
+  reaches 15.95 alongside self-intersections in the workshop STL.
   The free-air NACA 0012 mesh is *Marginal*. All except DrivAer pass the solver-usability check, and the effect of
   these defects on the forces has not been isolated.
 - **CI does not run OpenFOAM.** It checks case generation and the parsers; real solves are run on HPC

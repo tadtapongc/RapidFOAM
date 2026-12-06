@@ -89,6 +89,8 @@ _PATCH_ROW_RE = re.compile(
     r'^\s*"?([^"\s]+)"?\s+(\d+)\s+(\d+)\s+'
     r"(ok|failed|notOk)\s*\(([^)]*)\)"
 )
+# The two bounding-box corners that end a patch-table row: (x y z) (x y z).
+_BBOX_RE = re.compile(r"\(([^()]+)\)\s*\(([^()]+)\)\s*$")
 
 # snappyHexMesh's final layer table reports the *average* number of layers added
 # per patch, which is routinely fractional (e.g. 2.84 of a 3-layer target) and
@@ -372,12 +374,65 @@ def parse_checkmesh(text: str) -> dict[str, Any]:
     return stats
 
 
+def _parse_bbox(tail: str) -> list[list[float]] | None:
+    """The ``(x y z) (x y z)`` corners at the end of a patch-table row, or None."""
+    match = _BBOX_RE.search(tail.strip())
+    if not match:
+        return None
+    try:
+        lo = [float(v) for v in match.group(1).split()]
+        hi = [float(v) for v in match.group(2).split()]
+    except ValueError:
+        return None
+    if len(lo) != 3 or len(hi) != 3:
+        return None
+    return [lo, hi]
+
+
+def _boxes_touch(a: list[list[float]], b: list[list[float]], tol: float) -> bool:
+    """True when two axis-aligned boxes overlap or touch (within ``tol``) on every axis."""
+    return all(a[0][k] <= b[1][k] + tol and b[0][k] <= a[1][k] + tol for k in range(3))
+
+
+def _box_encloses(outer: list[list[float]], inner: list[list[float]], tol: float) -> bool:
+    """True when ``outer`` contains ``inner`` on every axis (within ``tol``)."""
+    return all(outer[0][k] <= inner[0][k] + tol and inner[1][k] <= outer[1][k] + tol for k in range(3))
+
+
+def _touching_patches(name: str, patch_info: dict[str, dict[str, Any]]) -> list[str] | None:
+    """Patches whose bounding box touches ``name``'s, or None without box data.
+
+    Patch groups and regex rows (names with ``*``) are left out, and so is any
+    patch whose box encloses ``name``'s (a far field wrapping the whole domain
+    says nothing about contact). The tolerance is
+    1e-6 of the largest box extent, enough for the round-off in checkMesh's
+    printed corners.
+    """
+    own = patch_info.get(name, {}).get("bbox")
+    if own is None:
+        return None
+    boxes = {
+        other: info["bbox"]
+        for other, info in patch_info.items()
+        if other != name and "*" not in other and info.get("bbox") is not None
+    }
+    extent = max(
+        [hi - lo for box in [own, *boxes.values()] for lo, hi in zip(box[0], box[1])] or [0.0]
+    )
+    tol = 1e-6 * max(extent, 1.0)
+    return sorted(
+        other for other, box in boxes.items()
+        if _boxes_touch(own, box, tol) and not _box_encloses(box, own, tol)
+    )
+
+
 def parse_boundary_patches(text: str) -> dict[str, dict[str, Any]]:
     """Parse the "Checking patch topology" table.
 
-    Returns ``{patch: {faces, points, closure, closed}}``. ``closure`` is the
-    raw status phrase (e.g. ``closed singly connected``); ``closed`` is True
-    only for a closed surface — an open body patch is a leaking geometry.
+    Returns ``{patch: {faces, points, closure, closed}}``, plus ``bbox``
+    (``[[xmin, ymin, zmin], [xmax, ymax, zmax]]``) when the row ends with the
+    two bounding-box corners. ``closure`` is the raw status phrase (e.g.
+    ``closed singly connected``); ``closed`` is True only for a closed surface.
     """
     patches: dict[str, dict[str, Any]] = {}
     lines = text.splitlines()
@@ -407,6 +462,9 @@ def parse_boundary_patches(text: str) -> dict[str, dict[str, Any]]:
                     "closure": closure,
                     "closed": closure.lower().startswith("closed"),
                 }
+                bbox = _parse_bbox(lines[cursor][row.end():])
+                if bbox is not None:
+                    patches[patch]["bbox"] = bbox
                 cursor += 1
             if patches:
                 break
@@ -556,6 +614,7 @@ def check_mesh_quality(
             "layers": {},
             "patches": {},
             "open_patches": [],
+            "open_contact_patches": {},
             "cell_types": {},
             "issues": [],
             "warnings": [],
@@ -675,21 +734,38 @@ def check_mesh_quality(
         if hard_failed:
             issues.append(f"{failed} failed mesh check(s)")
 
-    # Open (non-closed) body patches are leaking geometry — the highest
+    # Open (non-closed) body patches can mean leaking geometry — the highest
     # severity meshing defect, but only a FULL model can leak: a half model cut
     # on a symmetry plane is legitimately open along the cut, as are the domain
     # boundary patches (symmetry/inlet/outlet/ground/farField, the catch-all
     # ".*"; see postproc.patchsets). So on a symmetry case we do not report open
-    # patches at all; on a full model we flag any non-domain patch not closed.
+    # patches at all.
+    # A body patch is also open, legitimately, where it meets another patch:
+    # a car split into body, wheels and plinths, or wheels resting on the
+    # ground. When checkMesh's bounding boxes show the open patch touching
+    # another patch, it is reported as a warning ("open where it meets ..."),
+    # not a fatal leak. Box contact is necessary but not sufficient for real
+    # contact, so this can miss a hole in a part that also touches another; the
+    # input-surface check (surfaceCheck) remains the leak gate for the STL.
+    # An open patch touching nothing, or a log without boxes, stays fatal.
     open_patches: list[str] = []
+    open_contact_patches: dict[str, list[str]] = {}
     patch_info = stats.get("patches")
     if isinstance(patch_info, dict) and not has_symmetry:
         for name, info in patch_info.items():
             if is_domain_patch(name):
                 continue
             if info.get("closed") is False:
-                open_patches.append(name)
-                issues.append(f"open (non-closed) surface patch '{name}'")
+                touching = _touching_patches(name, patch_info)
+                if touching:
+                    open_contact_patches[name] = touching
+                    warnings.append(
+                        f"surface patch '{name}' is open where it meets "
+                        f"{', '.join(repr(t) for t in touching)} (expected for touching parts)"
+                    )
+                else:
+                    open_patches.append(name)
+                    issues.append(f"open (non-closed) surface patch '{name}'")
 
     layer_entries: dict[str, dict[str, Any]] = {}
     layer_dropout = False
@@ -799,6 +875,7 @@ def check_mesh_quality(
         "layers": layer_entries,
         "patches": patch_info if isinstance(patch_info, dict) else {},
         "open_patches": open_patches,
+        "open_contact_patches": open_contact_patches,
         "cell_types": cell_types if isinstance(cell_types, dict) else {},
         "target_layers": target_layers,
         "failures": stats.get("failures", []),

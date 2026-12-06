@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Touching parts are no longer reported as leaking geometry.** On a full model, the mesh check
+  flagged every body patch that checkMesh reports as non-closed as an open (leaking) patch, a fatal
+  defect. A car split into body, wheels and plinths, or wheels resting on the ground, is open only
+  where the parts meet, so the DrivAer run was condemned for a leak it does not have. The check now
+  reads checkMesh's patch bounding boxes: an open patch whose box touches another patch's (other than
+  one enclosing it, such as the far field) is reported as a warning, `open_contact_patches`, and an
+  open patch touching nothing, or a log without boxes, is still fatal. Box contact cannot prove real
+  contact, so a hole in a part that also touches another can be missed; the input-surface check
+  (`surfaceCheck`) remains the leak gate for the STL.
+
+### Changed
+- **DrivAer `fine` is not run in stage 1** of the sensitivity studies: what makes the `standard` run
+  unusable does not depend on the preset, and the run would need a large-memory node. Recorded with
+  the reason in `benchmarks/README.md` §9.
+
 ## [1.8.0] - 2026-12-06
 
 ### Security

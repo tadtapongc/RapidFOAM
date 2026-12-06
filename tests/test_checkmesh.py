@@ -199,6 +199,74 @@ class TestParseBoundaryPatches(unittest.TestCase):
         result = check_mesh_quality(parse_checkmesh(OPEN_PATCH_CHECKMESH), has_symmetry=False)
         self.assertIn("geometry", result["open_patches"])
 
+    def test_bounding_boxes_parsed(self):
+        patches = parse_boundary_patches(EXTENDED_CHECKMESH)
+        self.assertEqual(patches["geometry"]["bbox"], [[-0.5, -0.1, -0.26], [0.5, -0.04, 0.26]])
+
+    # DrivAer standard run (cases/sens_presets_drivaer_notchback_standard/log.checkMesh):
+    # body, wheels and plinths are each open where they meet each other or the
+    # ground; the car as a whole is closed. Regression: this used to be a fatal leak.
+    TOUCHING_PARTS = (
+        "    cells: 10\n"
+        "Checking patch topology for multiply connected surfaces...\n"
+        "                   Patch    Faces   Points  Surface topology  Bounding box\n"
+        "                   inlet     5474     5640  ok (non-closed singly connected) "
+        "(-19.2591 -9.1347 -0.3176) (-19.2591 9.1347 6.7828)\n"
+        "                  ground   124927   130214  ok (non-closed singly connected) "
+        "(-19.2591 -9.1347 -0.31760003) (40.7074 9.1347 -0.31759999)\n"
+        "                farField    82290    83549  ok (non-closed singly connected) "
+        "(-19.2591 -9.1347 -0.3176) (40.7074 9.1347 6.7828)\n"
+        "            drivaer_body  1348787  1511451  ok (non-closed singly connected) "
+        "(-0.80784276 -1.0149035 -0.17488615) (3.804956 1.0149035 1.1024709)\n"
+        "          drivaer_wheels   677642   788796  ok (non-closed singly connected) "
+        "(-0.3114932 -0.87641992 -0.3176) (3.1116825 0.87641992 0.3184875)\n"
+        "         drivaer_plinths      272      742  ok (non-closed singly connected) "
+        "(-0.022665404 -0.81638423 -0.3176) (2.8281503 0.81638423 -0.31519302)\n"
+        '                    ".*"  2244866  2520919  multiply connected (shared edge) '
+        "(-19.2591 -9.1347 -0.31760003) (40.7074 9.1347 6.7828)\n"
+        "Mesh OK.\n"
+    )
+
+    def test_touching_parts_are_not_a_leak(self):
+        result = check_mesh_quality(parse_checkmesh(self.TOUCHING_PARTS))
+        self.assertEqual(result["open_patches"], [])
+        self.assertTrue(result["ok"])
+        contact = result["open_contact_patches"]
+        self.assertEqual(sorted(contact), ["drivaer_body", "drivaer_plinths", "drivaer_wheels"])
+        self.assertIn("drivaer_wheels", contact["drivaer_body"])
+        self.assertIn("ground", contact["drivaer_plinths"])
+        # The far field wraps the whole domain: its box says nothing about contact.
+        self.assertFalse(any("farField" in t for t in contact.values()))
+        # Still reported, as a warning, so the user sees it.
+        self.assertTrue(any("drivaer_body" in w and "open where it meets" in w for w in result["warnings"]))
+        self.assertNotEqual(result["verdict"], "bad")
+
+    def test_open_patch_touching_only_the_far_field_is_still_a_leak(self):
+        text = (
+            "    cells: 10\n"
+            "Checking patch topology for multiply connected surfaces...\n"
+            "                   Patch    Faces   Points  Surface topology  Bounding box\n"
+            "                  ground    15522    16614  ok (non-closed singly connected) (-10 -10 0) (10 10 0)\n"
+            "                farField     5040     5422  ok (non-closed singly connected) (-10 -10 0) (10 10 10)\n"
+            "                    wing     9000     9100  ok (non-closed singly connected) (-1 -1 0.1) (1 1 0.3)\n"
+            "Mesh OK.\n"
+        )
+        result = check_mesh_quality(parse_checkmesh(text))
+        self.assertEqual(result["open_patches"], ["wing"])
+        self.assertEqual(result["verdict"], "bad")
+
+    def test_open_patch_without_boxes_is_still_a_leak(self):
+        text = (
+            "    cells: 10\n"
+            "Checking patch topology for multiply connected surfaces...\n"
+            "                   Patch    Faces   Points  Surface topology\n"
+            "                    body     9000     9100  ok (non-closed singly connected)\n"
+            "                  wheels     4000     4100  ok (non-closed singly connected)\n"
+            "Mesh OK.\n"
+        )
+        result = check_mesh_quality(parse_checkmesh(text))
+        self.assertEqual(sorted(result["open_patches"]), ["body", "wheels"])
+
 
 class TestConfigHasSymmetry(unittest.TestCase):
     def test_explicit_symmetry_plane(self):
