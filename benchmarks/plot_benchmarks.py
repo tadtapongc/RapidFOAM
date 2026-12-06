@@ -43,12 +43,8 @@ from rapidfoam.postproc.forces import (  # noqa: E402
 
 WINDOW = 200
 AHMED = ("ahmed_0deg", "ahmed_12_5deg", "ahmed_25deg", "ahmed_35deg")
-AHMED_ANGLES = (0.0, 12.5, 25.0, 35.0)
-# Each reference source drawn as its own series (they were measured at different speeds).
-AHMED_SOURCES = (
-    ("Wind tunnel: Ahmed et al. 1984 (60 m/s)", (0, 1), "o"),
-    ("Wind tunnel: Meile et al. 2011 (40 m/s)", (2, 3), "D"),
-)
+# Slant angles and reference sources are read from each case's reference.json (see ahmed_series).
+REF_MARKERS = ("o", "D", "^", "v")
 AHMED_LABELS = ("0°", "12.5°\n(min drag)", "25°\n(peak)", "35°\n(detached)")
 TYRRELL = (
     ("tyrrell026_freestream", "free air\n(h/c 3.36)"),
@@ -71,8 +67,6 @@ CHECKS = (
     ("naca0012_wing_a8", "cd", "NACA 0012 $C_D$\n(theory est.)"),
     ("naca4412_ground_h015", "cl", "NACA 4412 $C_L$\n(estimate)"),
 )
-# Benchmarks without wind-tunnel data: drawn grey, labelled "check" rather than validation.
-PLAUSIBILITY_CHECKS = ("naca0012_wing_a8", "naca4412_ground_h015")
 # Two-element wing lift against height: the measured curve comes from the first case's
 # reference_curve; every listed case adds one simulated point.
 FLAP_CURVES = (
@@ -160,6 +154,59 @@ def bar_tag(res: dict[str, Any], key: str) -> str:
     return "PASS"
 
 
+def is_plausibility_check(ref: dict[str, Any]) -> bool:
+    """True when a benchmark's scored source is an estimate, not a wind-tunnel measurement.
+
+    Read from the scored (first) source in ``reference.json``: its citation starts with
+    "Theory estimate" or "No published measurement". Such cases are drawn grey and
+    labelled as checks, never as validation.
+    """
+    citation = str((ref.get("sources") or [{}])[0].get("citation", ""))
+    return citation.startswith(("Theory estimate", "No published measurement"))
+
+
+def _source_label(source: dict[str, Any], velocity: float) -> str:
+    """'Ahmed et al. 1984 (60 m/s)' from a reference source entry."""
+    import re
+
+    citation = str(source.get("citation", ""))
+    surname = citation.split(",")[0].strip()
+    year = re.search(r"\((\d{4})\)", citation)
+    return f"{surname} et al. {year.group(1) if year else '?'} ({velocity:g} m/s)"
+
+
+def ahmed_series() -> dict[str, Any]:
+    """Ahmed cases grouped by their scored reference source.
+
+    Returns ``angles`` (slant angle per case, from the generator settings) and
+    ``groups``: one entry per scored source, with its label and the case indices.
+    Cases scored against different sources were measured at different speeds, so
+    neither the reference nor the simulated values are joined across groups.
+    """
+    angles, groups = [], {}
+    for i, name in enumerate(AHMED):
+        ref, _ = _load(name)
+        angles.append(float(ref["generator"]["slant_deg"]))
+        label = _source_label(ref["sources"][0], float(ref["conditions"]["velocity_m_s"]))
+        groups.setdefault(label, []).append(i)
+    return {"angles": angles, "groups": list(groups.items())}
+
+
+def _yplus_span(names) -> tuple[float, float] | None:
+    """Range of the recorded mean y+ on the lifting surfaces (ground and endplates left out)."""
+    values = []
+    for name in names:
+        _, res = _load(name)
+        for patch, data in ((res.get("yplus") or {}).get("patches") or {}).items():
+            if patch != "ground" and "endplate" not in patch and (data or {}).get("average") is not None:
+                values.append(float(data["average"]))
+    return (min(values), max(values)) if values else None
+
+
+def _verdict_color(tag: str) -> str:
+    return "#1a7a1a" if tag == "PASS" else RED
+
+
 def _pct_bars(ax, items, title: str, label_box: dict[str, Any]) -> None:
     """Simulated value as % of its reference, with each item's acceptance band.
 
@@ -175,7 +222,7 @@ def _pct_bars(ax, items, title: str, label_box: dict[str, Any]) -> None:
         tol = ref["reference"][f"{key}_tolerance_pct"]
         sim = res[f"{key}_sim"]
         pct = sim / rv * 100.0
-        check = name in PLAUSIBILITY_CHECKS
+        check = is_plausibility_check(ref)
         ax.bar(i, 2 * tol, bottom=100 - tol, width=0.6, color=GREEN, alpha=0.15, ls="--", ec=GREEN,
                label="Acceptance band" if i == 0 else None)
         kind = "check" if check else "validation"
@@ -302,18 +349,37 @@ def plot_summary(out: Path) -> None:
         body.append(res["cd_sim"])
         total.append(res.get("cd_total"))
         results.append(res)
-    x = list(AHMED_ANGLES)
-    for label, idx, marker in AHMED_SOURCES:
-        ax1.plot([x[i] for i in idx], [refs[i] for i in idx], marker + "--", color=RED, lw=2, label=label)
-    ax1.plot(x, body, "s-", color=GREEN, lw=2.2, label="RapidFOAM body-only $C_d$ (scored)")
-    ax1.plot(x, total, "^-", color=BLUE, lw=1.4, alpha=0.8, label="RapidFOAM total $C_d$ (body + 4 stilts)")
+    series = ahmed_series()
+    x = series["angles"]
     label_box = {"boxstyle": "round,pad=0.2", "fc": "white", "ec": "none", "alpha": 0.85}
+    # One line per scored source; RapidFOAM lines break where the source (and speed) changes.
+    for k, (label, idx) in enumerate(series["groups"]):
+        marker = REF_MARKERS[k % len(REF_MARKERS)]
+        ax1.plot([x[i] for i in idx], [refs[i] for i in idx], marker + "--", color=RED, lw=2,
+                 label=f"Wind tunnel: {label}")
+        ax1.plot([x[i] for i in idx], [body[i] for i in idx], "s-", color=GREEN, lw=2.2,
+                 label="RapidFOAM body-only $C_d$ (scored)" if k == 0 else None)
+        ax1.plot([x[i] for i in idx], [total[i] for i in idx], "^-", color=BLUE, lw=1.4, alpha=0.8,
+                 label="RapidFOAM total $C_d$ (body + 4 stilts)" if k == 0 else None)
+    # Other published values at the same angles (not scored), e.g. Ahmed 1984 at 25 and 35 deg.
+    extra_labelled = set()
+    for i, name in enumerate(AHMED):
+        ref, _ = _load(name)
+        for src in ref["sources"][1:]:
+            if src.get("cd") is None:
+                continue
+            # Same study as a scored group (e.g. Ahmed 1984 at 60 m/s): reuse that label's speed.
+            base = _source_label(src, 0.0).rsplit(" (", 1)[0]
+            label = next((g for g, _ in series["groups"] if g.startswith(base)), base) + ", not scored"
+            ax1.plot([x[i]], [src["cd"]], "o", mfc="white", mec=RED, mew=1.6, ms=7,
+                     label=None if label in extra_labelled else f"Wind tunnel: {label}")
+            extra_labelled.add(label)
     for i, res in enumerate(results):
-        tag = "PASS" if res["passed"] else "FAIL"
+        tag = bar_tag(res, "cd").replace("\n", " ")
         conv = "" if res["status"] == "converged" else "\nnot conv."
         ax1.annotate(f"{body[i]:.3f}\n{signed_error_pct(body[i], refs[i]):+.1f}% {tag}{conv}", (x[i], body[i]),
                      textcoords="offset points", xytext=(9, 5), ha="left", va="bottom", fontsize=8.5,
-                     color=GREEN, bbox=label_box, zorder=5)
+                     color=_verdict_color(tag), bbox=label_box, zorder=5)
         ax1.annotate(f"{refs[i]:.3f}", (x[i], refs[i]), textcoords="offset points", xytext=(9, -6),
                      ha="left", va="top", fontsize=8.5, color=RED, bbox=label_box, zorder=5)
     ax1.set_xticks(x)
@@ -333,24 +399,38 @@ def plot_summary(out: Path) -> None:
         t_tol.append(ref["reference"]["cl_tolerance_pct"])
         t_sim.append(res["cl_sim"])
         t_res.append(res)
-    xt = list(range(len(TYRRELL)))
-    axt.fill_between(xt, [r * (1 - t / 100) for r, t in zip(t_ref, t_tol)],
-                     [r * (1 + t / 100) for r, t in zip(t_ref, t_tol)],
-                     color=RED, alpha=0.10, label=f"Acceptance band (±{t_tol[0]:g}%)")
-    axt.plot(xt, t_ref, "o--", color=RED, lw=2, label="Measured, transition fixed (Zerihan 2001)")
-    axt.plot(xt, t_sim, "s-", color=GREEN, lw=2.2, label="RapidFOAM, y+ ~ 1 mesh")
+    # Ground heights 0.448 / 0.224 / 0.112 halve at each step, so equal spacing is a true log scale;
+    # free air (h/c 3.36) is off that scale, so it is drawn apart, behind a break, and not joined.
+    xt = [0.0, 1.4, 2.4, 3.4]
+    ground = [1, 2, 3]
+    for idx, band_label in (([0], None), (ground, f"Acceptance band (±{t_tol[0]:g}%)")):
+        xs = [xt[i] for i in idx] if len(idx) > 1 else [xt[idx[0]] - 0.15, xt[idx[0]] + 0.15]
+        lo_b = [t_ref[i] * (1 - t_tol[i] / 100) for i in idx] * (1 if len(idx) > 1 else 2)
+        hi_b = [t_ref[i] * (1 + t_tol[i] / 100) for i in idx] * (1 if len(idx) > 1 else 2)
+        axt.fill_between(xs, lo_b, hi_b, color=RED, alpha=0.10, label=band_label)
+    axt.plot([xt[0]], [t_ref[0]], "o", color=RED)
+    axt.plot([xt[i] for i in ground], [t_ref[i] for i in ground], "o--", color=RED, lw=2,
+             label="Measured, transition fixed (Zerihan 2001)")
+    span = _yplus_span([n for n, _ in TYRRELL])
+    yp = f", mean y+ {span[0]:.1f}-{span[1]:.1f}" if span else ""
+    axt.plot([xt[0]], [t_sim[0]], "s", color=GREEN, ms=7)
+    axt.plot([xt[i] for i in ground], [t_sim[i] for i in ground], "s-", color=GREEN, lw=2.2,
+             label=f"RapidFOAM, 15 µm first layer{yp}")
+    axt.axvline(0.7, color=GREY, ls=":", lw=1.2)
+    axt.text(0.7, 0.02, "axis break", transform=axt.get_xaxis_transform(), rotation=90, ha="right",
+             va="bottom", fontsize=8, color=GREY)
     for i, res in enumerate(t_res):
-        tag = "PASS" if res["cl_ok"] else "FAIL"
+        tag = bar_tag(res, "cl").replace("\n", " ")
         axt.annotate(f"{t_sim[i]:.3f}\n{signed_error_pct(t_sim[i], t_ref[i]):+.1f}% {tag}",
-                     (i, t_sim[i]), textcoords="offset points", xytext=(8, -8), ha="left", va="top",
-                     fontsize=8.5, color=GREEN, bbox=label_box, zorder=5)
+                     (xt[i], t_sim[i]), textcoords="offset points", xytext=(8, -8), ha="left", va="top",
+                     fontsize=8.5, color=_verdict_color(tag), bbox=label_box, zorder=5)
     axt.set_xticks(xt)
     axt.set_xticklabels([label for _, label in TYRRELL])
-    axt.set_xlim(-0.3, len(TYRRELL) - 0.4)
+    axt.set_xlim(-0.4, 3.9)
     low = min(min(t_sim), min(r * (1 - t / 100) for r, t in zip(t_ref, t_tol)))
     high = max(max(t_sim), max(r * (1 + t / 100) for r, t in zip(t_ref, t_tol)))
     axt.set_ylim(low - 0.15 * (high - low), high + 0.25 * (high - low))  # room for labels and legend
-    axt.set_xlabel("Ground height")
+    axt.set_xlabel("Ground height (ground points to scale: each step halves h/c)")
     axt.set_ylabel("Downforce Coefficient ($C_L$)")
     axt.set_title("Tyrrell 026 Wing: Free Air into Ground Effect", fontweight="bold")
     axt.legend(loc="upper left", fontsize=8.5)
@@ -362,10 +442,20 @@ def plot_summary(out: Path) -> None:
         tol = ref0["reference"]["cl_tolerance_pct"]
         hc = [q["h_over_c"] for q in pts]
         cl = [q["cl"] for q in pts]
-        axf.fill_between(hc, [c * (1 - tol / 100) for c in cl], [c * (1 + tol / 100) for c in cl],
-                         color=color, alpha=0.08)
-        axf.plot(hc, cl, marker + "--", color=color, lw=1.8, ms=4.5,
-                 label=f"Measured, {setting.lower()} (Zerihan 2001, free transition) ±{tol:g}%")
+        # Zerihan's datum curve is discontinuous at flow_regions.boundary_h_over_c: never join across it.
+        boundary = ((ref0["reference_curve"].get("flow_regions") or {}).get("boundary_h_over_c"))
+        if boundary is None:
+            segments = [list(range(len(hc)))]
+        else:
+            segments = [[k for k, h in enumerate(hc) if h < boundary], [k for k, h in enumerate(hc) if h >= boundary]]
+        for n_seg, seg in enumerate(s for s in segments if s):
+            sh, sc = [hc[k] for k in seg], [cl[k] for k in seg]
+            axf.fill_between(sh, [c * (1 - tol / 100) for c in sc], [c * (1 + tol / 100) for c in sc],
+                             color=color, alpha=0.08)
+            axf.plot(sh, sc, marker + "--", color=color, lw=1.8, ms=4.5,
+                     label=None if n_seg else
+                     f"Measured, {setting.lower()} (Zerihan 2001, free transition) ±{tol:g}%"
+                     + (f"; break at h/c {boundary:g}" if boundary is not None else ""))
         sims = []
         for name in names:
             ref, res = _load(name)
@@ -374,12 +464,14 @@ def plot_summary(out: Path) -> None:
             tag = bar_tag(res, "cl").replace("\n", " ")
             axf.annotate(f"{res['cl_sim']:.3f}\n{signed_error_pct(res['cl_sim'], ref['reference']['cl']):+.1f}% {tag}",
                          (h, res["cl_sim"]), textcoords="offset points", xytext=(8, -8), ha="left", va="top",
-                         fontsize=8.5, color=GREEN, bbox=label_box, zorder=5)
+                         fontsize=8.5, color=_verdict_color(tag), bbox=label_box, zorder=5)
         sims.sort()
-        axf.plot([h for h, _ in sims], [c for _, c in sims], marker="s", ls="-" if len(sims) > 1 else "",
-                 color=GREEN, lw=2.2, ms=8, mec=color, mew=1.5,
-                 label=f"RapidFOAM, {setting.lower()}, y+ ~ 1 mesh ({len(sims)} point{'s' if len(sims) > 1 else ''})")
-    axf.set_xlim(0.63, 0.08)  # inverted, like the Tyrrell panel: closer to the ground to the right
+        span = _yplus_span(names)
+        yp = f", mean y+ {span[0]:.1f}-{span[1]:.1f}" if span else ""
+        axf.plot([h for h, _ in sims], [c for _, c in sims], "s", color=GREEN, ms=8, mec=color, mew=1.5,
+                 label=f"RapidFOAM, {setting.lower()}: {len(sims)} run{'s' if len(sims) > 1 else ''} "
+                       f"(15 µm first layer{yp})")
+    axf.set_xlim(0.63, 0.08)  # inverted (closer to the ground to the right), linear in h/c
     axf.set_xlabel("Ground height h/c (closer to the ground to the right)")
     axf.set_ylabel("Downforce Coefficient ($C_L$)")
     axf.set_title("Two-Element Wing: Downforce against Ground Height", fontweight="bold")

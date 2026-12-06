@@ -74,8 +74,8 @@ RapidFOAM is checked against published wind-tunnel and theory data, with accepta
 before each run and never widened afterwards; every result is recorded, pass or fail. The Ahmed and
 wing geometry is analytic and watertight, generated in Python; the DrivAer car is the AutoCFD5 workshop
 STL (not stored in git). Everything runs on OpenFOAM v2606. The Ahmed, NACA and DrivAer cases use the
-`standard` preset; the Tyrrell and two-element wings use a wall-resolved mesh (y⁺ ≈ 1, first layer
-15 µm). Full data, sources and convergence plots: [benchmarks/README.md](benchmarks/README.md)
+`standard` preset; the Tyrrell and two-element wings use a wall-resolved mesh (first layer 15 µm; mean y⁺
+1.5–2.0 on the Tyrrell wing, 1.3–7.1 on the two-element wing and flap). Full data, sources and convergence plots: [benchmarks/README.md](benchmarks/README.md)
 (Part 1 is a plain-language overview, Part 2 the details).
 
 ![RapidFOAM validation summary](benchmarks/validation_summary.png)
@@ -93,7 +93,7 @@ STL (not stored in git). Everything runs on OpenFOAM v2606. The Ahmed, NACA and 
 | Zerihan double-element, datum, h/c 0.395 | Wind tunnel (Zerihan 2001, free trans.) | Cl 2.12, Cd 0.198 | Cl 1.929, Cd 0.2388 | −9.0 %, +20.6 % | ❌ Fail (Cd) |
 | Zerihan double-element, datum, h/c 0.158 | Wind tunnel (Zerihan 2001, free trans.) | Cl 2.80, Cd 0.253 | Cl 2.460, Cd 0.2818 | −12.2 %, +11.4 % | ❌ Fail (Cl) |
 | Zerihan double-element, flap −8.5°, h/c 0.395 | Wind tunnel (Zerihan 2001, free trans.) | Cl 1.46, Cd 0.102 | Cl 1.396, Cd 0.1336 | −4.4 %, +31.0 % | ❌ Fail (Cd) |
-| DrivAer notchback full car (`standard`) | Wind tunnel (Hupertz 2021 / AutoCFD5) | Cd 0.255 | Cd 0.2775 | +8.8 % (±10 %) | ❌ Fail* (`usable=False`) |
+| DrivAer notchback full car (`standard`) | Wind tunnel (Hupertz 2021 / AutoCFD5) | Cd 0.255 | Cd 0.2775 | +8.8 % (±10 %) | ❌ Fail† (`usable=False`) |
 | NACA 0012 wing, AR 6, α = 8° | Airfoil data + lifting-line theory | Cl 0.625, Cd 0.044 | Cl 0.579, Cd 0.0395 | −7.4 %, −10.2 % | ✅ Pass (theory estimate) |
 | NACA 4412 in ground effect, h/c 0.15 | Engineering estimate (not a measurement) | Cl 1.25 | Cl 1.019 | −18.5 % (±25 %) | ✅ Pass (regression only) |
 
@@ -105,14 +105,21 @@ x = −2.339 m, 21.8 M cells), whole-car Cd (+8.8 %) sits within ±10 % (DrivAer
 individually open touching sub-assembly patches and 5,628 self-intersections in the workshop STL.
 
 The shipped presets are being tested as they are, across these geometries (stage 1 of the
-[sensitivity studies](benchmarks/README.md#9-sensitivity-studies)): so far `fast` and `standard` are good
-for car-body drag (Ahmed, DrivAer) but lose 13–23 % of the lift of a wing close to the ground; the `fine`
-runs are still on the cluster.
+[sensitivity studies](benchmarks/README.md#9-sensitivity-studies)). So far: `fast` passes Ahmed 25° drag
+(+7.7 %); `standard` has not yet been run as a plain preset on the Ahmed body. On DrivAer, `standard`
+brings drag inside ±10 % (+8.8 %) where `fast` misses it (+13.5 %), but neither run is usable (mesh
+checks). On the Tyrrell wing both presets fail: they lose 12–23 % of the lift, in free air and close
+to the ground. The `fine` runs are still on the cluster.
 
 \* These runs reached their iteration limit (2500; 4500 at 35°) without meeting the monitor's
 ±0.5 % criterion and are recorded as `completed`, not converged. Body drag had settled (ε 0.09–0.12 %
 over the last 200 iterations); downforce still oscillated (ε 1.1–4.2 %), as is typical of a steady solver
 on an unsteady separated wake. The 0° and 12.5° cases run at 60 m/s, the speed of Ahmed's tunnel.
+
+† The DrivAer run also reached its iteration limit (2500) and is recorded as `completed`: drag had
+settled (ε 0.35 %), lift had not (ε 7.5 %). Its Fail comes from the mesh checks (local skewness
+15.95, open touching sub-assembly patches) and the self-intersecting workshop STL, not from the drag
+value, which is inside its band.
 
 Ahmed Cd is **body only**: both wind-tunnel sources measured the stilts' drag separately and
 subtracted it, so RapidFOAM still meshes and solves the four stilts (they shape the underbody

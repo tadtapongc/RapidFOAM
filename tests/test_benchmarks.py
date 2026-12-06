@@ -511,29 +511,25 @@ class PlotBenchmarksTest(unittest.TestCase):
         self.assertAlmostEqual(signed_error_pct(0.26813, 0.25), 7.25, places=2)
 
     def test_summary_bar_does_not_call_an_unusable_run_a_pass(self):
-        from benchmarks.plot_benchmarks import (
-            AHMED,
-            AHMED_ANGLES,
-            CAR,
-            CHECKS,
-            FLAP_CURVES,
-            PLAUSIBILITY_CHECKS,
-            TYRRELL,
-            WING_DRAG,
-            bar_tag,
-        )
+        from benchmarks.plot_benchmarks import RED, _verdict_color, bar_tag
 
         self.assertEqual(bar_tag({"cd_ok": True, "usable": True}, "cd"), "PASS")
         self.assertEqual(bar_tag({"cd_ok": False, "usable": True}, "cd"), "FAIL")
         self.assertEqual(bar_tag({"cd_ok": True, "usable": False}, "cd"), "IN BAND,\nRUN NOT USABLE")
-        # Every benchmark on the summary chart exists and is scored on the plotted coefficient.
+        # Only a PASS is drawn in the pass colour; a FAIL or an unusable run is red.
+        self.assertNotEqual(_verdict_color("PASS"), RED)
+        for tag in ("FAIL", "IN BAND, RUN NOT USABLE"):
+            self.assertEqual(_verdict_color(tag), RED)
+
+    def test_summary_chart_shows_every_scored_number_once(self):
+        from benchmarks.plot_benchmarks import AHMED, CAR, CHECKS, FLAP_CURVES, TYRRELL, WING_DRAG
+
         benches = discover_benchmarks()
         for name, key, _label in WING_DRAG + CAR + CHECKS:
             with self.subTest(benchmark=name, key=key):
                 self.assertIn(name, benches)
                 ref, _cfg, _dir = load_benchmark_spec(name)
                 self.assertIsNotNone(ref["reference"][key])
-        # Every scored number of every recorded benchmark appears on the chart exactly once.
         shown = [(n, "cd") for n in AHMED] + [(n, "cl") for n, _ in TYRRELL]
         shown += [(n, "cl") for _setting, names, _m, _c in FLAP_CURVES for n in names]
         shown += [(n, k) for n, k, _label in WING_DRAG + CAR + CHECKS]
@@ -542,16 +538,65 @@ class PlotBenchmarksTest(unittest.TestCase):
             ref, _cfg, _dir = load_benchmark_spec(res_path.parent.name)
             for key in ("cd", "cl"):
                 if ref["reference"].get(key) is not None:
-                    self.assertIn((res_path.parent.name, key), shown)
-        # Each flap-wing curve is drawn from a measured reference curve.
+                    with self.subTest(benchmark=res_path.parent.name, key=key):
+                        self.assertIn((res_path.parent.name, key), shown)
+
+    def test_summary_flap_curves_come_from_measured_curves(self):
+        from benchmarks.plot_benchmarks import FLAP_CURVES
+
         for _setting, names, _m, _c in FLAP_CURVES:
             ref, _cfg, _dir = load_benchmark_spec(names[0])
-            self.assertGreaterEqual(len(ref["reference_curve"]["points"]), 2)
-        # Grey "plausibility check" bars are exactly the benchmarks without wind-tunnel data.
-        self.assertEqual(set(PLAUSIBILITY_CHECKS), {"naca0012_wing_a8", "naca4412_ground_h015"})
-        # The Ahmed axis is to scale: one angle per case, in increasing order.
-        self.assertEqual(len(AHMED_ANGLES), len(AHMED))
-        self.assertEqual(list(AHMED_ANGLES), sorted(AHMED_ANGLES))
+            points = ref["reference_curve"]["points"]
+            self.assertGreaterEqual(len(points), 2)
+            # Every run on a curve shares that curve's reference data.
+            for name in names[1:]:
+                other, _cfg, _dir = load_benchmark_spec(name)
+                self.assertEqual(other["reference_curve"]["points"], points)
+
+    def test_plausibility_checks_are_found_from_their_sources(self):
+        from benchmarks.plot_benchmarks import AHMED, CAR, CHECKS, FLAP_CURVES, TYRRELL, is_plausibility_check
+
+        checks = {n for n, _k, _l in CHECKS}
+        validation = set(AHMED) | {n for n, _ in TYRRELL} | {n for n, _k, _l in CAR}
+        validation |= {n for _s, names, _m, _c in FLAP_CURVES for n in names}
+        for name in sorted(checks | validation):
+            with self.subTest(benchmark=name):
+                ref, _cfg, _dir = load_benchmark_spec(name)
+                self.assertEqual(is_plausibility_check(ref), name in checks)
+        self.assertTrue(is_plausibility_check({"sources": [{"citation": "Theory estimate, lifting line"}]}))
+        self.assertFalse(is_plausibility_check({"sources": [{"citation": "Ahmed, S. R. (1984). Wake."}]}))
+
+    def test_ahmed_panel_reads_angles_and_sources_from_the_references(self):
+        from benchmarks.plot_benchmarks import AHMED, ahmed_series
+
+        series = ahmed_series()
+        angles = series["angles"]
+        self.assertEqual(len(angles), len(AHMED))
+        self.assertEqual(angles, sorted(angles))
+        for name, angle in zip(AHMED, angles):
+            # The case name carries the angle too (ahmed_12_5deg -> 12.5).
+            self.assertAlmostEqual(float(name[len("ahmed_"):-len("deg")].replace("_", ".")), angle)
+        covered = []
+        for label, idx in series["groups"]:
+            refs = [load_benchmark_spec(AHMED[i])[0] for i in idx]
+            # One group = one scored source at one speed; nothing is joined across groups.
+            self.assertEqual(len({r["sources"][0]["citation"] for r in refs}), 1)
+            speeds = {float(r["conditions"]["velocity_m_s"]) for r in refs}
+            self.assertEqual(len(speeds), 1)
+            self.assertIn(f"({speeds.pop():g} m/s)", label)
+            covered += idx
+        self.assertEqual(sorted(covered), list(range(len(AHMED))))
+        self.assertGreaterEqual(len(series["groups"]), 2)
+
+    def test_yplus_span_leaves_out_ground_and_endplates(self):
+        from unittest import mock
+
+        from benchmarks import plot_benchmarks
+
+        res = {"yplus": {"patches": {"wing": {"average": 1.5}, "flap": {"average": 7.1},
+                                     "ground": {"average": 19.0}, "wing_endplate": {"average": 11.0}}}}
+        with mock.patch.object(plot_benchmarks, "_load", return_value=({}, res)):
+            self.assertEqual(plot_benchmarks._yplus_span(["x"]), (1.5, 7.1))
 
 
 class SensitivityStudyTest(unittest.TestCase):
