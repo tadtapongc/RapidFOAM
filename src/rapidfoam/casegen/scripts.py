@@ -10,6 +10,7 @@ from typing import Any
 
 from rapidfoam.core.axes import parse_axis
 from rapidfoam.core.faces import face_assignments, ground_upstream_patch, patch_role
+from rapidfoam.core.hostlist import hostlist_value
 
 MONITOR_CLEANUP = """\
 stop_monitor() {
@@ -412,21 +413,17 @@ cleanup() {
 }
 trap cleanup EXIT"""
 
-    exclude_raw = slurm.get("exclude")
-    if isinstance(exclude_raw, list):
-        exclude_val = ",".join(str(x).strip() for x in exclude_raw if str(x).strip())
-    elif isinstance(exclude_raw, str):
-        exclude_val = exclude_raw.strip()
-    else:
-        exclude_val = ""
+    exclude_val = hostlist_value(slurm.get("exclude"))
+    nodelist_val = hostlist_value(slurm.get("nodelist"))
     exclude_line = f"#SBATCH --exclude={exclude_val}\n" if exclude_val else ""
+    nodelist_line = f"#SBATCH --nodelist={nodelist_val}\n" if nodelist_val else ""
 
     _write_script(case_dir / "run.sh", f"""\
 #!/bin/bash
 #SBATCH --job-name={case_name}
 #SBATCH --qos={qos}
 #SBATCH --partition={partition}
-{exclude_line}#SBATCH --nodes={nodes}
+{exclude_line}{nodelist_line}#SBATCH --nodes={nodes}
 #SBATCH --ntasks={n}
 #SBATCH --cpus-per-task={cpus_per_task}
 #SBATCH --mem-per-cpu={mem_per_cpu}

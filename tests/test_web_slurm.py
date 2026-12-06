@@ -78,6 +78,9 @@ class CaseRequestTest(unittest.TestCase):
         override = slurm.case_request({"overrides": {"slurm": {"mem_per_cpu": "1G", "exclude": ["n-[1-2]"]}}})
         self.assertEqual(override["mem_per_cpu"], "1G")
         self.assertEqual(override["exclude"], ["n-1", "n-2"])
+        self.assertEqual(override["nodelist"], [])
+        pinned = slurm.case_request({"slurm": {"nodelist": "cpu-sr850-01"}})
+        self.assertEqual(pinned["nodelist"], ["cpu-sr850-01"])
 
     def test_defaults(self):
         req = slurm.case_request(None)
@@ -133,6 +136,25 @@ class OverviewTest(unittest.TestCase):
     def test_older_slurm_without_tres_on_pending_jobs(self):
         text = OVERVIEW.replace(" TRES=cpu=16,mem=32G,node=1,billing=16", "")
         self.assertEqual(slurm.parse_overview(text, REQUEST)["jobs"]["337098"]["mem_mb"], 32768.0)
+
+    def test_pinned_case_fits_only_on_its_node(self):
+        to_sr850 = dict(REQUEST, cores=8, mem_mb=8 * 2048.0, nodelist=["cpu-sr850-01"])
+        ov = slurm.parse_overview(OVERVIEW, to_sr850)
+        self.assertEqual(ov["request"]["fits_on"], ["cpu-sr850-01"])
+        sr850, x3850 = ov["nodes"]
+        self.assertTrue(sr850["pinned"])
+        self.assertFalse(x3850["pinned"])
+        self.assertFalse(x3850["fits"], "room on another node does not help a pinned job")
+        ov = slurm.parse_overview(OVERVIEW, dict(REQUEST, nodelist=["cpu-sr850-01"]))
+        self.assertEqual(ov["request"]["fits_on"], [], "sr850 lacks the 32 GB")
+
+    def test_pending_pinned_job_is_compared_with_its_node(self):
+        text = OVERVIEW.replace("ExcNodeList=cpu-dx360m4-[01-02]",
+                                "ReqNodeList=cpu-sr850-01 ExcNodeList=cpu-dx360m4-[01-02]")
+        job = slurm.parse_overview(text, REQUEST)["jobs"]["337098"]
+        self.assertIn("best is cpu-sr850-01 with 16 cores · 29 GB free", job["reason"])
+        self.assertEqual(slurm.parse_overview(OVERVIEW.replace("ExcNodeList", "ReqNodeList=(null) ExcNodeList"),
+                                              REQUEST)["jobs"]["337098"]["nodelist"], [])
 
     def test_empty_output_is_harmless(self):
         ov = slurm.parse_overview("", REQUEST)

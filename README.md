@@ -370,7 +370,7 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `ground_plane` | float | absolute ground coordinate (wins over clearance) | `null` |
 | `parallel.n_procs` | int | MPI ranks | `10` |
 | `parallel.method` | string | decomposition method | `"scotch"` |
-| `slurm.*` | — | `qos`, `partition`, `nodes`, `time`, `mem_per_cpu`, `exclude`, OpenFOAM env | see example |
+| `slurm.*` | — | `qos`, `partition`, `nodes`, `time`, `mem_per_cpu`, `exclude`, `nodelist` (pin the job to one node; SLURM must use every listed node, so it may name at most `nodes` nodes), OpenFOAM env | see example |
 | `solver.end_time` | int | maximum iterations | preset |
 | `solver.write_interval` | int | iterations between field writes (must be below `end_time`) | preset |
 | `solver.reconstruct` | string | `"latest"`, `"all"` or `"none"` (keeps `postProcessing/` only) | `"latest"` |

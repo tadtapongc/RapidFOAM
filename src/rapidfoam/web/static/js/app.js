@@ -695,6 +695,10 @@ class CFDApp {
       ? slurm.exclude.join(',')
       : (slurm.exclude ?? '');
     this.setVal('cfg-slurm-exclude', excludeText);
+    const nodelistText = Array.isArray(slurm.nodelist)
+      ? slurm.nodelist.join(',')
+      : (slurm.nodelist ?? '');
+    this.setVal('cfg-slurm-nodelist', nodelistText);
     this.setVal('cfg-slurm-source', slurm.openfoam_source || '$HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc');
     
     if (Array.isArray(slurm.openfoam_module)) {
@@ -964,6 +968,8 @@ class CFDApp {
     if (slurmMem !== '') cfg.slurm.mem_per_cpu = slurmMem; else delete cfg.slurm.mem_per_cpu;
     const slurmExclude = (this.getVal('cfg-slurm-exclude') || '').trim();
     if (slurmExclude !== '') cfg.slurm.exclude = slurmExclude; else delete cfg.slurm.exclude;
+    const slurmNodelist = (this.getVal('cfg-slurm-nodelist') || '').trim();
+    if (slurmNodelist !== '') cfg.slurm.nodelist = slurmNodelist; else delete cfg.slurm.nodelist;
 
     // Selective Overrides handling:
     // Only include fields that have a value entered. Blank fields follow presets / universal defaults.
@@ -2928,9 +2934,12 @@ class CFDApp {
     }
 
     const req = data.request || {};
+    const pinned = req.nodelist || [];
+    const pinText = pinned.map(esc).join(', ');
     const fitEl = document.getElementById('node-fit');
     if (fitEl) {
-      const ask = `${esc(req.cores)} cores · ${gb(req.mem_mb)} (${esc(req.mem_per_cpu)} per core)`;
+      const ask = `${esc(req.cores)} cores · ${gb(req.mem_mb)} (${esc(req.mem_per_cpu)} per core)`
+        + (pinned.length ? `, pinned to ${pinText}` : '');
       let verdict;
       let level;
       if (req.within_qos === false) {
@@ -2940,6 +2949,9 @@ class CFDApp {
       } else if ((req.fits_on || []).length) {
         verdict = `fits now on ${req.fits_on.map(esc).join(', ')}`;
         level = 'ok';
+      } else if (pinned.length) {
+        verdict = `would wait: ${pinText} does not have ${esc(req.cores)} cores and ${gb(req.mem_mb)} free right now`;
+        level = 'warn';
       } else {
         verdict = `would wait: no allowed node has ${esc(req.cores)} cores and ${gb(req.mem_mb)} free right now`;
         level = 'warn';
@@ -2968,9 +2980,10 @@ class CFDApp {
       const memShort = req.mem_mb != null && (n.mem_free_mb ?? 0) < req.mem_mb;
       const coresShort = n.cpus_free < req.cores;
       const short = [coresShort && 'cores', memShort && 'memory'].filter(Boolean).join(' and ');
-      const fit = n.fits
-        ? '<span class="tag-running">fits</span>'
-        : `<span class="tag-pending">${short ? `not enough ${short}` : 'not free'}</span>`;
+      let fit;
+      if (n.fits) fit = '<span class="tag-running">fits</span>';
+      else if (pinned.length && !n.pinned) fit = '<span class="text-muted">not pinned</span>';
+      else fit = `<span class="tag-pending">${short ? `not enough ${short}` : 'not free'}</span>`;
       const cell = (free, total, isShort) => `<span class="${isShort ? 'cap-short' : ''}">${free}</span>`
         + ` <span class="text-muted">/ ${total}</span>`;
       const speedTitle = sp ? `median ${sp.core_us} core-µs per cell per iteration` : 'fewer than 3 local runs on this node';

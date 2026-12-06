@@ -549,6 +549,12 @@
                 </div>
 
                 <div class="form-group col-span-2">
+                  <label for="cfg-slurm-nodelist">Pin to node (optional)</label>
+                  <input type="text" id="cfg-slurm-nodelist" class="input" placeholder="e.g. cpu-sr850-01">
+                  <span class="field-hint">Written as <code>#SBATCH --nodelist=...</code>. SLURM must use <em>every</em> listed node, so name one node per job; the job waits until that node has room.</span>
+                </div>
+
+                <div class="form-group col-span-2">
                   <label for="cfg-slurm-source">OpenFOAM environment source script</label>
                   <input type="text" id="cfg-slurm-source" class="input" value="$HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc">
                 </div>

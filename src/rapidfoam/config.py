@@ -13,6 +13,7 @@ import math
 from pathlib import Path
 from typing import Any, Mapping
 
+from rapidfoam.core.hostlist import expand_hostlist
 from rapidfoam.meshing.quality import LAYERING_LIMITS, QUALITY_LIMITS, RELAXED_LIMITS
 
 log = logging.getLogger(__name__)
@@ -100,6 +101,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "mem_per_cpu": "2G",
         "cpus_per_task": 1,
         "exclude": None,          # optional SLURM --exclude node list (str or list of str)
+        "nodelist": None,         # optional SLURM --nodelist: pin the job to these node(s) (str or list of str)
         "openfoam_module": None,
         "openfoam_source": "$HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc",
     },
@@ -653,21 +655,38 @@ def validate(
     if not isinstance(reconstruct, str) or reconstruct.strip().lower() not in ("all", "latest", "none"):
         errors.append("solver.reconstruct must be 'all', 'latest', or 'none'")
 
-    slurm_exclude = cfg.get("slurm", {}).get("exclude")
-    if slurm_exclude is not None:
-        items = slurm_exclude if isinstance(slurm_exclude, list) else [slurm_exclude]
+    slurm_cfg = cfg.get("slurm", {}) if isinstance(cfg.get("slurm"), dict) else {}
+    node_lists_ok = True
+    for key, example in (("exclude", "cpu-dx360m4-[01-02]"), ("nodelist", "cpu-sr850-01")):
+        value = slurm_cfg.get(key)
+        if value is None:
+            continue
+        items = value if isinstance(value, list) else [value]
         if (
-            not isinstance(slurm_exclude, (str, list))
+            not isinstance(value, (str, list))
             or not items
             or any(
                 not isinstance(it, str) or not it.strip() or any(c.isspace() for c in it.strip())
                 for it in items
             )
         ):
+            node_lists_ok = False
             errors.append(
-                "slurm.exclude must be a non-empty node string (e.g. 'cpu-dx360m4-[01-02]') "
+                f"slurm.{key} must be a non-empty node string (e.g. '{example}') "
                 "or list of node strings without whitespace"
             )
+    if node_lists_ok and slurm_cfg.get("nodelist") is not None:
+        pinned = expand_hostlist(slurm_cfg["nodelist"])
+        nodes = slurm_cfg.get("nodes", 1)
+        if isinstance(nodes, int) and not isinstance(nodes, bool) and nodes >= 1 and len(pinned) > nodes:
+            errors.append(
+                f"slurm.nodelist names {len(pinned)} nodes but slurm.nodes is {nodes}: SLURM must use "
+                "every listed node, so the job would never start (list one node per job, or leave it "
+                "unset and use slurm.exclude)"
+            )
+        both = sorted(set(pinned) & set(expand_hostlist(slurm_cfg.get("exclude"))))
+        if both:
+            errors.append(f"slurm.nodelist and slurm.exclude both name {', '.join(both)}")
 
     monitor_cfg = cfg.get("monitor", {})
     if isinstance(monitor_cfg, dict):

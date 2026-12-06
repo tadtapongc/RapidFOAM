@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`slurm.nodelist`: pin a job to a node** (string or list, like `slurm.exclude`), written as
+  `#SBATCH --nodelist=...`; unset by default, so existing `run.sh` files do not change. SLURM must use
+  every listed node, so validation rejects a list longer than `slurm.nodes` (the job would never start)
+  and a node that is also in `slurm.exclude`. The Studio has a "Pin to node" field, and the Cluster & jobs
+  panel judges the case against the pinned node only (pending jobs' `ReqNodeList` too). Host-list
+  expansion (`cpu-a-[01-02]`) moved to `rapidfoam.core.hostlist`, shared by validation and the Studio.
 - **Cluster & jobs: where jobs run, why they wait, and room on each node** (`POST /api/cluster/resources`,
   one SSH round trip, refreshed every 30 s while the tab is open). The queue shows each job's cores and
   memory and the node it runs on; a pending job says in words what it waits for, with the numbers

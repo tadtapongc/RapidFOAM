@@ -675,6 +675,54 @@ class OptimizationHooksTest(unittest.TestCase):
         errs, _ = validate(bad, self.root)
         self.assertTrue(any("slurm.exclude" in e for e in errs))
 
+    def _slurm_case(self, name, slurm):
+        return {
+            "case_name": name,
+            "stl_files": ["wing.stl"],
+            "fidelity": "fast",
+            "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+            "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+            "slurm": slurm,
+        }
+
+    def _slurm_errors(self, slurm):
+        errs, _ = validate(effective_config(self._slurm_case("nl_check", slurm)), self.root)
+        return [e for e in errs if "slurm." in e]
+
+    def test_slurm_nodelist_pins_run_sh_only_when_set(self):
+        self.assertIsNone(DEFAULT_CONFIG["slurm"]["nodelist"])
+        write_stl(self.root / "stl" / "wing.stl", "wing", _tri())
+        plain = build_case_from_dict(self._slurm_case("nl_none", {}), self.root, reporter=lambda _: None)
+        self.assertNotIn("--nodelist", (plain / "run.sh").read_text(encoding="utf-8"))
+
+        pinned = build_case_from_dict(
+            self._slurm_case("nl_pin", {"exclude": "cpu-dx360m4-[01-02]", "nodelist": " cpu-sr850-01 "}),
+            self.root, reporter=lambda _: None)
+        text = (pinned / "run.sh").read_text(encoding="utf-8")
+        self.assertIn("#SBATCH --exclude=cpu-dx360m4-[01-02]\n#SBATCH --nodelist=cpu-sr850-01\n#SBATCH --nodes=1\n",
+                      text)
+
+        listed = build_case_from_dict(self._slurm_case("nl_list", {"nodelist": ["cpu-sr850-01"]}),
+                                      self.root, reporter=lambda _: None)
+        self.assertIn("#SBATCH --nodelist=cpu-sr850-01\n", (listed / "run.sh").read_text(encoding="utf-8"))
+
+    def test_slurm_nodelist_validation(self):
+        self.assertEqual(self._slurm_errors({"nodelist": "cpu-sr850-01"}), [])
+        self.assertEqual(self._slurm_errors({"nodelist": ["cpu-sr850-01"]}), [])
+        # SLURM must use every listed node: two nodes for a one-node job would never start.
+        errs = self._slurm_errors({"nodelist": "cpu-sr850-01,cpu-x3850x6-01"})
+        self.assertTrue(any("names 2 nodes but slurm.nodes is 1" in e for e in errs), errs)
+        errs = self._slurm_errors({"nodelist": "cpu-dx360m4-[01-02]"})
+        self.assertTrue(any("names 2 nodes" in e for e in errs), errs)
+        self.assertEqual(self._slurm_errors({"nodes": 2, "nodelist": "cpu-a-[01-02]"}), [])
+        # Pinned and excluded at once
+        errs = self._slurm_errors({"exclude": "cpu-dx360m4-[01-02]", "nodelist": "cpu-dx360m4-02"})
+        self.assertTrue(any("both name cpu-dx360m4-02" in e for e in errs), errs)
+        # Same format rules as exclude
+        for bad in ("node1; rm -rf /", "", [], ["ok", " "], 5):
+            errs = self._slurm_errors({"nodelist": bad})
+            self.assertTrue(any("slurm.nodelist must be" in e for e in errs), (bad, errs))
+
 
 if __name__ == "__main__":
     unittest.main()

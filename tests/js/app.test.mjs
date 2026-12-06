@@ -305,7 +305,7 @@ const CONFIG_STUB_IDS = [
   'cfg-face-pos-z', 'cfg-face-neg-z', 'cfg-parallel-procs', 'cfg-parallel-method',
   'cfg-slurm-qos', 'cfg-slurm-partition', 'cfg-slurm-time', 'cfg-slurm-mem',
   'cfg-slurm-source', 'cfg-slurm-modules', 'cfg-override-feature-angle',
-  'cfg-slurm-cpus', 'cfg-slurm-exclude', 'cfg-override-layer-twopass', 'cfg-override-layer-yplusfit',
+  'cfg-slurm-cpus', 'cfg-slurm-exclude', 'cfg-slurm-nodelist', 'cfg-override-layer-twopass', 'cfg-override-layer-yplusfit',
   'cfg-override-layer-minratio',
   'cfg-patch-inlet', 'cfg-patch-outlet', 'cfg-patch-ground', 'cfg-patch-walls', 'cfg-patch-symmetry',
   'cfg-surface-enabled', 'cfg-surface-enforce', 'cfg-surface-selfintersection', 'cfg-surface-allowopen',
@@ -1767,6 +1767,7 @@ test('Studio form round-trips slurm.exclude and overrides.monitor controls', asy
   const doc = app._window.document;
 
   doc.getElementById('cfg-slurm-exclude').value = 'cpu-dx360m4-[01-02]';
+  doc.getElementById('cfg-slurm-nodelist').value = ' cpu-sr850-01 ';
   doc.getElementById('cfg-override-monitor-threshold').value = '0.25';
   doc.getElementById('cfg-override-monitor-window').value = '250';
   doc.getElementById('cfg-override-monitor-miniters').value = '500';
@@ -1774,6 +1775,7 @@ test('Studio form round-trips slurm.exclude and overrides.monitor controls', asy
   app.buildConfigFromVisualForm();
 
   assert.equal(app.activeConfig.slurm.exclude, 'cpu-dx360m4-[01-02]');
+  assert.equal(app.activeConfig.slurm.nodelist, 'cpu-sr850-01');
   assert.equal(app.activeConfig.overrides.monitor.threshold, 0.25);
   assert.equal(app.activeConfig.overrides.monitor.window, 250);
   assert.equal(app.activeConfig.overrides.monitor.min_iters, 500);
@@ -1781,6 +1783,7 @@ test('Studio form round-trips slurm.exclude and overrides.monitor controls', asy
 
   // Clearing returns fields to omitted defaults cleanly
   doc.getElementById('cfg-slurm-exclude').value = '';
+  doc.getElementById('cfg-slurm-nodelist').value = '';
   doc.getElementById('cfg-override-monitor-threshold').value = '';
   doc.getElementById('cfg-override-monitor-window').value = '';
   doc.getElementById('cfg-override-monitor-miniters').value = '';
@@ -1788,6 +1791,7 @@ test('Studio form round-trips slurm.exclude and overrides.monitor controls', asy
   app.buildConfigFromVisualForm();
 
   assert.equal(app.activeConfig.slurm.exclude, undefined);
+  assert.equal(app.activeConfig.slurm.nodelist, undefined);
   assert.equal(app.activeConfig.overrides?.monitor, undefined);
 });
 
@@ -2362,6 +2366,27 @@ test('the resource picture adds cores, memory, QoS usage and free capacity per n
   assert.match(nodeRows[1].textContent, /1\.6× slower per iteration \(14 runs\)/);
   assert.match(nodeRows[1].textContent, /fits/);
   assert.ok(!doc.getElementById('node-capacity-tbody').innerHTML.includes('<b>'));
+});
+
+test('a case pinned to one node says so, and other nodes show as not pinned', async () => {
+  const app = await makeApp(CLUSTER_DOM);
+  app.clusterConnected = true;
+  const pinnedRes = {
+    ...RESOURCES,
+    nodes: [
+      { ...RESOURCES.nodes[0], pinned: true, fits: false },
+      { ...RESOURCES.nodes[1], pinned: false, fits: false },
+    ],
+    request: { ...RESOURCES.request, nodelist: ['cpu-sr850-01'], fits_on: [] },
+  };
+  app._window.fetch = async () => ({ ok: true, json: async () => pinnedRes });
+  await app.refreshResources(true);
+  const doc = app._window.document;
+  const fit = doc.getElementById('node-fit').textContent;
+  assert.match(fit, /pinned to cpu-sr850-01: would wait: cpu-sr850-01 does not have 16 cores and 32 GB free/);
+  const rows = [...doc.querySelectorAll('#node-capacity-tbody tr')].map((tr) => tr.textContent);
+  assert.match(rows[0], /not enough memory/);
+  assert.match(rows[1], /not pinned/);
 });
 
 test('the resource picture is fetched at most every 30 s unless forced, and says when the QoS limit blocks', async () => {

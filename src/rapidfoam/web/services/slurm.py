@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from rapidfoam.config import effective_config, user_set
+from rapidfoam.core.hostlist import expand_hostlist
 from rapidfoam.meshing.presets import apply_fidelity_preset
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
@@ -77,46 +78,6 @@ def parse_tres(text: str) -> dict[str, Any]:
     return out
 
 
-def expand_hostlist(expr: Any) -> list[str]:
-    """Expand a SLURM host list: ``"cpu-a-[01-02,05],cpu-b"`` -> ``["cpu-a-01", "cpu-a-02", "cpu-a-05", "cpu-b"]``.
-
-    Also accepts a list of such strings (``slurm.exclude`` may be either). Unparseable ranges are kept verbatim.
-    """
-    if not expr:
-        return []
-    items = expr if isinstance(expr, list) else [expr]
-    hosts: list[str] = []
-    for item in items:
-        text = str(item).strip()
-        # Split on commas outside brackets.
-        depth, start, parts = 0, 0, []
-        for i, ch in enumerate(text):
-            if ch == "[":
-                depth += 1
-            elif ch == "]":
-                depth -= 1
-            elif ch == "," and depth == 0:
-                parts.append(text[start:i])
-                start = i + 1
-        parts.append(text[start:])
-        for part in (p.strip() for p in parts):
-            if not part:
-                continue
-            match = re.fullmatch(r"([^\[\]]*)\[([^\[\]]+)\]([^\[\]]*)", part)
-            if not match:
-                hosts.append(part)
-                continue
-            prefix, ranges, suffix = match.groups()
-            for rng in ranges.split(","):
-                lo, sep, hi = rng.partition("-")
-                if sep and lo.isdigit() and hi.isdigit() and int(lo) <= int(hi):
-                    width = len(lo)
-                    hosts.extend(f"{prefix}{n:0{width}d}{suffix}" for n in range(int(lo), int(hi) + 1))
-                else:
-                    hosts.append(f"{prefix}{rng}{suffix}")
-    return hosts
-
-
 def explain_reason(code: str) -> str:
     """A pending reason in words ("" for running jobs' "None")."""
     code = (code or "").strip()
@@ -143,6 +104,7 @@ def case_request(raw_cfg: Optional[dict[str, Any]]) -> dict[str, Any]:
         "partition": str(slurm.get("partition") or "cpu"),
         "qos": str(slurm.get("qos") or ""),
         "exclude": expand_hostlist(slurm.get("exclude")),
+        "nodelist": expand_hostlist(slurm.get("nodelist")),
         "cores": cores,
         "mem_per_cpu": mem_per_cpu,
         "mem_mb": per_cpu_mb * cores if per_cpu_mb is not None else None,
@@ -220,6 +182,7 @@ def parse_overview(text: str, request: dict[str, Any]) -> dict[str, Any]:
             "cpus": tres.get("cpus"), "mem_mb": tres.get("mem_mb"), "qos": kv.get("QOS", ""),
             "partition": kv.get("Partition", ""), "exclude": expand_hostlist(kv.get("ExcNodeList", "")
                                                                              .replace("(null)", "")),
+            "nodelist": expand_hostlist(kv.get("ReqNodeList", "").replace("(null)", "")),
             "reason_code": kv.get("Reason", ""),
         }
         jobs[kv["JobId"]] = job
@@ -254,9 +217,12 @@ def parse_overview(text: str, request: dict[str, Any]) -> dict[str, Any]:
         })
 
     excluded = set(request.get("exclude") or [])
+    pinned = set(request.get("nodelist") or [])
     for node in nodes:
         node["excluded"] = node["name"] in excluded
+        node["pinned"] = node["name"] in pinned
         node["fits"] = bool(node["usable"] and node["in_partition"] and not node["excluded"]
+                            and (not pinned or node["pinned"])
                             and node["cpus_free"] >= request.get("cores", 0)
                             and (request.get("mem_mb") is None or (node["mem_free_mb"] or 0) >= request["mem_mb"]))
     shown = [n for n in nodes if n["in_partition"] and n["usable"] and not n["excluded"]]
@@ -265,7 +231,8 @@ def parse_overview(text: str, request: dict[str, Any]) -> dict[str, Any]:
     by_name = {n["name"]: n for n in nodes}
     for job in pending:
         allowed = [by_name[name] for name in sorted(partition_nodes)
-                   if name in by_name and by_name[name]["usable"] and name not in set(job["exclude"])] \
+                   if name in by_name and by_name[name]["usable"] and name not in set(job["exclude"])
+                   and (not job["nodelist"] or name in set(job["nodelist"]))] \
             if job.get("partition") == request.get("partition") else []
         job["reason"] = explain_reason(job["reason_code"])
         if job["reason_code"] == "Resources" and allowed and job.get("cpus"):
