@@ -365,18 +365,21 @@ The studies follow a three-stage plan:
 
 ### Stage 1 results so far
 
-Scored with `sensitivity.py evaluate` against each benchmark's fixed tolerance. "Recorded" is the benchmark's own recorded run (§6), shown for comparison; the `fine` runs are still on the cluster. DrivAer `fine` is deliberately not run in stage 1 (see the note under the table).
+Scored with `sensitivity.py evaluate` against each benchmark's fixed tolerance. "Recorded" is the benchmark's own recorded run (§6), shown for comparison. DrivAer `fine` is deliberately not run in stage 1, and the Ahmed and Tyrrell free-air `fine` runs did not finish (see the notes under the table).
 
 | Benchmark | Preset | Cells | Hours | C<sub>D</sub> error | C<sub>L</sub> error | Status | Verdict |
 | :--- | :--- | ---: | ---: | :---: | :---: | :--- | :--- |
 | Ahmed 25° (C<sub>D</sub> ±15 %) | `fast` | 0.56 M | 0.27 | +7.7 % | — | completed | PASS |
 | | `standard` | — | — | — | — | not run as a plain preset | — |
 | | recorded (`standard` + benchmark mesh settings) | 6.14 M | 4.49 | −0.9 % | — | converged | PASS |
+| | `fine` | 85.5 M | 23.4 (972 of 2500 iterations) | — | — | stopped early, fields lost | not scored (see note) |
 | Tyrrell h/c 0.112 (C<sub>L</sub> ±10 %, C<sub>D</sub> ±20 %) | `fast` | 0.34 M | 0.05 | +25.2 % | −13.3 % | converged | FAIL (C<sub>D</sub>, C<sub>L</sub>) |
 | | `standard` | 3.52 M | 0.99 | +8.7 % | −22.8 % | converged | FAIL (C<sub>L</sub>) |
+| | `fine` | 40.1 M | 10.9 | −2.4 % | −14.3 % | converged | FAIL (C<sub>L</sub>) |
 | | recorded (15 µm first-layer stack) | 5.19 M | 1.88 | +3.6 % | −10.8 % | converged | FAIL (C<sub>L</sub>) |
 | Tyrrell free air (same bands) | `fast` | 0.61 M | 0.07 | +85.4 % | −16.2 % | converged | FAIL (C<sub>D</sub>, C<sub>L</sub>) |
 | | `standard` | 8.36 M | 2.07 | +56.2 % | −12.3 % | converged | FAIL (C<sub>D</sub>, C<sub>L</sub>) |
+| | `fine` | — | — | — | — | out of memory in layering (128 GB) | not run (see note) |
 | | recorded (15 µm first-layer stack) | 8.44 M | 3.78 | +55.3 % | −10.6 % | converged | FAIL (C<sub>D</sub>, C<sub>L</sub>) |
 | DrivAer (C<sub>D</sub> ±10 %) | `fast` | 2.36 M | 0.79 | +13.5 % | lift +0.073 (meas. +0.087) | completed, not usable | FAIL (C<sub>D</sub>, mesh) |
 | | `standard` (= recorded) | 21.8 M | 14.9 | +8.8 % | lift +0.074 | completed, not usable | FAIL (mesh) |
@@ -384,10 +387,12 @@ Scored with `sensitivity.py evaluate` against each benchmark's fixed tolerance. 
 
 **Why DrivAer `fine` is not run (decided 2026-12-06, before any `fine` result was known).** The `standard` run is already inside the drag band, and what makes it unusable would not be cured by a finer mesh: the workshop STL's 5,628 self-intersections do not depend on the preset (the per-part open-patch flag, the other early blocker, was a false alarm and has been fixed in the check). A `fine` run would need several times the cells of `standard` (21.8 M cells, 15 h on 32 cores) and a large-memory node, for a result that would still be marked not usable. Whether `fine` fixes wing lift is answered by the cheaper Tyrrell `fine` runs. The effort goes instead into the usability checks on `standard` and into prism-layer coverage on complex geometry (stage 2). If `fine` is later proposed for full cars, a mesh-only `fine` run (snappyHexMesh, no solve) will check its cell count and layer coverage first.
 
+**Why the other two `fine` runs have no result (2026-12-07).** Ahmed `fine` built 85.5 M cells and ran at about 75 s per iteration on 32 cores, so 2500 iterations could not fit its 24 h limit. It was stopped cleanly (`stopAt writeNow`) at iteration 972 just before the limit; because the preset uses `solver.reconstruct = none`, the job then deleted all fields, so it cannot be restarted. Only its force history survives, and it was still moving (C<sub>D</sub> ±3.8 % over the averaging window), so it is not scored. Tyrrell free-air `fine` ran out of memory in the snappyHexMesh layering pass on 32 cores × 4 GB. Neither is being rerun for now: the team uses `fast` and `standard`, and the Tyrrell h/c 0.112 `fine` result already answers whether y⁺ ≈ 1 fixes wing lift. `fine` stays a shipped preset but is not validated.
+
 What it shows so far:
 
 - **Car-type bodies:** `fast` is already inside the band on Ahmed and 13.5 % high on DrivAer; `standard` brings DrivAer inside ±10 %. On DrivAer both meshes fail the usability check (skewness, thin prism layers: on `standard` only 3.9 of 8 layers survive on the body and 1.6 of 8 on the wheels). Layer growth on complex geometry is the clearest Stage 2 candidate.
-- **Wing in ground effect:** `standard` loses lift near the ground (−22.8 %; it reproduces a 1.77× rise from free air to h/c 0.112 against 2.01× measured), so the shipped wall-function presets are not enough for a wing close to the ground. Whether `fine` (y⁺ ≈ 1) closes the gap is the question its running job answers.
+- **Wing in ground effect:** `standard` loses lift near the ground (−22.8 %; it reproduces a 1.77× rise from free air to h/c 0.112 against 2.01× measured), so the shipped wall-function presets are not enough for a wing close to the ground. `fine` does not close the gap: with 19.7 of 20 layers on the wing and mean wing y⁺ 1.7 it brings C<sub>D</sub> to −2.4 %, but C<sub>L</sub> stays at −14.3 %, below even the recorded wall-resolved run (−10.8 %). Lift does not improve steadily with resolution (`fast` −13.3 %, `standard` −22.8 %, `fine` −14.3 %), so the lift shortfall comes mainly from something other than the wing mesh: the turbulence model, the ground (no ground layers; mean ground y⁺ 24 on `fine`) or the setup. Stage 2 should test those rather than more cells.
 - **Wing in free air:** drag is +55 % or more at every mesh, including the wall-resolved recorded run, so it does not improve with resolution. That points to the model (fully turbulent k-ω SST against a tripped wing) or the reference drag, not to the presets.
 
 Design notes:
