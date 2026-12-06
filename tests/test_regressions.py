@@ -848,12 +848,20 @@ class MonitorStopIsAtomicTest(unittest.TestCase):
             system = Path(tmp) / "system"
             system.mkdir()
             control = system / "controlDict"
-            control.write_text("application simpleFoam;\nstopAt          endTime;\nendTime 2500;\n", encoding="utf-8")
-            with patch.object(kernel.os, "replace", wraps=os.replace) as spy, \
-                    patch.object(Path, "write_text", autospec=True, wraps=Path.write_text) as writes:
+            original = "application simpleFoam;\nstopAt          endTime;\nendTime 2500;\n"
+            control.write_text(original, encoding="utf-8")
+            seen_at_rename = []
+            real_replace = os.replace  # kernel.os is the os module: keep the unpatched function
+
+            def replace(src, dst):
+                # Until the rename the solver must still see the untouched file.
+                seen_at_rename.append(control.read_text(encoding="utf-8"))
+                real_replace(src, dst)
+
+            with patch.object(kernel.os, "replace", side_effect=replace) as spy:
                 kernel.trigger_stop(tmp)
             self.assertEqual(spy.call_count, 1)
-            self.assertNotIn(control, [call.args[0] for call in writes.call_args_list])
+            self.assertEqual(seen_at_rename, [original], "controlDict was written in place")
             text = control.read_text(encoding="utf-8")
             self.assertIn("stopAt          writeNow;", text)
             self.assertIn("endTime 2500;", text)
