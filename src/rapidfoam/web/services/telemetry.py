@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import copy
 import logging
 import math
 import re
@@ -455,6 +456,8 @@ def clear_remote_telemetry_cache() -> None:
     with _remote_telemetry_registry_lock:
         _remote_telemetry_entries.clear()
     _layer_field_cache.clear()
+    with _local_layer_cache_lock:
+        _local_layer_cache.clear()
 
 
 def remote_telemetry_status(case_name: str) -> dict[str, Any]:
@@ -508,6 +511,48 @@ async def _read_remote_telemetry(case_name: str) -> dict[str, str]:
             return bundle
     except Exception:
         return {}
+
+
+# Local first-layer coverage: snappy's layer fields hold a value per cell (150-330
+# MB on fine and full-car meshes) and take seconds to decode, but never change
+# after meshing. The mesh panel is polled every 5 s, so the result is cached per
+# set of files and recomputed only when a file's size or modification time changes.
+_LOCAL_LAYER_CACHE_MAX = 8
+_local_layer_cache: dict[tuple[tuple[str, int, int], ...], dict[str, Any]] = {}
+_local_layer_cache_lock = threading.Lock()
+
+
+def _layer_files_signature(paths: list[Path]) -> Optional[tuple[tuple[str, int, int], ...]]:
+    signature = []
+    for path in paths:
+        try:
+            info = path.stat()
+        except OSError:
+            return None
+        signature.append((str(path.resolve()), info.st_size, info.st_mtime_ns))
+    return tuple(sorted(signature))
+
+
+def cached_first_layer_coverage(paths: list[Path]) -> dict[str, Any]:
+    """``first_layer_coverage`` for local field files, cached until a file changes.
+
+    Blocking (it may decode hundreds of MB): call it via ``asyncio.to_thread``.
+    """
+    from rapidfoam.postproc.layerfields import first_layer_coverage
+
+    signature = _layer_files_signature(paths) if paths else None
+    if signature is not None:
+        with _local_layer_cache_lock:
+            hit = _local_layer_cache.get(signature)
+        if hit is not None:
+            return copy.deepcopy(hit)
+    result = first_layer_coverage(paths)
+    if signature is not None:
+        with _local_layer_cache_lock:
+            if len(_local_layer_cache) >= _LOCAL_LAYER_CACHE_MAX:
+                _local_layer_cache.pop(next(iter(_local_layer_cache)))
+            _local_layer_cache[signature] = copy.deepcopy(result)
+    return result
 
 
 def _remote_bundle_specs(case_name: str) -> list[tuple[str, Any]]:

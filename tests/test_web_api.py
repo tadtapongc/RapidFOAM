@@ -425,6 +425,44 @@ class TestWebAPI(unittest.TestCase):
         self.assertEqual(first["body"]["layered"], 3)
         self.assertAlmostEqual(first["body"]["coverage"], 0.75)
 
+    _LAYER_FIELD = (
+        b"FoamFile\n{\n    version 2.0;\n    format ascii;\n    class volScalarField;\n}\n\n"
+        b"dimensions [0 0 0 0 0 0 0];\n\ninternalField uniform 0;\n\nboundaryField\n{\n"
+        b"    geometry\n    {\n        type calculated;\n"
+        b"        value nonuniform List<scalar> \n4\n(\n%s\n)\n;\n    }\n}\n"
+    )
+
+    def test_local_layer_coverage_is_cached_until_the_file_changes(self):
+        """Regression: the 5 s mesh poll re-decoded 150-330 MB of layer fields every time."""
+        import os
+        from unittest import mock
+
+        from rapidfoam.postproc import layerfields
+        from rapidfoam.web.services import telemetry as svc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            field = Path(tmp) / "nSurfaceLayers"
+            field.write_bytes(self._LAYER_FIELD % b"0\n2\n8\n8")
+            svc.clear_remote_telemetry_cache()
+            self.addCleanup(svc.clear_remote_telemetry_cache)
+            real = layerfields.first_layer_coverage
+            with mock.patch.object(layerfields, "first_layer_coverage", side_effect=real) as spy:
+                first = svc.cached_first_layer_coverage([field])
+                second = svc.cached_first_layer_coverage([field])
+                self.assertEqual(spy.call_count, 1, "unchanged files must not be decoded again")
+                self.assertEqual(first, second)
+                self.assertAlmostEqual(first["body"]["coverage"], 0.75)
+                # A caller mutating the result must not corrupt the cache.
+                second["body"]["coverage"] = -1
+                self.assertAlmostEqual(svc.cached_first_layer_coverage([field])["body"]["coverage"], 0.75)
+                # Re-meshing rewrites the file: the cache must notice.
+                field.write_bytes(self._LAYER_FIELD % b"0\n0\n8\n8")
+                stamp = field.stat().st_mtime_ns + 10_000_000
+                os.utime(field, ns=(stamp, stamp))
+                third = svc.cached_first_layer_coverage([field])
+                self.assertEqual(spy.call_count, 2)
+                self.assertAlmostEqual(third["body"]["coverage"], 0.5)
+
     def test_telemetry_mesh_reads_layering_log(self):
         """Two-pass layering coverage must come from log.snappyHexMesh.layering."""
         case_name = "test_case_mesh_layering"

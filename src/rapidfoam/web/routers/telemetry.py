@@ -78,6 +78,7 @@ from rapidfoam.web.services.telemetry import (
     _summarise_yplus,
     _time_dir_key,
     _yplus_target_from_config,
+    cached_first_layer_coverage,
     parse_residuals_from_log,
     parse_solver_diagnostics_from_log,
     parse_solver_equations,
@@ -891,7 +892,12 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
     summary["field_min_max"] = field_min_max
     # First-layer coverage from snappy's preserved nSurfaceLayers field: the
     # per-patch average cannot show how many faces carry no prism layer at all.
-    summary["first_layer"] = first_layer_coverage(layer_sources)
+    # Decoding the fields can take seconds on a large mesh: keep it off the event
+    # loop, and reuse the cached result for unchanged local files.
+    if layer_sources and all(isinstance(source, Path) for source in layer_sources):
+        summary["first_layer"] = await asyncio.to_thread(cached_first_layer_coverage, list(layer_sources))
+    else:
+        summary["first_layer"] = await asyncio.to_thread(first_layer_coverage, layer_sources)
     if not summary["first_layer"].get("available") and layer_status.get("reason"):
         summary["first_layer"]["note"] = layer_status["reason"]
         if layer_status.get("bytes"):

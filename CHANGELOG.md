@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Studio mesh panel no longer stalls on large local cases.** Every 5 s poll re-decoded all of
+  snappy's layer fields to compute first-layer coverage (147 MB, 1.6–1.9 s on DrivAer), blocking the
+  web server meanwhile. The result is now cached per set of files and recomputed only when a file's
+  size or modification time changes (0.02 s per poll after the first), and the decoding runs off the
+  server's event loop.
 - **Studio telemetry no longer times out on large cluster cases** ("Cluster fetch failed: timed out
   after 12s"). Every telemetry poll fetched snappy's layer fields (`meshDiagnostics/*/nSurfaceLayers`,
   base64) along with the forces and residuals; they hold a value for every cell, reaching 100–330 MB
