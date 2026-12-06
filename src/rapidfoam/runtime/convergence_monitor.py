@@ -249,7 +249,12 @@ def trigger_stop(case_dir=None):
             new_lines.append("stopAt          writeNow;")
         else:
             new_lines.append(line)
-    control_dict.write_text("\n".join(new_lines), encoding="utf-8")
+    # Write a sibling file and rename it over controlDict: with runTimeModifiable
+    # the solver re-reads controlDict while it runs, and an in-place write_text
+    # can be caught half-written (truncated) by that read.
+    tmp = control_dict.with_name(control_dict.name + ".rapidfoam-tmp")
+    tmp.write_text("\n".join(new_lines), encoding="utf-8")
+    os.replace(str(tmp), str(control_dict))
 
 
 def detect_blowup(drags, downforces, factor=BLOWUP_FACTOR, window=BLOWUP_WINDOW):

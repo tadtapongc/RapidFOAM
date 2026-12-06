@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createDom, loadAppScripts, createApp, installChartStub } from './harness.mjs';
+import { createDom, loadAppScripts, loadScript, createApp, installChartStub } from './harness.mjs';
 
 async function makeApp(bodyHtml = '') {
   const dom = createDom(bodyHtml);
@@ -2076,4 +2076,199 @@ test('a large STL is uploaded and shown from the display copy, never parsed in t
   assert.equal(added.length, 1);
   assert.deepEqual(Array.from(added[0].bounds.max), [4.6, 2, 1.4]);
   assert.deepEqual(Array.from(app.activeConfig.stl_files), ['drivaer_body.stl']);
+});
+
+// ------------------------------- Domain-box refresh: no duplicate or stale requests
+
+test('a velocity slider drag rebuilds the config once per input event', async () => {
+  const app = await makeApp(`
+    <form id="case-config-form">
+      <input type="range" id="slider-velocity" value="60">
+      <input type="number" id="cfg-flow-velocity-kmh" value="60.0">
+      <input type="number" id="cfg-flow-velocity-ms" value="16.67">
+    </form>`);
+  let builds = 0;
+  app.buildConfigFromVisualForm = () => { builds += 1; };
+  app.bindConfigFormInputs();
+  const { document, Event } = app._window;
+  const slider = document.getElementById('slider-velocity');
+  slider.value = '90';
+  slider.dispatchEvent(new Event('input', { bubbles: true }));
+  assert.equal(builds, 1, 'the slider and the form must not both rebuild');
+  assert.equal(document.getElementById('cfg-flow-velocity-kmh').value, '90.0');
+  assert.equal(document.getElementById('cfg-flow-velocity-ms').value, '25.00');
+});
+
+test('form edits coalesce into one domain-box refresh', async () => {
+  const app = await makeApp();
+  let refreshes = 0;
+  const fits = [];
+  app.updateDomainBoxVisualization = (autoFit = false) => { refreshes += 1; fits.push(autoFit); };
+  app.scheduleDomainBoxRefresh();
+  app.scheduleLayerPreview();
+  app.scheduleDomainBoxRefresh();
+  await new Promise((r) => setTimeout(r, app._window.CFDApp.DOMAIN_BOX_DEBOUNCE_MS + 50));
+  assert.equal(refreshes, 1);
+  assert.equal(app.layerPreviewTimer, null);
+});
+
+test('a late domain-box reply never overwrites a newer one, and its fit carries over', async () => {
+  const app = await makeApp();
+  const drawn = [];
+  let fitted = 0;
+  app.viewer = {
+    updateDomainBox(min) { drawn.push(min[0]); },
+    fitView() { fitted += 1; },
+  };
+  app.currentSTLBounds = { min: [0, 0, 0], max: [1, 1, 1] };
+  const pending = [];
+  app._window.fetch = (url, opts) => new Promise((resolve, reject) => {
+    opts.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+    pending.push(resolve);
+  });
+  const reply = (x) => ({ ok: true, json: async () => ({ domain_box: { min: [x, 0, 0], max: [2, 2, 2] } }) });
+
+  const first = app.updateDomainBoxVisualization(true); // asks for a fit
+  const second = app.updateDomainBoxVisualization(false);
+  pending[1](reply(2));
+  pending[0](reply(1)); // too late: already aborted and superseded
+  await Promise.all([first, second]);
+  assert.deepEqual(drawn, [2]);
+  assert.equal(fitted, 1, 'the superseded request asked for a fit; the newer one must do it');
+});
+
+// ------------------------------------------- STL loads: one per selection
+
+test('loading the same STL set twice at once downloads it once and shows it once', async () => {
+  const app = await makeApp();
+  const added = [];
+  let clears = 0;
+  app.viewer = {
+    clearSTLs() { clears += 1; added.length = 0; },
+    addSTLFromArrayBuffer(_buf, name) { added.push(name); },
+    getCombinedBoundingBox() { return { min: [0, 0, 0], max: [1, 1, 1] }; },
+  };
+  app.availableSTLs = [{ filename: 'body.stl' }, { filename: 'wing.stl' }];
+  app.activeConfig = { stl_files: ['body.stl', 'wing.stl'] };
+  app.updateDomainBoxVisualization = async () => {};
+  const fetched = [];
+  app.fetchStlForViewer = async (url) => {
+    fetched.push(url);
+    await new Promise((r) => setTimeout(r, 5));
+    return { buffer: new ArrayBuffer(8), bounds: null };
+  };
+  await Promise.all([app.loadAllActiveSTLsFromServer(true), app.loadAllActiveSTLsFromServer(true)]);
+  assert.equal(fetched.length, 2);
+  assert.deepEqual(added, ['body.stl', 'wing.stl']);
+  assert.equal(clears, 1);
+});
+
+test('a superseded STL load does not touch the viewer', async () => {
+  const app = await makeApp();
+  const added = [];
+  app.viewer = {
+    clearSTLs() { added.length = 0; },
+    addSTLFromArrayBuffer(_buf, name) { added.push(name); },
+    getCombinedBoundingBox() { return null; },
+  };
+  app.availableSTLs = [{ filename: 'old.stl' }, { filename: 'new.stl' }];
+  app.updateDomainBoxVisualization = async () => {};
+  app.fetchStlForViewer = async (url) => {
+    await new Promise((r) => setTimeout(r, url.includes('old') ? 30 : 5));
+    return { buffer: new ArrayBuffer(8), bounds: null };
+  };
+  app.activeConfig = { stl_files: ['old.stl'] };
+  const first = app.loadAllActiveSTLsFromServer(true);
+  app.activeConfig = { stl_files: ['new.stl'] };
+  const second = app.loadAllActiveSTLsFromServer(true);
+  await Promise.all([first, second]);
+  assert.deepEqual(added, ['new.stl']);
+});
+
+test('startup loads the STLs once, through the default config', async () => {
+  const run = async (configLoaded) => {
+    const app = await makeApp();
+    const calls = [];
+    app.createSTLViewer = () => ({});
+    for (const name of ['bindNavigation', 'bindSubtabs', 'bindConfigFormInputs', 'bindJsonDrawer',
+      'bindSTLUpload', 'bindSSHModal', 'bindTelemetryEvents', 'initTelemetryHelp',
+      'applyTelemetry3DPanelState', 'initTelemetry2D', 'applyTelemetry2DPanelState',
+      'bindCasesArchiveEvents']) {
+      app[name] = () => {};
+    }
+    for (const name of ['loadLocalClusterConfig', 'checkClusterStatus', 'loadTemplatesList',
+      'loadFidelityPresets', 'loadCasesArchive', 'resumeActiveDownloads']) {
+      app[name] = async () => {};
+    }
+    app.loadExistingSTLs = async (loadViewer = true) => { calls.push(`list:${loadViewer}`); };
+    app.loadConfigFile = async () => { calls.push('config'); return configLoaded; };
+    app.loadAllActiveSTLsFromServer = async () => { calls.push('stls'); };
+    await app.init();
+    app._window.clearInterval(app.pollInterval);
+    return calls;
+  };
+  // The config load brings in its STLs (counted in the loader tests above).
+  assert.deepEqual(await run(true), ['list:false', 'config']);
+  // Without a default config the library selection is still shown.
+  assert.deepEqual(await run(false), ['list:false', 'config', 'stls']);
+});
+
+// ------------------------------------------- Telemetry 2D: silhouette and resize
+
+function recordingContext() {
+  const ctx = { fills: [], tris: [], current: [] };
+  Object.assign(ctx, {
+    setTransform() {},
+    beginPath() { ctx.current = []; },
+    moveTo(x, y) { ctx.current.push([[x, y]]); },
+    lineTo(x, y) { ctx.current[ctx.current.length - 1].push([x, y]); },
+    closePath() {},
+    fill(rule) { ctx.fills.push(rule); ctx.tris.push(...ctx.current); ctx.current = []; },
+  });
+  return ctx;
+}
+
+test('the 2D silhouette is filled in batches of same-wound triangles', async () => {
+  const dom = createDom();
+  await loadAppScripts(dom);
+  const window = loadScript(dom, 'telemetry2d.js', ['Aero2DView']);
+  const ctx = recordingContext();
+  window.HTMLCanvasElement.prototype.getContext = () => ctx;
+  const { Aero2DView } = window;
+  Aero2DView.SILHOUETTE_BATCH = 2;
+  // Front and back face of a quad (opposite winding) plus a degenerate triangle.
+  const positions = [
+    0, 0, 0, 1, 0, 0, 1, 1, 0,
+    0, 0, 0, 1, 1, 0, 1, 0, 0,
+    0, 0, 0, 1, 0, 0, 2, 0, 0,
+  ];
+  // flow along x (index 0), up along y (index 1)
+  Aero2DView.prototype._buildSilhouette.call({ contentScale: 1 }, 100, 100, positions, 0, 1);
+  assert.deepEqual(ctx.fills, ['nonzero'], 'two triangles fit one batch: one fill call');
+  assert.equal(ctx.tris.length, 2, 'the degenerate triangle is skipped');
+  for (const [[x0, y0], [x1, y1], [x2, y2]] of ctx.tris) {
+    assert.ok((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0) > 0, 'every triangle wound the same way');
+  }
+  ctx.fills.length = 0;
+  ctx.tris.length = 0;
+  Aero2DView.SILHOUETTE_BATCH = 1;
+  Aero2DView.prototype._buildSilhouette.call({ contentScale: 1 }, 100, 100, positions, 0, 1);
+  assert.equal(ctx.fills.length, 2, 'a full batch is flushed before the next starts');
+  assert.equal(ctx.tris.length, 2);
+});
+
+test('window resizes redraw the 2D view once, and destroy() removes the listener', async () => {
+  const app = await makeApp();
+  let resizes = 0;
+  app.telemetry2dView = { resize() { resizes += 1; } };
+  app.bindTelemetryEvents();
+  const window = app._window;
+  for (let i = 0; i < 5; i += 1) window.dispatchEvent(new window.Event('resize'));
+  await new Promise((r) => setTimeout(r, window.CFDApp.RESIZE_DEBOUNCE_MS + 50));
+  assert.equal(resizes, 1);
+  app.disposeTelemetryViewer = () => {};
+  app.destroy();
+  window.dispatchEvent(new window.Event('resize'));
+  await new Promise((r) => setTimeout(r, window.CFDApp.RESIZE_DEBOUNCE_MS + 50));
+  assert.equal(resizes, 1, 'no redraw after destroy()');
 });

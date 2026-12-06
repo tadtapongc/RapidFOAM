@@ -338,10 +338,13 @@ class CFDApp {
     await this.loadLocalClusterConfig();
     await this.checkClusterStatus();
     await this.loadTemplatesList();
-    await this.loadExistingSTLs();
+    // List the library only: the default config below picks and loads the STLs,
+    // so loading them here as well would download and parse every file twice.
+    await this.loadExistingSTLs(false);
     await this.loadFidelityPresets();
     // Automatically load configs/config.json as the default config
-    await this.loadConfigFile('config.json', true);
+    const configLoaded = await this.loadConfigFile('config.json', true);
+    if (!configLoaded) await this.loadAllActiveSTLsFromServer(true);
     await this.loadCasesArchive();
     await this.resumeActiveDownloads();
 
@@ -448,14 +451,12 @@ class CFDApp {
         const kmh = parseFloat(e.target.value);
         inputKmh.value = kmh.toFixed(1);
         inputMs.value = (kmh / 3.6).toFixed(2);
-        this.buildConfigFromVisualForm();
       });
 
       inputKmh.addEventListener('input', (e) => {
         const kmh = parseFloat(e.target.value) || 0;
         sliderVel.value = Math.min(Math.max(kmh, 5), 150);
         inputMs.value = (kmh / 3.6).toFixed(2);
-        this.buildConfigFromVisualForm();
       });
 
       inputMs.addEventListener('input', (e) => {
@@ -463,7 +464,6 @@ class CFDApp {
         const kmh = ms * 3.6;
         inputKmh.value = kmh.toFixed(1);
         sliderVel.value = Math.min(Math.max(kmh, 5), 150);
-        this.buildConfigFromVisualForm();
       });
     }
 
@@ -473,7 +473,6 @@ class CFDApp {
     if (domainBoxSel && customDomainDiv) {
       domainBoxSel.addEventListener('change', () => {
         customDomainDiv.style.display = domainBoxSel.value === 'custom' ? 'block' : 'none';
-        this.buildConfigFromVisualForm();
       });
     }
 
@@ -499,8 +498,6 @@ class CFDApp {
       const groupAbs = document.getElementById('group-ground-absolute');
       if (groupRel) groupRel.style.display = val === 'relative' ? 'block' : 'none';
       if (groupAbs) groupAbs.style.display = val === 'absolute' ? 'block' : 'none';
-      this.buildConfigFromVisualForm();
-      this.updateDomainBoxVisualization();
     });
 
     // Boundary-layer near-wall target selector
@@ -509,13 +506,14 @@ class CFDApp {
       this.scheduleLayerPreview();
     });
 
-    // Generic input change listeners on all visual inputs
+    // Generic input change listeners on all visual inputs. These are the only
+    // form-wide listeners: the controls above update their sibling inputs and let
+    // the event bubble here, and buildConfigFromVisualForm schedules the (debounced)
+    // domain-box refresh, which also renders the layer preview.
     const form = document.getElementById('case-config-form');
     if (form) {
       form.addEventListener('input', () => this.buildConfigFromVisualForm());
       form.addEventListener('change', () => this.buildConfigFromVisualForm());
-      form.addEventListener('input', () => this.scheduleLayerPreview());
-      form.addEventListener('change', () => this.scheduleLayerPreview());
     }
 
     // Action buttons
@@ -1192,7 +1190,7 @@ class CFDApp {
 
     this.activeConfig = cfg;
     this.syncConfigToJsonDrawer();
-    this.updateDomainBoxVisualization();
+    this.scheduleDomainBoxRefresh();
   }
 
   syncConfigToJsonDrawer() {
@@ -1492,30 +1490,20 @@ class CFDApp {
     if (first) first.disabled = (mode === 'auto' || mode === 'yplus');
   }
 
+  // The layer preview comes from the same /api/geometry/domain-box payload as the
+  // domain box, so both share one debounced refresh.
   scheduleLayerPreview() {
-    if (this.layerPreviewTimer) clearTimeout(this.layerPreviewTimer);
-    this.layerPreviewTimer = setTimeout(() => this.updateLayerPreview(), 400);
+    this.scheduleDomainBoxRefresh();
   }
 
-  async updateLayerPreview() {
-    const el = document.getElementById('cfg-layer-preview');
-    if (!el) return;
-    try {
-      const res = await fetch('/api/geometry/domain-box', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ config: this.activeConfig }),
-      });
-      if (!res.ok) {
-        el.textContent = '';
-        return;
-      }
-      const data = await res.json();
-      this.renderLayerPreview(data.layer_preview);
-      if (data.per_surface) this.renderPerSurface(data.per_surface);
-    } catch (err) {
-      el.textContent = '';
-    }
+  // Coalesce bursts (slider drags, typing) into one domain-box request.
+  scheduleDomainBoxRefresh(autoFit = false) {
+    if (autoFit) this._domainBoxFitPending = true;
+    if (this.layerPreviewTimer) clearTimeout(this.layerPreviewTimer);
+    this.layerPreviewTimer = setTimeout(() => {
+      this.layerPreviewTimer = null;
+      this.updateDomainBoxVisualization();
+    }, CFDApp.DOMAIN_BOX_DEBOUNCE_MS);
   }
 
   renderLayerPreview(p) {
@@ -1775,6 +1763,15 @@ class CFDApp {
   }
 
   async updateDomainBoxVisualization(autoFit = false) {
+    // Only the newest request may draw: an older reply arriving late would
+    // otherwise overwrite the preview of the current settings. A fit asked for by
+    // a superseded request is carried over to the one that replaces it.
+    this._domainBoxSeq = (this._domainBoxSeq || 0) + 1;
+    const seq = this._domainBoxSeq;
+    if (autoFit) this._domainBoxFitPending = true;
+    if (this._domainBoxAbort) this._domainBoxAbort.abort();
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    this._domainBoxAbort = controller;
     try {
       const res = await fetch('/api/geometry/domain-box', {
         method: 'POST',
@@ -1783,9 +1780,14 @@ class CFDApp {
           config: this.activeConfig,
           bounds: this.currentSTLBounds || null,
         }),
+        signal: controller ? controller.signal : undefined,
       });
-      if (!res.ok) return;
+      if (seq !== this._domainBoxSeq || !res.ok) return;
       const data = await res.json();
+      if (seq !== this._domainBoxSeq) return;
+      if (this._domainBoxAbort === controller) this._domainBoxAbort = null;
+      autoFit = Boolean(this._domainBoxFitPending);
+      this._domainBoxFitPending = false;
       // A domain-box refresh happens whenever the geometry/config changes, so
       // refresh the layer + feature auto-sizing preview from the same payload.
       // This runs even when the 3D viewer is unavailable, so the per-surface and
@@ -1814,6 +1816,7 @@ class CFDApp {
         }
       }
     } catch (err) {
+      if (err && err.name === 'AbortError') return; // superseded by a newer request
       console.warn('Error updating domain box visualization:', err);
     }
   }
@@ -1835,6 +1838,24 @@ class CFDApp {
       (f) => f && !this.isGenericPlaceholder(f)
     );
 
+    // Loading a config asks for the same set twice (the form sync and the
+    // loader itself): share the load that is already running for it.
+    const key = JSON.stringify(stlsToLoad);
+    const running = this._stlLoad;
+    if (running && running.key === key) {
+      if (autoFit) running.autoFit = true;
+      return running.promise;
+    }
+    this._stlLoadGen = (this._stlLoadGen || 0) + 1;
+    const load = { key, autoFit, gen: this._stlLoadGen };
+    load.promise = this._loadSTLsIntoViewer(stlsToLoad, load).finally(() => {
+      if (this._stlLoad === load) this._stlLoad = null;
+    });
+    this._stlLoad = load;
+    return load.promise;
+  }
+
+  async _loadSTLsIntoViewer(stlsToLoad, load) {
     if (stlsToLoad.length === 0) {
       this.viewer.clearSTLs();
       this.currentSTLBounds = null;
@@ -1842,20 +1863,25 @@ class CFDApp {
       return;
     }
 
-    this.viewer.clearSTLs();
-
-    for (const filename of stlsToLoad) {
+    const fetched = await Promise.all(stlsToLoad.map(async (filename) => {
       try {
-        const stl = await this.fetchStlForViewer(`/api/stl/file/${encodeURIComponent(filename)}`);
-        if (!stl) continue;
-        this.viewer.addSTLFromArrayBuffer(stl.buffer, filename, { bounds: stl.bounds });
+        return [filename, await this.fetchStlForViewer(`/api/stl/file/${encodeURIComponent(filename)}`)];
       } catch (err) {
         console.warn(`Could not load STL '${filename}' from server:`, err);
+        return [filename, null];
       }
+    }));
+    // A newer selection started while these downloaded: it owns the viewer now.
+    // (Two loads that both cleared and then both added left every body twice.)
+    if (load.gen !== this._stlLoadGen || !this.viewer) return;
+
+    this.viewer.clearSTLs();
+    for (const [filename, stl] of fetched) {
+      if (stl) this.viewer.addSTLFromArrayBuffer(stl.buffer, filename, { bounds: stl.bounds });
     }
 
     this.currentSTLBounds = this.viewer.getCombinedBoundingBox();
-    await this.updateDomainBoxVisualization(autoFit);
+    await this.updateDomainBoxVisualization(load.autoFit);
   }
 
   async handleSTLFiles(files) {
@@ -2025,7 +2051,7 @@ class CFDApp {
     });
   }
 
-  async loadExistingSTLs() {
+  async loadExistingSTLs(loadViewer = true) {
     try {
       const res = await fetch('/api/stl/list');
       const stls = await res.json();
@@ -2039,12 +2065,12 @@ class CFDApp {
           this.activeConfig.stl_files = [stls[0].filename];
         }
         this.renderActiveSTLChips(this.activeConfig.stl_files);
-        await this.loadAllActiveSTLsFromServer(true);
+        if (loadViewer) await this.loadAllActiveSTLsFromServer(true);
       } else {
         // No STLs available in stl/ directory
         this.activeConfig.stl_files = [];
         this.renderActiveSTLChips([]);
-        await this.updateDomainBoxVisualization(true);
+        if (loadViewer) await this.updateDomainBoxVisualization(true);
       }
     } catch {}
   }
@@ -2090,8 +2116,10 @@ class CFDApp {
       }
 
       if (!quiet) this.showToast(`Loaded template ${filename}`, 'success');
+      return true;
     } catch (err) {
       if (!quiet) this.showToast(`Failed to load config: ${err.message}`, 'error');
+      return false;
     }
   }
 
@@ -3046,7 +3074,16 @@ class CFDApp {
     document.getElementById('td2-scale')?.addEventListener('input', () => {
       this.telemetry2dView?.setScale(parseFloat(this.getVal('td2-scale')) || 1);
     });
-    window.addEventListener('resize', () => this.telemetry2dView?.resize());
+    // Debounced: every resize step rebuilds the 2D silhouette at the new size.
+    // Kept on the instance so destroy() can remove it.
+    this._onTelemetry2DResize = () => {
+      clearTimeout(this._telemetry2dResizeTimer);
+      this._telemetry2dResizeTimer = setTimeout(() => {
+        this._telemetry2dResizeTimer = null;
+        this.telemetry2dView?.resize();
+      }, CFDApp.RESIZE_DEBOUNCE_MS);
+    };
+    window.addEventListener('resize', this._onTelemetry2DResize);
     document.getElementById('ab-wheelbase')?.addEventListener('change', () => {
       this.balanceOverrides.wheelbase = this.getVal('ab-wheelbase');
       this.pollTelemetry();
@@ -5380,6 +5417,14 @@ class CFDApp {
       clearTimeout(this.layerPreviewTimer);
       this.layerPreviewTimer = null;
     }
+    if (this._onTelemetry2DResize) {
+      window.removeEventListener('resize', this._onTelemetry2DResize);
+      this._onTelemetry2DResize = null;
+    }
+    if (this._telemetry2dResizeTimer) {
+      clearTimeout(this._telemetry2dResizeTimer);
+      this._telemetry2dResizeTimer = null;
+    }
     this.disposeTelemetryViewer();
     if (this.viewer) {
       this.viewer.dispose();
@@ -5387,6 +5432,11 @@ class CFDApp {
     }
   }
 }
+
+// Quiet period before a form edit refreshes the domain box / layer preview.
+CFDApp.DOMAIN_BOX_DEBOUNCE_MS = 250;
+// Quiet period before a window resize redraws the Telemetry 2D view.
+CFDApp.RESIZE_DEBOUNCE_MS = 150;
 
 // Instantiate on load
 window.addEventListener('DOMContentLoaded', () => {
