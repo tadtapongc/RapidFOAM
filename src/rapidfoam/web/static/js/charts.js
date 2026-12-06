@@ -3,6 +3,9 @@
  */
 
 const CONVERGENCE_THRESHOLD_PCT = 0.5;
+// Gridlines sit one step above the chart panel (--bg-surface #111214); the panel's own raised colour
+// (#191a1d) left them almost invisible.
+const GRID_COLOR = '#202226';
 
 const convergenceBandPlugin = {
   id: 'convergenceBand',
@@ -163,7 +166,7 @@ class TelemetryCharts {
           x: {
             title: { display: true, text: 'Iteration', color: '#868990', font: { size: 11 } },
             ticks: { color: '#868990', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#191a1d' },
+            grid: { color: GRID_COLOR },
           },
           y: {
             type: 'linear',
@@ -171,7 +174,7 @@ class TelemetryCharts {
             position: 'left',
             title: { display: true, text: 'Downforce (N)', color: '#338ced', font: { size: 11, weight: '500' } },
             ticks: { color: '#338ced', font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#191a1d' },
+            grid: { color: GRID_COLOR },
           },
           y1: {
             type: 'linear',
@@ -240,7 +243,7 @@ class TelemetryCharts {
           x: {
             title: { display: true, text: 'Iteration', color: '#868990', font: { size: 11 } },
             ticks: { color: '#868990', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#191a1d' },
+            grid: { color: GRID_COLOR },
           },
           y: {
             type: 'logarithmic',
@@ -261,7 +264,7 @@ class TelemetryCharts {
                 return '';
               },
             },
-            grid: { color: '#191a1d' },
+            grid: { color: GRID_COLOR },
           },
         },
       },
@@ -323,13 +326,13 @@ class TelemetryCharts {
           x: {
             title: { display: true, text: 'Iteration', color: '#868990', font: { size: 11 } },
             ticks: { color: '#868990', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#191a1d' },
+            grid: { color: GRID_COLOR },
           },
           y: {
             type: 'linear',
             title: { display: true, text: 'Coefficient (-)', color: '#9699a0', font: { size: 11 } },
             ticks: { color: '#868990', font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#191a1d' },
+            grid: { color: GRID_COLOR },
           },
         },
       },
@@ -404,7 +407,7 @@ class TelemetryCharts {
           y: {
             title: { display: true, text: 'Latest contribution [N] / [N·m]', color: '#9699a0', font: { size: 11 } },
             ticks: { color: '#868990', font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#191a1d' },
+            grid: { color: GRID_COLOR },
           },
         },
       },
@@ -485,12 +488,12 @@ class TelemetryCharts {
           x: {
             title: { display: true, text: 'Iteration', color: '#868990', font: { size: 11 } },
             ticks: { color: '#868990', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#191a1d' },
+            grid: { color: GRID_COLOR },
           },
           y: {
             title: { display: true, text: 'Contribution [N] / [N·m]', color: '#9699a0', font: { size: 11 } },
             ticks: { color: '#868990', font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#191a1d' },
+            grid: { color: GRID_COLOR },
           },
         },
       },
@@ -569,7 +572,7 @@ class TelemetryCharts {
           x: {
             title: { display: true, text: 'Iteration', color: '#868990', font: { size: 11 } },
             ticks: { color: '#868990', maxTicksLimit: 10, font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#191a1d' },
+            grid: { color: GRID_COLOR },
           },
           y: {
             type: 'logarithmic',
@@ -578,7 +581,7 @@ class TelemetryCharts {
             suggestedMax: 1.0,
             title: { display: true, text: 'Continuity (global)', color: '#338ced', font: { size: 11, weight: '500' } },
             ticks: { color: '#338ced', font: { family: "'JetBrains Mono', monospace", size: 11 } },
-            grid: { color: '#191a1d' },
+            grid: { color: GRID_COLOR },
           },
           y1: {
             type: 'linear',

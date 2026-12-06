@@ -691,6 +691,29 @@ class ProjectTest(unittest.TestCase):
             self.assertLessEqual(max(r, g, b) - min(r, g, b), 10, f"--{name} {value} is tinted")
         self.assertIn("--border-focus: #338ced;", css)  # focus ring is the data blue, not Tailwind's
 
+    def test_chart_gridlines_stand_out_from_the_chart_panel(self):
+        # The gridlines used the raised-card grey (#191a1d) on the #111214 chart panel: 1.08:1, almost invisible.
+        import re
+
+        static = Path(__file__).resolve().parents[1] / "src/rapidfoam/web/static"
+        charts = (static / "js/charts.js").read_text(encoding="utf-8")
+        css = (static / "css/style.css").read_text(encoding="utf-8")
+        self.assertNotRegex(charts, r"grid:\s*\{\s*color:\s*'#", "gridlines must use GRID_COLOR")
+        grid = re.search(r"const GRID_COLOR = '(#[0-9a-f]{6})';", charts).group(1)
+        panel = re.search(r"--bg-surface:\s*(#[0-9a-f]{6});", css).group(1)
+
+        def luminance(hex_colour):
+            def channel(c):
+                c /= 255
+                return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+            r, g, b = (int(hex_colour[i:i + 2], 16) for i in (1, 3, 5))
+            return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+
+        hi, lo = sorted((luminance(grid), luminance(panel)), reverse=True)
+        ratio = (hi + 0.05) / (lo + 0.05)
+        self.assertGreaterEqual(ratio, 1.15, f"gridlines {grid} on panel {panel}: {ratio:.2f}:1")
+        self.assertLessEqual(ratio, 1.6, "gridlines should stay recessive behind the data")
+
     def test_studio_has_one_blue_and_graphite_actions(self):
         # Five blues meant "click this", "downforce data" and "Z axis" at once; Tailwind's blue-600 on
         # every primary button was the most template-looking part of the Studio. Actions are graphite now

@@ -120,21 +120,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   two faces instead of three and Barlow Semi Condensed is no longer loaded. Text sizes follow one scale
   (11, 12, 13, 14, 16, 20, 26 px) with 11 px as the smallest, chart text included; semi-bold is kept for
   headings and key values, while labels, chips, pills and table headers use medium (500).
-- **Neutral graphite greys instead of Tailwind slate.** Backgrounds, borders, text and the chart and 3D
-  greys lost their blue tint, so the data colours stand out against them; the greys that were
-  hard-coded in the CSS and scripts follow the same ramp, and the focus ring uses the data blue
-  (`#338ced`). Tertiary text now meets WCAG AA (4.7:1 against panels, was 3.9:1). Data and status
-  colours are unchanged.
-- **Linear Dark surface ramp with clear elevation steps.** The greys moved to a deep Linear-style
-  ramp: page `#08090a`, panels `#111214`, cards and raised boxes `#191a1d`, borders `#272a2e`.
-  Primary text is off-white `#f2f3f5`, secondary `#9699a0` and tertiary `#868990` (4.9:1 or better
-  on every surface). Primary buttons are off-white with dark text (`#111214`). Chart, 3D and canvas
-  greys follow the same ramp.
+- **Near-black neutral greys instead of Tailwind slate.** Backgrounds, borders and text lost their
+  blue tint, so the data colours stand out against them: page `#08090a`, panels `#111214`, cards and
+  raised boxes `#191a1d`, borders `#272a2e`; primary text off-white `#f2f3f5`, secondary `#9699a0`,
+  tertiary `#868990`. Tertiary text now meets WCAG AA on every surface (at least 4.5:1, was 3.9:1).
+  The greys that were hard-coded in the CSS and scripts (charts, 3D, 2D canvas) follow the same ramp,
+  chart gridlines sit one visible step above the chart panel (`#202226`), and the focus ring uses the
+  data blue (`#338ced`). Data and status colours are unchanged.
 - **One blue, graphite actions.** Primary buttons, the active filter pill, switches, sliders and
-  selected cards were Tailwind blue; they are light graphite with dark text now, as is the underline of
+  selected cards were Tailwind blue; they are off-white with dark text now, as is the underline of
   the active main tab, and selected view buttons and the highlighted KPI card use a raised surface
-  instead of a blue tint. Blue is kept for
-  data, focus and the Z axis: info and "running" states use the data blue (`#338ced`), the 3D inlet
+  instead of a blue tint. Blue is kept for data, focus and the Z axis: info and "running" states use the data blue (`#338ced`), the 3D inlet
   and outlet use the data blue and orange, and the wind-tunnel volume is neutral grey.
 - **Telemetry 2D view is hidden by default**, like the 3D view. "Show 2D" opens it (the choice is
   remembered in the browser); while hidden it downloads no geometry.
