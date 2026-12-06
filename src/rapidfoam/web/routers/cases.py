@@ -218,20 +218,34 @@ def _scan_local_cases() -> dict[str, dict[str, Any]]:
     return cases
 
 
+def _cases_dir_stamp() -> Optional[int]:
+    """mtime of cases/: it changes when a case folder is created, deleted or renamed into place."""
+    try:
+        return (PROJECT_ROOT / "cases").stat().st_mtime_ns
+    except OSError:
+        return None
+
+
+def _copy_cases(cases: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    # Callers merge cluster state into the per-case dicts; hand out copies so
+    # that never leaks back into the cache (and into the next request).
+    return {name: dict(entry) for name, entry in cases.items()}
+
+
 async def _cached_local_cases() -> dict[str, dict[str, Any]]:
     now = time.monotonic()
-    root = str(PROJECT_ROOT)
+    key = (str(PROJECT_ROOT), _cases_dir_stamp())
     with _local_cases_cache_lock:
         cached = _local_cases_cache["data"]
-        if (cached and _local_cases_cache["root"] == root
+        if (cached and _local_cases_cache["root"] == key
                 and now - _local_cases_cache["ts"] < _LOCAL_CASES_TTL):
-            return cached
+            return _copy_cases(cached)
     cases = await asyncio.to_thread(_scan_local_cases)
     with _local_cases_cache_lock:
         _local_cases_cache["data"] = cases
         _local_cases_cache["ts"] = now
-        _local_cases_cache["root"] = root
-    return cases
+        _local_cases_cache["root"] = key
+    return _copy_cases(cases)
 
 
 @router.get("/api/cases")
@@ -386,6 +400,8 @@ async def api_case_delete(case_name: str) -> dict[str, Any]:
     if target_dir.is_dir() and target_dir.resolve().is_relative_to(cases_root):
         shutil.rmtree(target_dir)
         deleted = True
+    # A deleted case must not linger in the archive list for the cache TTL.
+    _invalidate_local_cases_cache()
 
     if ssh_client.is_connected:
         quoted_remote = shlex.quote(f"{ssh_client.remote_repo_path}/cases/{case_name}")

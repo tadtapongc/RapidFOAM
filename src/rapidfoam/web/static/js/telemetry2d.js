@@ -99,25 +99,48 @@ class Aero2DView {
     const g = canvas.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Fill each projected triangle as its own primitive. A single Path2D of a
-    // closed surface cancels (front/back faces wind oppositely); per-triangle
-    // fills union correctly into a solid silhouette. Done once, then cached.
+    // Fill the projected triangles in small batches. Front and back faces of a
+    // closed surface project with opposite winding and would cancel in one path,
+    // so every triangle is first turned to the same winding: under the nonzero
+    // rule overlapping same-wound triangles then union into one shape. Measured on
+    // the DrivAer car (765k triangles, Chrome): one fill per triangle 1.5 s,
+    // batches of 16-64 about 0.15 s, batches of 1024+ slower again (1.1-5 s).
+    // Done once per geometry and size, then cached.
     g.fillStyle = '#868990';
+    let inBatch = 0;
+    g.beginPath();
     for (let i = 0; i + 8 < positions.length; i += 9) {
       const x0 = toX(positions[i + flowIdx]);
       const y0 = toY(positions[i + upIdx]);
-      const x1 = toX(positions[i + 3 + flowIdx]);
-      const y1 = toY(positions[i + 3 + upIdx]);
-      const x2 = toX(positions[i + 6 + flowIdx]);
-      const y2 = toY(positions[i + 6 + upIdx]);
-      if ((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0) === 0) continue;
-      g.beginPath();
+      let x1 = toX(positions[i + 3 + flowIdx]);
+      let y1 = toY(positions[i + 3 + upIdx]);
+      let x2 = toX(positions[i + 6 + flowIdx]);
+      let y2 = toY(positions[i + 6 + upIdx]);
+      const cross = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+      if (cross === 0) continue;
+      if (cross < 0) {
+        [x1, x2] = [x2, x1];
+        [y1, y2] = [y2, y1];
+      }
       g.moveTo(x0, y0);
       g.lineTo(x1, y1);
       g.lineTo(x2, y2);
       g.closePath();
-      g.fill();
+      inBatch += 1;
+      if (inBatch === Aero2DView.SILHOUETTE_BATCH) {
+        g.fill('nonzero');
+        g.beginPath();
+        inBatch = 0;
+      }
     }
+    if (inBatch > 0) g.fill('nonzero');
+
+    // Each batch is anti-aliased on its own, so the seams between batches stay
+    // partly transparent and the body looks speckled. Drawing the canvas onto
+    // itself builds those seams up to opaque, as filling every triangle
+    // separately did by painting each pixel many times over.
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    for (let k = 0; k < Aero2DView.SILHOUETTE_SOLID_PASSES; k += 1) g.drawImage(canvas, 0, 0);
 
     return { canvas, toX, toY, vMin, dpr };
   }
@@ -328,5 +351,10 @@ class Aero2DView {
     }
   }
 }
+
+// Triangles per fill() when drawing the silhouette (see _buildSilhouette).
+Aero2DView.SILHOUETTE_BATCH = 32;
+// Self-draws that make the seams between batches opaque (see _buildSilhouette).
+Aero2DView.SILHOUETTE_SOLID_PASSES = 2;
 
 window.Aero2DView = Aero2DView;

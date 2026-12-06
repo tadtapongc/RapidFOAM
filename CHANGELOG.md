@@ -29,6 +29,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at the end, which is reported as a warning.
 
 ### Fixed
+- **The auto-stop monitor replaces `controlDict` atomically.** It rewrote the file in place while
+  `simpleFoam` re-reads it (`runTimeModifiable`), so the solver could read a truncated file. It now
+  writes a sibling file and renames it over `controlDict`.
+- **Grid study fallback matches the `standard` preset.** `postproc/gridstudy.py` kept layer
+  `expansion_ratio` 1.15 for `standard` after the preset moved to 1.1. Both real callers (CLI and Studio)
+  pass the preset, so only callers without one were affected. A test now pins the fallback to
+  `FIDELITY_PRESETS`.
+- **Case archive cache.** `/api/cases` wrote cluster status into the cached local entries, so it carried
+  over into the next request. A new, deleted or downloaded case folder could also stay unseen for up to
+  3 s. Callers now get copies, and the cache refreshes when the `cases/` folder changes.
+- **Studio config form sends one domain-box request per edit.** Each slider or input event rebuilt the
+  config twice (the control's own listener and the form's) and posted to `/api/geometry/domain-box`
+  without delay, plus a separate layer-preview post. Edits now share one 250 ms debounced request. Only
+  the newest reply is drawn, so a slow older reply can no longer overwrite the preview of the current settings.
+- **STLs load once.** Opening the Studio downloaded and parsed the selected STLs three times (twice in
+  parallel), and a template switch twice. Two overlapping loads could also leave every body in the 3D view
+  twice. Loads of the same set are now shared, a load that a newer selection replaced no longer touches
+  the viewer, and the files download in parallel.
+- **Telemetry 2D silhouette draws in batches.** It filled each projected triangle separately (hundreds
+  of thousands of canvas calls on a full car) and rebuilt on every step of a window resize. Triangles are
+  now turned to the same winding and filled 32 at a time. Measured on the DrivAer car (765k triangles,
+  Chrome): 2.8 s → 0.3 s. Large batches were slower (4096: 4.5–5.6 s against 1.5 s at the same size)
+  and left the seams between batches see-through, so the canvas is drawn onto itself twice to make
+  them opaque. The resize redraw is debounced, and `destroy()` removes its listener.
 - **Telemetry 2D and 3D views show the geometry of local cases.** They looked for the STL files only
   in the project `stl/` folder, so a case whose STLs are in its own `constant/triSurface/` (every
   benchmark case) showed "Geometry is not available locally (cluster-only case)". A new endpoint,

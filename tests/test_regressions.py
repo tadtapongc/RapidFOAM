@@ -836,5 +836,100 @@ class SymmetryCutTest(unittest.TestCase):
         self.assertIsNone(symmetry_cut({}, 0))
 
 
+class MonitorStopIsAtomicTest(unittest.TestCase):
+    """trigger_stop rewrote controlDict in place while the solver re-reads it (runTimeModifiable)."""
+
+    def test_trigger_stop_replaces_control_dict_via_rename(self):
+        import os
+
+        from rapidfoam.runtime import convergence_monitor as kernel
+
+        with tempfile.TemporaryDirectory() as tmp:
+            system = Path(tmp) / "system"
+            system.mkdir()
+            control = system / "controlDict"
+            original = "application simpleFoam;\nstopAt          endTime;\nendTime 2500;\n"
+            control.write_text(original, encoding="utf-8")
+            seen_at_rename = []
+            real_replace = os.replace  # kernel.os is the os module: keep the unpatched function
+
+            def replace(src, dst):
+                # Until the rename the solver must still see the untouched file.
+                seen_at_rename.append(control.read_text(encoding="utf-8"))
+                real_replace(src, dst)
+
+            with patch.object(kernel.os, "replace", side_effect=replace) as spy:
+                kernel.trigger_stop(tmp)
+            self.assertEqual(spy.call_count, 1)
+            self.assertEqual(seen_at_rename, [original], "controlDict was written in place")
+            text = control.read_text(encoding="utf-8")
+            self.assertIn("stopAt          writeNow;", text)
+            self.assertIn("endTime 2500;", text)
+            self.assertEqual(sorted(p.name for p in system.iterdir()), ["controlDict"])
+
+
+class GridStudyPresetFallbackTest(unittest.TestCase):
+    """The grid-study fallback kept expansion_ratio 1.15 for standard after the preset moved to 1.1."""
+
+    def test_fallback_matches_fidelity_presets(self):
+        from rapidfoam.meshing.presets import FIDELITY_PRESETS
+        from rapidfoam.postproc.gridstudy import _PRESET_FALLBACK
+
+        self.assertEqual(set(_PRESET_FALLBACK), set(FIDELITY_PRESETS))
+        for name, fallback in _PRESET_FALLBACK.items():
+            for key, value in fallback.items():
+                with self.subTest(preset=name, key=key):
+                    self.assertEqual(value, FIDELITY_PRESETS[name][key])
+
+
+class LocalCasesCacheTest(unittest.TestCase):
+    """/api/cases merged cluster state into the cached per-case dicts, and a new case
+    folder stayed invisible until the cache expired."""
+
+    def setUp(self):
+        try:
+            from rapidfoam.web.routers import cases
+        except ImportError:  # web extra not installed
+            self.skipTest("fastapi not installed")
+        self.cases = cases
+        self.addCleanup(cases._invalidate_local_cases_cache)
+        cases._invalidate_local_cases_cache()
+
+    def test_callers_get_copies_of_cached_entries(self):
+        import asyncio
+
+        c = self.cases
+        with patch.object(c, "_scan_local_cases", return_value={"a": {"status": "Meshed"}}):
+            first = asyncio.run(c._cached_local_cases())
+            first["a"]["status"] = "Solving"
+            first["a"]["location"] = "Local & Cluster"
+            second = asyncio.run(c._cached_local_cases())
+        self.assertEqual(second["a"], {"status": "Meshed"})
+
+    def test_new_case_folder_refreshes_cache(self):
+        import asyncio
+        import os
+
+        c = self.cases
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "cases").mkdir()
+            scans = {"n": 0}
+
+            def scan():
+                scans["n"] += 1
+                return {"x": {}}
+
+            with patch.object(c, "PROJECT_ROOT", root), patch.object(c, "_scan_local_cases", scan):
+                asyncio.run(c._cached_local_cases())
+                asyncio.run(c._cached_local_cases())
+                self.assertEqual(scans["n"], 1)  # cached within the TTL
+                (root / "cases" / "new_case").mkdir()
+                stamp = (root / "cases").stat().st_mtime_ns
+                os.utime(root / "cases", ns=(stamp + 10**9, stamp + 10**9))  # coarse-mtime filesystems
+                asyncio.run(c._cached_local_cases())
+            self.assertEqual(scans["n"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
