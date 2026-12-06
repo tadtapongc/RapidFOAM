@@ -211,7 +211,7 @@ def _variant_entry(study: dict[str, Any], variant: dict[str, Any], cases_root: P
         "name": variant["name"],
         "label": variant.get("label", variant["name"]),
         "position": variant.get("position"),
-        "case_dir": str(case_dir.relative_to(REPO_ROOT)) if case_dir.is_relative_to(REPO_ROOT) else str(case_dir),
+        "case_dir": (case_dir.relative_to(REPO_ROOT) if case_dir.is_relative_to(REPO_ROOT) else case_dir).as_posix(),
         "run": False,
     }
     if not case_dir.is_dir():

@@ -289,7 +289,7 @@ def evaluate_benchmark(
     return {
         "benchmark": name,
         "title": ref.get("title", name),
-        "case_dir": str(case_dir),
+        "case_dir": Path(case_dir).as_posix(),  # forward slashes on every OS
         "passed": passed,
         "usable": summary["usable"],
         "status": summary["status"],

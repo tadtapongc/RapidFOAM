@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Benchmark results record the case path with forward slashes on every OS.** On Windows,
+  `run_benchmark.py evaluate --record` and `sensitivity.py evaluate` wrote `cases\…`, which does not
+  resolve on the Linux cluster or in CI.
 - **Touching parts are no longer reported as leaking geometry.** On a full model, the mesh check
   flagged every body patch that checkMesh reports as non-closed as an open (leaking) patch, a fatal
   defect. A car split into body, wheels and plinths, or wheels resting on the ground, is open only

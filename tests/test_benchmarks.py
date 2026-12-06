@@ -375,6 +375,9 @@ class BenchmarkSuiteTest(unittest.TestCase):
             self.assertAlmostEqual(report["cd_sim"], 0.265, places=3)
             self.assertAlmostEqual(report["cd_total"], 0.29141, places=3)
             self.assertAlmostEqual(abs(report["cd_error_pct"]), 5.02, places=1)
+            # Recorded paths use forward slashes on every OS (a Windows run wrote "cases\\...").
+            self.assertNotIn("\\", report["case_dir"])
+            self.assertEqual(Path(report["case_dir"]), case_dir)
 
             # Diverged monitor status must fail benchmark even with plausible force numbers
             (case_dir / "monitor_status.json").write_text(
@@ -502,6 +505,7 @@ class PlotBenchmarksTest(unittest.TestCase):
             with self.subTest(benchmark=res_path.parent.name):
                 res = json.loads(res_path.read_text(encoding="utf-8"))
                 self.assertTrue(res.get("case_dir"))
+                self.assertNotIn("\\", res["case_dir"])  # portable: forward slashes only
 
     def test_error_labels_keep_their_sign(self):
         from benchmarks.plot_benchmarks import signed_error_pct
@@ -601,6 +605,14 @@ class PlotBenchmarksTest(unittest.TestCase):
 
 class SensitivityStudyTest(unittest.TestCase):
     """benchmarks/sensitivity.py: study files, config merging and the comparison maths."""
+
+    def test_variant_case_dir_is_recorded_with_forward_slashes(self):
+        from benchmarks.sensitivity import _variant_entry
+
+        study = {"name": "presets_ahmed_25deg", "benchmark": "ahmed_25deg"}
+        entry = _variant_entry(study, {"name": "fast"}, REPO_ROOT / "cases" / "not_there")
+        self.assertEqual(entry["case_dir"], "cases/not_there/sens_presets_ahmed_25deg_fast")
+        self.assertEqual(entry["note"], "case not generated")
 
     def test_merge_config_merges_nested_and_deletes_null(self):
         base = {"layers": {"n_layers": 26, "first_layer_thickness": 1.5e-5}, "fidelity": "standard"}
