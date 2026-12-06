@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-06
+
 ### Security
 - **Saved cluster password is encrypted at rest on Windows.** The Studio's
   `~/.rapidfoam_cluster.json` now stores the SSH password DPAPI-encrypted (current Windows
