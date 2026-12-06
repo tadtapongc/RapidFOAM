@@ -44,7 +44,8 @@ no `X | Y` at runtime).
 src/rapidfoam/
   config.py         DEFAULT_CONFIG, deep_merge, effective_config, load_config, validate
   cli.py            argparse front ends (thin; delegates to casegen / postproc)
-  core/             leaf primitives — axes, faces, fields, foam header, caseconfig reader
+  core/             leaf primitives — axes, faces, fields, foam header, caseconfig reader,
+                    SLURM host-list expansion (hostlist.py)
   geometry/stl.py   streaming ASCII STL I/O + edge-length / dihedral-angle statistics
   meshing/          presets, domain, sizing, grading, layers, quality tiers, MeshPlan, writers/
   casegen/          builder (the generation pipeline) + constants/fields/solver/scripts writers
@@ -221,12 +222,29 @@ Files that run **outside** this package, on the cluster:
 - `app.py` — `create_app()` mounts the routers and serves `static/` at `/`.
   CORS is restricted to localhost; the server binds `127.0.0.1` by default.
   Starting a second instance reuses the running one unless `--restart`.
+  Text responses (front end, JSON, CSV ≥ 1 KiB) are gzipped; the STL routes
+  (`/api/stl/file/`, `/api/stl/case/`) are not. Static files carry
+  `Cache-Control: no-cache` because the script URLs have no version — the
+  browser revalidates every load (304 when unchanged), so an updated Studio
+  never runs a stale `app.js`.
 - `routers/` — `config` (schema defaults, templates), `stl` (list/upload),
   `case` (domain-box preview, generate-and-submit, refinement study,
-  submit/cancel/download), `cases` (list/delete), `cluster` (SSH connect),
-  `telemetry` (forces, residuals, solver, mesh, surface, grid, logs, export).
+  submit/cancel/download), `cases` (list/delete), `cluster` (SSH connect,
+  `POST /api/cluster/resources`), `telemetry` (forces, residuals, solver,
+  mesh, surface, grid, logs, trust, export).
 - `services/` — FastAPI-free helpers (geometry preview, telemetry parsing,
-  download worker). Put logic here, keep routers thin.
+  download worker, `slurm`). Put logic here, keep routers thin.
+- `services/slurm.py` — the Cluster & jobs resource picture. Pure parsers:
+  the router runs `overview_command` (one SSH round trip: running and pending
+  jobs, QoS limits, partition nodes, per-node allocation) and passes the text
+  to `parse_overview`, which returns per-job cores/memory/node, a plain-words
+  reason for each pending job, the user's share of the QoS limit, and free
+  cores **and free memory** per usable node. `case_request` resolves the
+  active config's SLURM request the same way generation would (preset
+  included), to say whether the case fits now and where; with
+  `slurm.nodelist` set, only the pinned node is judged. `node_speeds` measures
+  each node's solver cost from the `Host`/`ExecutionTime` lines of downloaded
+  `log.simpleFoam` files (nodes with < 3 runs are left out).
 - `state.py` — process-wide state: the `ClusterSSHClient` singleton,
   `PROJECT_ROOT = Path.cwd()`, `CASE_NAME_REGEX`, `JOB_ID_REGEX`,
   `ALLOWED_LOG_TYPES`, download-progress registry. Saved cluster credentials
@@ -236,7 +254,10 @@ Files that run **outside** this package, on the cluster:
   re-encrypted on the next save.
 - `ssh_client.py` — Paramiko wrapper; every method is serialised by a lock
   (Paramiko is not thread-safe). SLURM submit / graceful cancel
-  (`stopAt writeNow`, then wait) / atomic directory download.
+  (`stopAt writeNow`, then wait) / atomic directory download. Downloads use
+  `env GZIP=-1 tar -czf` — gzip level 1 halves the transfer, and the cluster's
+  tar 1.26 cannot take `--use-compress-program` options. Because of the lock,
+  any SSH call blocks every other SSH call; keep them short.
 - `static/js/` — plain browser scripts, no bundler: `app.js` (main
   controller `CFDApp`), `viewer.js` (`STLViewer`, Three.js r128),
   `charts.js` (Chart.js), `telemetry2d.js`, `telemetry3d.js`. Classes attach
@@ -246,6 +267,16 @@ Files that run **outside** this package, on the cluster:
 `CASE_NAME_REGEX` and every job id with `JOB_ID_REGEX` before touching disk
 or building a shell command; only serve logs in `ALLOWED_LOG_TYPES`; quote
 remote paths with `shlex.quote`; never widen CORS or the default bind host.
+
+**Keep blocking work off the event loop.** The Studio is one async process:
+an SSH call, a file parse, `shutil.rmtree`, an STL read or `icacls` run inside
+an `async def` route stalls every other request. Wrap them in
+`await asyncio.to_thread(...)` (independent checks can run concurrently, as
+`/api/telemetry/trust` does). `tests/test_web_stall_guardrails.py` spies on
+`asyncio.to_thread` to pin each known case — add one when you add a blocking
+route. Related: log tails read backwards in 64 KiB blocks rather than the
+whole file, and the front end debounces config edits into one 250 ms
+domain-box request and shares concurrent STL loads.
 
 ---
 
@@ -286,6 +317,15 @@ remote paths with `shlex.quote`; never widen CORS or the default bind host.
   `auto_feature_angle`, `grading`, `y_plus_fit`) are **off by default** so the
   mesh is predictable; `auto_gap`, `two_pass` and `fail_on_divergence` are on.
   Turning a heuristic on by default is a deliberate, tested decision.
+- **SLURM node lists.** `slurm.exclude` and `slurm.nodelist` take a string or
+  a list in SLURM host-list syntax (`cpu-a-[01-02,05]`), expanded by
+  `core.hostlist.expand_hostlist`. `nodelist` (unset by default) pins the job:
+  SLURM must use *every* listed node, so validation rejects a list longer
+  than `slurm.nodes` (the job would never start) and any node also in
+  `exclude`.
+- **"Free memory" on a node** in the Studio means memory SLURM has not
+  allocated (`RealMemory − AllocMem`), not the OS's free memory. A node can
+  have idle cores and still not fit a job's memory request.
 - **STL** must be ASCII and in metres; binary STLs are rejected.
 - **OpenFOAM version** is hard-coded as v2606 in `core/foam.py` headers and
   the default `slurm.openfoam_source`.
@@ -296,14 +336,18 @@ remote paths with `shlex.quote`; never widen CORS or the default bind host.
 
 | Suite | Command | Notes |
 | --- | --- | --- |
-| Python | `python -m unittest discover -s tests` | ~520 tests, a few seconds. Shell-script tests skip on Windows ("Requires Linux bash"); a plot test skips without matplotlib |
+| Python | `python -m unittest discover -s tests` | ~690 tests, a few seconds. Use the project `.venv` — the web tests fail to import without fastapi. Shell-script tests skip on Windows ("Requires Linux bash"); a plot test skips without matplotlib |
 | Coverage (CI gate) | `coverage run -m unittest discover tests && coverage report --fail-under=65` | |
 | Lint (CI gate) | `ruff check src tests` | rules E, W, F, I, B; line length 120; target py39 |
 | Types (informational) | `mypy` | `core`, `meshing`, `casegen` only; not blocking |
 | Front end | `npm ci && npm test` | Node ≥ 18; JSDOM loads the real `static/js` files via `tests/js/harness.mjs` |
 
-CI (`.github/workflows/ci.yml`) runs Ubuntu + Windows × Python 3.9–3.14 plus a
-separate Node 20 job, on pushes and PRs to `main` and `dev`.
+CI (`.github/workflows/ci.yml`), on pushes and PRs to `main` and `dev`:
+one Linux / Python 3.12 job runs lint, mypy, the coverage gate and the
+package build (with the `plot` extra); the Ubuntu + Windows × Python 3.9–3.14
+matrix installs only `.[web]` and runs the tests; a separate Node 20 job runs
+the front-end tests. pip and npm downloads are cached, and a new push to a PR
+cancels its older run.
 
 Tests to know about:
 
@@ -319,6 +363,12 @@ Tests to know about:
 - **Studio config sync** (`test_studio_config_sync.py`) — symmetry and preset
   values agree across Studio and post-processing.
 - **Regressions** (`test_regressions.py`) — pinned past bugs; add one per fix.
+- **Stall guardrails** (`test_web_stall_guardrails.py`) — blocking work in
+  Studio routes runs in `asyncio.to_thread` (§4.5).
+- **SLURM resources** (`test_web_slurm.py`) — overview parsing, pending
+  reasons, free cores/memory, `case_request`, node speeds and the
+  `/api/cluster/resources` endpoint, on sample SLURM output (no cluster needed).
+- **HTTP behaviour** (`test_web_http.py`) — gzip and `Cache-Control` headers.
 - **Optimisation hooks** (`test_optimization_hooks.py`) — `build_case` with
   external `stl_paths` / custom `case_dir`, `evaluate_case`, monitor status,
   ground modes, `max_stack_m`.
