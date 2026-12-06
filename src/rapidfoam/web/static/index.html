@@ -1074,6 +1074,7 @@
               <button class="btn btn-ghost btn-xs" id="btn-refresh-queue">Refresh queue</button>
             </div>
           </div>
+          <div class="qos-usage" id="qos-usage" hidden></div>
           <div class="table-responsive">
             <table class="data-table" id="slurm-queue-table">
               <thead>
@@ -1082,14 +1083,40 @@
                   <th>Job name</th>
                   <th>Partition</th>
                   <th>Status</th>
+                  <th>Cores · memory</th>
                   <th>Elapsed</th>
                   <th>Time limit</th>
-                  <th>Nodes</th>
+                  <th>Node / waiting for</th>
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody id="slurm-queue-tbody">
-                <tr><td colspan="8" class="text-center text-muted">No active cluster jobs found.</td></tr>
+                <tr><td colspan="9" class="text-center text-muted">No active cluster jobs found.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Free capacity per node, by cores and by memory -->
+        <div class="panel col-span-2" id="node-capacity-panel">
+          <div class="panel-header">
+            <h3>Free capacity by node</h3>
+            <span class="panel-note" id="node-capacity-note">Memory is what SLURM has not yet given to jobs</span>
+          </div>
+          <div class="node-fit" id="node-fit" hidden></div>
+          <div class="table-responsive">
+            <table class="data-table" id="node-capacity-table">
+              <thead>
+                <tr>
+                  <th>Node</th>
+                  <th>Free cores</th>
+                  <th>Free memory</th>
+                  <th>Speed in your runs</th>
+                  <th>This case</th>
+                </tr>
+              </thead>
+              <tbody id="node-capacity-tbody">
+                <tr><td colspan="5" class="text-center text-muted">Connect to the cluster to see free capacity.</td></tr>
               </tbody>
             </table>
           </div>

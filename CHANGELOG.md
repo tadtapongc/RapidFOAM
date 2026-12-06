@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Cluster & jobs: where jobs run, why they wait, and room on each node** (`POST /api/cluster/resources`,
+  one SSH round trip, refreshed every 30 s while the tab is open). The queue shows each job's cores and
+  memory and the node it runs on; a pending job says in words what it waits for, with the numbers
+  ("needs 16 cores · 32 GB; best is cpu-x3850x6-01 with 22 cores · 400 GB free"). A bar shows your running
+  jobs against the QoS limit (e.g. 80 / 192 cores · 288 / 512 GB). A new panel lists free cores **and free
+  memory** per usable node — memory SLURM has not given to jobs, which can run out while cores are idle —
+  with each node's speed measured from your downloaded runs (cpu-x3850x6-01: 1.6× slower per iteration
+  than cpu-sr850-01 over 36 runs), and whether the active case's request (resolved as `run.sh` would ask)
+  fits now and where. The queue's state badges are now styled.
 - **Studio "Can I trust this result?" card** (`/api/telemetry/trust`), above the telemetry KPIs: one
   verdict — usable, usable with warnings, running, or not usable — with the checks behind it, each
   with a text state (OK / INFO / WARN / FAIL / N/A). *Usable* and the run status use exactly the rule

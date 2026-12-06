@@ -171,6 +171,11 @@ class CFDApp {
     this.telemetryInFlight = false;
     this._telemetryInFlightTimer = null;
     this._queueRefreshInFlight = false;
+    // Cluster & jobs: cores/memory per job, QoS usage and free capacity per node (POST /api/cluster/resources).
+    this._resources = null;
+    this._resourcesAt = 0;
+    this._resourcesInFlight = false;
+    this._lastQueueJobs = [];
     this.telemetryViewer = null;
     this.telemetryLayer = null;
     this.telemetry3dCase = null;
@@ -354,6 +359,9 @@ class CFDApp {
         this.refreshQueue();
       }
       const activeTab = document.querySelector('.nav-tab.active');
+      if (this.clusterConnected && activeTab && activeTab.dataset.tab === 'cluster-tab') {
+        this.refreshResources();
+      }
       if (this.telemetryPollingActive && !this.telemetryInFlight && activeTab && activeTab.dataset.tab === 'telemetry-tab') {
         this.pollTelemetry();
       }
@@ -382,6 +390,7 @@ class CFDApp {
         const pane = document.getElementById(targetId);
         if (pane) pane.classList.add('active');
 
+        if (targetId === 'cluster-tab') this.refreshResources(true);
         if (targetId === 'config-tab' && this.viewer) {
           setTimeout(() => this.viewer.onResize(), 50);
         } else if (targetId === 'telemetry-tab') {
@@ -2658,6 +2667,7 @@ class CFDApp {
         return;
       }
       this.refreshQueue();
+      this.refreshResources(true);
     });
   }
 
@@ -2826,12 +2836,14 @@ class CFDApp {
   renderQueueTable(jobs) {
     const tbody = document.getElementById('slurm-queue-tbody');
     if (!tbody) return;
+    this._lastQueueJobs = jobs || [];
 
     if (!jobs || jobs.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">No active cluster jobs found.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted">No active cluster jobs found.</td></tr>';
       return;
     }
 
+    const extra = (this._resources && this._resources.jobs) || {};
     tbody.innerHTML = '';
     jobs.forEach((job) => {
       const tr = document.createElement('tr');
@@ -2839,15 +2851,22 @@ class CFDApp {
       const stateBadge = isRunning
         ? '<span class="tag-running">RUNNING</span>'
         : `<span class="tag-pending">${this.escapeHtml(job.state)}</span>`;
+      const res = extra[job.job_id] || {};
+      const size = res.cpus ? `${res.cpus} cores · ${CFDApp.formatGB(res.mem_mb)}` : '—';
+      // squeue's %R: the node a job runs on, or "(Reason)" while it waits.
+      const where = isRunning
+        ? this.escapeHtml(job.reason || '')
+        : `<span class="queue-reason">${this.escapeHtml(res.reason || CFDApp.pendingReasonText(job.reason))}</span>`;
 
       tr.innerHTML = `
         <td><strong>${this.escapeHtml(job.job_id)}</strong></td>
         <td>${this.escapeHtml(job.name)}</td>
         <td>${this.escapeHtml(job.partition)}</td>
         <td>${stateBadge}</td>
-        <td>${this.escapeHtml(job.time_used)}</td>
-        <td>${this.escapeHtml(job.time_limit)}</td>
-        <td>${this.escapeHtml(job.nodes)}</td>
+        <td class="nowrap">${this.escapeHtml(size)}</td>
+        <td class="nowrap">${this.escapeHtml(job.time_used)}</td>
+        <td class="nowrap">${this.escapeHtml(job.time_limit)}</td>
+        <td>${where}</td>
         <td><button class="btn btn-outline btn-xs btn-cancel-job" data-id="${this.escapeHtml(job.job_id)}">Cancel</button></td>
       `;
 
@@ -2857,6 +2876,112 @@ class CFDApp {
 
       tbody.appendChild(tr);
     });
+  }
+
+  // Cores and memory per job, the QoS share and free capacity per node. One SSH round trip, so it is
+  // refreshed at most every RESOURCES_REFRESH_MS while the tab is open (force: tab opened or Refresh clicked).
+  async refreshResources(force = false) {
+    if (!this.clusterConnected || this._resourcesInFlight) return;
+    if (!force && Date.now() - this._resourcesAt < CFDApp.RESOURCES_REFRESH_MS) return;
+    this._resourcesInFlight = true;
+    try {
+      const res = await this.fetchWithTimeout('/api/cluster/resources', 25000, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ config: this.activeConfig || {} }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.connected) return;
+      this._resources = data;
+      this._resourcesAt = Date.now();
+      this.renderResources();
+      this.renderQueueTable(this._lastQueueJobs);
+    } catch {
+      // transient failure: keep the last picture, retry on the next tick
+    } finally {
+      this._resourcesInFlight = false;
+    }
+  }
+
+  renderResources() {
+    const data = this._resources;
+    if (!data) return;
+    const gb = CFDApp.formatGB;
+    const esc = (v) => this.escapeHtml(String(v ?? ''));
+
+    const u = data.usage || {};
+    const usageEl = document.getElementById('qos-usage');
+    if (usageEl) {
+      const bar = (used, max) => {
+        const pct = max ? Math.min(100, (100 * used) / max) : 0;
+        const level = pct >= 90 ? 'high' : pct >= 70 ? 'mid' : 'low';
+        return `<span class="usage-bar ${level}"><span style="width:${pct.toFixed(0)}%"></span></span>`;
+      };
+      const parts = [];
+      if (u.max_cpus) parts.push(`${bar(u.cpus, u.max_cpus)} ${esc(u.cpus)} / ${esc(u.max_cpus)} cores`);
+      if (u.max_mem_mb) parts.push(`${bar(u.mem_mb, u.max_mem_mb)} ${gb(u.mem_mb)} / ${gb(u.max_mem_mb)}`);
+      usageEl.innerHTML = parts.length
+        ? `<span class="qos-label">Your running jobs in QoS ${esc(u.qos)}:</span> ${parts.join('<span class="sep">·</span>')}`
+        : '';
+      usageEl.hidden = !parts.length;
+    }
+
+    const req = data.request || {};
+    const fitEl = document.getElementById('node-fit');
+    if (fitEl) {
+      const ask = `${esc(req.cores)} cores · ${gb(req.mem_mb)} (${esc(req.mem_per_cpu)} per core)`;
+      let verdict;
+      let level;
+      if (req.within_qos === false) {
+        verdict = `would wait: it would take you over the QoS limit (${esc(u.cpus)} + ${esc(req.cores)} of `
+          + `${esc(u.max_cpus)} cores, ${gb(u.mem_mb)} + ${gb(req.mem_mb)} of ${gb(u.max_mem_mb)})`;
+        level = 'warn';
+      } else if ((req.fits_on || []).length) {
+        verdict = `fits now on ${req.fits_on.map(esc).join(', ')}`;
+        level = 'ok';
+      } else {
+        verdict = `would wait: no allowed node has ${esc(req.cores)} cores and ${gb(req.mem_mb)} free right now`;
+        level = 'warn';
+      }
+      fitEl.className = `node-fit ${level}`;
+      fitEl.innerHTML = `<strong>This case</strong> asks for ${ask}: ${verdict}. `
+        + '<span class="text-muted">Queue priority also decides when it starts.</span>';
+      fitEl.hidden = false;
+    }
+
+    const tbody = document.getElementById('node-capacity-tbody');
+    if (!tbody) return;
+    const nodes = data.nodes || [];
+    if (!nodes.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No usable nodes in this partition.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = nodes.map((n) => {
+      const sp = n.speed;
+      let speed = '<span class="text-muted">—</span>';
+      if (sp) {
+        speed = sp.relative <= 1.05
+          ? `fastest <span class="text-muted">(${esc(sp.runs)} runs)</span>`
+          : `${Number(sp.relative).toFixed(1)}× slower per iteration <span class="text-muted">(${esc(sp.runs)} runs)</span>`;
+      }
+      const memShort = req.mem_mb != null && (n.mem_free_mb ?? 0) < req.mem_mb;
+      const coresShort = n.cpus_free < req.cores;
+      const short = [coresShort && 'cores', memShort && 'memory'].filter(Boolean).join(' and ');
+      const fit = n.fits
+        ? '<span class="tag-running">fits</span>'
+        : `<span class="tag-pending">${short ? `not enough ${short}` : 'not free'}</span>`;
+      const cell = (free, total, isShort) => `<span class="${isShort ? 'cap-short' : ''}">${free}</span>`
+        + ` <span class="text-muted">/ ${total}</span>`;
+      const speedTitle = sp ? `median ${sp.core_us} core-µs per cell per iteration` : 'fewer than 3 local runs on this node';
+      return `<tr>
+        <td class="monospace">${esc(n.name)}</td>
+        <td>${cell(esc(n.cpus_free), esc(n.cpus_total), coresShort)}</td>
+        <td>${cell(gb(n.mem_free_mb), gb(n.mem_total_mb), memShort)}</td>
+        <td title="${esc(speedTitle)}">${speed}</td>
+        <td>${fit}</td>
+      </tr>`;
+    }).join('');
   }
 
   async cancelJob(jobId) {
@@ -5437,6 +5562,24 @@ class CFDApp {
 CFDApp.DOMAIN_BOX_DEBOUNCE_MS = 250;
 // Quiet period before a window resize redraws the Telemetry 2D view.
 CFDApp.RESIZE_DEBOUNCE_MS = 150;
+// The Cluster & jobs resource picture (one SSH round trip) refreshes at most this often while the tab is open.
+CFDApp.RESOURCES_REFRESH_MS = 30000;
+CFDApp.formatGB = (mb) => (mb == null || !Number.isFinite(mb) ? '? GB' : `${Math.round(mb / 1024)} GB`);
+// squeue's "(Reason)" in words, used until the resource picture brings the detailed one.
+CFDApp.PENDING_REASONS = {
+  Resources: 'Waiting for free cores or memory on an allowed node',
+  Priority: 'Other jobs are ahead of it in the queue',
+  QOSMaxCpuPerUserLimit: 'Your running jobs already use the QoS core limit',
+  QOSMaxMemoryPerUser: 'Your running jobs already use the QoS memory limit',
+  ReqNodeNotAvail: 'A node it needs is down, drained or reserved',
+  Dependency: 'Waiting for another job to finish',
+  JobHeldUser: 'Held by you',
+  JobHeldAdmin: 'Held by an administrator',
+};
+CFDApp.pendingReasonText = (raw) => {
+  const code = String(raw || '').replace(/^\(|\)$/g, '').trim();
+  return CFDApp.PENDING_REASONS[code.split(',')[0]] || code;
+};
 
 // Instantiate on load
 window.addEventListener('DOMContentLoaded', () => {

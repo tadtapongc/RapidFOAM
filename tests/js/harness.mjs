@@ -106,6 +106,10 @@ export function createApp(window) {
     downloadPollTimer: null,
     fidelityPresets: null,
     layerPreviewTimer: null,
+    _resources: null,
+    _resourcesAt: 0,
+    _resourcesInFlight: false,
+    _lastQueueJobs: [],
     activeConfig: { case_name: 'my_case', stl_files: [] },
   });
   return app;

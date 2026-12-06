@@ -5,12 +5,15 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Body, HTTPException
 
+from rapidfoam.web import state as _state
 from rapidfoam.web.schemas import SSHConnectRequest
+from rapidfoam.web.services import slurm
 from rapidfoam.web.state import get_saved_cluster_config, save_cluster_config, ssh_client
 
 router = APIRouter()
+_OPTIONAL_JSON_BODY = Body(default_factory=dict)
 
 
 @router.get("/api/cluster/saved-config")
@@ -82,6 +85,30 @@ async def api_cluster_status() -> dict[str, Any]:
         "remote_repo_path": ssh_client.remote_repo_path,
         "active_jobs": jobs,
     }
+
+
+@router.post("/api/cluster/resources")
+async def api_cluster_resources(payload: dict[str, Any] = _OPTIONAL_JSON_BODY) -> dict[str, Any]:
+    """Cores and memory per job, the user's share of the QoS limit, and free cores and memory per node.
+
+    ``payload["config"]`` is the active (raw) config: its SLURM request is resolved as generation would, to say
+    whether that case would start now and where. One SSH round trip.
+    """
+    if not ssh_client.is_connected:
+        return {"connected": False}
+    try:
+        request = slurm.case_request(payload.get("config") if isinstance(payload, dict) else None)
+        command = slurm.overview_command(ssh_client.username, request["qos"], request["partition"])
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    code, out, err = await asyncio.to_thread(ssh_client.run_command, command, 20)
+    if code != 0 and not out.strip():
+        raise HTTPException(status_code=502, detail=(err or "SLURM query failed").strip()[:300])
+    overview = slurm.parse_overview(out, request)
+    speeds = await asyncio.to_thread(slurm.node_speeds, _state.PROJECT_ROOT / "cases")
+    for node in overview["nodes"]:
+        node["speed"] = speeds.get(node["name"])
+    return {"connected": True, **overview}
 
 
 @router.post("/api/cluster/disconnect")

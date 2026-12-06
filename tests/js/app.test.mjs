@@ -2278,3 +2278,109 @@ test('window resizes redraw the 2D view once, and destroy() removes the listener
   await new Promise((r) => setTimeout(r, window.CFDApp.RESIZE_DEBOUNCE_MS + 50));
   assert.equal(resizes, 1, 'no redraw after destroy()');
 });
+
+// ------------------------------------------------- Cluster & jobs: node, reason, resources
+
+const CLUSTER_DOM = `
+  <table><tbody id="slurm-queue-tbody"></tbody></table>
+  <div id="qos-usage" hidden></div>
+  <div id="node-fit" hidden></div>
+  <table><tbody id="node-capacity-tbody"></tbody></table>`;
+
+const RESOURCES = {
+  connected: true,
+  jobs: {
+    101: { cpus: 32, mem_mb: 131072, qos: 'cu_hpc' },
+    102: { cpus: 16, mem_mb: 32768, qos: 'cu_hpc', reason: 'Waiting for free cores or memory on an allowed node: needs 16 cores · 32 GB; best is cpu-sr850-01 with 16 cores · 29 GB free' },
+  },
+  usage: { qos: 'cu_hpc', cpus: 80, mem_mb: 294912, max_cpus: 192, max_mem_mb: 524288 },
+  nodes: [
+    { name: 'cpu-sr850-01', cpus_free: 16, cpus_total: 88, mem_free_mb: 29664, mem_total_mb: 300000, fits: false,
+      speed: { core_us: 21.7, runs: 22, relative: 1.0 } },
+    { name: '<b>x3850</b>', cpus_free: 22, cpus_total: 80, mem_free_mb: 409200, mem_total_mb: 515696, fits: true,
+      speed: { core_us: 35.5, runs: 14, relative: 1.64 } },
+  ],
+  request: { cores: 16, mem_mb: 32768, mem_per_cpu: '2G', fits_on: ['<b>x3850</b>'], within_qos: true },
+};
+
+const QUEUE = [
+  { job_id: '101', name: 'running_case', partition: 'cpu', state: 'RUNNING', time_used: '1:00', time_limit: '1-00:00:00', nodes: '1', reason: 'cpu-sr850-01' },
+  { job_id: '102', name: 'waiting_case', partition: 'cpu', state: 'PENDING', time_used: '0:00', time_limit: '12:00:00', nodes: '1', reason: '(Resources)' },
+];
+
+test('the queue shows where a job runs, or in words why it waits', async () => {
+  const app = await makeApp(CLUSTER_DOM);
+  app.renderQueueTable(QUEUE);
+  const rows = [...app._window.document.querySelectorAll('#slurm-queue-tbody tr')].map((tr) => tr.textContent);
+  assert.match(rows[0], /cpu-sr850-01/);
+  assert.match(rows[1], /Waiting for free cores or memory on an allowed node/);
+  assert.ok(!rows[1].includes('(Resources)'));
+  assert.match(rows[0], /—/, 'no cores/memory until the resource picture arrives');
+  assert.equal(CFDApp_pending(app, '(QOSMaxCpuPerUserLimit)'), 'Your running jobs already use the QoS core limit');
+  assert.equal(CFDApp_pending(app, '(SomethingNew)'), 'SomethingNew');
+});
+
+function CFDApp_pending(app, raw) {
+  return app._window.CFDApp.pendingReasonText(raw);
+}
+
+test('the resource picture adds cores, memory, QoS usage and free capacity per node', async () => {
+  const app = await makeApp(CLUSTER_DOM);
+  app.clusterConnected = true;
+  app.activeConfig = { case_name: 'wing', parallel: { n_procs: 16 } };
+  const calls = [];
+  app._window.fetch = async (url, options) => {
+    calls.push({ url, body: JSON.parse(options.body) });
+    return { ok: true, json: async () => RESOURCES };
+  };
+  app.renderQueueTable(QUEUE);
+  await app.refreshResources(true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/api/cluster/resources');
+  assert.deepEqual(calls[0].body.config, app.activeConfig, 'sends the active config so the request is resolved as generation does');
+
+  const doc = app._window.document;
+  const rows = [...doc.querySelectorAll('#slurm-queue-tbody tr')].map((tr) => tr.textContent);
+  assert.match(rows[0], /32 cores · 128 GB/);
+  assert.match(rows[1], /best is cpu-sr850-01 with 16 cores · 29 GB free/);
+
+  const usage = doc.getElementById('qos-usage');
+  assert.equal(usage.hidden, false);
+  assert.match(usage.textContent, /80 \/ 192 cores/);
+  assert.match(usage.textContent, /288 GB \/ 512 GB/);
+
+  const fit = doc.getElementById('node-fit');
+  assert.match(fit.textContent, /16 cores · 32 GB \(2G per core\): fits now on <b>x3850<\/b>/);
+  assert.ok(!fit.innerHTML.includes('<b>'), 'node names are escaped');
+
+  const nodeRows = [...doc.querySelectorAll('#node-capacity-tbody tr')];
+  assert.equal(nodeRows.length, 2);
+  assert.match(nodeRows[0].textContent, /16\s*\/ 88/);
+  assert.match(nodeRows[0].textContent, /29 GB\s*\/ 293 GB/);
+  assert.match(nodeRows[0].textContent, /fastest/);
+  assert.match(nodeRows[0].textContent, /not enough memory/);
+  assert.match(nodeRows[1].textContent, /1\.6× slower per iteration \(14 runs\)/);
+  assert.match(nodeRows[1].textContent, /fits/);
+  assert.ok(!doc.getElementById('node-capacity-tbody').innerHTML.includes('<b>'));
+});
+
+test('the resource picture is fetched at most every 30 s unless forced, and says when the QoS limit blocks', async () => {
+  const app = await makeApp(CLUSTER_DOM);
+  app.clusterConnected = true;
+  let n = 0;
+  const overLimit = { ...RESOURCES, request: { ...RESOURCES.request, fits_on: [], within_qos: false } };
+  app._window.fetch = async () => {
+    n += 1;
+    return { ok: true, json: async () => overLimit };
+  };
+  await app.refreshResources();
+  await app.refreshResources();
+  assert.equal(n, 1, 'the 5 s poll does not repeat the SSH round trip within 30 s');
+  await app.refreshResources(true);
+  assert.equal(n, 2, 'opening the tab or Refresh fetches at once');
+  assert.match(app._window.document.getElementById('node-fit').textContent, /over the QoS limit \(80 \+ 16 of 192 cores/);
+
+  app.clusterConnected = false;
+  await app.refreshResources(true);
+  assert.equal(n, 2, 'nothing is asked while disconnected');
+});
