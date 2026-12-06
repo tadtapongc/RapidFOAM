@@ -32,9 +32,9 @@ Before running, each test gets an acceptance band around the measured value, for
 | DrivAer notchback full car (`standard`) | whole-car drag | C<sub>D</sub> +8.8 % (within ±10 %); lift +0.074 vs +0.087 measured | **FAIL (`usable=False`, unconverged)** — high local skewness + self-intersecting workshop STL |
 | Two NACA wing checks | plausibility only (no wind-tunnel data) | — | pass |
 
-![Validation summary: Ahmed drag by rear angle, Tyrrell wing downforce from free air into ground effect, and wing drag](validation_summary.png)
+![Validation summary: Ahmed drag by rear angle, Tyrrell wing downforce from free air into ground effect, the two-element wing and DrivAer full car, and wing drag](validation_summary.png)
 
-*Left: Ahmed drag (red = wind tunnel, green = RapidFOAM). Middle: wing downforce from free air to the lowest height, with the ±10 % band shaded. Right: other wing results as a percentage of the measured value.*
+*Top left: Ahmed drag (red = wind tunnel, green = RapidFOAM). Top right: wing downforce from free air to the lowest height, with the ±10 % band shaded. Bottom left: the wing with a flap and the DrivAer full car; bottom right: the single wing's drag and the NACA checks. In the bottom panels each bar is RapidFOAM as a percentage of the measured value, the green box is its pass band, and the label judges that one number: a flap-wing case fails overall if either of its two bars fails. DrivAer's drag is inside its band, but the run is not usable (mesh checks), so it is labelled "in band, run not usable", not PASS.*
 
 ## What this means
 
@@ -48,7 +48,7 @@ Before running, each test gets an acceptance band around the measured value, for
 - **Why wing downforce is 10 % low.** The wing shape, angle, heights and size have been checked against the original thesis and are correct. The likely causes are the turbulence model (the thesis author's own simulations of this wing changed by more than 10 % with the turbulence model), the wind-tunnel walls (not modelled), and the endplate position (not given exactly in the thesis).
 - **Unsettled runs.** Three Ahmed runs and the DrivAer full-car run stopped at their iteration limit with drag settled (0.09–0.35 % over the last 200 iterations) but downforce/lift still swinging (1–7.5 %). Their drag is reliable; an unsettled run is still weaker evidence than a converged one.
 - **Mesh-size error is not measured yet.** Each case was run on one mesh. Stage 1 preset studies are running on the cluster, followed by Stage 2 default checks and Stage 3 grid studies ([§9](#9-sensitivity-studies)); until then the numerical error cannot be separated from the modelling error.
-- **Mesh quality and usability checks.** Thirteen of the fourteen recorded meshes are rated *Bad* for local defects. On DrivAer, `usable` is `false` because of high local skewness (15.95), individually open touching sub-assembly patches, and 5,628 self-intersections in the workshop STL.
+- **Mesh quality and usability checks.** Thirteen of the fourteen recorded meshes are rated *Bad* for local defects. On DrivAer, `usable` is `false` because of high local skewness (15.95), individually open touching sub-assembly patches, and 5,628 self-intersections in the workshop STL. The boundary layers are also thin there: 81 % of the car's surface faces get at least one prism layer, but on average only 3.9 of 8 layers survive on the body and 1.6 of 8 on the wheels.
 
 ## Words used in this report
 
@@ -270,7 +270,7 @@ The first Tyrrell runs, on the wall-function mesh (8 layers, mean y⁺ ≈ 26), 
 
 **Zerihan double-element wing (wall-resolved mesh).** The three cases were generated at commit `45611a1` on the same 26-layer, 15 µm first-layer + ground-layer recipe as the single-element Tyrrell runs (18.7–20.4 × 10⁶ cells on 16 cores; restarted cleanly from iteration 500 with a 48 h walltime so all three reached convergence in 777–1156 iterations) and scored at `4932fed`. Mean y⁺ is 1.3–3.4 on the main wing and 1.4–7.1 on the flap. All three are `usable=True` and all three fail overall by missing one of the two bands: `datum_h0395` passes C<sub>L</sub> (−9.0 %) and misses C<sub>D</sub> by 0.6 % (+20.6 % vs ±20 %); `datum_h0158` passes C<sub>D</sub> (+11.4 %) and misses C<sub>L</sub> (−12.2 % vs ±10 %); `low_h0395` passes C<sub>L</sub> (−4.4 %) and misses C<sub>D</sub> (+31.0 %). Remember all double-element measurements were free-transition (§3.5), while k-ω SST is fully turbulent. The trends are captured: reducing ground height from h/c 0.395 to 0.158 raises C<sub>L</sub> by 1.275× against 1.321× measured (within 3.5 %), and increasing flap angle from −8.5° to datum raises C<sub>L</sub> by 1.382× against 1.452× measured (within 4.8 %).
 
-**DrivAer notchback (`standard` preset, split floor at x = −2.339 m).** Generated and scored at commit `4932fed` (32 cores × 8 GB on `cpu-sr850-01`, 21.8 × 10⁶ cells, 15.1 h walltime; `topoSet` + `createPatch` split 3,286 upstream ground faces into `ground_upstream`, leaving 22,805 faces on `ground`). Whole-car C<sub>D</sub> = 0.2775 is +8.81 % above the Pininfarina measurement (0.255, within the ±10 % band) and close to Ashton et al.'s scale-resolving CFD (0.274, +7.5 % [14]). Unscored upward lift is +0.0736 against +0.087 measured (RapidFOAM `cl_sim = -0.0736`). At `endTime = 2500`, drag had settled (±0.35 % over the last 200 iterations) while lift still oscillated (±7.47 %), so status is `completed` (unconverged). Mean y⁺ is on target across all car patches (20.3 body, 18.0 wheels, 16.0 plinths; 81 % of wetted faces carry a prism layer). The automated benchmark result is **FAIL (`usable=False`)** because of two real checks: `max_skewness = 15.95` (> 6), individually open touching sub-assembly patches (`drivaer_body`, `drivaer_wheels`, `drivaer_plinths`), and 5,628 self-intersections in the workshop STL (`surface.ok = False`).
+**DrivAer notchback (`standard` preset, split floor at x = −2.339 m).** Generated and scored at commit `4932fed` (32 cores × 8 GB on `cpu-sr850-01`, 21.8 × 10⁶ cells, 15.1 h walltime; `topoSet` + `createPatch` split 3,286 upstream ground faces into `ground_upstream`, leaving 22,805 faces on `ground`). Whole-car C<sub>D</sub> = 0.2775 is +8.81 % above the Pininfarina measurement (0.255, within the ±10 % band) and close to Ashton et al.'s scale-resolving CFD (0.274, +7.5 % [14]). Unscored upward lift is +0.0736 against +0.087 measured (RapidFOAM `cl_sim = -0.0736`). At `endTime = 2500`, drag had settled (±0.35 % over the last 200 iterations) while lift still oscillated (±7.47 %), so status is `completed` (unconverged). Mean y⁺ is on target across all car patches (20.3 body, 18.0 wheels, 16.0 plinths; 81 % of wetted faces carry a prism layer). The automated benchmark result is **FAIL (`usable=False`)** because of three checks: `max_skewness = 15.95` (> 6), individually open touching sub-assembly patches (`drivaer_body`, `drivaer_wheels`, `drivaer_plinths`), and 5,628 self-intersections in the workshop STL (`surface.ok = False`). The open-patch flag is probably a false alarm (each part is open where it touches another, but the car as a whole is closed); the skewness is real. The prism layers are thin: although 81 % of faces carry at least one layer (body 87 %, wheels 69 %, plinths 30 %), the mean layer count is 3.9 of 8 on the body, 1.6 of 8 on the wheels and 0.7 of 8 on the plinths, which is why mean y⁺ (16–20) is below the y⁺ 30 target.
 
 **Tyrrell 026 in ground effect (wall-function mesh, superseded).** The three runs were generated at commit `2975794` and scored at `786f97c` (the `git_sha` in `results.json`); the geometry is the same at both. All three converged in 600–810 iterations (about 1–1.5 h on 16 cores, ≈ 3.0–3.3 × 10⁶ cells, mesh *Marginal*, 86–92 % prism-layer coverage on the wing). Lift is under-predicted, and the shortfall grows toward the ground (−9 %, −6 %, −21 %); drag is over-predicted at the two upper heights (+30 %, +25 %). The measured downforce keeps rising from h/c 0.224 to its peak at 0.112 (1.19 → 1.39). The simulation's does not (1.115 → 1.097), and the wing's own pressure drag grows over that step while its friction drag stays flat, which points to a loss of suction on the underside rather than a friction or endplate effect. The causes are being investigated with diagnostic runs that are not part of the suite: surface pressures compared with the thesis's Fig. 22b, a refined wing–ground gap, and prism layers on the ground.
 
@@ -303,7 +303,7 @@ The value in brackets comes from the old Ahmed geometry (rear stilts misplaced);
 
 In the old Ahmed runs that did not converge, drag had settled (under 0.1 % change over the last 200 iterations at 0° and 12.5°, 0.5 % at 35°). Downforce had not: it swung by about ±2 % at 0° and 12.5°, and by about ±8 % with a 12 % drift at 35°. Their meshes were rated *Bad* for local defects: partial prism layers on the stilts, a few near-zero-determinant cells, and maximum non-orthogonality 66.7°.
 
-![RapidFOAM OpenFOAM v2606 validation summary: Ahmed drag by slant angle, Tyrrell 026 lift from free air into ground effect, wing drag and the NACA checks](validation_summary.png)
+![RapidFOAM OpenFOAM v2606 validation summary: Ahmed drag by slant angle, Tyrrell 026 lift from free air into ground effect, the Zerihan two-element wing and DrivAer full car, wing drag and the NACA checks](validation_summary.png)
 
 *Drawn from the recorded `results.json` files and the force histories of the runs above (`plot_benchmarks.py`, [§8](#8-reproducing-a-benchmark)). Errors are signed: negative means below the reference.*
 
@@ -360,6 +360,29 @@ The studies follow a three-stage plan:
 | 2 | `defaults_ahmed_25deg` | Ahmed 25° | y⁺ target 45 (`y_plus_fit`); `linearUpwind` for U; 8 layers on the floor | do these `standard` defaults move the drag | body C<sub>D</sub> within 2 % |
 | 3 | `grid_ahmed_25deg` | Ahmed 25° | coarse / medium / fine, `cells_per_length` 20 / 30 / 45 (ratio 1.5) | discretisation error of the standard mesh | GCI on C<sub>D</sub> ≤ 3 %, monotonic |
 | 3 | `grid_tyrrell026_h0112` | Tyrrell, h/c 0.112 | coarse / fine background cell 0.06 / 0.0267 m around the recorded 0.04 m (ratio 1.5) | discretisation error of the wall-resolved mesh | GCI ≤ 3 % on C<sub>L</sub>, ≤ 5 % on C<sub>D</sub> |
+
+### Stage 1 results so far
+
+Scored with `sensitivity.py evaluate` against each benchmark's fixed tolerance. "Recorded" is the benchmark's own recorded run (§6), shown for comparison; the `fine` runs are still on the cluster, and DrivAer `fine` has not been submitted.
+
+| Benchmark | Preset | Cells | Hours | C<sub>D</sub> error | C<sub>L</sub> error | Status | Verdict |
+| :--- | :--- | ---: | ---: | :---: | :---: | :--- | :--- |
+| Ahmed 25° (C<sub>D</sub> ±15 %) | `fast` | 0.56 M | 0.27 | +7.7 % | — | completed | PASS |
+| | recorded (`standard` + benchmark mesh settings) | 6.14 M | 4.49 | −0.9 % | — | converged | PASS |
+| Tyrrell h/c 0.112 (C<sub>L</sub> ±10 %, C<sub>D</sub> ±20 %) | `fast` | 0.34 M | 0.05 | +25.2 % | −13.3 % | converged | FAIL (C<sub>D</sub>, C<sub>L</sub>) |
+| | `standard` | 3.52 M | 0.99 | +8.7 % | −22.8 % | converged | FAIL (C<sub>L</sub>) |
+| | recorded (y⁺ ≈ 1 stack) | 5.19 M | 1.88 | +3.6 % | −10.8 % | converged | FAIL (C<sub>L</sub>) |
+| Tyrrell free air (same bands) | `fast` | 0.61 M | 0.07 | +85.4 % | −16.2 % | converged | FAIL (C<sub>D</sub>, C<sub>L</sub>) |
+| | `standard` | 8.36 M | 2.07 | +56.2 % | −12.3 % | converged | FAIL (C<sub>D</sub>, C<sub>L</sub>) |
+| | recorded (y⁺ ≈ 1 stack) | 8.44 M | 3.78 | +55.3 % | −10.6 % | converged | FAIL (C<sub>D</sub>, C<sub>L</sub>) |
+| DrivAer (C<sub>D</sub> ±10 %) | `fast` | 2.36 M | 0.79 | +13.5 % | lift +0.073 (meas. +0.087) | completed, not usable | FAIL (C<sub>D</sub>, mesh) |
+| | `standard` (= recorded) | 21.8 M | 14.9 | +8.8 % | lift +0.074 | completed, not usable | FAIL (mesh) |
+
+What it shows so far:
+
+- **Car-type bodies:** `fast` is already inside the band on Ahmed and 13.5 % high on DrivAer; `standard` brings DrivAer inside ±10 %. On DrivAer both meshes fail the usability check (skewness, thin prism layers: on `standard` only 3.9 of 8 layers survive on the body and 1.6 of 8 on the wheels). Layer growth on complex geometry is the clearest Stage 2 candidate.
+- **Wing in ground effect:** `standard` loses lift near the ground (−22.8 %; it reproduces a 1.77× rise from free air to h/c 0.112 against 2.01× measured), so the shipped wall-function presets are not enough for a wing close to the ground. Whether `fine` (y⁺ ≈ 1) closes the gap is the question its running job answers.
+- **Wing in free air:** drag is +55 % or more at every mesh, including the wall-resolved recorded run, so it does not improve with resolution. That points to the model (fully turbulent k-ω SST against a tripped wing) or the reference drag, not to the presets.
 
 Design notes:
 

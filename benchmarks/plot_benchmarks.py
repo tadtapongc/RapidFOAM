@@ -7,7 +7,8 @@ and ``case_config.json`` are enough), and writes:
 
 - ``benchmarks/<name>/convergence.png`` — Cd / Cl history on the scored basis
   (body-only for the Ahmed cases, with the total drawn for comparison);
-- ``benchmarks/validation_summary.png`` — Ahmed slant-angle polar and wing bars.
+- ``benchmarks/validation_summary.png`` — Ahmed slant-angle polar, Tyrrell lift into ground
+  effect, the two-element wing and full car, and the remaining wing checks.
 
 The coefficients use the same force reading, symmetry scaling and averaging
 window as ``run_benchmark.py evaluate``, so the plotted means match the recorded
@@ -57,6 +58,15 @@ WINGS = (
     ("naca0012_wing_a8", "cl", "NACA 0012 $C_l$\n(theory est.)"),
     ("naca0012_wing_a8", "cd", "NACA 0012 $C_d$\n(theory est.)"),
     ("naca4412_ground_h015", "cl", "NACA 4412 $C_l$\n(regression)"),
+)
+FLAP_AND_CAR = (
+    ("zerihan_double_datum_h0395", "cl", "Flap wing $C_L$\ndatum, h/c 0.395"),
+    ("zerihan_double_datum_h0395", "cd", "Flap wing $C_D$\ndatum, h/c 0.395"),
+    ("zerihan_double_datum_h0158", "cl", "Flap wing $C_L$\ndatum, h/c 0.158"),
+    ("zerihan_double_datum_h0158", "cd", "Flap wing $C_D$\ndatum, h/c 0.158"),
+    ("zerihan_double_low_h0395", "cl", "Flap wing $C_L$\nlow flap, h/c 0.395"),
+    ("zerihan_double_low_h0395", "cd", "Flap wing $C_D$\nlow flap, h/c 0.395"),
+    ("drivaer_notchback", "cd", "DrivAer car $C_D$\n(standard)"),
 )
 
 BLUE, GREEN, RED, GREY = "#1f77b4", "#2ca02c", "#d62728", "#7f7f7f"
@@ -124,6 +134,48 @@ def _status_tag(res: dict[str, Any]) -> str:
     if not res.get("passed"):
         return "FAIL" if converged else "FAIL, NOT CONVERGED"
     return "PASS" if converged else "WITHIN TOLERANCE, NOT CONVERGED"
+
+
+def bar_tag(res: dict[str, Any], key: str) -> str:
+    """Verdict printed on a summary bar.
+
+    A value inside its band is not a pass when the run itself is not usable (a mesh
+    or solver failure), so that case is labelled separately instead of "PASS".
+    """
+    if not res.get(f"{key}_ok"):
+        return "FAIL"
+    if not res.get("usable", True):
+        return "IN BAND,\nRUN NOT USABLE"
+    return "PASS"
+
+
+def _pct_bars(ax, items, title: str, label_box: dict[str, Any]) -> None:
+    """Simulated value as % of its reference, with each item's acceptance band."""
+    top = 135.0
+    tols: list[float] = []
+    for i, (name, key, _label) in enumerate(items):
+        ref, res = _load(name)
+        rv = ref["reference"][key]
+        tol = ref["reference"][f"{key}_tolerance_pct"]
+        sim = res[f"{key}_sim"]
+        pct = sim / rv * 100.0
+        ax.bar(i, 2 * tol, bottom=100 - tol, width=0.6, color=GREEN, alpha=0.15, ls="--", ec=GREEN,
+               label="Acceptance band" if i == 0 else None)
+        ax.bar(i, pct - 55, bottom=55, width=0.4, color=BLUE, alpha=0.9,
+               label="RapidFOAM simulated (% of ref)" if i == 0 else None)
+        tag = bar_tag(res, key)
+        # Value above the bar, tolerance under the band: neither depends on the bar's width.
+        ax.text(i, pct + 1.5, f"{sim:.3g}\n{pct - 100:+.1f}%\n{tag}", ha="center", va="bottom",
+                color="#1a4d7a" if tag == "PASS" else RED, fontweight="bold", fontsize=8.5, bbox=label_box)
+        tols.append(tol)
+        top = max(top, pct + 24.0, 100 + tol + 8.0)
+    ax.axhline(100, color=RED, ls="--", lw=1.5, label="Reference target (100%)")
+    ax.set_xticks(range(len(items)))
+    ax.set_xticklabels([f"{w[2]}\n±{t:g}%" for w, t in zip(items, tols)], fontsize=8.5)
+    ax.set_ylim(55, top)
+    ax.set_ylabel("Simulated / Reference (%)")
+    ax.set_title(title, fontweight="bold")
+    ax.legend(loc="upper right", fontsize=8.5)
 
 
 def _yplus(res: dict[str, Any], ref: dict[str, Any]) -> float | None:
@@ -209,7 +261,7 @@ def plot_convergence(name: str, case_dir: Path, out: Path) -> None:
 def plot_summary(out: Path) -> None:
     import matplotlib.pyplot as plt
 
-    fig, (ax1, axt, ax2) = plt.subplots(1, 3, figsize=(20, 5.8), gridspec_kw={"width_ratios": [1.0, 1.0, 1.3]})
+    fig, ((ax1, axt), (axf, ax2)) = plt.subplots(2, 2, figsize=(19, 12.5))
     fig.suptitle("RapidFOAM OpenFOAM v2606 Validation Summary (SIMPLEC, k-ω SST, Two-Pass Meshing)",
                  fontsize=13, fontweight="bold")
 
@@ -273,34 +325,10 @@ def plot_summary(out: Path) -> None:
     axt.set_title("Tyrrell 026 Wing: Free Air into Ground Effect", fontweight="bold")
     axt.legend(loc="upper left", fontsize=8.5)
 
-    # Wing bars: simulated as % of reference with the acceptance band.
-    top = 135.0
-    tols: list[float] = []
-    for i, (name, key, _label) in enumerate(WINGS):
-        ref, res = _load(name)
-        rv = ref["reference"][key]
-        tol = ref["reference"][f"{key}_tolerance_pct"]
-        sim = res[f"{key}_sim"]
-        pct = sim / rv * 100.0
-        ax2.bar(i, 2 * tol, bottom=100 - tol, width=0.6, color=GREEN, alpha=0.15, ls="--", ec=GREEN,
-                label="Acceptance band" if i == 0 else None)
-        ax2.bar(i, pct - 55, bottom=55, width=0.4, color=BLUE, alpha=0.9,
-                label="RapidFOAM simulated (% of ref)" if i == 0 else None)
-        tag = "PASS" if res[f"{key}_ok"] else "FAIL"
-        # Value above the bar, tolerance under the band: neither depends on the bar's width.
-        ax2.text(i, pct + 1.5, f"{sim:.3g}\n{pct - 100:+.1f}%\n{tag}", ha="center", va="bottom",
-                 color=RED if tag == "FAIL" else "#1a4d7a", fontweight="bold", fontsize=8.5, bbox=label_box)
-        tols.append(tol)
-        top = max(top, pct + 20.0, 100 + tol + 8.0)
-    ax2.axhline(100, color=RED, ls="--", lw=1.5, label="Reference target (100%)")
-    ax2.set_xticks(range(len(WINGS)))
-    ax2.set_xticklabels([f"{w[2]}\n±{t:g}%" for w, t in zip(WINGS, tols)], fontsize=8.5)
-    ax2.set_ylim(55, top)
-    ax2.set_ylabel("Simulated / Reference (%)")
-    ax2.set_title("Wing Drag and Other Wing Checks", fontweight="bold")
-    ax2.legend(loc="upper right", fontsize=8.5)
+    _pct_bars(axf, FLAP_AND_CAR, "Two-Element Wing (Free Transition) and DrivAer Full Car", label_box)
+    _pct_bars(ax2, WINGS, "Single-Element Wing Drag and NACA Checks", label_box)
 
-    for ax in (ax1, axt, ax2):
+    for ax in (ax1, axt, axf, ax2):
         ax.grid(True, ls="--", alpha=0.4)
         ax.set_facecolor("#f9f9f9")
         for side in ("top", "right"):

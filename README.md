@@ -71,9 +71,10 @@ flowchart LR
 ## Validation: how accurate is it?
 
 RapidFOAM is checked against published wind-tunnel and theory data, with acceptance bands fixed
-before each run and never widened afterwards; every result is recorded, pass or fail. The geometry is
-analytic and watertight, generated in Python, and everything runs on OpenFOAM v2606. The Ahmed and
-NACA cases use the `standard` preset; the Tyrrell wing uses a wall-resolved mesh (y⁺ ≈ 1, first layer
+before each run and never widened afterwards; every result is recorded, pass or fail. The Ahmed and
+wing geometry is analytic and watertight, generated in Python; the DrivAer car is the AutoCFD5 workshop
+STL (not stored in git). Everything runs on OpenFOAM v2606. The Ahmed, NACA and DrivAer cases use the
+`standard` preset; the Tyrrell and two-element wings use a wall-resolved mesh (y⁺ ≈ 1, first layer
 15 µm). Full data, sources and convergence plots: [benchmarks/README.md](benchmarks/README.md)
 (Part 1 is a plain-language overview, Part 2 the details).
 
@@ -102,6 +103,11 @@ ratios match within 3.5–4.8 %). On DrivAer notchback (`standard` preset, split
 x = −2.339 m, 21.8 M cells), whole-car Cd (+8.8 %) sits within ±10 % (DrivAerML's SRS CFD is
 +7.5 %), but the automated verdict is **Fail** (`usable=False`) because of local skewness (15.95),
 individually open touching sub-assembly patches and 5,628 self-intersections in the workshop STL.
+
+The shipped presets are being tested as they are, across these geometries (stage 1 of the
+[sensitivity studies](benchmarks/README.md#9-sensitivity-studies)): so far `fast` and `standard` are good
+for car-body drag (Ahmed, DrivAer) but lose 13–23 % of the lift of a wing close to the ground; the `fine`
+runs are still on the cluster.
 
 \* These runs reached their iteration limit (2500; 4500 at 35°) without meeting the monitor's
 ±0.5 % criterion and are recorded as `completed`, not converged. Body drag had settled (ε 0.09–0.12 %

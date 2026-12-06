@@ -510,6 +510,20 @@ class PlotBenchmarksTest(unittest.TestCase):
         self.assertAlmostEqual(signed_error_pct(0.29637, 0.299), -0.88, places=2)
         self.assertAlmostEqual(signed_error_pct(0.26813, 0.25), 7.25, places=2)
 
+    def test_summary_bar_does_not_call_an_unusable_run_a_pass(self):
+        from benchmarks.plot_benchmarks import FLAP_AND_CAR, WINGS, bar_tag
+
+        self.assertEqual(bar_tag({"cd_ok": True, "usable": True}, "cd"), "PASS")
+        self.assertEqual(bar_tag({"cd_ok": False, "usable": True}, "cd"), "FAIL")
+        self.assertEqual(bar_tag({"cd_ok": True, "usable": False}, "cd"), "IN BAND,\nRUN NOT USABLE")
+        # Every benchmark on the summary chart exists and is scored on the plotted coefficient.
+        benches = discover_benchmarks()
+        for name, key, _label in FLAP_AND_CAR + WINGS:
+            with self.subTest(benchmark=name, key=key):
+                self.assertIn(name, benches)
+                ref, _cfg, _dir = load_benchmark_spec(name)
+                self.assertIsNotNone(ref["reference"][key])
+
 
 class SensitivityStudyTest(unittest.TestCase):
     """benchmarks/sensitivity.py: study files, config merging and the comparison maths."""
