@@ -63,10 +63,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   re-checked against the thesis's Figure 21.
 
 ### Changed
-- **Validation summary chart now covers every scored benchmark** (`benchmarks/plot_benchmarks.py`):
-  a 2 × 2 layout adds a panel for the Zerihan two-element wing (C<sub>L</sub> and C<sub>D</sub>) and the
-  DrivAer car. A bar whose value is inside its band but whose run is not usable is labelled
-  "in band, run not usable" instead of PASS. Convergence plots added for the four new benchmarks.
+- **Validation summary redrawn as a scorecard** (`benchmarks/plot_benchmarks.py`): one row per scored
+  number, the signed error against its fixed pass band, marked pass / fail / in band but not usable
+  (shape and colour, colour-blind-safe) and filled or hollow for converged or not; plausibility
+  checks (NACA) are grouped and greyed apart from wind-tunnel validation. Replaces the bar panels,
+  whose bars started at 55 %. The Ahmed slant-angle and Tyrrell ground-effect plots move to a new
+  `benchmarks/validation_physics.png` (true angle axis, reference sources kept apart, log h/c axis).
+  Convergence plots added for the four new benchmarks.
   `benchmarks/README.md` gains a Stage 1 results table (§9) and the DrivAer prism-layer depth.
 - **Recorded the three Zerihan double-element wing benchmarks and DrivAer notchback (`standard`):**
   all three double-element wall-resolved runs converged (18.7–20.4 M cells, 777–1156 iters,

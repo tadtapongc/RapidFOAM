@@ -510,15 +510,27 @@ class PlotBenchmarksTest(unittest.TestCase):
         self.assertAlmostEqual(signed_error_pct(0.29637, 0.299), -0.88, places=2)
         self.assertAlmostEqual(signed_error_pct(0.26813, 0.25), 7.25, places=2)
 
-    def test_summary_bar_does_not_call_an_unusable_run_a_pass(self):
-        from benchmarks.plot_benchmarks import FLAP_AND_CAR, WINGS, bar_tag
+    def test_scorecard_does_not_call_an_unusable_run_a_pass(self):
+        from benchmarks.plot_benchmarks import row_verdict
 
-        self.assertEqual(bar_tag({"cd_ok": True, "usable": True}, "cd"), "PASS")
-        self.assertEqual(bar_tag({"cd_ok": False, "usable": True}, "cd"), "FAIL")
-        self.assertEqual(bar_tag({"cd_ok": True, "usable": False}, "cd"), "IN BAND,\nRUN NOT USABLE")
-        # Every benchmark on the summary chart exists and is scored on the plotted coefficient.
+        self.assertEqual(row_verdict({"cd_ok": True, "usable": True}, "cd"), "PASS")
+        self.assertEqual(row_verdict({"cd_ok": False, "usable": True}, "cd"), "FAIL")
+        self.assertEqual(row_verdict({"cd_ok": True, "usable": False}, "cd"), "IN BAND, NOT USABLE")
+        self.assertEqual(row_verdict({"cd_ok": False, "usable": False}, "cd"), "FAIL")
+
+    def test_scorecard_lists_every_scored_number_once(self):
+        from benchmarks.plot_benchmarks import SCORECARD
+
+        rows = [(name, key) for _group, name, key, _label in SCORECARD]
+        self.assertEqual(len(rows), len(set(rows)))
+        # Every recorded benchmark with a scored coefficient is on the scorecard.
+        for res_path in sorted((REPO_ROOT / "benchmarks").glob("*/results.json")):
+            ref, _cfg, _dir = load_benchmark_spec(res_path.parent.name)
+            for key in ("cd", "cl"):
+                if ref["reference"].get(key) is not None:
+                    self.assertIn((res_path.parent.name, key), rows)
         benches = discover_benchmarks()
-        for name, key, _label in FLAP_AND_CAR + WINGS:
+        for _group, name, key, _label in SCORECARD:
             with self.subTest(benchmark=name, key=key):
                 self.assertIn(name, benches)
                 ref, _cfg, _dir = load_benchmark_spec(name)
