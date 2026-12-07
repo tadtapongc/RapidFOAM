@@ -14,12 +14,22 @@ from rapidfoam.core.faces import effective_ground_mode, face_assignments, ground
 from rapidfoam.core.fields import turbulence_values, velocity_vector
 from rapidfoam.core.foam import FOOTER, foam_header
 
+# Characters that are special in OpenFOAM's (ECMAScript) regular expressions. Only these are
+# escaped: ECMAScript rejects an escaped non-syntax character such as "\-", which Python's
+# re.escape produces, so a patch name like "car-body" stopped decomposePar.
+_FOAM_REGEX_SPECIAL = re.compile(r"([\\^$.|?*+()\[\]{}])")
+
+
+def _foam_regex_escape(name: str) -> str:
+    """Escape *name* for a literal match in an OpenFOAM regex patch key."""
+    return _FOAM_REGEX_SPECIAL.sub(r"\\\1", name)
+
 
 def _wing_regex(stl_names: list[str]) -> str:
     """Build regex matching all wing/body patch names."""
     if len(stl_names) == 1:
-        return re.escape(stl_names[0])
-    return "(" + "|".join(re.escape(n) for n in stl_names) + ")"
+        return _foam_regex_escape(stl_names[0])
+    return "(" + "|".join(_foam_regex_escape(n) for n in stl_names) + ")"
 
 
 def _ground_field_bcs(

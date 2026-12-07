@@ -81,6 +81,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at the end, which is reported as a warning.
 
 ### Fixed
+- **An STL name with a hyphen no longer stops the run before meshing.** The `0/` field files match the
+  body patches with a regex built by Python's `re.escape`, which wrote `car-body` as `car\-body`;
+  OpenFOAM's (ECMAScript) regex rejects that escape, so `decomposePar` failed. Only regex syntax
+  characters are escaped now.
 - **The browser no longer runs a stale Studio after an update.** The scripts have no version in their
   URL and were sent without `Cache-Control`, so a browser could reuse its cached `app.js` without asking;
   STLs, served by file name, could likewise show the old geometry after a re-upload. Both now carry

@@ -1117,5 +1117,29 @@ class PreviewKnownBoundsTest(unittest.TestCase):
             self.assertIsNone(spy.call_args.kwargs["bounds"])
             self.assertEqual(info["bounds"], {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 0.0]})
 
+
+class FoamRegexEscapeTest(unittest.TestCase):
+    """A hyphen in an STL name became "\\-" in 0/ patch keys (Python re.escape); OpenFOAM's
+    ECMAScript regex rejects that escape and decomposePar failed before meshing (Aegis case)."""
+
+    def test_hyphen_is_left_alone(self):
+        from rapidfoam.casegen.fields import _wing_regex
+
+        self.assertEqual(_wing_regex(["AEGIS-ONE_back_only"]), "AEGIS-ONE_back_only")
+        self.assertEqual(_wing_regex(["front-wing", "rear_wing"]), "(front-wing|rear_wing)")
+
+    def test_only_regex_syntax_characters_are_escaped(self):
+        import re
+
+        from rapidfoam.casegen.fields import _wing_regex
+
+        name = "a.b+c(d)[e]{f}^g$h|i?j*k\\l-m_n"
+        escaped = _wing_regex([name])
+        # Every escape is an ECMAScript identity escape of a syntax character.
+        self.assertTrue(all(c in "\\^$.|?*+()[]{}" for c in re.findall(r"\\(.)", escaped)))
+        self.assertIsNotNone(re.fullmatch(escaped, name))
+        self.assertIsNone(re.fullmatch(escaped, name.replace(".", "x")))
+
+
 if __name__ == "__main__":
     unittest.main()
