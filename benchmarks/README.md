@@ -463,6 +463,29 @@ Design notes:
 - **y⁺ 50 cannot be built on the Ahmed `standard` mesh**: the 1.09 mm surface cells cap the first layer at y⁺ ≈ 28 (`maxFaceThicknessRatio` 0.5). The variant uses y⁺ 45 with `layers.y_plus_fit`, which raises the ratio to 0.79; the result therefore also reflects that thicker layer cap.
 - **Not covered:** the ω wall-function blending (not configurable in RapidFOAM yet), a transition model (needs `kOmegaSSTLM` support and a working y⁺ ≈ 1 preset first) and rotating wheels (not supported).
 
+### Stage 2 wing-lift results (2026-12-07)
+
+Recorded with `sensitivity.py evaluate wing_tyrrell026_<case> --record` (`benchmarks/sensitivity/results/wing_*.json`). Errors are signed % of the benchmark reference; Δ is the change in |error| against the control of the same preset, in points (negative = closer to the measurement). A candidate passes a run when Δ C<sub>L</sub> ≤ −3 and Δ C<sub>D</sub> ≤ +3.
+
+| Preset | Variant | h/c 0.112: C<sub>L</sub> err (Δ) | h/c 0.112: C<sub>D</sub> err (Δ) | Free air: C<sub>L</sub> err (Δ) | Free air: C<sub>D</sub> err (Δ) | Cells (h/c 0.112 / free air) | Verdict |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| `fast` | control | −13.4 % | +25.1 % | −16.2 % | +85.3 % | 0.34 M / 0.61 M | control |
+| | `linearUpwind` | −25.5 % (+12.1) | +18.7 % (−6.4) | −16.1 % (−0.1) | +63.4 % (−21.9) | same | FAIL both (h/c 0.112 run completed, not converged) |
+| | ground layers (5) | −35.0 % (+21.6) | +15.9 % (−9.3) | −16.2 % (0.0) | +85.3 % (0.0) | 0.38 M / 0.65 M | FAIL both |
+| `standard` | control | −22.8 % | +8.6 % | −12.3 % | +56.2 % | 3.52 M / 8.36 M | control |
+| | `linearUpwind` | −18.7 % (−4.1) | +4.2 % (−4.4) | −9.6 % (−2.8) | +48.8 % (−7.3) | same | PASS h/c 0.112, FAIL free air |
+| | ground layers (8) | −24.0 % (+1.2) | +7.3 % (−1.4) | −12.5 % (+0.1) | +55.5 % (−0.6) | 3.77 M / 8.55 M | FAIL both |
+| | y⁺ 27 (`y_plus_fit`) | −12.4 % (−10.4) | +12.5 % (+3.8) | −12.4 % (+0.1) | +60.4 % (+4.2) | 3.44 M / 8.07 M | FAIL both (C<sub>D</sub>) |
+| | `fine`'s y⁺ 1 stack | −14.3 % (−8.5) | +4.6 % (−4.0) | −11.5 % (−0.8) | +52.5 % (−3.6) | 5.19 M / 9.97 M | PASS h/c 0.112, FAIL free air |
+
+**Verdict: no candidate becomes a proposed default.** The rule fixed before the runs needs a PASS on both Tyrrell cases for the same preset; none has one, so nothing goes on to Ahmed and DrivAer. The controls reproduce Stage 1 (`standard` exactly; `fast` within 0.1 points), so the comparisons are clean. Findings:
+
+- **Free-air lift does not respond to any of these changes.** Its error stays at −16 % (`fast`) and −9.6 to −12.5 % (`standard`) whatever the scheme, ground treatment or near-wall resolution, including the y⁺ 1 stack. Free-air drag stays 49–85 % high. As in Stage 1, the remaining free-air error does not come from these mesh or scheme defaults.
+- **Near the ground, near-wall resolution matters for lift.** Moving `standard` out of the buffer layer, in either direction, recovers 8–10 points of lift (y⁺ 27: −12.4 %; y⁺ 1: −14.3 %). y⁺ 27 does so at a cost of 3.8 points of drag; the y⁺ 1 stack improves both but needs 47 % more cells. Neither helps in free air.
+- **`linearUpwind` lowers the drag error in all four runs** (−4 to −22 points), and helps `standard` lift a little (−4.1 and −2.8 points; free air misses the bar by 0.2). On `fast` near the ground it costs 12 points of lift and the run does not converge, so it is not a candidate for `fast`.
+- **Ground layers help nowhere** and cost `fast` 22 points of lift at h/c 0.112. In free air they change nothing, as expected (the ground is far away).
+- **Not explained yet:** the y⁺ 1 variant has the same mesh size as the recorded wall-resolved benchmark run (5,189,509 cells) but gives −14.3 % lift against the recorded −10.8 %. The recorded run carries benchmark-specific settings that the preset-based variant does not, so the 3.5-point gap may come from those; this has not been checked.
+
 Commands:
 
 ```bash
