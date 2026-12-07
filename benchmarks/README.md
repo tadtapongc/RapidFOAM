@@ -495,6 +495,24 @@ The wing rule above needs a 3-point lift gain on every case and allows no trade 
 - **Checks, Ahmed 25° and DrivAer (drag only):** PASS when \|C<sub>D</sub> error\| grows by at most 3 points, cells by at most 25 %, and the candidate is usable whenever the control is. DrivAer `standard` is unusable for reasons that do not depend on the scheme (tyre-contact skewness, the STL), so its two runs are compared do-no-harm only while they share the same fatal mesh issues and neither diverged; that is weaker evidence and the verdict says so.
 - **Order and decision:** Tyrrell h/c 0.224, h/c 0.448 and Ahmed run first (6 runs, 16 cores each). DrivAer (2 runs, about 2,000 core-hours) runs only if all three PASS. `linearUpwind` becomes the proposed `standard` default only if all four PASS; one FAIL ends the confirmation. `fast` is not a candidate (it lost 12 points of lift at h/c 0.112 and did not converge).
 
+### Stage 2 confirmation results (2026-12-08)
+
+Recorded with `sensitivity.py evaluate confirm_<case> --record` (`benchmarks/sensitivity/results/confirm_*.json`). Δ in \|error\| points against the control (negative = better); net = ⅔ ΔC<sub>L</sub> + ⅓ ΔC<sub>D</sub>. All six runs converged; the candidate's mesh is identical to its control's.
+
+| Case | Role | C<sub>L</sub> error: control → candidate (Δ) | C<sub>D</sub> error: control → candidate (Δ) | Net | Cells | Hours (control / candidate) | Verdict |
+| :--- | :--- | :---: | :---: | :---: | ---: | :---: | :--- |
+| Tyrrell h/c 0.224 | target | −11.2 % → −8.7 % (−2.5) | +23.9 % → +17.7 % (−6.1) | −3.7 | 3.77 M | 1.90 / 0.90 | PASS |
+| Tyrrell h/c 0.448 | target | −11.0 % → −3.4 % (−7.7) | +33.8 % → +25.0 % (−8.8) | −8.1 | 3.83 M | 1.60 / 1.28 | PASS |
+| Ahmed 25° | check | not scored | −0.9 % → +4.0 % (+3.1) | — | 6.14 M | 4.46 / 6.47 | **FAIL** (C<sub>D</sub> error +3.1 pts > 3) |
+
+**Verdict: the confirmation ends; `standard` keeps `limitedLinear 1` for U.** The rule fixed before the runs needs all four cases to PASS, and Ahmed fails, so the DrivAer check is not run. The Ahmed miss is small (3.14 points against a limit of 3, recomputed from the results file: body C<sub>D</sub> 0.2964 → 0.3110), but the rule is not changed after the result.
+
+What it shows:
+
+- **On the wing `linearUpwind` is better at every ground height tested.** It passed both fresh cases, and over all four `standard` Tyrrell runs (these two and the two exploratory ones) it lowered the drag error every time (−4.4 to −8.8 points) and the lift error every time (−2.5 to −7.7 points), at the same mesh and no extra solve time.
+- **On the Ahmed body it moves drag 4.9 % up**, from almost exactly the measurement (−0.9 %) to +4.0 %, still well inside the benchmark's ±15 % band. It also needed 26 % more iterations to converge there (2,220 against 1,766) and 45 % more wall-clock time.
+- **What this supports** is guidance, not a default: for wings and other aero devices, `schemes.div_U = "bounded Gauss linearUpwind grad(U)"` on `standard` is the better-tested choice; for bluff car bodies the shipped scheme is at least as good on the evidence so far.
+
 Commands:
 
 ```bash
