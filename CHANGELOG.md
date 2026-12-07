@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Stage 2 mesh screen (`sensitivity.py`, `kind: "mesh"`).** A study can now judge candidate mesh
+  defaults on the mesh alone: each candidate is a Stage 1 preset variant (`base: "<study>/<variant>"`)
+  plus one change, meshed next to an unchanged control (`compare_to`) and stopped after one solver
+  iteration (`common_overrides`). `evaluate` compares body layer stack fraction, first-layer coverage,
+  mesh verdict, fatal issues, the cell cap and cell count against fixed thresholds. Four screen studies
+  (Ahmed, Tyrrell h/c 0.112, Tyrrell free air, DrivAer; `fast` and `standard`) test the layering gate's
+  `minTetQuality` and `maxNonOrtho` and the layers' `maxThicknessToMedialRatio`.
+  `generate_benchmark_case(config_overrides=...)` also accepts a list, merged in order.
 - **First-layer summary written at mesh time (`meshDiagnostics/first_layer.json`).** Right after the layer
   fields are preserved, the job runs `layer_summary.py` (copied into every case from the new runtime
   kernel `rapidfoam.runtime.layer_summary`, Python 3.6-compatible) and writes the first-layer coverage as

@@ -149,16 +149,19 @@ def generate_benchmark_case(
     dry_run: bool = False,
     root: Path = BENCHMARKS_DIR,
     reporter=None,
-    config_overrides: dict[str, Any] | None = None,
+    config_overrides: dict[str, Any] | list[dict[str, Any]] | None = None,
 ) -> Path | None:
     """Generate a ready-to-run OpenFOAM case for benchmark ``name``.
 
     ``config_overrides`` (see :func:`merge_config`) changes the benchmark's config
-    for a sensitivity variant; the geometry and reference are unchanged.
+    for a sensitivity variant; the geometry and reference are unchanged. A list is
+    merged in order, so a later entry can set a key an earlier one deleted.
     """
     ref, cfg, bench_dir = load_benchmark_spec(name, root=root)
-    if config_overrides:
-        cfg = merge_config(cfg, config_overrides)
+    layers = config_overrides if isinstance(config_overrides, list) else [config_overrides]
+    for overrides in layers:
+        if overrides:
+            cfg = merge_config(cfg, overrides)
     # Cluster settings (modules, OpenFOAM env, excluded nodes) come from the
     # project config; a benchmark's own slurm keys (e.g. a longer walltime)
     # override them key by key instead of replacing the whole block.

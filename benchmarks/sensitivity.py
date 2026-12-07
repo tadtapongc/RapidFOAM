@@ -4,7 +4,7 @@
 A study (``benchmarks/sensitivity/<name>.json``) starts from one benchmark and
 lists variants that each change a few config values (``overrides``, merged with
 :func:`run_benchmark.merge_config`; ``null`` deletes a key). The recorded
-benchmark run is the baseline. Two kinds exist:
+benchmark run is the baseline. The kinds:
 
 * ``presets`` (Stage 1): the shipped fidelity presets (``fast`` / ``standard`` /
   ``fine``) with no benchmark-specific mesh/layer overrides, scored against the
@@ -14,6 +14,15 @@ benchmark run is the baseline. Two kinds exist:
 * ``grid`` (Stage 3): a mesh-refinement ladder (coarse / medium / fine at a fixed
   ratio). The report gives the observed order of accuracy and the Grid Convergence
   Index.
+* ``mesh`` (Stage 2 screen): candidate mesh-default changes judged on the mesh alone
+  (boundary-layer coverage, mesh verdict, fatal issues, cells), each against an
+  unchanged ``control`` variant meshed with the same code (``compare_to``). The
+  study's ``common_overrides`` stop the solve after one iteration, so the screen
+  costs only the meshing; force coefficients are not scored.
+
+A variant may name a ``base`` (``"<study>/<variant>"``): that variant's overrides
+and core count are applied first, then the study's ``common_overrides``, then the
+variant's own, so a candidate is exactly "the Stage 1 preset plus one change".
 
 The pass criteria (``thresholds``) and their meaning (``decision``) are written in
 the study file before any variant is run and are not changed afterwards.
@@ -46,9 +55,13 @@ from benchmarks.run_benchmark import (  # noqa: E402
     evaluate_benchmark,
     generate_benchmark_case,
 )
+from rapidfoam.postproc.checkmesh import mesh_quality_report  # noqa: E402
 from rapidfoam.postproc.gridstudy import _gci_pct, _richardson_p  # noqa: E402
+from rapidfoam.postproc.patchsets import is_domain_patch  # noqa: E402
+from rapidfoam.postproc.summary import mesh_fatal_issues  # noqa: E402
 
-STUDY_KINDS = ("presets", "variants", "grid")
+STUDY_KINDS = ("presets", "variants", "grid", "mesh")
+_VERDICT_ORDER = ("good", "usable", "marginal", "bad")
 _FIDELITIES = ("fast", "standard", "fine")
 _CLOCK_RE = re.compile(r"ClockTime\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*s")
 _MESH_TIME_RE = re.compile(r"Finished meshing in\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*s")
@@ -110,7 +123,46 @@ def check_study(study: dict[str, Any], name: str | None = None) -> list[str]:
             problems.append("grid positions must be 0..n-1 without gaps, with at least three levels")
         if not isinstance(study.get("refinement_ratio"), (int, float)) or study["refinement_ratio"] <= 1.0:
             problems.append("grid studies need a refinement_ratio > 1")
+    if "common_overrides" in study and not isinstance(study["common_overrides"], dict):
+        problems.append("'common_overrides' must be an object")
+    for v in variants:
+        if v.get("base") is None:
+            continue
+        try:
+            base_variant(v["base"])
+        except (KeyError, ValueError) as exc:
+            problems.append(f"variant {v.get('name')!r}: base {v['base']!r} not found ({exc})")
+    if study.get("kind") == "mesh":
+        by_name = {v.get("name"): v for v in variants}
+        controls = [v for v in variants if v.get("compare_to") is None]
+        if not controls:
+            problems.append("a mesh study needs at least one control variant (no 'compare_to')")
+        for v in variants:
+            target = v.get("compare_to")
+            if target is None:
+                continue
+            if target not in by_name or by_name[target].get("compare_to") is not None:
+                problems.append(f"variant {v.get('name')!r}: compare_to {target!r} must name a control variant")
+            elif by_name[target].get("base") != v.get("base"):
+                problems.append(f"variant {v.get('name')!r} and its control {target!r} must share the same base")
+            if not v.get("overrides"):
+                problems.append(f"candidate {v.get('name')!r} changes nothing")
     return problems
+
+
+def base_variant(ref: str, root: Path = STUDIES_DIR) -> dict[str, Any]:
+    """The variant ``"<study>/<variant>"`` a candidate builds on (read without validation)."""
+    study_name, sep, variant_name = str(ref).partition("/")
+    path = discover_studies(root).get(study_name)
+    if not sep or path is None:
+        raise KeyError(f"no study {study_name!r}")
+    study = json.loads(path.read_text(encoding="utf-8"))
+    for variant in study.get("variants") or []:
+        if variant.get("name") == variant_name:
+            if variant.get("base") is not None:
+                raise ValueError("a base may not have a base of its own")
+            return variant
+    raise KeyError(f"no variant {variant_name!r} in {study_name!r}")
 
 
 def variant_case_name(study_name: str, variant_name: str) -> str:
@@ -118,12 +170,32 @@ def variant_case_name(study_name: str, variant_name: str) -> str:
 
 
 def variant_overrides(study: dict[str, Any], variant: dict[str, Any]) -> dict[str, Any]:
-    """Config overrides for a variant, including its case name and core count."""
+    """The variant's own config overrides, plus its case name and core count."""
     overrides = json.loads(json.dumps(variant["overrides"]))
     overrides["case_name"] = variant_case_name(study["name"], variant["name"])
-    if variant.get("n_procs"):
-        overrides.setdefault("parallel", {})["n_procs"] = int(variant["n_procs"])
+    n_procs = variant.get("n_procs")
+    if not n_procs and variant.get("base") is not None:
+        n_procs = base_variant(variant["base"]).get("n_procs")
+    if n_procs:
+        overrides.setdefault("parallel", {})["n_procs"] = int(n_procs)
     return overrides
+
+
+def variant_override_layers(study: dict[str, Any], variant: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every override a variant's case is generated with, in the order they are merged.
+
+    The base variant's overrides, then the study's ``common_overrides``, then the
+    variant's own. Merging in order matters: a base that deletes ``layers`` (falling
+    back to the preset) followed by a candidate that sets one ``layers`` key yields
+    "preset plus that key", not the benchmark's own layer block.
+    """
+    layers: list[dict[str, Any]] = []
+    if variant.get("base") is not None:
+        layers.append(json.loads(json.dumps(base_variant(variant["base"])["overrides"])))
+    if study.get("common_overrides"):
+        layers.append(json.loads(json.dumps(study["common_overrides"])))
+    layers.append(variant_overrides(study, variant))
+    return layers
 
 
 def generate_study(name: str, *, only: str | None = None, dry_run: bool = False,
@@ -141,7 +213,7 @@ def generate_study(name: str, *, only: str | None = None, dry_run: bool = False,
             study["benchmark"],
             case_dir=case_dir,
             dry_run=dry_run,
-            config_overrides=variant_overrides(study, variant),
+            config_overrides=variant_override_layers(study, variant),
         )
         if out is not None:
             written.append(Path(out))
@@ -205,6 +277,53 @@ def _baseline_entry(study: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def mesh_metrics(mesh: dict[str, Any]) -> dict[str, Any]:
+    """The numbers a mesh screen compares, from a :func:`mesh_quality_report` summary.
+
+    ``stack_fraction`` is snappy's achieved/target layer count averaged over the body
+    (non-domain) patches, weighted by face count; ``first_layer`` is the fraction of
+    body faces that carry at least one prism layer (from the preserved layer field).
+    """
+    faces = 0.0
+    weighted = 0.0
+    patches: dict[str, float] = {}
+    for patch, entry in (mesh.get("layers") or {}).items():
+        if is_domain_patch(patch):
+            continue
+        count, coverage = entry.get("faces"), entry.get("coverage")
+        if isinstance(count, (int, float)) and count > 0 and isinstance(coverage, (int, float)):
+            faces += count
+            weighted += count * coverage
+            patches[patch] = round(float(coverage), 4)
+    first = mesh.get("first_layer") if isinstance(mesh.get("first_layer"), dict) else {}
+    body = first.get("body") if first.get("available") and isinstance(first.get("body"), dict) else {}
+    stats = mesh.get("stats") if isinstance(mesh.get("stats"), dict) else {}
+    cap = mesh.get("refinement_cap") if isinstance(mesh.get("refinement_cap"), dict) else {}
+    return {
+        "stack_fraction": round(weighted / faces, 4) if faces else None,
+        "first_layer": body.get("coverage"),
+        "layer_patches": patches,
+        "cells": stats.get("cells"),
+        "max_non_ortho": stats.get("max_non_ortho"),
+        "max_skewness": stats.get("max_skewness"),
+        "mesh_verdict": mesh.get("verdict") if mesh.get("available") else None,
+        "mesh_fatal": mesh_fatal_issues(mesh),
+        "cap_reached": bool(cap.get("reached")),
+    }
+
+
+def _mesh_entry(case_dir: Path) -> dict[str, Any]:
+    try:
+        mesh = mesh_quality_report(case_dir)
+    except Exception as exc:  # broken case: report, do not guess
+        return {"note": f"not evaluable: {exc}"}
+    metrics = mesh_metrics(mesh)
+    metrics["run"] = bool(mesh.get("available")) and metrics["stack_fraction"] is not None
+    if not metrics["run"]:
+        metrics["note"] = "no checkMesh / layer table yet"
+    return metrics
+
+
 def _variant_entry(study: dict[str, Any], variant: dict[str, Any], cases_root: Path) -> dict[str, Any]:
     case_dir = cases_root / variant_case_name(study["name"], variant["name"])
     entry: dict[str, Any] = {
@@ -214,8 +333,13 @@ def _variant_entry(study: dict[str, Any], variant: dict[str, Any], cases_root: P
         "case_dir": (case_dir.relative_to(REPO_ROOT) if case_dir.is_relative_to(REPO_ROOT) else case_dir).as_posix(),
         "run": False,
     }
+    if variant.get("compare_to") is not None:
+        entry["compare_to"] = variant["compare_to"]
     if not case_dir.is_dir():
         entry["note"] = "case not generated"
+        return entry
+    if study.get("kind") == "mesh":
+        entry.update(_mesh_entry(case_dir))
         return entry
     try:
         res = evaluate_benchmark(study["benchmark"], case_dir)
@@ -250,6 +374,67 @@ def _unusable_reason(row: dict[str, Any]) -> str:
         return "mesh"
     status = row.get("status")
     return status if status and status != "converged" else "unusable"
+
+
+def _fatal_kind(issue: str) -> str:
+    """'extreme skewness (15.4 > 6)' -> 'extreme skewness', so values may differ."""
+    return str(issue).split("(")[0].split(":")[0].strip()
+
+
+def _judge_mesh_screen(rows: list[dict[str, Any]], th: dict[str, Any]) -> None:
+    """Score each candidate against its control with the study's fixed thresholds (in place).
+
+    PASS needs a layer gain (stack fraction up by ``stack_fraction_gain_pts`` points, or
+    first-layer coverage up by ``first_layer_gain_pts``) and no harm: no new kind of fatal
+    issue, no refinement cap, a mesh verdict no worse than the control's, and cells up by
+    no more than ``max_cells_increase_pct``.
+    """
+    by_name = {row["name"]: row for row in rows}
+    for row in rows:
+        target = row.get("compare_to")
+        if target is None:
+            row["verdict"] = "control" if row.get("run") else "not run"
+            continue
+        control = by_name.get(target) or {}
+        if not row.get("run") or not control.get("run"):
+            row["verdict"] = "not run" if not row.get("run") else "control not run"
+            continue
+        stack_gain = (row["stack_fraction"] - control["stack_fraction"]) * 100.0
+        row["stack_gain_pts"] = round(stack_gain, 2)
+        first_gain = None
+        if row.get("first_layer") is not None and control.get("first_layer") is not None:
+            first_gain = (row["first_layer"] - control["first_layer"]) * 100.0
+            row["first_layer_gain_pts"] = round(first_gain, 2)
+        row["cells_change_pct"] = _pct(row.get("cells"), control.get("cells"))
+
+        harms: list[str] = []
+        new_fatal = sorted(
+            {_fatal_kind(f) for f in row.get("mesh_fatal") or []}
+            - {_fatal_kind(f) for f in control.get("mesh_fatal") or []}
+        )
+        if new_fatal:
+            harms.append("new fatal: " + ", ".join(new_fatal))
+        if row.get("cap_reached"):
+            harms.append("cap reached")
+        verdicts = (row.get("mesh_verdict"), control.get("mesh_verdict"))
+        if all(v in _VERDICT_ORDER for v in verdicts) and (
+            _VERDICT_ORDER.index(verdicts[0]) > _VERDICT_ORDER.index(verdicts[1])
+        ):
+            harms.append(f"verdict {verdicts[1]} -> {verdicts[0]}")
+        cell_limit = th.get("max_cells_increase_pct")
+        if cell_limit is not None and row["cells_change_pct"] is not None and row["cells_change_pct"] > cell_limit:
+            harms.append(f"cells +{row['cells_change_pct']:.0f}%")
+
+        gains = []
+        if th.get("stack_fraction_gain_pts") is not None:
+            gains.append(stack_gain >= float(th["stack_fraction_gain_pts"]))
+        if th.get("first_layer_gain_pts") is not None and first_gain is not None:
+            gains.append(first_gain >= float(th["first_layer_gain_pts"]))
+        improved = any(gains)
+        reasons = harms + ([] if improved else ["no layer gain"])
+        row["improved"] = improved
+        row["harmed"] = bool(harms)
+        row["verdict"] = "PASS" if not reasons else "FAIL (" + "; ".join(reasons) + ")"
 
 
 def summarise(study: dict[str, Any], baseline: dict[str, Any], variants: list[dict[str, Any]]) -> dict[str, Any]:
@@ -298,6 +483,11 @@ def summarise(study: dict[str, Any], baseline: dict[str, Any], variants: list[di
                 if row.get("cl_ok") is False:
                     reasons.append("Cl")
                 row["verdict"] = "FAIL" + (f" ({', '.join(reasons)})" if reasons else "")
+        return report
+
+    if study["kind"] == "mesh":
+        report["rows"] = rows[1:]  # a screen has no recorded baseline: each candidate has its control
+        _judge_mesh_screen(report["rows"], th)
         return report
 
     if study["kind"] == "variants":
@@ -380,6 +570,19 @@ def print_report(report: dict[str, Any]) -> None:
                 f"{_fmt(row.get('cells')):>11} {_fmt(row.get('hours'), '.2f'):>6}  "
                 f"{row.get('status') or row.get('note') or '—'}"
                 + (f" / {row['verdict']}" if row.get("verdict") else "")
+            )
+    elif report["kind"] == "mesh":
+        print(
+            f"  {'variant':<22} {'stack':>6} {'Δpts':>6} {'1st':>6} {'Δpts':>6} "
+            f"{'cells':>11} {'Δcells':>7} {'skew':>6} {'verdict':>9}  screen"
+        )
+        for row in report["rows"]:
+            print(
+                f"  {row['name']:<22} {_fmt(row.get('stack_fraction'), '.3f'):>6} "
+                f"{_fmt(row.get('stack_gain_pts'), '+.1f'):>6} {_fmt(row.get('first_layer'), '.3f'):>6} "
+                f"{_fmt(row.get('first_layer_gain_pts'), '+.1f'):>6} {_fmt(row.get('cells')):>11} "
+                f"{_fmt(row.get('cells_change_pct'), '+.0f', '%'):>7} {_fmt(row.get('max_skewness'), '.1f'):>6} "
+                f"{_fmt(row.get('mesh_verdict')):>9}  {row.get('verdict') or row.get('note') or '—'}"
             )
     else:
         print(f"  {'variant':<18} {'Cd':>8} {'ΔCd':>8} {'Cl':>8} {'ΔCl':>8} {'cells':>11}  status / verdict")

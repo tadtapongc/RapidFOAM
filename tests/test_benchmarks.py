@@ -46,8 +46,10 @@ from benchmarks.sensitivity import (  # noqa: E402
     check_study,
     discover_studies,
     load_study,
+    mesh_metrics,
     summarise,
     variant_case_name,
+    variant_override_layers,
     variant_overrides,
 )
 from benchmarks.wing.generate_stl import (  # noqa: E402
@@ -636,8 +638,12 @@ class SensitivityStudyTest(unittest.TestCase):
                 with self.subTest(study=name, variant=variant["name"]):
                     overrides = variant_overrides(study, variant)
                     self.assertEqual(overrides["case_name"], variant_case_name(name, variant["name"]))
-                    if study["kind"] == "presets":
-                        merged = merge_config(base_cfg, overrides)
+                    layers = variant_override_layers(study, variant)
+                    self.assertEqual(layers[-1], overrides)
+                    if study["kind"] in ("presets", "mesh"):
+                        merged = base_cfg
+                        for layer in layers[:1]:  # the preset (or the base preset) alone
+                            merged = merge_config(merged, layer)
                         self.assertNotIn("layers", merged)
                         self.assertNotIn("mesh_quality", merged)
                     with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
@@ -653,7 +659,7 @@ class SensitivityStudyTest(unittest.TestCase):
                                 write_stl(dst / fname, stem, _box_triangles(-0.8, 3.8, -0.95, 0.95, -0.3176, 1.1))
                         generate_benchmark_case(
                             study["benchmark"], root=bench_root, project_dir=tmp_path,
-                            case_dir=tmp_path / "case", dry_run=True, config_overrides=overrides,
+                            case_dir=tmp_path / "case", dry_run=True, config_overrides=layers,
                         )
         self.assertEqual(
             sorted(stage1),
@@ -779,6 +785,136 @@ class SensitivityStudyTest(unittest.TestCase):
         self.assertEqual(rows["capped"]["verdict"], "FAIL (mesh truncated, Cl)")
         self.assertEqual(rows["skewed"]["verdict"], "FAIL (mesh)")
         self.assertEqual(rows["unusable"]["verdict"], "FAIL (unusable)")
+
+
+class MeshScreenTest(unittest.TestCase):
+    """Stage 2 mesh screens: candidate = Stage 1 preset + one change, judged against a control."""
+
+    THRESHOLDS = {"stack_fraction_gain_pts": 10.0, "first_layer_gain_pts": 5.0, "max_cells_increase_pct": 25.0}
+
+    def _study(self, variants):
+        return {"name": "screen_t", "stage": 2, "kind": "mesh", "benchmark": "ahmed_25deg", "question": "q",
+                "decision": "d", "thresholds": dict(self.THRESHOLDS), "variants": variants}
+
+    @staticmethod
+    def _row(name, stack, first=None, cells=1_000_000, verdict="usable", fatal=(), cap=False, compare_to="control"):
+        return {"name": name, "run": True, "compare_to": compare_to, "stack_fraction": stack, "first_layer": first,
+                "cells": cells, "mesh_verdict": verdict, "mesh_fatal": list(fatal), "cap_reached": cap}
+
+    def _judge(self, *candidates, control=None):
+        control = control or self._row("control", 0.40, first=0.80, compare_to=None)
+        report = summarise(self._study([]), {"name": "baseline", "run": False}, [control, *candidates])
+        return {r["name"]: r for r in report["rows"]}
+
+    def test_override_layers_apply_the_base_preset_then_the_candidate(self):
+        # The base deletes the benchmark's layer block (preset applies); merged in order, the
+        # candidate then adds one key to the preset instead of to the benchmark's own block.
+        study = load_study("screen_ahmed_25deg")
+        tet = next(v for v in study["variants"] if v["name"] == "tet_fast")
+        layers = variant_override_layers(study, tet)
+        self.assertEqual(len(layers), 3)
+        _ref, cfg, _dir = load_benchmark_spec("ahmed_25deg")
+        for layer in layers:
+            cfg = merge_config(cfg, layer)
+        self.assertEqual(cfg["fidelity"], "fast")
+        self.assertEqual(cfg["mesh_quality"], {"layering_relaxed": {"minTetQuality": -1e30}})
+        self.assertNotIn("layers", cfg)
+        self.assertEqual(cfg["solver"]["end_time"], 1)
+        self.assertEqual(cfg["parallel"]["n_procs"], 16)  # inherited from the base variant
+        self.assertEqual(cfg["case_name"], "sens_screen_ahmed_25deg_tet_fast")
+
+    def test_every_candidate_differs_from_its_control_only_by_its_own_overrides(self):
+        for name, path in discover_studies().items():
+            study = json.loads(path.read_text(encoding="utf-8"))
+            if study["kind"] != "mesh":
+                continue
+            by_name = {v["name"]: v for v in study["variants"]}
+            for variant in study["variants"]:
+                if variant.get("compare_to") is None:
+                    continue
+                with self.subTest(study=name, variant=variant["name"]):
+                    control = by_name[variant["compare_to"]]
+                    self.assertEqual(variant["base"], control["base"])
+                    changed = {k: v for k, v in variant["overrides"].items() if control["overrides"].get(k) != v}
+                    self.assertEqual(len(changed), 1, changed)
+
+    def test_check_study_requires_a_matching_control(self):
+        base = "presets_ahmed_25deg/fast"
+        ok = self._study([{"name": "control", "base": base, "overrides": {}},
+                          {"name": "tet", "base": base, "compare_to": "control", "overrides": {"x": 1}}])
+        self.assertEqual(check_study(ok), [])
+        no_control = self._study([{"name": "tet", "base": base, "compare_to": "tet", "overrides": {"x": 1}}])
+        self.assertTrue(any("control" in p for p in check_study(no_control)))
+        other_base = json.loads(json.dumps(ok))
+        other_base["variants"][1]["base"] = "presets_ahmed_25deg/standard"
+        self.assertTrue(any("same base" in p for p in check_study(other_base)))
+        missing = json.loads(json.dumps(ok))
+        missing["variants"][0]["base"] = missing["variants"][1]["base"] = "presets_ahmed_25deg/ultra"
+        self.assertTrue(any("not found" in p for p in check_study(missing)))
+        empty = json.loads(json.dumps(ok))
+        empty["variants"][1]["overrides"] = {}
+        self.assertTrue(any("changes nothing" in p for p in check_study(empty)))
+
+    def test_mesh_metrics_weight_body_patches_by_faces_and_skip_the_domain(self):
+        mesh = {
+            "available": True, "verdict": "usable", "stats": {"cells": 2_000_000, "max_skewness": 3.1},
+            "layers": {"body": {"faces": 300, "coverage": 0.5}, "wheels": {"faces": 100, "coverage": 0.1},
+                       "ground": {"faces": 10_000, "coverage": 0.0}},
+            "first_layer": {"available": True, "body": {"coverage": 0.72}},
+            "refinement_cap": {"reached": False},
+        }
+        m = mesh_metrics(mesh)
+        self.assertAlmostEqual(m["stack_fraction"], (300 * 0.5 + 100 * 0.1) / 400, places=4)
+        self.assertEqual(m["first_layer"], 0.72)
+        self.assertEqual(sorted(m["layer_patches"]), ["body", "wheels"])
+        self.assertEqual(m["mesh_fatal"], [])
+        self.assertIsNone(mesh_metrics({"available": False})["stack_fraction"])
+
+    def test_screen_passes_a_layer_gain_without_harm(self):
+        rows = self._judge(self._row("stack", 0.52), self._row("first", 0.41, first=0.86),
+                           self._row("small", 0.45, first=0.82))
+        self.assertEqual(rows["control"]["verdict"], "control")
+        self.assertEqual(rows["stack"]["verdict"], "PASS")
+        self.assertAlmostEqual(rows["stack"]["stack_gain_pts"], 12.0, places=6)
+        self.assertEqual(rows["first"]["verdict"], "PASS")
+        self.assertEqual(rows["small"]["verdict"], "FAIL (no layer gain)")
+
+    def test_screen_fails_any_harm_even_with_a_gain(self):
+        control = self._row("control", 0.40, compare_to=None, fatal=["extreme skewness (15.4 > 6)"])
+        rows = self._judge(
+            self._row("same_fatal", 0.60, fatal=["extreme skewness (16.0 > 6)"]),
+            self._row("new_fatal", 0.60,
+                      fatal=["extreme skewness (16.0 > 6)", "non-positive min cell volume (-1e-12)"]),
+            self._row("worse", 0.60, verdict="bad", fatal=["extreme skewness (15.4 > 6)"]),
+            self._row("capped", 0.60, cap=True, fatal=["extreme skewness (15.4 > 6)"]),
+            self._row("bloated", 0.60, cells=1_300_000, fatal=["extreme skewness (15.4 > 6)"]),
+            control=control,
+        )
+        self.assertEqual(rows["same_fatal"]["verdict"], "PASS")  # the control already has it
+        self.assertEqual(rows["new_fatal"]["verdict"], "FAIL (new fatal: non-positive min cell volume)")
+        self.assertEqual(rows["worse"]["verdict"], "FAIL (verdict usable -> bad)")
+        self.assertEqual(rows["capped"]["verdict"], "FAIL (cap reached)")
+        self.assertEqual(rows["bloated"]["verdict"], "FAIL (cells +30%)")
+        self.assertTrue(rows["bloated"]["improved"] and rows["bloated"]["harmed"])
+
+    def test_unmeshed_screen_case_is_reported_not_guessed(self):
+        from benchmarks.sensitivity import _variant_entry
+
+        study = self._study([])
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / variant_case_name("screen_t", "tet")).mkdir()
+            entry = _variant_entry(study, {"name": "tet", "compare_to": "control"}, Path(tmp))
+        self.assertFalse(entry["run"])
+        self.assertEqual(entry["compare_to"], "control")
+        self.assertIn("note", entry)
+
+    def test_screen_does_not_judge_without_both_meshes(self):
+        control = {"name": "control", "run": False}
+        rows = self._judge(self._row("tet", 0.6), {"name": "pending", "run": False, "compare_to": "control"},
+                           control=control)
+        self.assertEqual(rows["control"]["verdict"], "not run")
+        self.assertEqual(rows["tet"]["verdict"], "control not run")
+        self.assertEqual(rows["pending"]["verdict"], "not run")
 
 
 class DrivAerBenchmarkTest(unittest.TestCase):
