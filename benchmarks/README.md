@@ -361,6 +361,7 @@ The studies follow a three-stage plan:
 | 2 | `layers_tyrrell026_h0112` | Tyrrell, h/c 0.112 | `fine` preset as shipped; `fine`'s 20-layer stack only; ground layers off only | is `fine` good enough near the ground, and which difference matters | C<sub>L</sub> within 2 %, C<sub>D</sub> within 5 % of the recorded run |
 | 2 | `defaults_ahmed_25deg` | Ahmed 25° | y⁺ target 45 (`y_plus_fit`); `linearUpwind` for U; 8 layers on the floor | do these `standard` defaults move the drag | body C<sub>D</sub> within 2 % |
 | 2 | `screen_ahmed_25deg`, `screen_tyrrell026_ground_h0112`, `screen_tyrrell026_freestream`, `screen_drivaer_notchback` | all four | per preset (`fast`, `standard`): control; layering gate `minTetQuality` −1e30; layering gate `maxNonOrtho` 70; `maxThicknessToMedialRatio` 0.5 (mesh only) | does one layer default give more prism layers without hurting the mesh | vs its control: stack fraction +10 points or first-layer coverage +5 points; no new fatal issue, no cap, verdict no worse, cells ≤ +25 %. Goes to full solves if no harm on any of 8 pairs and PASS on ≥ 4 pairs with room to gain (control stack fraction < 0.90) |
+| 2 | `screen_drivaer_contact` | DrivAer notchback | `fast`: control; level-7 box (1.8 mm cells, 12.6 mm tall) over each tyre footprint; level-8 box (0.9 mm, 5 mm tall) (mesh only) | does refinement at the tyre contacts remove the extreme skewness | worst face skewness ≤ 6; no new fatal issue, no cap, verdict no worse, cells ≤ +60 % |
 | 3 | `grid_ahmed_25deg` | Ahmed 25° | coarse / medium / fine, `cells_per_length` 20 / 30 / 45 (ratio 1.5) | discretisation error of the standard mesh | GCI on C<sub>D</sub> ≤ 3 %, monotonic |
 | 3 | `grid_tyrrell026_h0112` | Tyrrell, h/c 0.112 | coarse / fine background cell 0.06 / 0.0267 m around the recorded 0.04 m (ratio 1.5) | discretisation error of the wall-resolved mesh | GCI ≤ 3 % on C<sub>L</sub>, ≤ 5 % on C<sub>D</sub> |
 
@@ -425,6 +426,20 @@ Recorded with `sensitivity.py evaluate screen_<geometry> --record` (`benchmarks/
 - **`nonortho` (layering `maxNonOrtho` 70) helps the coarse Tyrrell meshes only.** Tyrrell `fast` +16 points; almost nothing on DrivAer, and it worsens the Tyrrell `standard` verdict.
 - **`medial` (`maxThicknessToMedialRatio` 0.5) does not help.** It gains nowhere and lowers the stack on both Tyrrell `standard` meshes.
 - **The controls reproduce Stage 1 exactly** (DrivAer `fast` 2,355,359 cells, stack 0.288; Tyrrell `standard` 3,524,268 cells), so the comparisons are clean.
+
+### DrivAer skewness diagnosis and contact screen (2026-12-07)
+
+Both DrivAer meshes fail the usability check on skewness (15.4 on `fast`, 16.0 on `standard`, limit 6). A serial `checkMesh -writeSets vtk` on the `fast` screen control located the 71 highly skewed faces. 62 of them lie on the ground at the two front tyre contact patches (x ≈ −0.02…+0.04 m, |y| ≈ 0.827–0.830 m). There the tyre shoulder overhangs the 1 mm plinth edge (|y| ≈ 0.816 m) 2.0–2.5 mm above the ground, a gap that the level-5 (7.2 mm) cells cannot fill. The other 9 are single faces on the wheels, one body side and the underbody. The body STL's 5,628 self-intersections are mostly under the floor (z ≈ −0.1 m) and are not where the contact faces are. RapidFOAM has no contact-patch treatment, so every car resting on its wheels meets this.
+
+`screen_drivaer_contact` (thresholds fixed before the run; `results/screen_drivaer_contact.json`):
+
+| Variant | Cells | Max skewness | Highly skewed faces | Verdict |
+| :--- | ---: | ---: | ---: | :--- |
+| control (`fast` as shipped) | 2.36 M | 15.4 | 71 | control |
+| level-7 contact boxes | 3.12 M (+33 %) | 7.3 | 5 | FAIL (max skewness 7.3 > 6) |
+| level-8 contact boxes | 4.44 M (+88 %) | 7.3 | 5 | FAIL (cells +88 %; max skewness 7.3 > 6) |
+
+Neither candidate passes: the car still has a face above 6. The boxes do remove every skewed face at the contact patches. The 5 that remain on the level-7 mesh are among the 9 non-contact faces of the control (two on the underbody, one on the body side, one on each rear wheel at hub height), which is why both boxes stop at the same 7.3. Level 8 adds 1.3 M cells and fixes nothing more than level 7. Two separate problems remain before DrivAer can be scored: an automatic contact-patch refinement (level 7 is enough here, for about a third more cells on `fast`) and the last few faces on the wheels and body, which are likely geometry defects (not yet confirmed).
 
 Design notes:
 
