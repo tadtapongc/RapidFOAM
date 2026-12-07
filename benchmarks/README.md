@@ -362,6 +362,7 @@ The studies follow a three-stage plan:
 | 2 | `defaults_ahmed_25deg` | Ahmed 25° | y⁺ target 45 (`y_plus_fit`); `linearUpwind` for U; 8 layers on the floor | do these `standard` defaults move the drag | body C<sub>D</sub> within 2 % |
 | 2 | `screen_ahmed_25deg`, `screen_tyrrell026_ground_h0112`, `screen_tyrrell026_freestream`, `screen_drivaer_notchback` | all four | per preset (`fast`, `standard`): control; layering gate `minTetQuality` −1e30; layering gate `maxNonOrtho` 70; `maxThicknessToMedialRatio` 0.5 (mesh only) | does one layer default give more prism layers without hurting the mesh | vs its control: stack fraction +10 points or first-layer coverage +5 points; no new fatal issue, no cap, verdict no worse, cells ≤ +25 %. Goes to full solves if no harm on any of 8 pairs and PASS on ≥ 4 pairs with room to gain (control stack fraction < 0.90) |
 | 2 | `screen_drivaer_contact` | DrivAer notchback | `fast`: control; level-7 box (1.8 mm cells, 12.6 mm tall) over each tyre footprint; level-8 box (0.9 mm, 5 mm tall) (mesh only) | does refinement at the tyre contacts remove the extreme skewness | worst face skewness ≤ 6; no new fatal issue, no cap, verdict no worse, cells ≤ +60 % |
+| 2 | `wing_tyrrell026_ground_h0112`, `wing_tyrrell026_freestream` | Tyrrell, h/c 0.112 and free air | per preset, against a control of the same preset: `linearUpwind` for U; ground layers (5 / 8); on `standard` also y⁺ 27 with `y_plus_fit` and `fine`'s y⁺ 1 stack | which single change reduces the wing lift error | vs the control: \|C<sub>L</sub> error\| down ≥ 3 points, \|C<sub>D</sub> error\| up ≤ 3 points, both runs usable; a proposed default must pass on both Tyrrell cases, then be checked on Ahmed and DrivAer |
 | 3 | `grid_ahmed_25deg` | Ahmed 25° | coarse / medium / fine, `cells_per_length` 20 / 30 / 45 (ratio 1.5) | discretisation error of the standard mesh | GCI on C<sub>D</sub> ≤ 3 %, monotonic |
 | 3 | `grid_tyrrell026_h0112` | Tyrrell, h/c 0.112 | coarse / fine background cell 0.06 / 0.0267 m around the recorded 0.04 m (ratio 1.5) | discretisation error of the wall-resolved mesh | GCI ≤ 3 % on C<sub>L</sub>, ≤ 5 % on C<sub>D</sub> |
 
@@ -451,6 +452,10 @@ Neither candidate passes: the car still has a face above 6. The boxes do remove 
 | rear wheels (both sides, rim) | 4.14 | 219 slivers in 617 triangles, min angle 0.5° |
 
 No open edges lie within 100 mm of any of them. So one failing face is at a badly tessellated part of the workshop STL, and the other is at a small, cleanly tessellated detail that the `fast` surface cells (14–29 mm) resolve poorly; the self-intersections only produce a face below the limit. The second one is a meshing question that a preset setting might answer; the first needs a cleaner STL or a local fix.
+
+### Stage 2 plan: wing lift (written 2026-12-07, before any wing-study run)
+
+The presets miss lift on the Tyrrell wing (h/c 0.112: `fast` −13.3 %, `standard` −22.8 %; free air: `fast` −16.2 %, `standard` −12.3 %). Writing these studies showed why `standard` sits in the buffer layer. Its y⁺ 30 target is clamped to y⁺ 17.5, because the first layer may not exceed `maxFaceThicknessRatio` (0.5) × the 1.15 mm level-5 surface cell (0.58 mm); the generator warns about this. The realised mean wing y⁺ is about 22, against 68 on `fast` and 1.7 on `fine`. The thickest layer `layers.y_plus_fit` can build there (ratio cap 0.8) is y⁺ ≈ 27, so a y⁺ 60 variant cannot be built at all and the study tests y⁺ 27 instead. Each candidate is solved next to an unchanged control of the same preset (16 runs in all), and is scored on how much it shrinks the lift error.
 
 Design notes:
 

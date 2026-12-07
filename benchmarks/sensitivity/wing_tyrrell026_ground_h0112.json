@@ -1,0 +1,113 @@
+{
+  "name": "wing_tyrrell026_ground_h0112",
+  "stage": 2,
+  "kind": "variants",
+  "question": "Stage 2 wing study (Tyrrell 026, h/c 0.112): the shipped presets miss lift on a wing (h/c 0.112: fast -13.3 %, standard -22.8 %; free air: fast -16.2 %, standard -12.3 %). Which single change reduces the lift error without costing drag accuracy: linearUpwind for U, prism layers on the ground, or the near-wall resolution (standard's y+ 30 target is clamped to 17.5 by its surface cells, so the realised wing y+ is about 22, in the buffer layer; tested at the thickest buildable first layer, y+ 27 with y_plus_fit, and with fine's y+ 1 stack)?",
+  "benchmark": "tyrrell026_ground_h0112",
+  "variants": [
+    {
+      "name": "control_fast",
+      "label": "fast preset as shipped (control)",
+      "base": "presets_tyrrell026_ground_h0112/fast",
+      "overrides": {}
+    },
+    {
+      "name": "linear_upwind_fast",
+      "label": "fast + U convection bounded Gauss linearUpwind grad(U) (default limitedLinear 1)",
+      "base": "presets_tyrrell026_ground_h0112/fast",
+      "compare_to": "control_fast",
+      "overrides": {
+        "schemes": {
+          "div_U": "bounded Gauss linearUpwind grad(U)"
+        }
+      }
+    },
+    {
+      "name": "ground_layers_fast",
+      "label": "fast + prism layers on the ground, same count as the wing (5)",
+      "base": "presets_tyrrell026_ground_h0112/fast",
+      "compare_to": "control_fast",
+      "overrides": {
+        "layers": {
+          "ground_layers": true,
+          "ground_n_layers": 5
+        }
+      }
+    },
+    {
+      "name": "control_standard",
+      "label": "standard preset as shipped (control)",
+      "base": "presets_tyrrell026_ground_h0112/standard",
+      "overrides": {}
+    },
+    {
+      "name": "linear_upwind_standard",
+      "label": "standard + U convection bounded Gauss linearUpwind grad(U) (default limitedLinear 1)",
+      "base": "presets_tyrrell026_ground_h0112/standard",
+      "compare_to": "control_standard",
+      "overrides": {
+        "schemes": {
+          "div_U": "bounded Gauss linearUpwind grad(U)"
+        }
+      }
+    },
+    {
+      "name": "ground_layers_standard",
+      "label": "standard + prism layers on the ground, same count as the wing (8)",
+      "base": "presets_tyrrell026_ground_h0112/standard",
+      "compare_to": "control_standard",
+      "overrides": {
+        "layers": {
+          "ground_layers": true,
+          "ground_n_layers": 8
+        }
+      }
+    },
+    {
+      "name": "yplus27_standard",
+      "label": "standard + y+ target 27 with y_plus_fit: the thickest first layer the fit can build (maxFaceThicknessRatio about 0.77, cap 0.8). The preset's own y+ 30 is clamped to 17.5 by the 1.15 mm surface cells, and y+ 60 cannot be built at all",
+      "base": "presets_tyrrell026_ground_h0112/standard",
+      "compare_to": "control_standard",
+      "overrides": {
+        "layers": {
+          "y_plus_target": 27,
+          "y_plus_fit": true
+        }
+      }
+    },
+    {
+      "name": "yplus1_standard",
+      "label": "standard + fine preset's wall-resolved stack on the standard mesh: 20 layers, expansion 1.1, y+ target 1, fine's layering gate and aspect-ratio band",
+      "base": "presets_tyrrell026_ground_h0112/standard",
+      "compare_to": "control_standard",
+      "overrides": {
+        "layers": {
+          "n_layers": 20,
+          "expansion_ratio": 1.1,
+          "y_plus_target": 1
+        },
+        "mesh_quality": {
+          "layering_relaxed": {
+            "minDeterminant": 1e-06,
+            "minVol": 1e-20,
+            "minTetQuality": -1e+30
+          },
+          "verdict_bands": {
+            "max_aspect_ratio": {
+              "good": 500.0,
+              "caution": 1000.0
+            }
+          }
+        },
+        "slurm": {
+          "time": "16:00:00"
+        }
+      }
+    }
+  ],
+  "decision": "Fixed before running. Each candidate is the Stage 1 preset plus one change, solved next to an unchanged control of the same preset. Errors are signed % of the benchmark reference. A candidate PASSES on a run when its |C_L error| is at least 3 points smaller than the control's, its |C_D error| is at most 3 points larger, and both runs are usable. A candidate becomes a proposed default for a preset only if it PASSES on both Tyrrell cases (h/c 0.112 and free air) for that preset; it must then be checked on Ahmed and DrivAer before any default changes. Cost (cells, hours) is reported for every run.",
+  "thresholds": {
+    "cl_err_gain_pts": 3.0,
+    "cd_err_loss_pts": 3.0
+  }
+}

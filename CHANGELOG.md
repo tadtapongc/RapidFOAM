@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (Ahmed, Tyrrell h/c 0.112, Tyrrell free air, DrivAer; `fast` and `standard`) test the layering gate's
   `minTetQuality` and `maxNonOrtho` and the layers' `maxThicknessToMedialRatio`.
   `generate_benchmark_case(config_overrides=...)` also accepts a list, merged in order.
+- **Controlled full-solve studies (`sensitivity.py`).** A `variants` study whose candidates name a
+  `compare_to` control is judged per candidate against that control's error to the reference (C<sub>L</sub>
+  error gain, C<sub>D</sub> error loss, in points) instead of against the recorded run. Mesh screens can
+  also judge skewness (`max_skewness_at_most`). New studies: `screen_drivaer_contact` (tyre-contact
+  refinement) and the wing-lift studies `wing_tyrrell026_ground_h0112` / `wing_tyrrell026_freestream`.
 - **First-layer summary written at mesh time (`meshDiagnostics/first_layer.json`).** Right after the layer
   fields are preserved, the job runs `layer_summary.py` (copied into every case from the new runtime
   kernel `rapidfoam.runtime.layer_summary`, Python 3.6-compatible) and writes the first-layer coverage as

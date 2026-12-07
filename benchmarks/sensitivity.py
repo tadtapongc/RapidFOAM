@@ -132,11 +132,12 @@ def check_study(study: dict[str, Any], name: str | None = None) -> list[str]:
             base_variant(v["base"])
         except (KeyError, ValueError) as exc:
             problems.append(f"variant {v.get('name')!r}: base {v['base']!r} not found ({exc})")
-    if study.get("kind") == "mesh":
+    controlled = study.get("kind") == "mesh" or any(v.get("compare_to") is not None for v in variants)
+    if controlled:
         by_name = {v.get("name"): v for v in variants}
         controls = [v for v in variants if v.get("compare_to") is None]
         if not controls:
-            problems.append("a mesh study needs at least one control variant (no 'compare_to')")
+            problems.append("a controlled study needs at least one control variant (no 'compare_to')")
         for v in variants:
             target = v.get("compare_to")
             if target is None:
@@ -449,6 +450,44 @@ def _judge_mesh_screen(rows: list[dict[str, Any]], th: dict[str, Any]) -> None:
         row["verdict"] = "PASS" if not reasons else "FAIL (" + "; ".join(reasons) + ")"
 
 
+def _judge_controlled_solves(rows: list[dict[str, Any]], th: dict[str, Any]) -> None:
+    """Score full-solve candidates against their control's error to the reference (in place).
+
+    Errors are signed % of the benchmark reference; a gain is a drop in |error|, in points.
+    PASS needs |C_L error| down by at least ``cl_err_gain_pts`` and |C_D error| up by no more
+    than ``cd_err_loss_pts``, on a run that is usable (and whose control is usable too).
+    """
+    by_name = {row["name"]: row for row in rows}
+    for row in rows:
+        target = row.get("compare_to")
+        if target is None:
+            row["verdict"] = "control" if row.get("run") else "not run"
+            continue
+        control = by_name.get(target) or {}
+        if not row.get("run") or not control.get("run"):
+            row["verdict"] = "not run" if not row.get("run") else "control not run"
+            continue
+        for coeff in ("cd", "cl"):
+            row[f"{coeff}_vs_control_pct"] = _pct(row.get(coeff), control.get(coeff))
+            err, ctrl_err = row.get(f"{coeff}_vs_ref_pct"), control.get(f"{coeff}_vs_ref_pct")
+            row[f"{coeff}_err_change_pts"] = (
+                round(abs(err) - abs(ctrl_err), 2) if err is not None and ctrl_err is not None else None
+            )
+        reasons: list[str] = []
+        if row.get("usable") is False:
+            reasons.append(_unusable_reason(row))
+        elif control.get("usable") is False:
+            reasons.append("control not usable")
+        cl_change, cd_change = row.get("cl_err_change_pts"), row.get("cd_err_change_pts")
+        gain = th.get("cl_err_gain_pts")
+        if gain is not None and (cl_change is None or cl_change > -float(gain)):
+            reasons.append("C_L error " + ("unknown" if cl_change is None else f"{cl_change:+.1f} pts"))
+        loss = th.get("cd_err_loss_pts")
+        if loss is not None and cd_change is not None and cd_change > float(loss):
+            reasons.append(f"C_D error {cd_change:+.1f} pts")
+        row["verdict"] = "PASS" if not reasons else "FAIL (" + "; ".join(reasons) + ")"
+
+
 def summarise(study: dict[str, Any], baseline: dict[str, Any], variants: list[dict[str, Any]]) -> dict[str, Any]:
     """Compare variants with the baseline and apply the study's thresholds.
 
@@ -500,6 +539,11 @@ def summarise(study: dict[str, Any], baseline: dict[str, Any], variants: list[di
     if study["kind"] == "mesh":
         report["rows"] = rows[1:]  # a screen has no recorded baseline: each candidate has its control
         _judge_mesh_screen(report["rows"], th)
+        return report
+
+    if study["kind"] == "variants" and any(r.get("compare_to") is not None for r in rows[1:]):
+        report["rows"] = rows[1:]  # each candidate is judged against its own control, not the recorded run
+        _judge_controlled_solves(report["rows"], th)
         return report
 
     if study["kind"] == "variants":
@@ -595,6 +639,19 @@ def print_report(report: dict[str, Any]) -> None:
                 f"{_fmt(row.get('first_layer_gain_pts'), '+.1f'):>6} {_fmt(row.get('cells')):>11} "
                 f"{_fmt(row.get('cells_change_pct'), '+.0f', '%'):>7} {_fmt(row.get('max_skewness'), '.1f'):>6} "
                 f"{_fmt(row.get('mesh_verdict')):>9}  {row.get('verdict') or row.get('note') or '—'}"
+            )
+    elif any(r.get("compare_to") is not None for r in report["rows"]):
+        print(
+            f"  {'variant':<22} {'Cd':>8} {'errCd':>7} {'Δpts':>6} {'Cl':>8} {'errCl':>7} {'Δpts':>6} "
+            f"{'cells':>11} {'hrs':>6}  status / verdict"
+        )
+        for row in report["rows"]:
+            print(
+                f"  {row['name']:<22} {_fmt(row.get('cd')):>8} {_fmt(row.get('cd_vs_ref_pct'), '+.1f', '%'):>7} "
+                f"{_fmt(row.get('cd_err_change_pts'), '+.1f'):>6} {_fmt(row.get('cl')):>8} "
+                f"{_fmt(row.get('cl_vs_ref_pct'), '+.1f', '%'):>7} {_fmt(row.get('cl_err_change_pts'), '+.1f'):>6} "
+                f"{_fmt(row.get('cells')):>11} {_fmt(row.get('hours'), '.2f'):>6}  "
+                f"{row.get('status') or row.get('note') or '—'}" + (f" / {row['verdict']}" if row.get("verdict") else "")
             )
     else:
         print(f"  {'variant':<18} {'Cd':>8} {'ΔCd':>8} {'Cl':>8} {'ΔCl':>8} {'cells':>11}  status / verdict")

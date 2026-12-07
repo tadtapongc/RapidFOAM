@@ -912,6 +912,45 @@ class MeshScreenTest(unittest.TestCase):
         self.assertEqual(rows["partly"]["verdict"], "FAIL (max skewness 8.0 > 6)")
         self.assertEqual(rows["costly"]["verdict"], "FAIL (cells +70%)")
 
+    def test_controlled_solves_judge_error_change_against_the_control(self):
+        study = {"name": "wing_t", "stage": 2, "kind": "variants", "benchmark": "tyrrell026_ground_h0112",
+                 "question": "q", "decision": "d", "variants": [],
+                 "thresholds": {"cl_err_gain_pts": 3.0, "cd_err_loss_pts": 3.0}}
+
+        def run(name, cl, cd, usable=True, compare_to="control"):
+            return {"name": name, "run": True, "usable": usable, "status": "converged", "compare_to": compare_to,
+                    "cl": cl, "cl_ref": 1.0, "cd": cd, "cd_ref": 0.1}
+
+        rows = {r["name"]: r for r in summarise(study, {"name": "baseline", "run": True, "cd": 0.5}, [
+            run("control", 0.78, 0.108, compare_to=None),   # C_L -22 %, C_D +8 %
+            run("better", 0.85, 0.110),                      # C_L -15 % (7 pts better), C_D +10 % (2 pts worse)
+            run("overshoot", 1.10, 0.108),                   # C_L +10 %: |error| 12 pts better
+            run("small", 0.80, 0.108),                       # 2 pts better: below the 3-pt gain
+            run("dragcost", 0.90, 0.115),                    # lift better, C_D +15 % (7 pts worse)
+            run("unusable", 0.95, 0.100, usable=False),
+            {"name": "pending", "run": False, "compare_to": "control"},
+        ])["rows"]}
+        self.assertNotIn("baseline", rows)  # a controlled study does not use the recorded run
+        self.assertEqual(rows["control"]["verdict"], "control")
+        self.assertEqual(rows["better"]["verdict"], "PASS")
+        self.assertAlmostEqual(rows["better"]["cl_err_change_pts"], -7.0, places=6)
+        self.assertEqual(rows["overshoot"]["verdict"], "PASS")
+        self.assertEqual(rows["small"]["verdict"], "FAIL (C_L error -2.0 pts)")
+        self.assertEqual(rows["dragcost"]["verdict"], "FAIL (C_D error +7.0 pts)")
+        self.assertEqual(rows["unusable"]["verdict"], "FAIL (unusable)")
+        self.assertEqual(rows["pending"]["verdict"], "not run")
+
+    def test_wing_study_candidates_change_one_thing_from_their_control(self):
+        study = load_study("wing_tyrrell026_ground_h0112")
+        names = [v["name"] for v in study["variants"]]
+        self.assertEqual(names.count("control_fast") + names.count("control_standard"), 2)
+        for v in study["variants"]:
+            if v.get("compare_to"):
+                self.assertEqual(v["base"].split("/")[1], v["compare_to"].split("_")[1])
+        # The y+ variant must be buildable: y+ 27 with the fit, not a clamped target.
+        yp = next(v for v in study["variants"] if v["name"] == "yplus27_standard")
+        self.assertEqual(yp["overrides"]["layers"], {"y_plus_target": 27, "y_plus_fit": True})
+
     def test_unmeshed_screen_case_is_reported_not_guessed(self):
         from benchmarks.sensitivity import _variant_entry
 
