@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Mesh-truncation check: a run whose mesh hit `maxGlobalCells` is not usable.** When snappyHexMesh
+  reports "No cells marked for refinement since reached limit N", part of the requested refinement was
+  never built, so the mesh is not the one the settings describe. `evaluate_case` (and `read_forces.py
+  --json`, the benchmark runner and the sensitivity studies) now lists it as a fatal mesh issue ("mesh
+  truncated at maxGlobalCells (N)") and sets `usable` to false, so such a run cannot pass a benchmark; the
+  mesh report and the Studio's Mesh panel carry `refinement_cap` and an issue saying so. The graded mesh
+  verdict is unchanged. Benchmark results now also record `mesh_fatal`, and a sensitivity verdict names
+  the reason ("FAIL (mesh truncated, Cl)") instead of the run status. Found on the stage 1 `fine` runs,
+  which all hit the 32 M limit; the Tyrrell h/c 0.112 `fine` result was re-scored.
 - **`slurm.nodelist`: pin a job to a node** (string or list, like `slurm.exclude`), written as
   `#SBATCH --nodelist=...`; unset by default, so existing `run.sh` files do not change. SLURM must use
   every listed node, so validation rejects a list longer than `slurm.nodes` (the job would never start)

@@ -761,6 +761,25 @@ class SensitivityStudyTest(unittest.TestCase):
         self.assertEqual(rows["big"]["verdict"], "outside thresholds")
         self.assertEqual(rows["missing"]["verdict"], "not run")
 
+    def test_presets_verdict_names_a_truncated_mesh(self):
+        # Regression: a converged run in band on a mesh cut short at maxGlobalCells read
+        # "FAIL (converged, ...)"; the reason must say the mesh was truncated.
+        study = {"name": "p", "kind": "presets", "benchmark": "tyrrell026_ground_h0112", "question": "q",
+                 "decision": "d", "thresholds": {}}
+        baseline = {"name": "baseline", "run": False}
+        variants = [
+            {"name": "capped", "run": True, "passed": False, "usable": False, "status": "converged",
+             "cd_ok": True, "cl_ok": False, "mesh_fatal": ["mesh truncated at maxGlobalCells (32000000)"]},
+            {"name": "skewed", "run": True, "passed": False, "usable": False, "status": "completed",
+             "cd_ok": True, "cl_ok": True, "mesh_fatal": ["extreme skewness (15.9 > 6)"]},
+            {"name": "unusable", "run": True, "passed": False, "usable": False, "status": "converged",
+             "cd_ok": True, "cl_ok": True},
+        ]
+        rows = {r["name"]: r for r in summarise(study, baseline, variants)["rows"]}
+        self.assertEqual(rows["capped"]["verdict"], "FAIL (mesh truncated, Cl)")
+        self.assertEqual(rows["skewed"]["verdict"], "FAIL (mesh)")
+        self.assertEqual(rows["unusable"]["verdict"], "FAIL (unusable)")
+
 
 class DrivAerBenchmarkTest(unittest.TestCase):
     """The full-car benchmark whose geometry is downloaded, not stored in git."""

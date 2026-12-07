@@ -24,8 +24,10 @@ from rapidfoam.postproc.checkmesh import (
     parse_boundary_patches,
     parse_checkmesh,
     parse_layer_coverage,
+    parse_refinement_cap,
     read_checkmesh,
     read_layer_coverage,
+    read_refinement_cap,
     resolve_bands,
     verdict_bands_from_dict,
 )
@@ -350,6 +352,51 @@ class TestReadLogs(unittest.TestCase):
             (root / "log.snappyHexMesh").write_text(LAYER_TABLE, encoding="utf-8")
             coverage = read_layer_coverage(find_snappy_logs(root))
             self.assertEqual(coverage["geometry"]["layers"], 2)
+
+
+class TestRefinementCap(unittest.TestCase):
+    CAPPED = (
+        "Shell refinement iteration 4\n"
+        "No cells marked for refinement since reached limit 32000000.\n"
+        "Shell refinement iteration 5\n"
+        "No cells marked for refinement since reached limit 32000000.\n"
+    )
+
+    def test_parse_detects_the_limit(self):
+        cap = parse_refinement_cap(self.CAPPED)
+        self.assertEqual(cap, {"reached": True, "limit": 32000000, "count": 2})
+
+    def test_parse_ignores_other_stops(self):
+        cap = parse_refinement_cap("Stopping refining since too few cells selected.\n" + LAYER_TABLE)
+        self.assertEqual(cap, {"reached": False, "limit": None, "count": 0})
+
+    def test_read_merges_logs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "log.snappyHexMesh").write_text(self.CAPPED, encoding="utf-8")
+            (root / "log.snappyHexMesh.layering").write_text(LAYER_TABLE, encoding="utf-8")
+            cap = read_refinement_cap(find_snappy_logs(root))
+            self.assertTrue(cap["reached"])
+            self.assertEqual(cap["limit"], 32000000)
+
+    def test_report_flags_capped_mesh(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "log.checkMesh").write_text(GOOD_CHECKMESH, encoding="utf-8")
+            (root / "log.snappyHexMesh").write_text(self.CAPPED + LAYER_TABLE, encoding="utf-8")
+            report = mesh_quality_report(root)
+            self.assertTrue(report["refinement_cap"]["reached"])
+            self.assertFalse(report["ok"])
+            self.assertTrue(any(i.startswith("mesh truncated") for i in report["issues"]))
+
+    def test_report_without_cap_is_unchanged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "log.checkMesh").write_text(GOOD_CHECKMESH, encoding="utf-8")
+            (root / "log.snappyHexMesh").write_text(LAYER_TABLE, encoding="utf-8")
+            report = mesh_quality_report(root)
+            self.assertFalse(report["refinement_cap"]["reached"])
+            self.assertFalse(any("truncated" in i for i in report["issues"]))
 
 
 class TestCheckMeshQuality(unittest.TestCase):

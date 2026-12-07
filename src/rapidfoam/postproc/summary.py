@@ -106,9 +106,14 @@ def mesh_fatal_issues(mesh: dict[str, Any]) -> list[str]:
     (negative/zero cell volume, leaking open patches, bad face pyramids, or
     extreme non-orthogonality / skewness).
     """
-    if not mesh.get("available"):
-        return []
     fatal: list[str] = []
+    # A refinement stopped at maxGlobalCells is not the mesh the settings describe; its result
+    # must not count as a pass however good the cells are.
+    cap = mesh.get("refinement_cap")
+    if isinstance(cap, dict) and cap.get("reached"):
+        fatal.append(f"mesh truncated at maxGlobalCells ({cap.get('limit')})")
+    if not mesh.get("available"):
+        return fatal
     stats = mesh.get("stats") if isinstance(mesh.get("stats"), dict) else {}
     if mesh.get("open_patches"):
         fatal.append(f"open patches: {mesh['open_patches']}")

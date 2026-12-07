@@ -313,6 +313,7 @@ def evaluate_benchmark(
             "parts": forces.get("parts", {}),
         },
         "mesh_verdict": summary["mesh"]["verdict"],
+        "mesh_fatal": list(summary["mesh"].get("fatal_issues") or []),
         "mesh_cells": summary["mesh"]["stats"].get("cells"),
         "yplus": summary["yplus"],
         "git_sha": _git_sha(),

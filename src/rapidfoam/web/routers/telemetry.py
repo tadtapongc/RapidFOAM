@@ -14,11 +14,13 @@ from fastapi import APIRouter, HTTPException, Response
 
 from rapidfoam.core import caseconfig
 from rapidfoam.postproc.checkmesh import (
+    apply_refinement_cap,
     check_mesh_quality,
     checkmesh_targets_from_dict,
     find_snappy_logs,
     parse_checkmesh,
     parse_layer_coverage,
+    parse_refinement_cap,
     verdict_bands_from_dict,
 )
 from rapidfoam.postproc.fielddata import (
@@ -954,6 +956,7 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
         bands=verdict_bands_from_dict(config_dict),
         has_symmetry=caseconfig.has_symmetry(config_dict),
     )
+    apply_refinement_cap(summary, parse_refinement_cap(snappy_text))
 
     # Cross-reference the realised near-wall y+ (from the yPlus function object)
     # against the sizing target so "layers all present" is not mistaken for

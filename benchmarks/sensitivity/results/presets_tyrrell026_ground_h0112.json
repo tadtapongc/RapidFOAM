@@ -53,6 +53,7 @@
       "cells": 343064,
       "hours": 0.05,
       "mesh_verdict": "bad",
+      "mesh_fatal": [],
       "cd_vs_ref_pct": 25.16666666666667,
       "cd_vs_baseline_pct": 20.77485380116959,
       "cl_vs_ref_pct": -13.31942446043165,
@@ -77,6 +78,7 @@
       "cells": 3524268,
       "hours": 0.99,
       "mesh_verdict": "marginal",
+      "mesh_fatal": [],
       "cd_vs_ref_pct": 8.651515151515143,
       "cd_vs_baseline_pct": 4.839181286549699,
       "cl_vs_ref_pct": -22.794964028776967,
@@ -96,17 +98,20 @@
       "cd_ok": true,
       "cl_ok": false,
       "passed": false,
-      "usable": true,
+      "usable": false,
       "status": "converged",
       "cells": 40061489,
       "hours": 10.91,
       "mesh_verdict": "bad",
+      "mesh_fatal": [
+        "mesh truncated at maxGlobalCells (32000000)"
+      ],
       "cd_vs_ref_pct": -2.3939393939393927,
       "cd_vs_baseline_pct": -5.81871345029239,
       "cl_vs_ref_pct": -14.312949640287764,
       "cl_vs_baseline_pct": -3.9266614504771202,
-      "verdict": "FAIL (Cl)"
+      "verdict": "FAIL (mesh truncated, Cl)"
     }
   ],
-  "recorded_utc": "2026-12-06T23:44:50Z"
+  "recorded_utc": "2026-12-07T00:01:07Z"
 }

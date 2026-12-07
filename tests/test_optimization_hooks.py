@@ -431,6 +431,27 @@ class OptimizationHooksTest(unittest.TestCase):
         self.assertFalse(ev_bad["mesh"]["solver_usable"])
         self.assertFalse(ev_bad["usable"])
 
+        # Healthy cells, but snappy stopped refining at maxGlobalCells: the mesh is not the one
+        # the preset describes, so the run must not be usable (regression: Tyrrell fine stage 1).
+        (case_dir / "log.checkMesh").write_text(
+            "    cells:            2000000\n"
+            "    Max aspect ratio = 19.8 OK.\n"
+            "    Min volume = 1.2e-11. Max volume = 1e-04.  Total volume = 10.  Cell volumes OK.\n"
+            "    Mesh non-orthogonality Max: 50.0 average: 6.1\n"
+            "    Max skewness = 1.97 OK.\n",
+            encoding="utf-8",
+        )
+        (case_dir / "log.snappyHexMesh").write_text(
+            "Shell refinement iteration 4\n"
+            "----------------------------\n"
+            "No cells marked for refinement since reached limit 32000000.\n",
+            encoding="utf-8",
+        )
+        ev_capped = evaluate_case(case_dir)
+        self.assertFalse(ev_capped["usable"])
+        self.assertEqual(ev_capped["mesh"]["fatal_issues"], ["mesh truncated at maxGlobalCells (32000000)"])
+        self.assertTrue(any("mesh truncated" in i for i in ev_capped["mesh"]["issues"]))
+
     # ---- 8. Universal zero-config robustness upgrades ----
 
     def test_convergence_handles_near_zero_downforce_and_rejects_monotonic_drift(self):

@@ -605,6 +605,24 @@ class TestWebAPI(unittest.TestCase):
         self.assertEqual(first["body"]["layered"], 3)
         self.assertAlmostEqual(first["body"]["coverage"], 0.75)
 
+    def test_telemetry_mesh_flags_refinement_cap(self):
+        """The mesh endpoint reports a mesh cut short at maxGlobalCells, like evaluate_case."""
+        case_name = "test_case_mesh_refinement_cap"
+        case_dir = Path(f"cases/{case_name}")
+        case_dir.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(lambda: shutil.rmtree(case_dir, ignore_errors=True))
+        (case_dir / "log.checkMesh").write_text("    cells: 100\nMesh OK.\n", encoding="utf-8")
+        (case_dir / "log.snappyHexMesh").write_text(
+            "No cells marked for refinement since reached limit 32000000.\n", encoding="utf-8"
+        )
+        (case_dir / "case_config.json").write_text(json.dumps({"layers": {"n_layers": 2}}), encoding="utf-8")
+
+        res = asyncio.run(api_telemetry_mesh(case_name))
+        self.assertTrue(res["refinement_cap"]["reached"])
+        self.assertEqual(res["refinement_cap"]["limit"], 32000000)
+        self.assertFalse(res["ok"])
+        self.assertTrue(any(i.startswith("mesh truncated") for i in res["issues"]))
+
     _LAYER_FIELD = (
         b"FoamFile\n{\n    version 2.0;\n    format ascii;\n    class volScalarField;\n}\n\n"
         b"dimensions [0 0 0 0 0 0 0];\n\ninternalField uniform 0;\n\nboundaryField\n{\n"

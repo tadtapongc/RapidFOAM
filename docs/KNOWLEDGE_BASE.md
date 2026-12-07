@@ -313,6 +313,12 @@ domain-box request and shares concurrent STL loads.
   near-zero min determinant in 11–92 cells, so a typical real mesh is
   *Marginal*, not *Good*. `postproc.summary`'s `usable` flag is a separate, coarser
   "is this mesh solvable at all" check.
+- **`maxGlobalCells` is a stop, not a budget.** When snappyHexMesh reaches it,
+  it stops marking cells partway through refinement (and can still overshoot:
+  the stage 1 `fine` meshes reached 32–105 M against a 32 M cap). The mesh is then
+  not the one the settings describe, so `checkmesh.read_refinement_cap` flags it
+  and `mesh_fatal_issues` makes the run not usable ("mesh truncated"). Size a
+  preset so the cap is never reached.
 - **Defaults policy:** heuristics that change the mesh (`auto_size`,
   `auto_feature_angle`, `grading`, `y_plus_fit`) are **off by default** so the
   mesh is predictable; `auto_gap`, `two_pass` and `fail_on_divergence` are on.

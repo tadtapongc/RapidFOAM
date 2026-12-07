@@ -236,8 +236,20 @@ def _variant_entry(study: dict[str, Any], variant: dict[str, Any], cases_root: P
         "cells": res.get("mesh_cells"),
         "hours": _read_clock_hours(case_dir),
         "mesh_verdict": res.get("mesh_verdict"),
+        "mesh_fatal": res.get("mesh_fatal") or [],
     })
     return entry
+
+
+def _unusable_reason(row: dict[str, Any]) -> str:
+    """Short reason a run is not usable, for the verdict column."""
+    fatal = [str(f) for f in row.get("mesh_fatal") or []]
+    if any(f.startswith("mesh truncated") for f in fatal):
+        return "mesh truncated"
+    if fatal:
+        return "mesh"
+    status = row.get("status")
+    return status if status and status != "converged" else "unusable"
 
 
 def summarise(study: dict[str, Any], baseline: dict[str, Any], variants: list[dict[str, Any]]) -> dict[str, Any]:
@@ -280,7 +292,7 @@ def summarise(study: dict[str, Any], baseline: dict[str, Any], variants: list[di
             else:
                 reasons: list[str] = []
                 if row.get("usable") is False:
-                    reasons.append(row.get("status") or "unusable")
+                    reasons.append(_unusable_reason(row))
                 if row.get("cd_ok") is False:
                     reasons.append("Cd")
                 if row.get("cl_ok") is False:

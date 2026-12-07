@@ -555,6 +555,35 @@ def read_checkmesh(files: Iterable[Path]) -> dict[str, Any]:
     return merged
 
 
+# snappyHexMesh prints this when refinement stops at castellatedMeshControls.maxGlobalCells.
+_CELL_LIMIT_RE = re.compile(r"No cells marked for refinement since reached limit\s+(\d+)")
+
+
+def parse_refinement_cap(text: str) -> dict[str, Any]:
+    """Whether snappyHexMesh stopped refining at ``maxGlobalCells``.
+
+    Once the limit is reached snappy stops marking cells, so the remaining refinement
+    (often shells or wake boxes) is left unfinished in an order-dependent way: the mesh
+    is not the one the settings describe. The cell count can still overshoot the limit,
+    because it is only checked before each refinement iteration.
+    """
+    limits = [int(m) for m in _CELL_LIMIT_RE.findall(text)]
+    return {"reached": bool(limits), "limit": limits[-1] if limits else None, "count": len(limits)}
+
+
+def read_refinement_cap(files: Iterable[Path]) -> dict[str, Any]:
+    """Merge :func:`parse_refinement_cap` over snappyHexMesh logs: reached if any log reached it."""
+    merged: dict[str, Any] = {"reached": False, "limit": None, "count": 0}
+    for path in files:
+        try:
+            cap = parse_refinement_cap(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        if cap["reached"]:
+            merged = {"reached": True, "limit": cap["limit"], "count": merged["count"] + cap["count"]}
+    return merged
+
+
 def read_layer_coverage(files: Iterable[Path]) -> dict[str, dict[str, float | int]]:
     """Merge layer tables from snappyHexMesh logs, later values winning."""
     merged: dict[str, dict[str, float | int]] = {}
@@ -926,7 +955,8 @@ def mesh_quality_report(
     """End-to-end mesh-quality report for a generated/run case directory."""
     base = Path(case_dir) if case_dir else Path(".")
     stats = read_checkmesh(find_checkmesh_logs(base))
-    layers = read_layer_coverage(find_snappy_logs(base))
+    snappy_logs = find_snappy_logs(base)
+    layers = read_layer_coverage(snappy_logs)
     config_dict = _load_config_dict(config_path, base)
     targets = checkmesh_targets_from_dict(config_dict)
     summary = check_mesh_quality(
@@ -943,4 +973,21 @@ def mesh_quality_report(
     summary["first_layer"] = layerfields.first_layer_coverage(
         layerfields.find_layer_field_files(base)
     )
+    return apply_refinement_cap(summary, read_refinement_cap(snappy_logs))
+
+
+def apply_refinement_cap(summary: dict[str, Any], cap: dict[str, Any]) -> dict[str, Any]:
+    """Attach a refinement-cap result to a :func:`check_mesh_quality` summary (in place).
+
+    A capped mesh gets an issue and ``ok = False``; ``summary.mesh_fatal_issues`` then marks
+    the run not usable. The graded verdict is left alone: the cells themselves may be fine.
+    """
+    summary["refinement_cap"] = cap
+    if cap.get("reached"):
+        message = (
+            f"mesh truncated: snappyHexMesh stopped refining at maxGlobalCells ({cap.get('limit')}), "
+            "so part of the requested refinement was not built"
+        )
+        summary.setdefault("issues", []).append(message)
+        summary["ok"] = False
     return summary
