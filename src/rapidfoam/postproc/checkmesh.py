@@ -970,9 +970,7 @@ def mesh_quality_report(
     )
     # First-layer coverage from snappy's preserved nSurfaceLayers field: the
     # per-patch average cannot show how many faces carry no prism layer at all.
-    summary["first_layer"] = layerfields.first_layer_coverage(
-        layerfields.find_layer_field_files(base)
-    )
+    summary["first_layer"] = layerfields.case_first_layer_coverage(base)
     return apply_refinement_cap(summary, read_refinement_cap(snappy_logs))
 
 

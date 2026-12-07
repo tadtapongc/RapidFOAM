@@ -122,6 +122,11 @@ for d in constant 0 processor*/constant processor*/0 processor*; do
         cp "$d/nSurfaceLayers" "$d/thickness" "$d/thicknessFraction" "meshDiagnostics/$name/" 2>/dev/null || true
     fi
 done
+# Summarise them into meshDiagnostics/first_layer.json (a few kB) for the Studio and
+# evaluation; the fields themselves reach 100-330 MB. Never fails the job, and a
+# summary of an earlier mesh is removed first so it can never describe this one.
+rm -f meshDiagnostics/first_layer.json
+python3 ./layer_summary.py meshDiagnostics > log.layerSummary 2>&1 || true
 
 echo ">>> Reconstructing mesh"
 reconstructParMesh -constant > log.reconstructParMesh 2>&1

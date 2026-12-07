@@ -107,6 +107,27 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual(namespace["BLOWUP_FACTOR"], 50.0)
         self.assertEqual(namespace["BLOWUP_WINDOW"], 50)
 
+    def test_case_gets_the_layer_summary_kernel_and_runs_it_after_meshing(self):
+        case = self.generate()
+        script = (case / "layer_summary.py").read_bytes()
+        self.assertNotIn(b"\r", script)
+        canonical = (Path(__file__).resolve().parents[1] / "src/rapidfoam/runtime/layer_summary.py").read_text(
+            encoding="utf-8"
+        )
+        lines = script.decode("utf-8").split("\n")
+        # Parity: the copy is the kernel plus one provenance comment after the shebang.
+        self.assertEqual(lines[1], "# Generated from rapidfoam.runtime.layer_summary - do not edit in place.")
+        self.assertEqual("\n".join(lines[:1] + lines[2:]), canonical.replace("\r\n", "\n"))
+        for name in ("Allrun.parallel", "run.sh"):
+            with self.subTest(script=name):
+                text = (case / name).read_text(encoding="utf-8")
+                summary = text.index("python3 ./layer_summary.py meshDiagnostics")
+                # After the fields are copied out of processor*, before processor* is removed.
+                self.assertLess(text.index('cp "$d/nSurfaceLayers"'), summary)
+                self.assertLess(text.index("rm -f meshDiagnostics/first_layer.json"), summary)
+                self.assertLess(summary, text.index("reconstructParMesh -constant"))
+                self.assertIn("> log.layerSummary 2>&1 || true", text)
+
     def test_init_preserves_existing_config(self):
         path = self.root / "configs/config.json"
         path.parent.mkdir()

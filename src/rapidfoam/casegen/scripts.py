@@ -1,6 +1,7 @@
 """Shell script writers.
 
-Generates: Allrun.parallel, Allrun, Allclean, run.sh (SLURM), convergence_monitor.py
+Generates: Allrun.parallel, Allrun, Allclean, run.sh (SLURM), convergence_monitor.py,
+layer_summary.py
 """
 
 from __future__ import annotations
@@ -46,7 +47,12 @@ for d in constant 0 processor*/constant processor*/0 processor*; do
         mkdir -p "meshDiagnostics/$name"
         cp "$d/nSurfaceLayers" "$d/thickness" "$d/thicknessFraction" "meshDiagnostics/$name/" 2>/dev/null || true
     fi
-done"""
+done
+# Summarise them into meshDiagnostics/first_layer.json (a few kB) for the Studio and
+# evaluation; the fields themselves reach 100-330 MB. Never fails the job, and a
+# summary of an earlier mesh is removed first so it can never describe this one.
+rm -f meshDiagnostics/first_layer.json
+python3 ./layer_summary.py meshDiagnostics > log.layerSummary 2>&1 || true"""
 
 
 def _write_script(path: Path, content: str) -> None:
@@ -55,6 +61,18 @@ def _write_script(path: Path, content: str) -> None:
     with path.open("w", encoding="utf-8", newline="\n") as stream:
         stream.write(content)
     path.chmod(0o755)
+
+
+def _layer_summary_script() -> str:
+    """Return the standalone first-layer summary script.
+
+    The canonical source is ``rapidfoam/runtime/layer_summary.py``, copied verbatim
+    behind a one-line provenance comment (it needs no case constants).
+    """
+    source_path = Path(__file__).resolve().parents[1] / "runtime" / "layer_summary.py"
+    source = source_path.read_text(encoding="utf-8")
+    shebang, _, body = source.partition("\n")
+    return f"{shebang}\n# Generated from rapidfoam.runtime.layer_summary - do not edit in place.\n{body}"
 
 
 def _convergence_monitor_script(cfg: dict[str, Any]) -> str:
@@ -246,6 +264,9 @@ else
     PRESERVE_PROCESSORS=1
     [ "$SOLVER_STATUS" -ne 0 ] || SOLVER_STATUS=1
 fi"""
+
+    # ---- layer_summary.py (self-contained, run after meshing) ----
+    _write_script(case_dir / "layer_summary.py", _layer_summary_script())
 
     # ---- convergence_monitor.py (self-contained) ----
     _write_script(

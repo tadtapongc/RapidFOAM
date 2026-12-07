@@ -134,7 +134,7 @@ runs OpenFOAM:
 | `postProcessing/yPlus/…/yPlus.dat` | `yplus.py` | per-patch y+ vs target |
 | `postProcessing/fieldMinMax/…/fieldMinMax.dat` | `fielddata.py` | max y+ value + location |
 | `log.checkMesh*`, `log.snappyHexMesh*` | `checkmesh.py` | metrics, layer table, tiered verdict |
-| `meshDiagnostics/*/nSurfaceLayers` | `layerfields.py` | first-layer coverage |
+| `meshDiagnostics/first_layer.json` (else `meshDiagnostics/*/nSurfaceLayers`) | `layerfields.py` | first-layer coverage |
 | `log.surfaceCheck*` | `surfacecheck.py` | surface-integrity verdict |
 | `monitor_status.json` / `log.convergenceMonitor` | `summary.py` | converged / diverged outcome |
 
@@ -155,7 +155,8 @@ JSON.
 `surfaceFeatureExtract` → `blockMesh` → `decomposePar` →
 `snappyHexMesh` (pass 1) → `snappyHexMesh -dict system/snappyHexMeshDict_layering`
 (pass 2, only if `layers.two_pass`) → `checkMesh` → copy `nSurfaceLayers` etc.
-into `meshDiagnostics/` → `reconstructParMesh` → `renumberMesh` →
+into `meshDiagnostics/` and summarise them into `meshDiagnostics/first_layer.json`
+(`layer_summary.py`) → `reconstructParMesh` → `renumberMesh` →
 `decomposePar` → `potentialFoam` → background `convergence_monitor.py` →
 `simpleFoam` → exit 2 if the monitor recorded divergence
 (`monitor.fail_on_divergence`) → `reconstructPar` (`solver.reconstruct`).
@@ -214,6 +215,11 @@ Files that run **outside** this package, on the cluster:
   `postproc/convergence_monitor.py` for the local CLI. **It must stay
   dependency-free, annotation-free and Python 3.6-compatible.** A parity test
   pins the generated copy to the kernel.
+- `layer_summary.py` is the canonical first-layer coverage kernel (layer-field
+  parser + domain-patch rule). It is copied verbatim into every case and run
+  after meshing to write `meshDiagnostics/first_layer.json`; `postproc.layerfields`
+  and `postproc.patchsets` import it. Same constraints as the monitor
+  (Python 3.6, stdlib, no annotations), pinned by tests.
 - `remote_cases.py` is uploaded and executed over SSH to inventory remote
   cases; it prints JSON between `__CASE_JSON_START__` / `__CASE_JSON_END__`.
 

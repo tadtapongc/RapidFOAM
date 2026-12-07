@@ -46,6 +46,9 @@ from rapidfoam.postproc.forces import (
 from rapidfoam.postproc.layerfields import (
     find_layer_field_files,
     first_layer_coverage,
+    load_summary,
+    summary_from_json,
+    summary_path,
 )
 from rapidfoam.postproc.residuals import find_residual_files, read_residuals
 from rapidfoam.postproc.runhealth import assess_run, force_trend, parse_bounding
@@ -886,6 +889,8 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
     field_min_max: dict[str, Any] = {}
     layer_field_bytes: list[bytes] = []
     layer_status: dict[str, Any] = {}
+    # The job's small first-layer summary, when it wrote one (preferred over the fields).
+    layer_summary: Optional[dict[str, Any]] = None
 
     # 1. Remote cluster first (only when the case is cluster-only).
     local_case = PROJECT_ROOT / "cases" / case_name
@@ -901,8 +906,17 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
         for path, text in bundle.items():
             if path.endswith("/fieldMinMax.dat"):
                 field_min_max.update(parse_field_min_max(text))
-        # Layer fields come separately, size-checked first (they can be huge).
-        layer_field_bytes, layer_status = await read_remote_layer_fields(case_name)
+        summary_text = next(
+            (value for path, value in bundle.items() if path.endswith("/meshDiagnostics/first_layer.json")), ""
+        )
+        if summary_text:
+            try:
+                layer_summary = summary_from_json(json.loads(summary_text))
+            except ValueError:
+                layer_summary = None
+        if layer_summary is None:
+            # No summary (meshed before it existed): fetch the fields, size-checked first.
+            layer_field_bytes, layer_status = await read_remote_layer_fields(case_name)
         cfg_text = next(
             (value for path, value in bundle.items() if path.endswith("/case_config.json")), ""
         )
@@ -927,8 +941,12 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
             yplus_data = read_yplus(yplus_files)
     if local_case.is_dir() and not field_min_max:
         field_min_max = read_field_min_max(find_field_min_max_files(local_case))
-    if not layer_field_bytes:
-        layer_sources: list[Path | bytes] = find_layer_field_files(local_case)
+    if layer_summary is None and not layer_field_bytes:
+        layer_summary = await asyncio.to_thread(load_summary, summary_path(local_case))
+    if layer_summary is not None:
+        layer_sources: list[Path | bytes] = []
+    elif not layer_field_bytes:
+        layer_sources = find_layer_field_files(local_case)
     else:
         layer_sources = list(layer_field_bytes)
     if config_dict is None:
@@ -968,7 +986,10 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
     # per-patch average cannot show how many faces carry no prism layer at all.
     # Decoding the fields can take seconds on a large mesh: keep it off the event
     # loop, and reuse the cached result for unchanged local files.
-    if layer_sources and all(isinstance(source, Path) for source in layer_sources):
+    # The job's summary needs no decoding at all.
+    if layer_summary is not None:
+        summary["first_layer"] = {**layer_summary, "source": "summary"}
+    elif layer_sources and all(isinstance(source, Path) for source in layer_sources):
         summary["first_layer"] = await asyncio.to_thread(cached_first_layer_coverage, list(layer_sources))
     else:
         summary["first_layer"] = await asyncio.to_thread(first_layer_coverage, layer_sources)

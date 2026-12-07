@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **First-layer summary written at mesh time (`meshDiagnostics/first_layer.json`).** Right after the layer
+  fields are preserved, the job runs `layer_summary.py` (copied into every case from the new runtime
+  kernel `rapidfoam.runtime.layer_summary`, Python 3.6-compatible) and writes the first-layer coverage as
+  a few-kB JSON file; output goes to `log.layerSummary` and a failure never stops the job. The evaluation
+  (`read_forces.py --json`, benchmarks) and the Studio's Mesh panel read that file and only decode the
+  100-330 MB `nSurfaceLayers` fields when it is missing, so cluster-only cases above the 8 MB live-fetch
+  limit now show their coverage too. The result is identical to decoding the fields (checked on the
+  Tyrrell `fine` case: 16.5 kB instead of 104 MB; the Ahmed `fine` fields, 326 MB, summarise in 2 s on
+  the cluster's Python 3.6.8). `first_layer` now carries `source` (`summary` or `fields`). The layer-field
+  parser and the domain-patch rule moved into the runtime kernel; `postproc.layerfields` and
+  `postproc.patchsets` re-export them. Golden diff: 5 lines in `Allrun.parallel` and `run.sh`.
 - **Mesh-truncation check: a run whose mesh hit `maxGlobalCells` is not usable.** When snappyHexMesh
   reports "No cells marked for refinement since reached limit N", part of the requested refinement was
   never built, so the mesh is not the one the settings describe. `evaluate_case` (and `read_forces.py

@@ -605,6 +605,33 @@ class TestWebAPI(unittest.TestCase):
         self.assertEqual(first["body"]["layered"], 3)
         self.assertAlmostEqual(first["body"]["coverage"], 0.75)
 
+    def test_telemetry_mesh_reads_the_first_layer_summary(self):
+        """With the job's first_layer.json present, the mesh endpoint uses it and decodes no field."""
+        case_name = "test_case_mesh_layer_summary"
+        case_dir = Path(f"cases/{case_name}")
+        (case_dir / "meshDiagnostics").mkdir(parents=True, exist_ok=True)
+        self.addCleanup(lambda: shutil.rmtree(case_dir, ignore_errors=True))
+        (case_dir / "log.checkMesh").write_text("    cells: 100\nMesh OK.\n", encoding="utf-8")
+        (case_dir / "case_config.json").write_text(json.dumps({"layers": {"n_layers": 8}}), encoding="utf-8")
+        coverage = {
+            "available": True,
+            "patches": {"body": {"faces": 4, "layered": 3, "coverage": 0.75, "mean": 4.5,
+                                 "histogram": {"0": 1, "2": 1, "8": 2}}},
+            "body": {"faces": 4, "layered": 3, "coverage": 0.75, "histogram": {"0": 1, "2": 1, "8": 2}},
+            "note": "first-layer coverage 75% of 4 wetted faces (25% carry no prism layer)",
+        }
+        (case_dir / "meshDiagnostics" / "first_layer.json").write_text(
+            json.dumps({"schema": 1, "source_files": 1, "coverage": coverage}), encoding="utf-8"
+        )
+
+        with patch("rapidfoam.web.routers.telemetry.cached_first_layer_coverage") as decode:
+            res = asyncio.run(api_telemetry_mesh(case_name))
+        decode.assert_not_called()
+        first = res["first_layer"]
+        self.assertEqual(first["source"], "summary")
+        self.assertEqual(first["body"]["layered"], 3)
+        self.assertEqual(first["body"]["histogram"], {0: 1, 2: 1, 8: 2})
+
     def test_telemetry_mesh_flags_refinement_cap(self):
         """The mesh endpoint reports a mesh cut short at maxGlobalCells, like evaluate_case."""
         case_name = "test_case_mesh_refinement_cap"

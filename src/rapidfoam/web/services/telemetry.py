@@ -578,6 +578,8 @@ def _remote_bundle_specs(case_name: str) -> list[tuple[str, Any]]:
         # The convergence monitor's verdict (converged / diverged), for the trust card.
         (f"cases/{case_name}/monitor_status.json", None),
         (f"cases/{case_name}/log.convergenceMonitor", 400),
+        # The job's first-layer summary (a few kB) replaces the layer fields when present.
+        (f"cases/{case_name}/meshDiagnostics/first_layer.json", None),
         # snappy's layer fields (meshDiagnostics/*/nSurfaceLayers) are NOT in this
         # bundle: they hold a value for every cell and reach ~140 MB on a full car,
         # which stalled every telemetry panel. See read_remote_layer_fields.

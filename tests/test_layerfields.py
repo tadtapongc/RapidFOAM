@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import ast
+import json
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -11,11 +14,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from rapidfoam.postproc.layerfields import (
+    case_first_layer_coverage,
     find_layer_field_files,
     first_layer_coverage,
     parse_layer_field,
     read_layer_fields,
+    summary_path,
 )
+from rapidfoam.runtime import layer_summary
+
+RUNTIME_SOURCE = Path(layer_summary.__file__)
 
 HEADER = b"""\
 FoamFile
@@ -200,6 +208,82 @@ class CoverageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             summary = first_layer_coverage(find_layer_field_files(Path(tmp)))
             self.assertFalse(summary["available"])
+
+
+class FirstLayerSummaryTest(unittest.TestCase):
+    """meshDiagnostics/first_layer.json: written by the job, read instead of the fields."""
+
+    def _case(self, root: Path) -> Path:
+        for name, data in (("processor0", ascii_field()), ("processor1", binary_field())):
+            path = root / "meshDiagnostics" / name / "nSurfaceLayers"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        return root
+
+    def test_summary_round_trips_to_the_field_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._case(Path(tmp))
+            direct = first_layer_coverage(find_layer_field_files(root))
+            written = layer_summary.write_summary(root / "meshDiagnostics")
+            self.assertEqual(written, direct)
+            raw = json.loads(summary_path(root).read_text(encoding="utf-8"))
+            self.assertEqual(raw["schema"], layer_summary.SUMMARY_SCHEMA)
+            self.assertEqual(raw["source_files"], 2)
+            loaded = case_first_layer_coverage(root)
+            self.assertEqual(loaded.pop("source"), "summary")
+            # JSON turns the histogram keys into strings; reading turns them back into ints.
+            self.assertEqual(loaded, direct)
+            self.assertEqual(loaded["body"]["histogram"], {0: 2, 2: 2, 8: 4})
+
+    def test_falls_back_to_the_fields_without_a_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._case(Path(tmp))
+            coverage = case_first_layer_coverage(root)
+            self.assertEqual(coverage["source"], "fields")
+            self.assertEqual(coverage["body"]["faces"], 8)
+
+    def test_unknown_schema_or_bad_json_is_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._case(Path(tmp))
+            path = summary_path(root)
+            for text in ('{"schema": 99, "coverage": {"available": true}}', "{not json", "[]"):
+                with self.subTest(text=text):
+                    path.write_text(text, encoding="utf-8")
+                    self.assertEqual(case_first_layer_coverage(root)["source"], "fields")
+
+    def test_script_runs_standalone_and_never_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._case(Path(tmp))
+            # Run the kernel as the job does: its own process, no rapidfoam on the path.
+            proc = subprocess.run(
+                [sys.executable, "-I", str(RUNTIME_SOURCE), "meshDiagnostics"],
+                cwd=root, capture_output=True, text=True, check=True,
+            )
+            self.assertIn("first_layer.json", proc.stdout)
+            self.assertEqual(case_first_layer_coverage(root)["body"]["layered"], 6)
+            # No fields at all: still exit 0 and write an "unavailable" summary.
+            empty = Path(tmp) / "empty"
+            empty.mkdir()
+            subprocess.run([sys.executable, "-I", str(RUNTIME_SOURCE)], cwd=empty, check=True,
+                           capture_output=True, text=True)
+            self.assertFalse(case_first_layer_coverage(empty)["available"])
+
+    def test_kernel_stays_python36_compatible(self):
+        # The job runs it with the cluster's python3 (3.6): no annotations, no
+        # `from __future__ import annotations`, no third-party imports.
+        code = RUNTIME_SOURCE.read_text(encoding="utf-8")
+        self.assertNotIn("from __future__", code)
+        tree = ast.parse(code)
+        self.assertFalse(any(isinstance(n, ast.AnnAssign) for n in ast.walk(tree)))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef):
+                self.assertIsNone(node.returns, node.name)
+                for arg in node.args.args + node.args.kwonlyargs:
+                    self.assertIsNone(arg.annotation, node.name)
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module]
+                for name in names:
+                    self.assertNotIn("rapidfoam", name or "")
 
 
 if __name__ == "__main__":
