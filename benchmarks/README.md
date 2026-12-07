@@ -441,6 +441,17 @@ Both DrivAer meshes fail the usability check on skewness (15.4 on `fast`, 16.0 o
 
 Neither candidate passes: the car still has a face above 6. The boxes do remove every skewed face at the contact patches. The 5 that remain on the level-7 mesh are among the 9 non-contact faces of the control (two on the underbody, one on the body side, one on each rear wheel at hub height), which is why both boxes stop at the same 7.3. Level 8 adds 1.3 M cells and fixes nothing more than level 7. Two separate problems remain before DrivAer can be scored: an automatic contact-patch refinement (level 7 is enough here, for about a third more cells on `fast`) and the last few faces on the wheels and body, which are likely geometry defects (not yet confirmed).
 
+**The faces left on the level-7 mesh (checked 2026-12-07).** Cell skewness written by `checkMesh -writeFields` shows that only two cells are above the limit of 6; the STL around each skewed face was probed for triangle quality, open edges and self-intersections:
+
+| Location | Cell skewness | STL within 30 mm of the face |
+| :--- | ---: | :--- |
+| rear underbody, x 2.85 m (near the rear axle) | 7.33 | poor tessellation: 322 of 1,440 triangles are slivers (< 5°), edges down to 0.018 mm |
+| body side, x 0.93 m, 1.06 m above the ground (probably the mirror) | 7.00 | clean: 1 sliver in 1,799 triangles, smallest edge 0.37 mm |
+| underbody, x 1.12 m | 5.21 | clean triangles, but 8 body self-intersection points within 50 mm (nearest 9 mm) |
+| rear wheels (both sides, rim) | 4.14 | 219 slivers in 617 triangles, min angle 0.5° |
+
+No open edges lie within 100 mm of any of them. So one failing face is at a badly tessellated part of the workshop STL, and the other is at a small, cleanly tessellated detail that the `fast` surface cells (14–29 mm) resolve poorly; the self-intersections only produce a face below the limit. The second one is a meshing question that a preset setting might answer; the first needs a cleaner STL or a local fix.
+
 Design notes:
 
 - **Near-wall layers are pinned in each grid study**, so only the background density changes. On the Ahmed body the `standard` y⁺ 30 target is clamped differently at each mesh level (first layer 0.58 / 0.54 / 0.36 mm), which would mix a wall-treatment change into the ladder; the ladder therefore uses an absolute 0.36 mm first layer (y⁺ ≈ 19) at all three levels and runs its own medium mesh. The recorded run is shown next to it, which also measures the first-layer effect. The Tyrrell layers are already absolute (15 µm), so the recorded run is the medium level.
