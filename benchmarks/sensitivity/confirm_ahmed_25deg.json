@@ -1,0 +1,31 @@
+{
+  "name": "confirm_ahmed_25deg",
+  "stage": 2,
+  "kind": "variants",
+  "question": "Stage 2 confirmation of linearUpwind for U on the standard preset. The exploratory wing studies (wing_tyrrell026_ground_h0112, wing_tyrrell026_freestream) pointed to it: on standard it lowered |C_L error| by 4.1 and 2.8 points and |C_D error| by 4.4 and 7.3 points at no extra cost, but failed their rule on the free-air lift (2.8 < 3 points). Does it improve accuracy, lift and drag weighed together, on cases that were not used to choose it, without harming the car-type bodies? Check case: Ahmed 25 deg (body drag).",
+  "benchmark": "ahmed_25deg",
+  "variants": [
+    {
+      "name": "control_standard",
+      "label": "standard preset as shipped (control)",
+      "base": "presets_ahmed_25deg/standard",
+      "overrides": {}
+    },
+    {
+      "name": "linear_upwind_standard",
+      "label": "standard + U convection bounded Gauss linearUpwind grad(U) (default limitedLinear 1)",
+      "base": "presets_ahmed_25deg/standard",
+      "compare_to": "control_standard",
+      "overrides": {
+        "schemes": {
+          "div_U": "bounded Gauss linearUpwind grad(U)"
+        }
+      }
+    }
+  ],
+  "decision": "Fixed before running (2026-12-07), after the exploratory wing studies, which pointed to this candidate; none of the four confirmation cases (Tyrrell h/c 0.224 and 0.448, Ahmed 25 deg, DrivAer) was used to choose it, and the earlier results are not re-scored with this rule. Each case solves the standard preset as shipped (control) next to standard + linearUpwind for U. Errors are signed % of the benchmark reference; changes are in |error| points against the control (negative = closer to the measurement). TARGET cases (the two Tyrrell heights) PASS when the weighted net change (2/3 x C_L change + 1/3 x C_D change; lift weighted higher because downforce matters most to the team) is -3 points or better, neither coefficient's |error| grows by more than 5 points, both runs are usable and converged, and cells grow by at most 25 %. CHECK cases (Ahmed, DrivAer; drag scored only) PASS when |C_D error| grows by at most 3 points, cells grow by at most 25 % and the candidate is usable whenever the control is. DrivAer's standard mesh is unusable for reasons that do not depend on the scheme (skewness at the tyre contacts, the STL), so there both runs are compared do-no-harm only when they share the same fatal mesh issues and neither diverged; that is weaker evidence and is reported as such. Order: Tyrrell h/c 0.224, Tyrrell h/c 0.448 and Ahmed run first; DrivAer (about 2,000 core-hours) runs only if all three PASS. linearUpwind becomes the proposed default for standard only if all four cases PASS; a FAIL on any case ends the confirmation. fast is not a candidate (it lost 12 points of lift at h/c 0.112 and did not converge). The rule is not changed after any result. Cost (cells, hours) is reported for every run.",
+  "thresholds": {
+    "max_loss_pts": 3.0,
+    "max_cells_increase_pct": 25.0
+  }
+}

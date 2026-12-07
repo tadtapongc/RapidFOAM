@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Trade-off rule for controlled sensitivity studies.** `benchmarks/sensitivity.py` can judge a candidate on the weighted change of its lift and drag error (`net_gain_pts`, `cl_weight`), a cap on how much either may worsen (`max_loss_pts`), a cell-cost cap, converged runs only (`require_converged`) and, for a do-no-harm check on a case unusable for another reason, fatal mesh issues shared with the control (`shared_mesh_fatal_ok`). Four `confirm_*` studies use it to confirm `linearUpwind` on `standard` on cases not used to choose it (benchmarks/README.md §9).
 - **Stage 2 mesh screen (`sensitivity.py`, `kind: "mesh"`).** A study can now judge candidate mesh
   defaults on the mesh alone: each candidate is a Stage 1 preset variant (`base: "<study>/<variant>"`)
   plus one change, meshed next to an unchanged control (`compare_to`) and stopped after one solver

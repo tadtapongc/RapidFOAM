@@ -940,6 +940,77 @@ class MeshScreenTest(unittest.TestCase):
         self.assertEqual(rows["unusable"]["verdict"], "FAIL (unusable)")
         self.assertEqual(rows["pending"]["verdict"], "not run")
 
+    def test_trade_off_rule_weighs_lift_and_drag(self):
+        th = {"net_gain_pts": 3.0, "cl_weight": 0.6667, "max_loss_pts": 5.0, "max_cells_increase_pct": 25.0,
+              "require_converged": True}
+        study = {"name": "confirm_t", "stage": 2, "kind": "variants", "benchmark": "tyrrell026_ground_h0112",
+                 "question": "q", "decision": "d", "variants": [], "thresholds": th}
+
+        def run(name, cl, cd, compare_to="control", **extra):
+            row = {"name": name, "run": True, "usable": True, "status": "converged", "compare_to": compare_to,
+                   "cl": cl, "cl_ref": 1.0, "cd": cd, "cd_ref": 0.1, "cells": 100}
+            row.update(extra)
+            return row
+
+        rows = {r["name"]: r for r in summarise(study, {"name": "baseline", "run": True}, [
+            run("control", 0.78, 0.108, compare_to=None),     # C_L -22 %, C_D +8 %
+            run("both", 0.808, 0.1036),                       # C_L 2.8 pts better, C_D 4.4 better: net -3.33
+            run("drag_only", 0.78, 0.098),                    # C_L same, C_D 6 better: net -2.0
+            run("trade", 0.90, 0.112),                        # C_L 12 better, C_D 4 worse: net -6.7
+            run("big_loss", 0.95, 0.130),                     # net -4.0, but C_D 22 pts worse
+            run("slow", 0.85, 0.100, status="completed"),     # better, not converged
+            run("costly", 0.85, 0.100, cells=130),            # better, +30 % cells
+        ])["rows"]}
+        self.assertEqual(rows["both"]["verdict"], "PASS")
+        self.assertAlmostEqual(rows["both"]["net_err_change_pts"], -3.33, places=2)
+        self.assertEqual(rows["drag_only"]["verdict"], "FAIL (net error -2.0 pts)")
+        self.assertEqual(rows["trade"]["verdict"], "PASS")
+        self.assertEqual(rows["big_loss"]["verdict"], "FAIL (C_D error +22.0 pts)")
+        self.assertEqual(rows["slow"]["verdict"], "FAIL (completed)")
+        self.assertEqual(rows["costly"]["verdict"], "FAIL (cells +30%)")
+
+    def test_check_case_without_lift_and_with_a_shared_mesh_issue(self):
+        th = {"max_loss_pts": 3.0, "max_cells_increase_pct": 25.0, "shared_mesh_fatal_ok": True}
+        study = {"name": "confirm_c", "stage": 2, "kind": "variants", "benchmark": "drivaer_notchback",
+                 "question": "q", "decision": "d", "variants": [], "thresholds": th}
+        skew = ["extreme skewness (15.4 > 6)"]
+
+        def run(name, cd, compare_to="control", fatal=skew, **extra):
+            row = {"name": name, "run": True, "usable": not fatal, "status": "completed", "compare_to": compare_to,
+                   "cd": cd, "cd_ref": 0.255, "cells": 100, "mesh_fatal": fatal}
+            row.update(extra)
+            return row
+
+        rows = {r["name"]: r for r in summarise(study, {"name": "baseline", "run": True}, [
+            run("control", 0.2774, compare_to=None, fatal=["extreme skewness (16.0 > 6)"]),   # +8.8 %
+            run("same", 0.2760),                                    # shares the skewness: judged
+            run("worse", 0.2900),                                   # +13.7 %: 4.9 pts worse
+            run("new_issue", 0.2760, fatal=skew + ["negative volume cells: 3"]),
+            run("diverged", 0.2760, status="diverged"),
+        ])["rows"]}
+        self.assertEqual(rows["same"]["verdict"], "PASS (mesh issue shared with control)")
+        self.assertIsNone(rows["same"].get("cl_err_change_pts"))
+        self.assertEqual(rows["worse"]["verdict"], "FAIL (C_D error +4.9 pts; mesh issue shared with control)")
+        self.assertEqual(rows["new_issue"]["verdict"], "FAIL (mesh)")
+        self.assertEqual(rows["diverged"]["verdict"], "FAIL (mesh)")
+
+    def test_confirmation_studies_test_only_linear_upwind_on_standard(self):
+        lu = {"schemes": {"div_U": "bounded Gauss linearUpwind grad(U)"}}
+        for name in ("confirm_tyrrell026_ground_h0224", "confirm_tyrrell026_ground_h0448",
+                     "confirm_ahmed_25deg", "confirm_drivaer_notchback"):
+            study = load_study(name)
+            control, candidate = study["variants"]
+            self.assertEqual(candidate["compare_to"], control["name"])
+            layers = [variant_override_layers(study, v) for v in (control, candidate)]
+            merged = [{}, {}]
+            for i, stack in enumerate(layers):
+                for layer in stack:
+                    merged[i] = {**merged[i], **{k: v for k, v in layer.items() if k != "case_name"}}
+            diff = {k: merged[1][k] for k in merged[1] if merged[0].get(k) != merged[1][k]}
+            self.assertEqual(diff, lu, name)
+            self.assertEqual(merged[0].get("fidelity", "standard"), "standard")
+            self.assertEqual(study["decision"], load_study("confirm_ahmed_25deg")["decision"])
+
     def test_wing_study_candidates_change_one_thing_from_their_control(self):
         study = load_study("wing_tyrrell026_ground_h0112")
         names = [v["name"] for v in study["variants"]]

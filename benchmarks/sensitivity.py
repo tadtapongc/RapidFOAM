@@ -456,6 +456,18 @@ def _judge_controlled_solves(rows: list[dict[str, Any]], th: dict[str, Any]) -> 
     Errors are signed % of the benchmark reference; a gain is a drop in |error|, in points.
     PASS needs |C_L error| down by at least ``cl_err_gain_pts`` and |C_D error| up by no more
     than ``cd_err_loss_pts``, on a run that is usable (and whose control is usable too).
+
+    The trade-off rule (any of these keys, each checked only when set):
+
+    - ``net_gain_pts``: the weighted change ``cl_weight * dCL + (1 - cl_weight) * dCD`` (in |error|
+      points, negative = better) must be at most ``-net_gain_pts``; with no lift reference it is the
+      drag change alone.
+    - ``max_loss_pts``: neither coefficient's |error| may grow by more than this.
+    - ``max_cells_increase_pct``: the candidate's cells against its control's.
+    - ``require_converged``: both runs must have status "converged".
+    - ``shared_mesh_fatal_ok``: runs whose only usability problem is a fatal mesh issue the control
+      shares (same kinds) are still judged, for a do-no-harm check on a case that is known to be
+      unusable for another reason; the verdict says so.
     """
     by_name = {row["name"]: row for row in rows}
     for row in rows:
@@ -474,10 +486,18 @@ def _judge_controlled_solves(rows: list[dict[str, Any]], th: dict[str, Any]) -> 
                 round(abs(err) - abs(ctrl_err), 2) if err is not None and ctrl_err is not None else None
             )
         reasons: list[str] = []
-        if row.get("usable") is False:
+        notes: list[str] = []
+        shared = th.get("shared_mesh_fatal_ok") and _only_shared_mesh_fatal(row, control)
+        if shared:
+            notes.append("mesh issue shared with control")
+        elif row.get("usable") is False:
             reasons.append(_unusable_reason(row))
         elif control.get("usable") is False:
             reasons.append("control not usable")
+        if th.get("require_converged"):
+            for who, r in (("", row), ("control ", control)):
+                if r.get("status") != "converged":
+                    reasons.append(f"{who}{r.get('status') or 'unconverged'}")
         cl_change, cd_change = row.get("cl_err_change_pts"), row.get("cd_err_change_pts")
         gain = th.get("cl_err_gain_pts")
         if gain is not None and (cl_change is None or cl_change > -float(gain)):
@@ -485,7 +505,47 @@ def _judge_controlled_solves(rows: list[dict[str, Any]], th: dict[str, Any]) -> 
         loss = th.get("cd_err_loss_pts")
         if loss is not None and cd_change is not None and cd_change > float(loss):
             reasons.append(f"C_D error {cd_change:+.1f} pts")
-        row["verdict"] = "PASS" if not reasons else "FAIL (" + "; ".join(reasons) + ")"
+        net_gain = th.get("net_gain_pts")
+        if net_gain is not None:
+            net = _net_err_change(cl_change, cd_change, float(th.get("cl_weight", 0.5)))
+            row["net_err_change_pts"] = None if net is None else round(net, 2)
+            if net is None or net > -float(net_gain):
+                reasons.append("net error " + ("unknown" if net is None else f"{net:+.1f} pts"))
+        max_loss = th.get("max_loss_pts")
+        if max_loss is not None:
+            for coeff, change in (("C_L", cl_change), ("C_D", cd_change)):
+                if change is not None and change > float(max_loss):
+                    reasons.append(f"{coeff} error {change:+.1f} pts")
+        cell_limit = th.get("max_cells_increase_pct")
+        if cell_limit is not None:
+            row["cells_change_pct"] = _pct(row.get("cells"), control.get("cells"))
+            if row["cells_change_pct"] is not None and row["cells_change_pct"] > float(cell_limit):
+                reasons.append(f"cells {row['cells_change_pct']:+.0f}%")
+        if reasons:
+            row["verdict"] = "FAIL (" + "; ".join(dict.fromkeys(reasons + notes)) + ")"
+        else:
+            row["verdict"] = "PASS" + (f" ({'; '.join(notes)})" if notes else "")
+
+
+def _net_err_change(cl_change: float | None, cd_change: float | None, cl_weight: float) -> float | None:
+    """Weighted |error| change in points; the drag change alone when lift is not scored."""
+    if cd_change is None:
+        return None
+    if cl_change is None:
+        return cd_change
+    return cl_weight * cl_change + (1.0 - cl_weight) * cd_change
+
+
+def _only_shared_mesh_fatal(row: dict[str, Any], control: dict[str, Any]) -> bool:
+    """Both runs unusable only for the same kinds of fatal mesh issue, and neither diverged.
+
+    "mesh truncated" is never shared: a truncated mesh is not the mesh the settings describe.
+    """
+    kinds = [{_fatal_kind(f) for f in r.get("mesh_fatal") or []} for r in (row, control)]
+    if not kinds[0] or kinds[0] != kinds[1] or any(k.startswith("mesh truncated") for k in kinds[0]):
+        return False
+    return all(r.get("status") not in (None, "diverged", "no_data") and r.get("cd") is not None
+               for r in (row, control))
 
 
 def summarise(study: dict[str, Any], baseline: dict[str, Any], variants: list[dict[str, Any]]) -> dict[str, Any]:
@@ -651,7 +711,9 @@ def print_report(report: dict[str, Any]) -> None:
                 f"{_fmt(row.get('cd_err_change_pts'), '+.1f'):>6} {_fmt(row.get('cl')):>8} "
                 f"{_fmt(row.get('cl_vs_ref_pct'), '+.1f', '%'):>7} {_fmt(row.get('cl_err_change_pts'), '+.1f'):>6} "
                 f"{_fmt(row.get('cells')):>11} {_fmt(row.get('hours'), '.2f'):>6}  "
-                f"{row.get('status') or row.get('note') or '—'}" + (f" / {row['verdict']}" if row.get("verdict") else "")
+                + (f"net {row['net_err_change_pts']:+.1f} pts / " if row.get("net_err_change_pts") is not None else "")
+                + f"{row.get('status') or row.get('note') or '—'}"
+                + (f" / {row['verdict']}" if row.get("verdict") else "")
             )
     else:
         print(f"  {'variant':<18} {'Cd':>8} {'ΔCd':>8} {'Cl':>8} {'ΔCl':>8} {'cells':>11}  status / verdict")
