@@ -94,6 +94,7 @@ from rapidfoam.web.services.telemetry import (
     remote_telemetry_status,
     should_read_remote,
 )
+from rapidfoam.web.ssh_client import REFINEMENT_CAP_SUFFIX
 from rapidfoam.web.state import ALLOWED_LOG_TYPES, CASE_NAME_REGEX, PROJECT_ROOT, ssh_client
 
 log = logging.getLogger("rapidfoam.web")
@@ -883,6 +884,7 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
 
     checkmesh_text = ""
     snappy_text = ""
+    cap_text = ""
     config_dict: Optional[dict[str, Any]] = None
     yplus_files: list[Path] = []
     yplus_data: dict[str, dict[str, float]] = {}
@@ -900,7 +902,12 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
             (value for path, value in bundle.items() if path.endswith("/log.checkMesh")), ""
         )
         snappy_text = "\n".join(
-            value for path, value in sorted(bundle.items()) if "/log.snappyHexMesh" in path
+            value for path, value in sorted(bundle.items())
+            if "/log.snappyHexMesh" in path and not path.endswith(REFINEMENT_CAP_SUFFIX)
+        )
+        # The maxGlobalCells stop lines, grepped from the whole log (the tail above misses them).
+        cap_text = "\n".join(
+            value for path, value in sorted(bundle.items()) if path.endswith(REFINEMENT_CAP_SUFFIX)
         )
         yplus_data = _read_yplus_texts(_sorted_segments(bundle, "/yPlus.dat"))
         for path, text in bundle.items():
@@ -974,7 +981,7 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
         bands=verdict_bands_from_dict(config_dict),
         has_symmetry=caseconfig.has_symmetry(config_dict),
     )
-    apply_refinement_cap(summary, parse_refinement_cap(snappy_text))
+    apply_refinement_cap(summary, parse_refinement_cap(snappy_text + "\n" + cap_text))
 
     # Cross-reference the realised near-wall y+ (from the yPlus function object)
     # against the sizing target so "layers all present" is not mistaken for

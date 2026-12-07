@@ -948,6 +948,71 @@ class TestWebAPI(unittest.TestCase):
         self.assertAlmostEqual(res["drag_avg"], 10.0, places=1)
         self.assertAlmostEqual(res["downforce_avg"], 5.0, places=1)
 
+    def test_remote_mesh_sees_refinement_cap_and_first_layer_summary(self):
+        """A cluster-only case: the cap line is mid-log (outside the 600-line tail), so it
+        comes from the bundle's whole-log grep; coverage comes from first_layer.json and
+        the large layer fields are not fetched."""
+        from rapidfoam.web.services import telemetry as svc
+        from rapidfoam.web.ssh_client import REFINEMENT_CAP_SUFFIX
+
+        case_name = "remote_mesh_capped_case"
+        snappy = f"cases/{case_name}/log.snappyHexMesh"
+        coverage = {"available": True, "patches": {}, "note": "first-layer coverage 97%",
+                    "body": {"faces": 100, "layered": 97, "coverage": 0.97, "histogram": {"0": 3, "20": 97}}}
+        bundle = {
+            f"cases/{case_name}/log.checkMesh": "    cells: 40061489\nMesh OK.\n",
+            # The tail: layer table only, no cap line.
+            snappy: "Layer mesh : cells:40061489  faces:121149654\n",
+            snappy + REFINEMENT_CAP_SUFFIX: "No cells marked for refinement since reached limit 32000000.",
+            f"cases/{case_name}/meshDiagnostics/first_layer.json":
+                json.dumps({"schema": 1, "source_files": 32, "coverage": coverage}),
+        }
+        captured: dict = {"specs": []}
+
+        def fake_bundle(specs, report=None, timeout=30.0):
+            captured["specs"].append(list(specs))
+            if report is not None:
+                report.update({"ok": True, "files": len(bundle)})
+            return dict(bundle)
+
+        with patch.object(ClusterSSHClient, "is_connected", new_callable=PropertyMock, return_value=True), \
+                patch.object(ssh_client, "read_remote_bundle", side_effect=fake_bundle):
+            svc.clear_remote_telemetry_cache()
+            res = asyncio.run(api_telemetry_mesh(case_name))
+
+        self.assertTrue(res["refinement_cap"]["reached"])
+        self.assertEqual(res["refinement_cap"]["limit"], 32000000)
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["first_layer"]["source"], "summary")
+        self.assertEqual(res["first_layer"]["body"]["histogram"], {0: 3, 20: 97})
+        # One bundle read; the layer fields (size probe / base64) were never requested.
+        self.assertEqual(len(captured["specs"]), 1)
+        self.assertIn((f"cases/{case_name}/log.snappyHexMesh*", None, "refinement_cap"), captured["specs"][0])
+        self.assertFalse(any(len(s) > 2 and s[2] in ("size", "base64") for s in captured["specs"][0]))
+
+    def test_read_remote_bundle_refinement_cap_mode_greps_the_whole_log(self):
+        c = ClusterSSHClient()
+        c.remote_repo_path = "/repo"
+        captured = []
+        line = "No cells marked for refinement since reached limit 32000000."
+
+        def mock_run(cmd, timeout=30.0):
+            captured.append(cmd)
+            return (0, f"{FILE_BEGIN}cases/x/log.snappyHexMesh::refinement_cap\n{line}\n{FILE_END}\n"
+                       f"{FILE_BEGIN}cases/x/log.snappyHexMesh\ntail text\n{FILE_END}\n", "")
+
+        with patch.object(ClusterSSHClient, "is_connected", new_callable=PropertyMock, return_value=True):
+            with patch.object(c, "run_command", side_effect=mock_run):
+                res = c.read_remote_bundle([
+                    ("cases/x/log.snappyHexMesh*", 600),
+                    ("cases/x/log.snappyHexMesh*", None, "refinement_cap"),
+                ])
+        self.assertIn('grep -F "No cells marked for refinement since reached limit" "$f"', captured[0])
+        self.assertIn('%s::refinement_cap\\n', captured[0])
+        # Both entries survive: the tail and the grep result have different keys.
+        self.assertEqual(res["cases/x/log.snappyHexMesh"], "tail text")
+        self.assertEqual(res["cases/x/log.snappyHexMesh::refinement_cap"], line)
+
     def test_telemetry_grid_endpoint(self):
         """The grid endpoint runs a study over <base>_fast/_standard/_fine."""
         import json as _json

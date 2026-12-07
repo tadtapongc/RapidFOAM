@@ -27,7 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mesh report and the Studio's Mesh panel carry `refinement_cap` and an issue saying so. The graded mesh
   verdict is unchanged. Benchmark results now also record `mesh_fatal`, and a sensitivity verdict names
   the reason ("FAIL (mesh truncated, Cl)") instead of the run status. Found on the stage 1 `fine` runs,
-  which all hit the 32 M limit; the Tyrrell h/c 0.112 `fine` result was re-scored.
+  which all hit the 32 M limit; the Tyrrell h/c 0.112 `fine` result was re-scored. For cluster-only cases
+  the Studio reads only a 600-line tail of the snappyHexMesh log, which misses that line (it sits
+  mid-log), so the telemetry bundle also greps the whole log for it (new `read_remote_bundle` mode
+  `refinement_cap`, keyed `<path>::refinement_cap`, at most 3 short lines back). Checked live on the
+  cluster-only Tyrrell free-air `fine` case: the tail alone missed the cap, the grep found it.
 - **`slurm.nodelist`: pin a job to a node** (string or list, like `slurm.exclude`), written as
   `#SBATCH --nodelist=...`; unset by default, so existing `run.sh` files do not change. SLURM must use
   every listed node, so validation rejects a list longer than `slurm.nodes` (the job would never start)

@@ -571,6 +571,9 @@ def _remote_bundle_specs(case_name: str) -> list[tuple[str, Any]]:
         # grid study reads it for the realised cell count.
         (f"cases/{case_name}/log.checkMesh", None),
         (f"cases/{case_name}/log.snappyHexMesh*", 600),
+        # The maxGlobalCells stop line sits mid-log, outside that tail: grep the whole
+        # log for it (at most 3 short lines back, keyed "<path>::refinement_cap").
+        (f"cases/{case_name}/log.snappyHexMesh*", None, "refinement_cap"),
         (f"cases/{case_name}/log.surfaceCheck", None),
         (f"cases/{case_name}/postProcessing/yPlus/*/yPlus.dat", None),
         (f"cases/{case_name}/postProcessing/fieldMinMax/*/fieldMinMax.dat", None),

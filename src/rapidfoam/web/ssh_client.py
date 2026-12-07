@@ -46,6 +46,10 @@ def _synchronized(method):
 # Delimiters used by read_remote_bundle to frame each file in one SSH stream.
 FILE_BEGIN = "__RAPIDFOAM_FILE_BEGIN__"
 FILE_END = "__RAPIDFOAM_FILE_END__"
+# Key suffix for mode "refinement_cap" entries, so they never collide with a tail of the same file.
+REFINEMENT_CAP_SUFFIX = "::refinement_cap"
+# The line snappyHexMesh prints when refinement stops at maxGlobalCells (fixed text, grep -F).
+_REFINEMENT_CAP_LINE = "No cells marked for refinement since reached limit"
 
 
 def _parse_marked_bundle(text: str) -> dict[str, str]:
@@ -479,7 +483,12 @@ class ClusterSSHClient:
                 ``"base64"`` returns the file base64-encoded, for binary
                 fields (e.g. snappy's layer fields) that must survive the text
                 transport; mode ``"size"`` returns only the file's size in
-                bytes, so a caller can decide whether a fetch is affordable.
+                bytes, so a caller can decide whether a fetch is affordable;
+                mode ``"refinement_cap"`` greps the *whole* file for the line
+                snappyHexMesh prints when it stops at ``maxGlobalCells`` (it
+                sits mid-log, out of reach of a tail) and keys the result
+                ``<path>::refinement_cap`` so it never replaces a tail of the
+                same file.
             report: optional dict populated with diagnostics on failure, e.g.
                 ``{"ok": False, "reason": "cd failed", "stderr": "..."}``.
 
@@ -502,10 +511,14 @@ class ClusterSSHClient:
         for spec in specs:
             pattern, tail_lines = spec[0], spec[1]
             encoding = spec[2] if len(spec) > 2 else None
+            key_suffix = ""
             if encoding == "base64":
                 cat_cmd = 'base64 -w0 "$f"'
             elif encoding == "size":
                 cat_cmd = 'wc -c < "$f"'
+            elif encoding == "refinement_cap":
+                cat_cmd = f'grep -F "{_REFINEMENT_CAP_LINE}" "$f" | tail -n 3 || true'
+                key_suffix = REFINEMENT_CAP_SUFFIX
             elif tail_lines:
                 cat_cmd = f'tail -n {max(1, int(tail_lines))} "$f"'
             else:
@@ -513,7 +526,7 @@ class ClusterSSHClient:
             segments.append(
                 f'for f in {pattern}; do '
                 f'if [ -f "$f" ]; then '
-                f'printf "{FILE_BEGIN}%s\\n" "$f"; {cat_cmd}; '
+                f'printf "{FILE_BEGIN}%s{key_suffix}\\n" "$f"; {cat_cmd}; '
                 f'printf "\\n{FILE_END}\\n"; '
                 f"fi; done"
             )
