@@ -404,6 +404,28 @@ Stage 1 shows thin prism layers wherever the geometry is complex: on DrivAer `st
 
 The screen tests the three matching defaults one at a time, on `fast` and `standard` of all four geometries (8 pairs, 32 mesh-only jobs including the 8 controls). The controls are re-meshed with today's code, not taken from Stage 1, so a control and its candidates differ only in the one value. A candidate that clears the screen goes on to full solves on all four benchmarks (`kind: "variants"`), together with the solver candidates already written (`linearUpwind` for U, ground layers). DrivAer skewness (about 15 on both presets) is not in the screen: it does not depend on the preset and is probably caused by the geometry, so it needs its own diagnosis first.
 
+### Stage 2 screen results (2026-12-07)
+
+Recorded with `sensitivity.py evaluate screen_<geometry> --record` (`benchmarks/sensitivity/results/screen_*.json`). Stack = achieved / target layers, face-weighted over the body patches; first layer = share of body faces with at least one layer; Δ in points against the control from the same preset.
+
+| Geometry | Preset | Control stack / first layer | `tet` Δ stack / Δ first | `nonortho` Δ stack / Δ first | `medial` Δ stack / Δ first |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| Ahmed 25° | `fast` | 0.951 / 0.960 | +2.8 / +1.8 FAIL (verdict worse) | +0.0 / +0.5 FAIL | +0.2 / −3.8 FAIL |
+| | `standard` | 0.875 / 0.932 | +4.8 / −0.1 FAIL | +1.1 / +1.7 FAIL | +0.0 / −1.0 FAIL |
+| Tyrrell h/c 0.112 | `fast` | 0.498 / 0.649 | +11.4 / +7.8 **PASS** | +15.8 / +11.9 **PASS** | −0.6 / −0.6 FAIL |
+| | `standard` | 0.725 / 0.834 | +2.1 / −1.7 FAIL (verdict worse) | −6.2 / −0.5 FAIL (verdict worse) | −9.4 / −2.5 FAIL (verdict worse) |
+| Tyrrell free air | `fast` | 0.670 / 0.733 | +4.9 / +3.5 FAIL | −0.1 / +5.3 **PASS** | +2.5 / +1.3 FAIL |
+| | `standard` | 0.758 / 0.717 | +3.5 / +4.7 FAIL | +1.0 / +5.0 FAIL | −11.0 / −0.4 FAIL |
+| DrivAer | `fast` | 0.288 / 0.531 | +45.2 / +37.7 FAIL (cells +33 %) | +1.5 / +2.1 FAIL | +1.5 / +3.0 FAIL |
+| | `standard` | — | not run (cancelled) | not run | not run |
+
+**Verdict: no candidate goes on to full solves.** Under the rule fixed before the runs, a candidate must do no harm on any pair. Each one harmed at least one pair, so the four DrivAer `standard` jobs (about 450 core-hours) could no longer change the decision and were cancelled before they started. Findings:
+
+- **`tet` (layering `minTetQuality` −1e30) is what DrivAer's layers need, at a price.** It nearly fills the DrivAer `fast` stack (0.29 → 0.74), but checkMesh then reports faces whose tet decomposition has low quality or negative volume, on every geometry: 97 (Ahmed `fast`), 251 (Tyrrell `standard`), 71,432 (DrivAer `fast`). That is exactly what the rule guards against. The +33 % cells that failed it on DrivAer are mostly the added layers; the cell limit is kept as written, and any looser limit would have to be fixed before a new screen. The recorded Tyrrell benchmark runs use the same −1e30 setting.
+- **`nonortho` (layering `maxNonOrtho` 70) helps the coarse Tyrrell meshes only.** Tyrrell `fast` +16 points; almost nothing on DrivAer, and it worsens the Tyrrell `standard` verdict.
+- **`medial` (`maxThicknessToMedialRatio` 0.5) does not help.** It gains nowhere and lowers the stack on both Tyrrell `standard` meshes.
+- **The controls reproduce Stage 1 exactly** (DrivAer `fast` 2,355,359 cells, stack 0.288; Tyrrell `standard` 3,524,268 cells), so the comparisons are clean.
+
 Design notes:
 
 - **Near-wall layers are pinned in each grid study**, so only the background density changes. On the Ahmed body the `standard` y⁺ 30 target is clamped differently at each mesh level (first layer 0.58 / 0.54 / 0.36 mm), which would mix a wall-treatment change into the ladder; the ladder therefore uses an absolute 0.36 mm first layer (y⁺ ≈ 19) at all three levels and runs its own medium mesh. The recorded run is shown next to it, which also measures the first-layer effect. The Tyrrell layers are already absolute (15 µm), so the recorded run is the medium level.
