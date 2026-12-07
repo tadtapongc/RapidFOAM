@@ -897,6 +897,21 @@ class MeshScreenTest(unittest.TestCase):
         self.assertEqual(rows["bloated"]["verdict"], "FAIL (cells +30%)")
         self.assertTrue(rows["bloated"]["improved"] and rows["bloated"]["harmed"])
 
+    def test_skewness_screen_passes_only_under_the_limit(self):
+        study = {"name": "screen_s", "stage": 2, "kind": "mesh", "benchmark": "drivaer_notchback",
+                 "question": "q", "decision": "d", "variants": [],
+                 "thresholds": {"max_skewness_at_most": 6.0, "max_cells_increase_pct": 60.0}}
+        fatal = ["extreme skewness (15.4 > 6)"]
+        control = dict(self._row("control", 0.29, compare_to=None, fatal=fatal, verdict="bad"), max_skewness=15.4)
+        fixed = dict(self._row("fixed", 0.29, cells=1_400_000, verdict="bad"), max_skewness=4.2)
+        partly = dict(self._row("partly", 0.29, verdict="bad", fatal=["extreme skewness (8 > 6)"]), max_skewness=8.0)
+        costly = dict(self._row("costly", 0.29, cells=1_700_000, verdict="bad"), max_skewness=3.0)
+        report = summarise(study, {"name": "baseline", "run": False}, [control, fixed, partly, costly])
+        rows = {r["name"]: r for r in report["rows"]}
+        self.assertEqual(rows["fixed"]["verdict"], "PASS")
+        self.assertEqual(rows["partly"]["verdict"], "FAIL (max skewness 8.0 > 6)")
+        self.assertEqual(rows["costly"]["verdict"], "FAIL (cells +70%)")
+
     def test_unmeshed_screen_case_is_reported_not_guessed(self):
         from benchmarks.sensitivity import _variant_entry
 

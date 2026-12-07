@@ -384,8 +384,9 @@ def _fatal_kind(issue: str) -> str:
 def _judge_mesh_screen(rows: list[dict[str, Any]], th: dict[str, Any]) -> None:
     """Score each candidate against its control with the study's fixed thresholds (in place).
 
-    PASS needs a layer gain (stack fraction up by ``stack_fraction_gain_pts`` points, or
-    first-layer coverage up by ``first_layer_gain_pts``) and no harm: no new kind of fatal
+    PASS needs a gain - a layer gain (stack fraction up by ``stack_fraction_gain_pts`` points,
+    or first-layer coverage up by ``first_layer_gain_pts``), or for a skewness screen a worst
+    face at or below ``max_skewness_at_most`` - and no harm: no new kind of fatal
     issue, no refinement cap, a mesh verdict no worse than the control's, and cells up by
     no more than ``max_cells_increase_pct``.
     """
@@ -430,8 +431,19 @@ def _judge_mesh_screen(rows: list[dict[str, Any]], th: dict[str, Any]) -> None:
             gains.append(stack_gain >= float(th["stack_fraction_gain_pts"]))
         if th.get("first_layer_gain_pts") is not None and first_gain is not None:
             gains.append(first_gain >= float(th["first_layer_gain_pts"]))
+        skew_limit = th.get("max_skewness_at_most")
+        if skew_limit is not None:
+            # A skewness screen: the gain is bringing the worst face under the limit.
+            skew = row.get("max_skewness")
+            gains.append(isinstance(skew, (int, float)) and skew <= float(skew_limit))
         improved = any(gains)
-        reasons = harms + ([] if improved else ["no layer gain"])
+        if improved:
+            missing: list[str] = []
+        elif skew_limit is not None:
+            missing = [f"max skewness {_fmt(row.get('max_skewness'), '.1f')} > {float(skew_limit):g}"]
+        else:
+            missing = ["no layer gain"]
+        reasons = harms + missing
         row["improved"] = improved
         row["harmed"] = bool(harms)
         row["verdict"] = "PASS" if not reasons else "FAIL (" + "; ".join(reasons) + ")"

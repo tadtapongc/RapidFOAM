@@ -1,0 +1,165 @@
+{
+  "name": "screen_drivaer_contact",
+  "stage": 2,
+  "kind": "mesh",
+  "question": "Stage 2 skewness screen (DrivAer fast): the highly skewed faces (max 15.4) sit where the front tyre shoulders overhang the 1 mm plinth edge 2.0-2.5 mm above the ground, a gap the level-5 (7.2 mm) cells cannot fill. Does a refinement box over each tyre contact patch bring max skewness to 6 or below without other harm, and at what cell cost?",
+  "benchmark": "drivaer_notchback",
+  "common_overrides": {
+    "solver": {
+      "end_time": 1,
+      "write_interval": 1
+    },
+    "slurm": {
+      "time": "03:00:00"
+    }
+  },
+  "variants": [
+    {
+      "name": "control_fast",
+      "label": "fast preset as shipped, mesh only (control)",
+      "base": "presets_drivaer_notchback/fast",
+      "overrides": {}
+    },
+    {
+      "name": "box7_fast",
+      "label": "fast + level-7 box (1.8 mm cells) 12.6 mm tall over each tyre footprint +1 cm",
+      "base": "presets_drivaer_notchback/fast",
+      "compare_to": "control_fast",
+      "overrides": {
+        "mesh_params": {
+          "extra_refinement_regions": [
+            {
+              "name": "contactFL_L7",
+              "min": [
+                -0.109,
+                -0.863,
+                -0.3186
+              ],
+              "max": [
+                0.122,
+                -0.657,
+                -0.305
+              ],
+              "level": 7
+            },
+            {
+              "name": "contactFR_L7",
+              "min": [
+                -0.109,
+                0.657,
+                -0.3186
+              ],
+              "max": [
+                0.122,
+                0.863,
+                -0.305
+              ],
+              "level": 7
+            },
+            {
+              "name": "contactRL_L7",
+              "min": [
+                2.677,
+                -0.866,
+                -0.3186
+              ],
+              "max": [
+                2.909,
+                -0.66,
+                -0.305
+              ],
+              "level": 7
+            },
+            {
+              "name": "contactRR_L7",
+              "min": [
+                2.677,
+                0.66,
+                -0.3186
+              ],
+              "max": [
+                2.909,
+                0.866,
+                -0.305
+              ],
+              "level": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "box8_fast",
+      "label": "fast + level-8 box (0.9 mm cells) 5 mm tall over each tyre footprint +1 cm",
+      "base": "presets_drivaer_notchback/fast",
+      "compare_to": "control_fast",
+      "overrides": {
+        "mesh_params": {
+          "extra_refinement_regions": [
+            {
+              "name": "contactFL_L8",
+              "min": [
+                -0.109,
+                -0.863,
+                -0.3186
+              ],
+              "max": [
+                0.122,
+                -0.657,
+                -0.3126
+              ],
+              "level": 8
+            },
+            {
+              "name": "contactFR_L8",
+              "min": [
+                -0.109,
+                0.657,
+                -0.3186
+              ],
+              "max": [
+                0.122,
+                0.863,
+                -0.3126
+              ],
+              "level": 8
+            },
+            {
+              "name": "contactRL_L8",
+              "min": [
+                2.677,
+                -0.866,
+                -0.3186
+              ],
+              "max": [
+                2.909,
+                -0.66,
+                -0.3126
+              ],
+              "level": 8
+            },
+            {
+              "name": "contactRR_L8",
+              "min": [
+                2.677,
+                0.66,
+                -0.3186
+              ],
+              "max": [
+                2.909,
+                0.866,
+                -0.3126
+              ],
+              "level": 8
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "decision": "Fixed before running. A candidate PASSES when the worst face of its mesh has skewness at most 6 (the usability limit, so the 'extreme skewness' fatal issue is gone) and it does no harm against the control: no new kind of fatal mesh issue, no refinement cap, a mesh verdict no worse, and at most 60 % more cells. The cell limit is looser than the layer screen's 25 % because the boxes add cells on purpose; their cost is reported either way. A passing candidate becomes a proposal for an automatic, geometry-derived contact-patch refinement (opt-in until checked on full solves); the hand-placed boxes here only test whether refinement can fix the gap.",
+  "thresholds": {
+    "max_skewness_at_most": 6.0,
+    "max_cells_increase_pct": 60.0
+  }
+}
