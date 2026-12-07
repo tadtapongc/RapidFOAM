@@ -97,6 +97,13 @@ case "$name" in
         exec "$@"
         ;;
     python3)
+        # The layer summary runs in the foreground and exits; record it. Anything else is
+        # the background convergence monitor, which runs until it is stopped.
+        if [ "$1" = "./layer_summary.py" ]; then
+            ls meshDiagnostics/*/nSurfaceLayers > "$HARNESS_ROOT/layer_summary.saw" 2>/dev/null || true
+            echo "$*" >> "$HARNESS_ROOT/layer_summary.log"
+            exit "${LAYER_SUMMARY_STATUS:-0}"
+        fi
         echo $$ > "$HARNESS_ROOT/monitor.pid"
         trap 'exit 0' TERM INT
         while true; do sleep 0.1; done
@@ -276,6 +283,30 @@ esac
         self.assertTrue(preserved.is_file())
         self.assertEqual(preserved.read_text(encoding="utf-8"), "dummy layer field\n")
         self.assertFalse((self.case/"processor0").exists())
+
+    def test_layer_summary_runs_on_preserved_fields_and_never_fails_the_job(self):
+        """layer_summary.py runs once the fields are in meshDiagnostics/, after a stale
+        summary is removed, and a failing summary does not stop the run."""
+        for script in ("Allrun.parallel", "run.sh"):
+            with self.subTest(script=script):
+                self.generate()
+                for name in ("layer_summary.log", "layer_summary.saw"):
+                    (self.root/name).unlink(missing_ok=True)
+                field = self.case/"processor0/constant/nSurfaceLayers"
+                field.parent.mkdir(parents=True, exist_ok=True)
+                field.write_text("dummy layer field\n", encoding="utf-8")
+                stale = self.case/"meshDiagnostics/first_layer.json"
+                stale.parent.mkdir(parents=True, exist_ok=True)
+                stale.write_text('{"schema": 1, "stale": true}\n', encoding="utf-8")
+                result = self.run_script(script, LAYER_SUMMARY_STATUS="1")
+                self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                self.assertEqual((self.root/"layer_summary.log").read_text(encoding="utf-8").split(),
+                                 ["./layer_summary.py", "meshDiagnostics"])
+                # It saw the preserved field, so it ran after the copy and before processor* went.
+                self.assertIn("meshDiagnostics/processor0_constant/nSurfaceLayers",
+                              (self.root/"layer_summary.saw").read_text(encoding="utf-8"))
+                # The stale summary was removed (the failing fake wrote no new one).
+                self.assertFalse(stale.exists())
 
     def test_reconstruct_none_skips_reconstruct_and_cleans_processors(self):
         self.generate(solver={"reconstruct": "none"})
