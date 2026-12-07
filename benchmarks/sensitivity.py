@@ -450,6 +450,9 @@ def _judge_mesh_screen(rows: list[dict[str, Any]], th: dict[str, Any]) -> None:
         row["verdict"] = "PASS" if not reasons else "FAIL (" + "; ".join(reasons) + ")"
 
 
+_STATUS_ORDER = ["converged", "completed", "incomplete", "diverged"]  # best first
+
+
 def _judge_controlled_solves(rows: list[dict[str, Any]], th: dict[str, Any]) -> None:
     """Score full-solve candidates against their control's error to the reference (in place).
 
@@ -465,6 +468,8 @@ def _judge_controlled_solves(rows: list[dict[str, Any]], th: dict[str, Any]) -> 
     - ``max_loss_pts``: neither coefficient's |error| may grow by more than this.
     - ``max_cells_increase_pct``: the candidate's cells against its control's.
     - ``require_converged``: both runs must have status "converged".
+    - ``status_no_worse``: the candidate's run status may be no worse than its control's
+      (converged, completed, incomplete, diverged), for cases whose control does not converge.
     - ``shared_mesh_fatal_ok``: runs whose only usability problem is a fatal mesh issue the control
       shares (same kinds) are still judged, for a do-no-harm check on a case that is known to be
       unusable for another reason; the verdict says so.
@@ -498,6 +503,11 @@ def _judge_controlled_solves(rows: list[dict[str, Any]], th: dict[str, Any]) -> 
             for who, r in (("", row), ("control ", control)):
                 if r.get("status") != "converged":
                     reasons.append(f"{who}{r.get('status') or 'unconverged'}")
+        if th.get("status_no_worse"):
+            ranks = [_STATUS_ORDER.index(r.get("status")) if r.get("status") in _STATUS_ORDER
+                     else len(_STATUS_ORDER) for r in (row, control)]
+            if ranks[0] > ranks[1]:
+                reasons.append(f"status {control.get('status')} -> {row.get('status')}")
         cl_change, cd_change = row.get("cl_err_change_pts"), row.get("cd_err_change_pts")
         gain = th.get("cl_err_gain_pts")
         if gain is not None and (cl_change is None or cl_change > -float(gain)):

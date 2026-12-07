@@ -1,0 +1,53 @@
+{
+  "name": "tet_drivaer_notchback",
+  "stage": 2,
+  "kind": "variants",
+  "question": "Stage 2 full-solve test of the layering gate minTetQuality -1e30 ('tet'; default 1e-15, already used by the fine preset). The mesh screen showed it builds far more prism layers on complex geometry (DrivAer fast stack 0.29 -> 0.74 of target) but rejected it on checkMesh face-tet errors (97 Ahmed fast, 251 Tyrrell standard, 71,432 DrivAer fast) and +33 % cells on DrivAer fast. OpenFOAM needs positive tet quality for particle tracking, which RapidFOAM does not use (no streamlines, probes or Lagrangian). Do the forces and convergence stay as good or better when the layers are built? DrivAer standard runs only if every other run passes.",
+  "benchmark": "drivaer_notchback",
+  "variants": [
+    {
+      "name": "control_fast",
+      "label": "fast preset as shipped (control)",
+      "base": "presets_drivaer_notchback/fast",
+      "overrides": {}
+    },
+    {
+      "name": "tet_fast",
+      "label": "fast + layering gate minTetQuality -1e30 (default 1e-15)",
+      "base": "presets_drivaer_notchback/fast",
+      "compare_to": "control_fast",
+      "overrides": {
+        "mesh_quality": {
+          "layering_relaxed": {
+            "minTetQuality": -1e+30
+          }
+        }
+      }
+    },
+    {
+      "name": "control_standard",
+      "label": "standard preset as shipped (control)",
+      "base": "presets_drivaer_notchback/standard",
+      "overrides": {}
+    },
+    {
+      "name": "tet_standard",
+      "label": "standard + layering gate minTetQuality -1e30 (default 1e-15)",
+      "base": "presets_drivaer_notchback/standard",
+      "compare_to": "control_standard",
+      "overrides": {
+        "mesh_quality": {
+          "layering_relaxed": {
+            "minTetQuality": -1e+30
+          }
+        }
+      }
+    }
+  ],
+  "decision": "Fixed before running (2026-12-08), after the mesh screen, which this study does not re-score. Each case solves the preset as shipped (control) next to the same preset + layering minTetQuality -1e30, on fast and standard. Errors are signed % of the benchmark reference; changes are in |error| points against the control. A candidate run PASSES when neither scored coefficient's |error| grows by more than 3 points (Tyrrell: lift and drag; Ahmed and DrivAer: drag), its run status is no worse than its control's (converged, completed, incomplete, diverged), and it is usable whenever its control is. DrivAer is unusable for a reason that does not depend on this setting (skewness at the tyre contacts), so its runs are compared do-no-harm only while both share the same fatal mesh issues and neither diverged; that is weaker evidence and is reported as such. Face-tet error counts, mesh verdicts and cells are reported, not judged: the face-tet check guards particle tracking, and the extra cells are the prism layers the preset specifies (the +33 % on DrivAer fast was already known from the screen when this rule was written, so a cell limit set now could not be neutral). Order: all fast runs and the Ahmed and Tyrrell standard runs first (14 runs); DrivAer standard (about 2,000 core-hours) runs only if all of those PASS. The setting becomes the proposed layering default for fast and standard only if every run PASSES; one FAIL ends it. The rule is not changed after any result. Cost (cells, hours) is reported for every run.",
+  "thresholds": {
+    "max_loss_pts": 3.0,
+    "status_no_worse": true,
+    "shared_mesh_fatal_ok": true
+  }
+}

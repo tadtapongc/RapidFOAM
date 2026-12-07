@@ -994,6 +994,40 @@ class MeshScreenTest(unittest.TestCase):
         self.assertEqual(rows["new_issue"]["verdict"], "FAIL (mesh)")
         self.assertEqual(rows["diverged"]["verdict"], "FAIL (mesh)")
 
+    def test_status_no_worse_compares_with_the_control(self):
+        th = {"max_loss_pts": 3.0, "status_no_worse": True}
+        study = {"name": "tet_t", "stage": 2, "kind": "variants", "benchmark": "ahmed_25deg",
+                 "question": "q", "decision": "d", "variants": [], "thresholds": th}
+
+        def run(name, status, compare_to="control"):
+            return {"name": name, "run": True, "usable": True, "status": status, "compare_to": compare_to,
+                    "cd": 0.30, "cd_ref": 0.299}
+
+        rows = {r["name"]: r for r in summarise(study, {"name": "baseline", "run": True}, [
+            run("control", "completed", compare_to=None),
+            run("same", "completed"),
+            run("better", "converged"),
+            run("worse", "incomplete"),
+        ])["rows"]}
+        self.assertEqual(rows["same"]["verdict"], "PASS")
+        self.assertEqual(rows["better"]["verdict"], "PASS")
+        self.assertEqual(rows["worse"]["verdict"], "FAIL (status completed -> incomplete)")
+
+    def test_tet_studies_change_only_the_layering_tet_quality(self):
+        tet = {"mesh_quality": {"layering_relaxed": {"minTetQuality": -1e30}}}
+        for name in ("tet_ahmed_25deg", "tet_tyrrell026_ground_h0112", "tet_tyrrell026_freestream",
+                     "tet_drivaer_notchback"):
+            study = load_study(name)
+            self.assertEqual(check_study(study, name), [])
+            pairs = [(v["compare_to"], v) for v in study["variants"] if v.get("compare_to")]
+            self.assertEqual(sorted(c for c, _ in pairs), ["control_fast", "control_standard"])
+            for control_name, cand in pairs:
+                control = next(v for v in study["variants"] if v["name"] == control_name)
+                self.assertEqual(cand["base"], control["base"])
+                self.assertEqual((control["overrides"], cand["overrides"]), ({}, tet))
+            self.assertNotIn("max_cells_increase_pct", study["thresholds"])
+            self.assertEqual(study["decision"], load_study("tet_ahmed_25deg")["decision"])
+
     def test_confirmation_studies_test_only_linear_upwind_on_standard(self):
         lu = {"schemes": {"div_U": "bounded Gauss linearUpwind grad(U)"}}
         for name in ("confirm_tyrrell026_ground_h0224", "confirm_tyrrell026_ground_h0448",

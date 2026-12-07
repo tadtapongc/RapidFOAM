@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Layering tet-quality study and a status rule.** Four `tet_*` sensitivity studies solve the layering gate `minTetQuality` −1e30 next to a control on `fast` and `standard`, judged on forces and convergence; the controlled-study judge gains `status_no_worse` (a candidate's run status may be no worse than its control's) for cases whose control does not converge (benchmarks/README.md §9).
 - **Trade-off rule for controlled sensitivity studies.** `benchmarks/sensitivity.py` can judge a candidate on the weighted change of its lift and drag error (`net_gain_pts`, `cl_weight`), a cap on how much either may worsen (`max_loss_pts`), a cell-cost cap, converged runs only (`require_converged`) and, for a do-no-harm check on a case unusable for another reason, fatal mesh issues shared with the control (`shared_mesh_fatal_ok`). Four `confirm_*` studies use it to confirm `linearUpwind` on `standard` on cases not used to choose it (benchmarks/README.md §9).
 - **Stage 2 mesh screen (`sensitivity.py`, `kind: "mesh"`).** A study can now judge candidate mesh
   defaults on the mesh alone: each candidate is a Stage 1 preset variant (`base: "<study>/<variant>"`)
