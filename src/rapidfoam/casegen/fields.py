@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from rapidfoam.core.axes import vec_str
-from rapidfoam.core.faces import effective_ground_mode, face_assignments, ground_upstream_patch
+from rapidfoam.core.faces import effective_ground_mode, face_assignments, ground_belt_patch, ground_upstream_patch
 from rapidfoam.core.fields import turbulence_values, velocity_vector
 from rapidfoam.core.foam import FOOTER, foam_header
 
@@ -66,6 +66,26 @@ def _ground_field_bcs(
     }
 
 
+def _wheel_u_blocks(cfg: dict[str, Any]) -> str:
+    """``rotatingWallVelocity`` blocks for the rotating wheels (``cfg['wheel_motion']``).
+
+    A literal patch name takes precedence over the body regex in OpenFOAM's
+    boundaryField lookup, so these override the body's ``noSlip`` for the wheels only.
+    """
+    out = ""
+    for wheel in cfg.get("wheel_motion") or []:
+        out += f"""    {wheel["patch"]}
+    {{
+        type            rotatingWallVelocity;
+        origin          {vec_str(tuple(wheel["origin"]))};
+        axis            {vec_str(tuple(wheel["axis"]))};
+        omega           {wheel["omega"]:.8g};
+        value           uniform (0 0 0);
+    }}
+"""
+    return out
+
+
 def write_fields(cfg: dict[str, Any], case_dir: Path) -> None:
     """Write all 0/ boundary condition files."""
     k_val, omega_val, nut_val = turbulence_values(cfg)
@@ -91,6 +111,10 @@ def write_fields(cfg: dict[str, Any], case_dir: Path) -> None:
     has_ground = patches["ground"] in active_patches
     has_symmetry = patches["symmetry"] in active_patches
     upstream_patch = ground_upstream_patch(cfg) if has_ground else None
+    belt_patch = ground_belt_patch(cfg) if has_ground else None
+    moving_bcs = _ground_field_bcs("moving", vel, wf, kv, ov, nv)
+    fixed_bcs = _ground_field_bcs("fixed", vel, wf, kv, ov, nv)
+    plinths = [p for p in (cfg.get("contact_plinths") or []) if isinstance(p, dict) and p.get("patch")]
 
     def _opt_patch(condition: bool, name: str, body: str) -> str:
         if not condition:
@@ -101,6 +125,11 @@ def write_fields(cfg: dict[str, Any], case_dir: Path) -> None:
         out = _opt_patch(has_ground, patches["ground"], ground_bcs[field])
         if upstream_patch:
             out += _opt_patch(True, upstream_patch, slip_bcs[field])
+        if belt_patch:
+            out += _opt_patch(True, belt_patch, moving_bcs[field])
+        for plinth in plinths:
+            bcs = moving_bcs if plinth.get("mode") == "moving" else fixed_bcs
+            out += _opt_patch(True, plinth["patch"], bcs[field])
         return out
 
     zero_dir = case_dir / "0"
@@ -130,7 +159,7 @@ boundaryField
     {{
         type            noSlip;
     }}
-{u_ground}    {patches["walls"]}
+{_wheel_u_blocks(cfg)}{u_ground}    {patches["walls"]}
     {{
         type            slip;
     }}

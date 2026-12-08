@@ -634,6 +634,8 @@ class SensitivityStudyTest(unittest.TestCase):
             self.assertEqual(check_study(study, name), [])
             if study.get("stage") == 1:
                 stage1.append(name)
+            if study["kind"] == "search":  # many benchmarks; covered by tests/test_sensitivity_search.py
+                continue
             ref, base_cfg, bench_dir = load_benchmark_spec(study["benchmark"])
             is_external = isinstance(ref.get("geometry"), dict) and ref["geometry"].get("external")
             for variant in study["variants"]:
@@ -1219,6 +1221,8 @@ class WindsorBenchmarkTest(unittest.TestCase):
         self.assertEqual(ref["reference"]["cd"], 0.307)
         self.assertEqual(ref["reference"]["cd_tolerance_pct"], 10.0)
         self.assertIsNone(ref["reference"]["cl"])
+        # One STL is the whole model (body + pins): the total force is the measured basis.
+        self.assertFalse(ref["reference"]["force_parts"])
         self.assertEqual(cfg["flow"]["velocity"], ref["conditions"]["velocity_m_s"])
         self.assertEqual(cfg["force_refs"]["Aref"], ref["conditions"]["aref_full_m2"])
         re_l = ref["conditions"]["velocity_m_s"] * ref["conditions"]["length_m"] / ref["conditions"]["nu_m2_s"]

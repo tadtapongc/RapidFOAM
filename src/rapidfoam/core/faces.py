@@ -40,6 +40,41 @@ def ground_upstream_patch(cfg: Mapping[str, Any]) -> str | None:
     return f"{ground}_upstream"
 
 
+def _finite_vector(value: Any) -> list[float] | None:
+    if not isinstance(value, (list, tuple)) or len(value) != 3:
+        return None
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in value):
+        return None
+    return [float(v) for v in value]
+
+
+def ground_belt_box(cfg: Mapping[str, Any]) -> dict[str, list[float]] | None:
+    """Return the moving-belt box ``{"min", "max"}`` (metres) from ``flow.belt``, or ``None``.
+
+    Only the two in-plane axes of the box are used; its up-axis extent is ignored and
+    replaced by a slab around the ground plane when the faces are selected.
+    """
+    flow = cfg.get("flow")
+    if not isinstance(flow, Mapping):
+        return None
+    belt = flow.get("belt")
+    if not isinstance(belt, Mapping):
+        return None
+    lo, hi = _finite_vector(belt.get("min")), _finite_vector(belt.get("max"))
+    if lo is None or hi is None:
+        return None
+    return {"min": lo, "max": hi}
+
+
+def ground_belt_patch(cfg: Mapping[str, Any]) -> str | None:
+    """Return the moving-belt patch name (``<ground>_belt``) when a belt is set, else ``None``."""
+    if ground_belt_box(cfg) is None or effective_ground_mode(cfg) == "slip":
+        return None
+    patches = cfg.get("patches")
+    ground = patches.get("ground", "ground") if isinstance(patches, Mapping) else "ground"
+    return f"{ground}_belt"
+
+
 def patch_role(patches: Mapping[str, str], patch_name: str) -> str:
     """Resolve a patch name to its configured boundary role."""
     for role, name in patches.items():
@@ -74,6 +109,8 @@ __all__ = [
     "effective_ground_mode",
     "face_assignments",
     "face_role",
+    "ground_belt_box",
+    "ground_belt_patch",
     "ground_no_slip_start",
     "ground_upstream_patch",
     "patch_role",

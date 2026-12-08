@@ -8,6 +8,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Wheel modelling (opt-in `wheels` section and `flow.belt`).** Three options for cars on wheels, all off unless
+  set, so generated output is unchanged by default:
+  - *Rotating wheels* (`wheels.parts`): each listed wheel STL gets a `rotatingWallVelocity` boundary condition with
+    ω = U / r and an axis (flow × up by default, or the given one with the sign chosen) so the tread at the contact
+    moves with the ground. Centre and radius come from the STL bounding box unless given; an STL that does not look
+    like one wheel is rejected for rotation. Works for half and full models and any flow axis.
+  - *Tyre contact plinths* (`wheels.contact.plinth`): the wheel STL is sliced at the plinth height (default 2 % of
+    the tyre radius), each footprint's convex hull is extruded into a closed prism from below the floor into the
+    tyre (`constant/triSurface/<ground>_plinth_<stem>.stl`), and a refinement box at the derived level (≥ 3 cells
+    across the plinth) is added around it. This replaces the vanishing tyre/ground wedge that gave skewness > 6 at
+    the DrivAer contact patches with a step. Plinth walls take the BC of the floor under them; they are not car
+    parts (left out of the forces). Works on an STL holding several static wheels.
+  - *Partial-width moving belt* (`flow.belt`): ground faces inside a box move into `<ground>_belt` at the free-stream
+    speed while the rest of the floor stays fixed no-slip, using the same `topoSet` + `createPatch` step as
+    `flow.ground_no_slip_start` (both can be combined).
+  - `wheels.include_in_forces: false` leaves the wheels out of the total `forces`/`forceCoeffs` (per-part
+    `forces_<stem>` are still written), for balances that do not weigh independently supported wheels.
+- **Invalid-cell guard (`mesh_check.stop_on_invalid_cells`, default `true`).** `Allrun`, `Allrun.parallel` and
+  `run.sh` now stop with exit code 1 after `checkMesh` when it reports zero- or negative-volume cells, instead of
+  starting `potentialFoam`/`simpleFoam` on a mesh that cannot give a valid result. The decomposed mesh is kept for
+  inspection. Found on the Windsor `standard` baseline, where the layer pass left 62 negative-volume cells and the
+  solver crashed on its first pressure solve after an hour of meshing. Set `false` to run the solve anyway.
+- **Preset search (`search` study kind in `benchmarks/sensitivity.py`).** Samples many preset settings at once
+  (a seeded Latin hypercube over discrete values; `c00` is the preset as shipped), runs each combination on every
+  tuning benchmark with the benchmark-specific mesh settings removed, and scores it by the section 10 rules in
+  `benchmarks/README.md`: gates, family-mean error to the wind tunnel, ties within 1 point decided by cost, the
+  budget checked on a car and held-back cases flagged. New `plan` command; `generate --combo/--role`. Large STLs
+  share one copy per benchmark through symlinks. Round 1 (`search_fast_r1`): `fast`, 31 combinations × 10 cases.
 - **Windsor body benchmark (`windsor_squareback_nw`) and the preset-rebuild plan.** A new validation case: the
   Loughborough Windsor body, square-back without wheels, in its tunnel's working section (half model, slip side
   and top walls, fixed floor from the end of the contraction), scored on C<sub>D</sub> 0.307 ±10 %. Its geometry is

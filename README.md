@@ -384,6 +384,7 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `flow.ground` | bool | moving ground at freestream speed | `true` |
 | `flow.ground_mode` | string / null | override: `"moving"` (road), `"fixed"` (no-slip tunnel floor), `"slip"` (free air) | `null` |
 | `flow.ground_no_slip_start` | float / null | flow-axis coordinate (m) where no-slip/moving ground starts; ground upstream of it is split via `topoSet` + `createPatch` into a slip patch (`<ground>_upstream`) | unset |
+| `flow.belt` | object / null | partial-width moving belt `{"min": [x,y,z], "max": [x,y,z]}` (up-axis extent ignored): ground faces inside move into `<ground>_belt` at the freestream speed, the rest stays fixed (needs `flow.ground_mode: "fixed"`; same `topoSet` + `createPatch` step) | unset |
 | `fluid.nu` / `fluid.rho` | float | kinematic viscosity (m²/s) / density (kg/m³) | `1.516e-5` / `1.225` |
 | `turbulence.model` | string | RAS model | `"kOmegaSST"` |
 | `turbulence.intensity` / `nut_ratio` | float | freestream intensity / viscosity ratio | `0.005` / `10` |
@@ -393,6 +394,10 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `domain_box` | `"auto"` / object | auto-fit or explicit `{"min": […], "max": […]}` | `"auto"` |
 | `domain_faces` | object | role of each box face (`inlet`, `outlet`, `ground`, `farField`, `symmetry`) | derived |
 | `symmetry_plane` | float / null | symmetry coordinate for a half model | `null` |
+| `wheels.parts` | list | wheel STL stems, or objects `{"stl", "rotating", "centre", "axis", "radius"}`. A rotating part (default) gets `rotatingWallVelocity` with ω = U / r so the tread moves with the ground; it must hold one wheel. Centre, axis and radius are derived from the STL bounding box (radius = half its length along the flow, axis = flow × up) unless given | unset |
+| `wheels.include_in_forces` | bool | `false` leaves the wheels out of the total `forces`/`forceCoeffs` (a balance that does not weigh independently supported wheels); per-part `forces_<stem>` are still written | `true` |
+| `wheels.contact.plinth` | bool | generate a contact plinth under each tyre footprint (the tyre is sliced at the plinth height, the section's convex hull is extruded to the floor) plus a refinement box around it; removes the tyre/ground wedge that gives extreme skewness. Plinth walls move with the ground under them | `false` |
+| `wheels.contact.height` / `refinement_level` | float / int | plinth height (m) / refinement level at the contact | 2 % of the tyre radius / coarsest level with ≥ 3 cells across the height |
 | `ground_clearance` | float | gap below the lowest STL point, m | lowest vertex |
 | `ground_plane` | float | absolute ground coordinate (wins over clearance) | `null` |
 | `parallel.n_procs` | int | MPI ranks | `10` |
@@ -406,6 +411,7 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `monitor.fail_on_divergence` | bool | exit code 2 when the divergence guard fires | `true` |
 | `surface_check.enabled` / `enforce` | bool | run `surfaceCheck` / abort on a defect | `true` / `false` |
 | `surface_check.check_self_intersection` / `allow_open` | bool | self-intersection test / allow an open surface without symmetry | `true` / `false` |
+| `mesh_check.stop_on_invalid_cells` | bool | stop before the solver when checkMesh finds zero- or negative-volume cells (no valid result is possible on such a mesh); `false` runs the solve anyway, for inspection | `true` |
 | `mesh_params.auto_gap` | bool | `gapLevel` refinement (4 cells across narrow gaps) | `true` |
 | `mesh_params.auto_size` | bool | per-part surface/edge levels from each part's feature size | `false` |
 | `mesh_params.auto_feature_angle` | bool | derive `resolveFeatureAngle` from STL creases | `false` |

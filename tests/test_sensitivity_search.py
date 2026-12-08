@@ -1,0 +1,246 @@
+"""Tests for the preset-search study kind in benchmarks/sensitivity.py (README section 10)."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks.run_benchmark import load_benchmark_spec, merge_config  # noqa: E402
+from benchmarks.sensitivity import (  # noqa: E402
+    _link_large_stls,
+    case_score,
+    check_study,
+    latin_sample,
+    load_study,
+    score_search,
+    search_case_layers,
+    search_combos,
+)
+
+SPACE = [
+    {"key": "mesh_params.cells_per_length", "values": [14, 20, 28]},
+    {"key": "layers.n_layers", "values": [3, 5]},
+    {"key": "schemes.div_U", "values": ["a", "b", "c", "d"]},
+]
+
+
+def _study(**changes):
+    study = {
+        "name": "search_test",
+        "kind": "search",
+        "preset": "fast",
+        "question": "q",
+        "decision": "d",
+        "thresholds": {"cl_weight": 0.6667, "tie_pts": 1.0, "heldback_flag_pts": 5.0,
+                       "budget_cells_max": 5e6, "budget_wall_hours": 1.0, "budget_cores": 32},
+        "seed": 7,
+        "n_samples": 3,
+        "include_preset": True,
+        "space": SPACE,
+        "cases": [
+            {"benchmark": "ahmed_25deg", "family": "ahmed", "n_procs": 16},
+            {"benchmark": "ahmed_35deg", "family": "ahmed", "n_procs": 16},
+            {"benchmark": "tyrrell026_ground_h0112", "family": "tyrrell", "n_procs": 16},
+            {"benchmark": "tyrrell026_ground_h0224", "family": "tyrrell", "role": "heldback", "n_procs": 16},
+            {"benchmark": "drivaer_notchback", "role": "budget", "full_model": True, "n_procs": 32},
+        ],
+    }
+    study.update(changes)
+    return study
+
+
+def _row(combo, bench, family, role="tuning", cd=None, cl=None, cd_ref=None, cl_ref=None, **extra):
+    row = {"combo": combo, "benchmark": bench, "family": family, "role": role, "run": True,
+           "cd": cd, "cl": cl, "cd_ref": cd_ref, "cl_ref": cl_ref, "status": "converged",
+           "usable": True, "mesh_fatal": [], "cells": 1_000_000, "hours": 0.5, "n_procs": 16,
+           "full_model": False}
+    row.update(extra)
+    return row
+
+
+def _tuning_rows(combo, ahmed_errs, wing_cl_err, wing_cd_err, **extra):
+    """Rows for the three tuning cases, built from signed % errors."""
+    return [
+        _row(combo, "ahmed_25deg", "ahmed", cd=0.3 * (1 + ahmed_errs[0] / 100), cd_ref=0.3, **extra),
+        _row(combo, "ahmed_35deg", "ahmed", cd=0.3 * (1 + ahmed_errs[1] / 100), cd_ref=0.3, **extra),
+        _row(combo, "tyrrell026_ground_h0112", "tyrrell", cd=0.1 * (1 + wing_cd_err / 100), cd_ref=0.1,
+             cl=1.0 * (1 + wing_cl_err / 100), cl_ref=1.0, **extra),
+    ]
+
+
+class LatinSampleTest(unittest.TestCase):
+    def test_is_deterministic_for_a_seed(self):
+        self.assertEqual(latin_sample(SPACE, 6, 1), latin_sample(SPACE, 6, 1))
+        self.assertNotEqual(latin_sample(SPACE, 6, 1), latin_sample(SPACE, 6, 2))
+
+    def test_balances_every_setting_and_draws_distinct_combinations(self):
+        combos = latin_sample(SPACE, 12, 3)
+        self.assertEqual(len({json.dumps(c, sort_keys=True) for c in combos}), 12)
+        for param in SPACE:
+            counts = [sum(1 for c in combos if c[param["key"]] == v) for v in param["values"]]
+            self.assertLessEqual(max(counts) - min(counts), 1, param["key"])
+
+    def test_refuses_more_samples_than_the_space_holds(self):
+        with self.assertRaises(ValueError):
+            latin_sample(SPACE, 25, 0)
+
+    def test_combo_c00_is_the_preset_as_shipped(self):
+        combos = search_combos(_study())
+        self.assertEqual(combos[0], {"name": "c00", "settings": {}})
+        self.assertEqual([c["name"] for c in combos], ["c00", "c01", "c02", "c03"])
+        self.assertEqual(len(search_combos(_study(include_preset=False))), 3)
+
+
+class CheckSearchTest(unittest.TestCase):
+    def test_a_valid_study_has_no_problems(self):
+        self.assertEqual(check_study(_study(), "search_test"), [])
+
+    def test_reports_the_mistakes_that_would_spoil_a_round(self):
+        bad = _study(preset="quick", n_samples=99, seed="x", thresholds={"tie_pts": 1.0},
+                     space=SPACE + [{"key": "parallel.n_procs", "values": [8, 8]}],
+                     cases=[{"benchmark": "ahmed_25deg"}, {"benchmark": "no_such", "family": "x", "role": "spare"}])
+        text = " | ".join(check_study(bad))
+        for expected in ("preset must be", "thresholds.cl_weight", "n_samples 99 exceeds", "seed must be",
+                         "reserved", "repeats a value", "needs a 'family'", "unknown benchmark",
+                         "role must be"):
+            self.assertIn(expected, text)
+
+    def test_the_shipped_round_one_study_is_valid(self):
+        study = load_study("search_fast_r1")
+        self.assertEqual(study["preset"], "fast")
+        tuning = [c["benchmark"] for c in study["cases"] if c.get("role", "tuning") == "tuning"]
+        self.assertEqual(len(tuning), 10)
+        held = {c["benchmark"] for c in study["cases"] if c.get("role") == "heldback"}
+        self.assertEqual(held, {"tyrrell026_ground_h0224", "tyrrell026_ground_h0448"})
+        self.assertEqual(len(search_combos(study)), 31)
+
+
+class SearchLayersTest(unittest.TestCase):
+    def test_benchmark_mesh_settings_are_removed_before_the_combination_applies(self):
+        study = load_study("search_fast_r1")
+        combo = {"name": "c09", "settings": {"layers.n_layers": 3, "mesh_params.cells_per_length": 24}}
+        case = next(c for c in study["cases"] if c["benchmark"] == "zerihan_double_datum_h0158")
+        _ref, cfg, _dir = load_benchmark_spec(case["benchmark"])
+        for layer in search_case_layers(study, case, combo):
+            cfg = merge_config(cfg, layer)
+        self.assertEqual(cfg["fidelity"], "fast")
+        self.assertEqual(cfg["case_name"], "sens_search_fast_r1_c09_zerihan_double_datum_h0158")
+        # The wall-resolved 26-layer block is gone: only the combination's key is left.
+        self.assertEqual(cfg["layers"], {"n_layers": 3})
+        self.assertNotIn("base_cell_size", cfg["mesh_params"])
+        self.assertEqual(cfg["mesh_params"]["cells_per_length"], 24)
+        self.assertEqual(cfg["mesh_params"]["far_wake_length_factor"], 7.0)  # geometry-specific, kept
+        self.assertNotIn("mesh_regions", cfg)
+        self.assertEqual(cfg["parallel"]["n_procs"], 16)
+
+
+class ScoreSearchTest(unittest.TestCase):
+    def test_case_score_weights_lift_for_wings_and_uses_drag_for_bodies(self):
+        wing = {"cd": 0.11, "cd_ref": 0.1, "cl": 0.85, "cl_ref": 1.0}
+        self.assertAlmostEqual(case_score(wing, 2 / 3), 2 / 3 * 15 + 1 / 3 * 10)
+        self.assertAlmostEqual(case_score({"cd": 0.27, "cd_ref": 0.3, "cl": 0.1}, 2 / 3), 10.0)
+        self.assertIsNone(case_score({"cd": 0.1, "cd_ref": 0.1, "cl_ref": 1.0}, 2 / 3))
+
+    def _scored(self, study, rows):
+        report = score_search(study, rows)
+        return report, {c["name"]: c for c in report["combos"]}
+
+    def test_a_family_counts_once_however_many_cases_it_has(self):
+        study = _study(n_samples=1)
+        rows = _tuning_rows("c00", (10, 20), 6, 3) + _tuning_rows("c01", (1, 1), 30, 30)
+        _report, combos = self._scored(study, rows)
+        # c00: ahmed mean 15, tyrrell 2/3*6 + 1/3*3 = 5 -> (15 + 5) / 2 = 10
+        self.assertAlmostEqual(combos["c00"]["score"], 10.0, places=1)
+        self.assertEqual(set(combos["c00"]["family_scores"]), {"ahmed", "tyrrell"})
+
+    def test_ties_within_the_threshold_go_to_the_cheaper_combination(self):
+        study = _study(n_samples=2)
+        rows = (_tuning_rows("c00", (4, 4), 4, 4, hours=1.0)
+                + _tuning_rows("c01", (4.5, 4.5), 4.5, 4.5, hours=0.2)
+                + _tuning_rows("c02", (9, 9), 9, 9, hours=0.1))
+        report, _ = self._scored(study, rows)
+        self.assertEqual(report["contenders"], ["c00", "c01"])
+        self.assertEqual(report["leader"], "c01")
+        self.assertFalse(report["leader_budget_checked"])
+
+    def test_a_failed_gate_puts_a_combination_out(self):
+        study = _study(n_samples=2)
+        rows = (_tuning_rows("c00", (9, 9), 9, 9)
+                + _tuning_rows("c01", (1, 1), 1, 1)
+                + _tuning_rows("c02", (2, 2), 2, 2))
+        rows[3]["mesh_fatal"] = ["mesh truncated at maxGlobalCells"]
+        rows[7]["status"] = "diverged"
+        report, combos = self._scored(study, rows)
+        self.assertIn("cap reached", combos["c01"]["status"])
+        self.assertIn("diverged", combos["c02"]["status"])
+        self.assertIsNone(combos["c01"]["score"])
+        self.assertEqual(report["leader"], "c00")
+
+    def test_a_surface_defect_alone_is_reported_but_not_a_gate(self):
+        study = _study(n_samples=1)
+        rows = _tuning_rows("c00", (1, 1), 1, 1)
+        rows[0]["usable"] = False  # e.g. a self-intersecting tunnel-model STL
+        _report, combos = self._scored(study, rows)
+        self.assertEqual(combos["c00"]["status"], "scored")
+
+    def test_missing_tuning_runs_leave_a_combination_incomplete(self):
+        study = _study(n_samples=1)
+        rows = _tuning_rows("c00", (1, 1), 1, 1)[:2]
+        _report, combos = self._scored(study, rows)
+        self.assertEqual(combos["c00"]["status"], "incomplete (2/3 run)")
+
+    def test_budget_halves_full_model_cells_and_scales_wall_time_to_the_budget_cores(self):
+        study = _study(n_samples=1)
+        rows = (_tuning_rows("c00", (1, 1), 1, 1) + _tuning_rows("c01", (2, 2), 2, 2)
+                + [_row("c00", "drivaer_notchback", "drivaer_notchback", role="budget",
+                        cells=9_000_000, hours=0.9, n_procs=32, full_model=True),
+                   _row("c01", "drivaer_notchback", "drivaer_notchback", role="budget",
+                        cells=11_000_000, hours=2.5, n_procs=16, full_model=True)])
+        report, combos = self._scored(study, rows)
+        self.assertEqual(combos["c00"]["budget"]["verdict"], "ok")
+        self.assertEqual(combos["c01"]["budget"]["verdict"], "over")
+        self.assertEqual(len(combos["c01"]["budget"]["reasons"]), 2)  # 5.5 M half cells, 1.25 h on 32
+        self.assertEqual(report["leader"], "c00")
+        self.assertTrue(report["leader_budget_checked"])
+
+    def test_a_held_back_score_far_above_tuning_is_flagged(self):
+        study = _study(n_samples=1)
+        rows = _tuning_rows("c00", (2, 2), 2, 2) + [
+            _row("c00", "tyrrell026_ground_h0224", "tyrrell", role="heldback",
+                 cd=0.1, cd_ref=0.1, cl=0.85, cl_ref=1.0),
+        ]
+        _report, combos = self._scored(study, rows)
+        self.assertAlmostEqual(combos["c00"]["heldback_score"], 10.0, places=1)
+        self.assertTrue(combos["c00"]["heldback_flag"])
+
+
+@unittest.skipUnless(os.name == "posix", "symlinks are made on the cluster only")
+class SharedStlTest(unittest.TestCase):
+    def test_identical_large_stls_share_one_copy_and_different_ones_stay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shared = root / "_shared" / "bench"
+            for case, text in (("a", "x" * 2000), ("b", "x" * 2000), ("c", "y" * 2000), ("d", "x" * 10)):
+                tri = root / case / "constant" / "triSurface"
+                tri.mkdir(parents=True)
+                (tri / "body.stl").write_text(text)
+                _link_large_stls(root / case, shared, over_mb=0.001)
+            self.assertEqual((shared / "body.stl").read_text(), "x" * 2000)
+            for case in ("a", "b"):
+                stl = root / case / "constant" / "triSurface" / "body.stl"
+                self.assertTrue(stl.is_symlink())
+                self.assertEqual(stl.read_text(), "x" * 2000)
+            self.assertFalse((root / "c" / "constant" / "triSurface" / "body.stl").is_symlink())
+            self.assertFalse((root / "d" / "constant" / "triSurface" / "body.stl").is_symlink())  # small
+
+
+if __name__ == "__main__":
+    unittest.main()

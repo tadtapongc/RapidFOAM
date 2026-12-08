@@ -52,7 +52,38 @@ def _location_in_mesh(plan: MeshPlan, ctx: MeshContext) -> list[float]:
             loc[lateral_idx] = box["min"][lateral_idx] + extent[lateral_idx] * 0.05
     else:
         loc[lateral_idx] = (box["min"][lateral_idx] + box["max"][lateral_idx]) / 2
-    return loc
+    return _off_cell_faces(loc, box, mesh)
+
+
+def _off_cell_faces(loc: list[float], box: Mapping, mesh: Mapping) -> list[float]:
+    """Move a probe that lies on a background-mesh cell face half a cell along that axis.
+
+    snappyHexMesh aborts ("is not inside the mesh or on a face or edge") when the
+    probe sits on a face or edge of the blockMesh cells, which happens whenever a
+    5 %-of-extent position or the domain centre falls on a whole number of cells
+    (e.g. 0.95 * 200 = 190 cells). Only uniform blocks are checked: the face
+    positions of a graded block are not a simple fraction. A probe more than 1 % of
+    a cell from every face is returned unchanged.
+    """
+    cells = mesh.get("block_cells")
+    grading = mesh.get("grading")
+    uniform = grading in (None, 1, 1.0) or (
+        isinstance(grading, (list, tuple)) and all(g in (1, 1.0) for g in grading)
+    )
+    if not (isinstance(cells, (list, tuple)) and len(cells) == 3 and uniform):
+        return loc
+    out = list(loc)
+    for i in range(3):
+        n = int(cells[i])
+        extent = box["max"][i] - box["min"][i]
+        if n < 2 or extent <= 0:
+            continue
+        frac = (loc[i] - box["min"][i]) / extent * n
+        if abs(frac - round(frac)) < 0.01:
+            # Toward the domain centre, so the probe never leaves the box.
+            step = 0.5 if frac < n / 2 else -0.5
+            out[i] = box["min"][i] + (round(frac) + step) * extent / n
+    return out
 
 
 def _render_quality_controls(

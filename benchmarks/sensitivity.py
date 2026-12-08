@@ -14,6 +14,12 @@ benchmark run is the baseline. The kinds:
 * ``grid`` (Stage 3): a mesh-refinement ladder (coarse / medium / fine at a fixed
   ratio). The report gives the observed order of accuracy and the Grid Convergence
   Index.
+* ``search`` (preset rebuild, README section 10): many settings changed at once.
+  A ``space`` of settings with discrete values is sampled (a seeded Latin
+  hypercube) into combinations, each run on every ``cases`` benchmark; each
+  combination is scored as the mean over geometry families of the error points
+  to the wind tunnel, after the gates (no fatal mesh issue, not diverged, forces
+  present, cell cap not reached), and checked against the preset's budget on a car.
 * ``mesh`` (Stage 2 screen): candidate mesh-default changes judged on the mesh alone
   (boundary-layer coverage, mesh verdict, fatal issues, cells), each against an
   unchanged ``control`` variant meshed with the same code (``compare_to``). The
@@ -31,14 +37,20 @@ Examples:
     python benchmarks/sensitivity.py list
     python benchmarks/sensitivity.py generate grid_ahmed_25deg [--variant fine] [--dry-run]
     python benchmarks/sensitivity.py evaluate grid_ahmed_25deg --record
+    python benchmarks/sensitivity.py plan search_fast_r1
+    python benchmarks/sensitivity.py generate search_fast_r1 [--combo c03] [--role tuning]
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime
+import filecmp
 import json
+import os
+import random
 import re
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -60,7 +72,7 @@ from rapidfoam.postproc.gridstudy import _gci_pct, _richardson_p  # noqa: E402
 from rapidfoam.postproc.patchsets import is_domain_patch  # noqa: E402
 from rapidfoam.postproc.summary import mesh_fatal_issues  # noqa: E402
 
-STUDY_KINDS = ("presets", "variants", "grid", "mesh")
+STUDY_KINDS = ("presets", "variants", "grid", "mesh", "search")
 _VERDICT_ORDER = ("good", "usable", "marginal", "bad")
 _FIDELITIES = ("fast", "standard", "fine")
 _CLOCK_RE = re.compile(r"ClockTime\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*s")
@@ -90,6 +102,11 @@ def check_study(study: dict[str, Any], name: str | None = None) -> list[str]:
         problems.append(f"name {study.get('name')!r} does not match the file name {name!r}")
     if study.get("kind") not in STUDY_KINDS:
         problems.append(f"kind must be one of {STUDY_KINDS}")
+    if study.get("kind") == "search":
+        for key in ("question", "decision"):
+            if not str(study.get(key, "")).strip():
+                problems.append(f"'{key}' is required")
+        return problems + check_search(study)
     stage = study.get("stage")
     if stage is not None and (not isinstance(stage, int) or isinstance(stage, bool) or stage not in (1, 2, 3)):
         problems.append("stage must be 1, 2, or 3 when specified")
@@ -747,15 +764,467 @@ def print_report(report: dict[str, Any]) -> None:
     print(f"  Decision rule: {report['decision']}")
 
 
+# --------------------------------------------------------------------------------------
+# Preset search (benchmarks/README.md section 10): many settings at once, many benchmarks
+# --------------------------------------------------------------------------------------
+
+SEARCH_ROLES = ("tuning", "heldback", "budget")
+_SEARCH_RESERVED = ("case_name", "parallel", "fidelity")
+_SEARCH_THRESHOLDS = ("cl_weight", "tie_pts")
+
+
+def _set_dotted(target: dict[str, Any], dotted: str, value: Any) -> None:
+    """``_set_dotted(d, "mesh_params.cells_per_length", 24)`` -> ``d["mesh_params"]["cells_per_length"] = 24``."""
+    keys = dotted.split(".")
+    node = target
+    for key in keys[:-1]:
+        node = node.setdefault(key, {})
+    node[keys[-1]] = json.loads(json.dumps(value))
+
+
+def _space_size(space: list[dict[str, Any]]) -> int:
+    size = 1
+    for param in space:
+        size *= len(param["values"])
+    return size
+
+
+def latin_sample(space: list[dict[str, Any]], n: int, seed: int) -> list[dict[str, Any]]:
+    """``n`` combinations of the space's discrete values, a Latin hypercube over lists.
+
+    Every value of a setting appears ``n // k`` or ``n // k + 1`` times (``k`` values),
+    and the columns are shuffled independently, so the sample is balanced per setting
+    and spread over their combinations. Deterministic for a given ``seed``; repeated
+    combinations are re-drawn (the space must hold at least ``n`` combinations).
+    """
+    if n > _space_size(space):
+        raise ValueError(f"the space holds only {_space_size(space)} combinations, fewer than {n}")
+    rng = random.Random(seed)
+    for _attempt in range(1000):
+        columns = []
+        for param in space:
+            values = param["values"]
+            column = [values[i % len(values)] for i in range(n)]
+            rng.shuffle(column)
+            columns.append(column)
+        combos = [{p["key"]: columns[j][i] for j, p in enumerate(space)} for i in range(n)]
+        keys = {json.dumps(c, sort_keys=True) for c in combos}
+        if len(keys) == n:
+            return combos
+    raise ValueError("could not draw distinct combinations; widen the space or lower n_samples")
+
+
+def search_combos(study: dict[str, Any]) -> list[dict[str, Any]]:
+    """The study's combinations: ``c00`` (the preset as shipped, if asked) then the sample."""
+    combos: list[dict[str, Any]] = []
+    if study.get("include_preset", True):
+        combos.append({"name": "c00", "settings": {}})
+    first = len(combos)
+    sample = latin_sample(study["space"], int(study["n_samples"]), int(study["seed"]))
+    for i, settings in enumerate(sample):
+        combos.append({"name": f"c{first + i:02d}", "settings": settings})
+    return combos
+
+
+def search_case_name(study_name: str, combo_name: str, benchmark: str) -> str:
+    return f"sens_{study_name}_{combo_name}_{benchmark}"
+
+
+def search_case_layers(study: dict[str, Any], case: dict[str, Any], combo: dict[str, Any]) -> list[dict[str, Any]]:
+    """The overrides one search case is generated with, merged in this order.
+
+    The study's ``common_overrides`` (the preset, benchmark-specific mesh settings
+    removed), then the case's own (its benchmark-specific removals, wall time), then
+    the combination's settings, then the case name and core count.
+    """
+    layers: list[dict[str, Any]] = []
+    common = json.loads(json.dumps(study.get("common_overrides") or {}))
+    common["fidelity"] = study["preset"]
+    layers.append(common)
+    if case.get("overrides"):
+        layers.append(json.loads(json.dumps(case["overrides"])))
+    settings: dict[str, Any] = {}
+    for dotted, value in combo["settings"].items():
+        _set_dotted(settings, dotted, value)
+    if settings:
+        layers.append(settings)
+    own: dict[str, Any] = {"case_name": search_case_name(study["name"], combo["name"], case["benchmark"])}
+    if case.get("n_procs"):
+        own["parallel"] = {"n_procs": int(case["n_procs"])}
+    layers.append(own)
+    return layers
+
+
+def check_search(study: dict[str, Any]) -> list[str]:
+    """Problems with a ``search`` study (empty when valid)."""
+    problems: list[str] = []
+    if study.get("preset") not in _FIDELITIES:
+        problems.append(f"preset must be one of {_FIDELITIES}")
+    th = study.get("thresholds") if isinstance(study.get("thresholds"), dict) else {}
+    for key in _SEARCH_THRESHOLDS:
+        if not isinstance(th.get(key), (int, float)) or isinstance(th.get(key), bool):
+            problems.append(f"thresholds.{key} is required")
+    if isinstance(th.get("cl_weight"), (int, float)) and not 0.0 <= th["cl_weight"] <= 1.0:
+        problems.append("thresholds.cl_weight must be between 0 and 1")
+    if "common_overrides" in study and not isinstance(study["common_overrides"], dict):
+        problems.append("'common_overrides' must be an object")
+    known = discover_benchmarks()
+    cases = study.get("cases") or []
+    if not cases:
+        problems.append("at least one case is required")
+    seen: set[str] = set()
+    for case in cases:
+        bench = case.get("benchmark")
+        if bench not in known:
+            problems.append(f"unknown benchmark {bench!r}")
+        if bench in seen:
+            problems.append(f"benchmark {bench!r} is listed twice")
+        seen.add(bench)
+        if case.get("role", "tuning") not in SEARCH_ROLES:
+            problems.append(f"case {bench!r}: role must be one of {SEARCH_ROLES}")
+        if case.get("role", "tuning") != "budget" and not str(case.get("family", "")).strip():
+            problems.append(f"case {bench!r} needs a 'family'")
+        if "overrides" in case and not isinstance(case["overrides"], dict):
+            problems.append(f"case {bench!r}: 'overrides' must be an object")
+    if not any(c.get("role", "tuning") == "tuning" for c in cases):
+        problems.append("at least one tuning case is required")
+    space = study.get("space") or []
+    if not space:
+        problems.append("'space' needs at least one setting")
+    keys = [p.get("key") for p in space]
+    if len(set(keys)) != len(keys):
+        problems.append("space keys must be unique")
+    for param in space:
+        key = param.get("key")
+        if not isinstance(key, str) or not key or key.split(".")[0] in _SEARCH_RESERVED:
+            problems.append(f"space key {key!r} is missing or reserved")
+        values = param.get("values")
+        if not isinstance(values, list) or not values:
+            problems.append(f"space key {key!r} needs a non-empty 'values' list")
+        elif len({json.dumps(v, sort_keys=True) for v in values}) != len(values):
+            problems.append(f"space key {key!r} repeats a value")
+    n = study.get("n_samples")
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        problems.append("n_samples must be a positive integer")
+    elif space and all(isinstance(p.get("values"), list) and p["values"] for p in space) and n > _space_size(space):
+        problems.append(f"n_samples {n} exceeds the {_space_size(space)} combinations in the space")
+    if not isinstance(study.get("seed"), int) or isinstance(study.get("seed"), bool):
+        problems.append("seed must be an integer (fixed before running)")
+    return problems
+
+
+def generate_search(name: str, *, combo: str | None = None, roles: tuple[str, ...] = ("tuning",),
+                    dry_run: bool = False, cases_root: Path | None = None,
+                    link_stls_over_mb: float | None = 50.0) -> list[Path]:
+    """Generate the case of every (combination, case) pair in ``roles`` (or one combination).
+
+    Geometry files larger than ``link_stls_over_mb`` become symlinks to one shared copy
+    per benchmark (``<cases>/_shared_<study>/<benchmark>/``, POSIX only), so 31 copies
+    of a 500 MB STL do not fill the disk.
+    """
+    study = load_study(name)
+    root = cases_root or (REPO_ROOT / "cases")
+    written: list[Path] = []
+    for c in search_combos(study):
+        if combo and c["name"] != combo:
+            continue
+        for case in study["cases"]:
+            if case.get("role", "tuning") not in roles:
+                continue
+            case_dir = root / search_case_name(name, c["name"], case["benchmark"])
+            print(f"\n=== {name}: {c['name']} {case['benchmark']} -> {case_dir}")
+            out = generate_benchmark_case(
+                case["benchmark"], case_dir=case_dir, dry_run=dry_run,
+                config_overrides=search_case_layers(study, case, c),
+            )
+            if out is None:
+                continue
+            written.append(Path(out))
+            if link_stls_over_mb is not None and os.name == "posix":
+                _link_large_stls(Path(out), root / f"_shared_{name}" / case["benchmark"], link_stls_over_mb)
+    return written
+
+
+def _link_large_stls(case_dir: Path, shared_dir: Path, over_mb: float) -> None:
+    """Replace large triSurface STLs with symlinks to one shared copy per benchmark.
+
+    The first case's file is moved to ``shared_dir`` and linked; later cases link to it
+    when their file is byte-identical, and keep their own copy otherwise.
+    """
+    tri = case_dir / "constant" / "triSurface"
+    if not tri.is_dir():
+        return
+    for stl in tri.glob("*.stl"):
+        if stl.is_symlink() or stl.stat().st_size < over_mb * 1e6:
+            continue
+        shared = shared_dir / stl.name
+        if not shared.exists():
+            shared_dir.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(stl), str(shared))
+        elif not filecmp.cmp(stl, shared, shallow=False):
+            continue
+        else:
+            stl.unlink()
+        stl.symlink_to(shared.resolve())
+
+
+def case_score(row: dict[str, Any], cl_weight: float) -> float | None:
+    """Error points of one case (section 10): wings weight |C_L| error, bodies use |C_D|."""
+    cd_err = _pct(row.get("cd"), row.get("cd_ref"))
+    cl_err = _pct(row.get("cl"), row.get("cl_ref"))
+    if row.get("cl_ref") is not None:
+        if cd_err is None or cl_err is None:
+            return None
+        return cl_weight * abs(cl_err) + (1.0 - cl_weight) * abs(cd_err)
+    return abs(cd_err) if cd_err is not None else None
+
+
+def _search_gate(row: dict[str, Any]) -> str | None:
+    """Why a run fails the section 10 gates, or None when it passes."""
+    if not row.get("run"):
+        return None
+    fatal = [str(f) for f in row.get("mesh_fatal") or []]
+    if any(f.startswith("mesh truncated") for f in fatal):
+        return "cap reached"
+    if fatal:
+        return "mesh: " + _fatal_kind(fatal[0])
+    if row.get("status") == "diverged":
+        return "diverged"
+    if row.get("cd") is None and row.get("cl") is None:
+        return "no forces"
+    # A surface-check defect (``usable`` False with none of the above) is reported in
+    # the run's row but is not a section 10 gate: it belongs to the geometry, not the
+    # settings, and would remove a whole family from every combination.
+    return None
+
+
+def _family_mean(rows: list[dict[str, Any]]) -> tuple[float | None, dict[str, float]]:
+    """Mean of the family means of ``score``; None when any row has no score."""
+    families: dict[str, list[float]] = {}
+    for row in rows:
+        if row.get("score") is None:
+            return None, {}
+        families.setdefault(row["family"], []).append(row["score"])
+    if not families:
+        return None, {}
+    means = {fam: sum(v) / len(v) for fam, v in families.items()}
+    return sum(means.values()) / len(means), means
+
+
+def score_search(study: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Score every combination and pick the leader (pure: numbers in, report out).
+
+    ``rows`` hold one run each: ``combo``, ``benchmark``, ``family``, ``role``, ``run``,
+    ``cd``/``cl`` with ``cd_ref``/``cl_ref``, ``status``, ``usable``, ``mesh_fatal``,
+    ``cells``, ``hours``, ``n_procs`` and ``full_model``.
+    """
+    th = study["thresholds"]
+    cl_weight = float(th["cl_weight"])
+    tie_pts = float(th["tie_pts"])
+    tuning_cases = [c["benchmark"] for c in study["cases"] if c.get("role", "tuning") == "tuning"]
+    combos_out = []
+    for combo in search_combos(study):
+        mine = [r for r in rows if r["combo"] == combo["name"]]
+        for row in mine:
+            row["cd_err_pct"] = _pct(row.get("cd"), row.get("cd_ref"))
+            row["cl_err_pct"] = _pct(row.get("cl"), row.get("cl_ref"))
+            row["gate"] = _search_gate(row)
+            row["score"] = case_score(row, cl_weight) if row.get("run") and row["gate"] is None else None
+            if row.get("hours") is not None and row.get("n_procs"):
+                row["core_hours"] = round(row["hours"] * row["n_procs"], 2)
+        tuning = [r for r in mine if r["role"] == "tuning"]
+        done = [r for r in tuning if r.get("run")]
+        gates = sorted({f"{r['benchmark']}: {r['gate']}" for r in tuning if r.get("gate")})
+        entry: dict[str, Any] = {
+            "name": combo["name"],
+            "settings": combo["settings"],
+            "runs_done": f"{len(done)}/{len(tuning_cases)}",
+            "gates_failed": gates,
+            "score": None,
+            "family_scores": {},
+            "core_hours": None,
+            "max_cells": max((r["cells"] for r in tuning if isinstance(r.get("cells"), (int, float))), default=None),
+        }
+        if not gates and len(done) == len(tuning_cases):
+            score, fams = _family_mean(tuning)
+            entry["score"] = round(score, 2) if score is not None else None
+            entry["family_scores"] = {k: round(v, 2) for k, v in fams.items()}
+            hours = [r.get("core_hours") for r in tuning]
+            entry["core_hours"] = round(sum(hours), 1) if all(h is not None for h in hours) else None
+        held = [r for r in mine if r["role"] == "heldback" and r.get("run")]
+        if held:
+            held_score, _ = _family_mean(held)
+            entry["heldback_score"] = round(held_score, 2) if held_score is not None else None
+            limit = th.get("heldback_flag_pts")
+            if held_score is not None and entry["score"] is not None and limit is not None:
+                entry["heldback_flag"] = held_score > entry["score"] + float(limit)
+        entry["budget"] = _search_budget([r for r in mine if r["role"] == "budget"], th)
+        if gates:
+            entry["status"] = "out (" + "; ".join(gates) + ")"
+        elif entry["budget"]["verdict"] == "over":
+            entry["status"] = "out (over budget: " + "; ".join(entry["budget"]["reasons"]) + ")"
+        elif entry["score"] is None:
+            entry["status"] = f"incomplete ({entry['runs_done']} run)"
+        else:
+            entry["status"] = "scored"
+        combos_out.append(entry)
+
+    scored = [c for c in combos_out if c["status"] == "scored"]
+    leader = None
+    contenders: list[str] = []
+    if scored:
+        best = min(c["score"] for c in scored)
+        tied = [c for c in scored if c["score"] <= best + tie_pts]
+        contenders = [c["name"] for c in tied]
+        # Within tie_pts the cheaper wins; a candidate with unknown cost cannot win a tie on cost.
+        leader = min(tied, key=lambda c: (c["core_hours"] is None, c["core_hours"] or 0.0, c["score"]))["name"]
+    ranked = sorted(combos_out, key=lambda c: (c["score"] is None, c["score"] if c["score"] is not None else 0.0))
+    return {
+        "study": study["name"],
+        "kind": "search",
+        "preset": study["preset"],
+        "question": study["question"],
+        "decision": study["decision"],
+        "thresholds": th,
+        "seed": study["seed"],
+        "combos": ranked,
+        "runs": rows,
+        "contenders": contenders,
+        "leader": leader,
+        "leader_budget_checked": bool(
+            leader and next(c for c in combos_out if c["name"] == leader)["budget"]["verdict"] == "ok"
+        ),
+    }
+
+
+def _search_budget(rows: list[dict[str, Any]], th: dict[str, Any]) -> dict[str, Any]:
+    """Budget check on the budget cases (a car): half-car cells and wall hours at the budget cores."""
+    run = [r for r in rows if r.get("run") or r.get("cells") is not None]
+    if not run:
+        return {"verdict": "not checked", "reasons": []}
+    reasons: list[str] = []
+    details = []
+    for row in run:
+        cells = row.get("cells")
+        half = cells / 2.0 if isinstance(cells, (int, float)) and row.get("full_model") else cells
+        wall = None
+        if row.get("hours") is not None and row.get("n_procs") and th.get("budget_cores"):
+            # Assumes linear parallel scaling from the cores it ran on to the budget's.
+            wall = row["hours"] * row["n_procs"] / float(th["budget_cores"])
+        fatal = [str(f) for f in row.get("mesh_fatal") or []]
+        if any(f.startswith("mesh truncated") for f in fatal):
+            reasons.append(f"{row['benchmark']}: cap reached")
+        if half is not None and th.get("budget_cells_max") is not None and half > float(th["budget_cells_max"]):
+            reasons.append(f"{row['benchmark']}: {half / 1e6:.1f} M half-car cells")
+        if wall is not None and th.get("budget_wall_hours") is not None and wall > float(th["budget_wall_hours"]):
+            reasons.append(f"{row['benchmark']}: {wall:.2f} h on {th['budget_cores']} cores")
+        details.append({"benchmark": row["benchmark"], "half_cells": half,
+                        "wall_hours_at_budget_cores": round(wall, 2) if wall is not None else None})
+    return {"verdict": "over" if reasons else "ok", "reasons": reasons, "cases": details}
+
+
+def _search_run_entry(study: dict[str, Any], case: dict[str, Any], combo: dict[str, Any],
+                      cases_root: Path) -> dict[str, Any]:
+    case_dir = cases_root / search_case_name(study["name"], combo["name"], case["benchmark"])
+    entry: dict[str, Any] = {
+        "combo": combo["name"],
+        "benchmark": case["benchmark"],
+        "family": case.get("family", case["benchmark"]),
+        "role": case.get("role", "tuning"),
+        "n_procs": case.get("n_procs"),
+        "full_model": bool(case.get("full_model")),
+        "run": False,
+    }
+    if not case_dir.is_dir():
+        return entry
+    try:
+        res = evaluate_benchmark(case["benchmark"], case_dir)
+    except Exception as exc:  # unfinished or broken case: report, do not guess
+        entry["note"] = f"not evaluable: {exc}"
+        return entry
+    entry.update({
+        "run": res.get("cd_sim") is not None or res.get("cl_sim") is not None or bool(res.get("mesh_fatal")),
+        "cd": res.get("cd_sim"),
+        "cl": res.get("cl_sim"),
+        "cd_ref": res.get("cd_ref"),
+        "cl_ref": res.get("cl_ref"),
+        "status": res.get("status"),
+        "usable": res.get("usable"),
+        "mesh_fatal": res.get("mesh_fatal") or [],
+        "cells": res.get("mesh_cells"),
+        "hours": _read_clock_hours(case_dir),
+    })
+    return entry
+
+
+def evaluate_search(name: str, *, cases_root: Path | None = None) -> dict[str, Any]:
+    study = load_study(name)
+    root = cases_root or (REPO_ROOT / "cases")
+    rows = [
+        _search_run_entry(study, case, combo, root)
+        for combo in search_combos(study)
+        for case in study["cases"]
+    ]
+    report = score_search(study, rows)
+    report["recorded_utc"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return report
+
+
+def _plan_cell(value: Any) -> str:
+    """Short text for one setting: a scheme string keeps only its scheme name."""
+    if isinstance(value, str):
+        words = [w for w in value.split() if w not in ("bounded", "Gauss")]
+        return words[0] if words else value
+    return json.dumps(value)
+
+
+def print_search_plan(study: dict[str, Any]) -> None:
+    combos = search_combos(study)
+    keys = [p["key"] for p in study["space"]]
+    short = [k.split(".")[-1] for k in keys]
+    print(f"\n{study['name']} (search, preset {study['preset']}, seed {study['seed']})")
+    print("  " + f"{'combo':<6}" + "".join(f"{s[:16]:>18}" for s in short))
+    for c in combos:
+        cells = [_plan_cell(c["settings"][k]) if k in c["settings"] else "preset" for k in keys]
+        print("  " + f"{c['name']:<6}" + "".join(f"{v[:17]:>18}" for v in cells))
+    for role in SEARCH_ROLES:
+        n_cases = sum(1 for case in study["cases"] if case.get("role", "tuning") == role)
+        if n_cases:
+            print(f"  {role}: {n_cases} case(s) x {len(combos)} combinations = {n_cases * len(combos)} runs")
+
+
+def print_search_report(report: dict[str, Any]) -> None:
+    print(f"\n{report['study']} (search, preset {report['preset']})")
+    print(f"  Question: {report['question']}")
+    print(f"  {'combo':<6} {'score':>7} {'core-h':>8} {'cells':>11} {'held':>6}  budget / status")
+    for c in report["combos"]:
+        mark = "*" if c["name"] == report["leader"] else ("~" if c["name"] in report["contenders"] else " ")
+        print(
+            f" {mark}{c['name']:<6} {_fmt(c['score'], '.2f'):>7} {_fmt(c['core_hours'], '.1f'):>8} "
+            f"{_fmt(c['max_cells']):>11} {_fmt(c.get('heldback_score'), '.2f'):>6}  "
+            f"{c['budget']['verdict']} / {c['status']}" + (" / HELD-BACK FLAG" if c.get("heldback_flag") else "")
+        )
+    if report["leader"]:
+        checked = "" if report["leader_budget_checked"] else " (budget not yet checked)"
+        print(f"  Leader: {report['leader']}{checked}; within {report['thresholds']['tie_pts']} pts: "
+              + ", ".join(report["contenders"]))
+    print(f"  Decision rule: {report['decision']}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list", help="List the sensitivity studies")
+    plan = sub.add_parser("plan", help="Show a search study's combinations and run count")
+    plan.add_argument("name")
     gen = sub.add_parser("generate", help="Generate the variant cases of a study")
     gen.add_argument("name")
     gen.add_argument("--variant", default=None, help="Only this variant")
     gen.add_argument("--dry-run", "-n", action="store_true")
     gen.add_argument("--cases-root", type=Path, default=None)
+    gen.add_argument("--combo", default=None, help="search studies: only this combination")
+    gen.add_argument("--role", action="append", choices=SEARCH_ROLES, default=None,
+                     help="search studies: case roles to generate (default: tuning; repeatable)")
     ev = sub.add_parser("evaluate", help="Compare finished variants with the baseline")
     ev.add_argument("name")
     ev.add_argument("--cases-root", type=Path, default=None)
@@ -770,15 +1239,33 @@ def main() -> None:
             entries.append((study.get("stage") or 9, name, study))
         for stage, name, study in sorted(entries, key=lambda x: (x[0], x[1])):
             st = f"S{stage}" if stage in (1, 2, 3) else "—"
-            print(f"  {st:<3} {name:<32} {study.get('kind'):<9} {study.get('benchmark'):<26} "
-                  f"{len(study.get('variants', []))} variant(s)")
+            if study.get("kind") == "search":
+                target = f"{len(study.get('cases', []))} benchmarks"
+                count = f"{study.get('n_samples')} sampled combination(s)"
+            else:
+                target = str(study.get("benchmark"))
+                count = f"{len(study.get('variants', []))} variant(s)"
+            print(f"  {st:<3} {name:<32} {study.get('kind'):<9} {target:<26} {count}")
         return
+    if args.cmd == "plan":
+        print_search_plan(load_study(args.name))
+        return
+    is_search = load_study(args.name).get("kind") == "search"
     if args.cmd == "generate":
-        generate_study(args.name, only=args.variant, dry_run=args.dry_run, cases_root=args.cases_root)
+        if is_search:
+            generate_search(args.name, combo=args.combo, roles=tuple(args.role or ["tuning"]),
+                            dry_run=args.dry_run, cases_root=args.cases_root)
+        else:
+            generate_study(args.name, only=args.variant, dry_run=args.dry_run, cases_root=args.cases_root)
         return
-    report = evaluate_study(args.name, cases_root=args.cases_root)
+    if is_search:
+        report = evaluate_search(args.name, cases_root=args.cases_root)
+    else:
+        report = evaluate_study(args.name, cases_root=args.cases_root)
     if args.json:
         print(json.dumps(report, indent=2))
+    elif is_search:
+        print_search_report(report)
     else:
         print_report(report)
     if args.record:

@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from rapidfoam.casegen.scripts import _convergence_monitor_script
+from rapidfoam.casegen.scripts import _convergence_monitor_script, write_scripts
 from rapidfoam.cli import _do_generate, _do_init
 from rapidfoam.config import load_config, validate
 from rapidfoam.core.faces import face_assignments
@@ -1139,6 +1139,79 @@ class FoamRegexEscapeTest(unittest.TestCase):
         self.assertTrue(all(c in "\\^$.|?*+()[]{}" for c in re.findall(r"\\(.)", escaped)))
         self.assertIsNotNone(re.fullmatch(escaped, name))
         self.assertIsNone(re.fullmatch(escaped, name.replace(".", "x")))
+
+
+
+class LocationInMeshOffCellFacesTest(unittest.TestCase):
+    """snappyHexMesh aborted on Ahmed cases (search_fast_r1 c01): the probe at 95 % of
+    the z extent sat exactly on a cell face (0.95 * 240 = 228 cells)."""
+
+    BOX = {"min": [0.0, 0.0, -6.264], "max": [0.778, 1.352, 4.176]}
+
+    def test_a_probe_on_a_face_moves_half_a_cell_and_others_stay(self):
+        from rapidfoam.meshing.writers.snappy import _off_cell_faces
+
+        loc = [0.7391, 1.2844, 3.654]
+        moved = _off_cell_faces(loc, self.BOX, {"block_cells": [18, 31, 240]})
+        self.assertEqual(moved[:2], loc[:2])  # 17.1 and 29.45 cells: not on a face
+        dz = 10.44 / 240
+        self.assertAlmostEqual(moved[2], -6.264 + 227.5 * dz)  # toward the centre, half a cell
+        frac = (moved[2] + 6.264) / dz
+        self.assertAlmostEqual(frac - int(frac), 0.5)
+
+    def test_graded_or_unknown_blocks_are_left_alone(self):
+        from rapidfoam.meshing.writers.snappy import _off_cell_faces
+
+        loc = [0.7391, 1.2844, 3.654]
+        self.assertEqual(_off_cell_faces(loc, self.BOX, {}), loc)
+        self.assertEqual(_off_cell_faces(loc, self.BOX, {"block_cells": [18, 31, 240], "grading": [1, 1, 2]}), loc)
+
+
+class InvalidCellGuardTest(unittest.TestCase):
+    """Windsor standard (job 337300): the layer pass left 62 negative-volume cells,
+    checkMesh exited 0, and simpleFoam started and crashed on its first pressure solve.
+    The run scripts now stop between checkMesh and the solve (shell behaviour is
+    tested in test_shell_scripts on Linux)."""
+
+    def _scripts(self, mesh_check=None):
+        import copy
+
+        from rapidfoam.config import DEFAULT_CONFIG
+        cfg = copy.deepcopy(DEFAULT_CONFIG)
+        if mesh_check is not None:
+            cfg["mesh_check"] = mesh_check
+        with tempfile.TemporaryDirectory() as tmp:
+            write_scripts(cfg, Path(tmp))
+            return {name: (Path(tmp) / name).read_text(encoding="utf-8")
+                    for name in ("Allrun", "Allrun.parallel", "run.sh")}
+
+    def test_guard_sits_between_checkmesh_and_the_solve(self):
+        for name, text in self._scripts().items():
+            with self.subTest(script=name):
+                guard = text.index('grep -qs "Zero or negative cell volume" log.checkMesh')
+                self.assertLess(text.index("checkMesh -allGeometry"), guard)
+                self.assertLess(guard, text.index("potentialFoam"))
+                self.assertLess(guard, text.index("simpleFoam"))
+
+    def test_guard_can_be_turned_off(self):
+        for name, text in self._scripts({"stop_on_invalid_cells": False}).items():
+            with self.subTest(script=name):
+                self.assertNotIn("Zero or negative cell volume", text)
+
+    def test_option_is_validated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_stl(root / "stl" / "body.stl", "body", [((0, 0, 1), (0, 0, 0), (1, 0, 0), (0, 1, 3))])
+
+            def errors(section):
+                path = root / "config.json"
+                path.write_text(json.dumps({"case_name": "guard_case", "stl_files": ["body.stl"],
+                                            "mesh_check": section}))
+                return validate(load_config(path), root)[0]
+
+            self.assertFalse(errors({"stop_on_invalid_cells": False}))
+            bad = errors({"stop_on_invalid_cells": "no"})
+            self.assertTrue(any("mesh_check.stop_on_invalid_cells" in e for e in bad))
 
 
 if __name__ == "__main__":

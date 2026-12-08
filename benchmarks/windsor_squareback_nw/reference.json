@@ -28,8 +28,8 @@
     "cd_tolerance_pct": 10.0,
     "cl": null,
     "cl_tolerance_pct": null,
-    "force_parts": ["windsor_nw"],
-    "force_parts_note": "Scored on the whole model: body plus its four mounting pins. The pins carry the model to the balance under the floor, so their force is part of the measurement (assumed from the dataset's description of the set-up; the dataset does not say so explicitly).",
+    "force_parts": [],
+    "force_parts_note": "Scored on the whole model's total force: body plus its four mounting pins, which are one STL (windsor_nw), the only model part. The pins carry the model to the balance under the floor, so their force is part of the measurement (assumed from the dataset's description of the set-up; the dataset does not say so explicitly). Until 2026-12-08 this listed force_parts [\"windsor_nw\"], meaning the same basis, but a single-STL case writes no per-part force object, so the first run (baseline fast) could not be scored; changed to the total, the same basis, before any score was recorded.",
     "lift_note": "Lift is reported, not scored: the measured value is close to zero (Cl -0.0296, lift positive upward), so a percentage band is meaningless. RapidFOAM's downforce axis is -z, so the experiment corresponds to cl_sim = +0.0296. Absolute error is reported."
   },
   "sources": [

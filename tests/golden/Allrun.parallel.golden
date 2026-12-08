@@ -63,6 +63,10 @@ done
 # summary of an earlier mesh is removed first so it can never describe this one.
 rm -f meshDiagnostics/first_layer.json
 python3 ./layer_summary.py meshDiagnostics > log.layerSummary 2>&1 || true
+if grep -qs "Zero or negative cell volume" log.checkMesh; then
+    echo "ERROR: checkMesh found zero- or negative-volume cells - no valid result is possible on this mesh. Stopping before the solver (see log.checkMesh; turn off with mesh_check.stop_on_invalid_cells)." >&2
+    exit 1
+fi
 runApplication reconstructParMesh -constant
 rm -rf processor*
 runApplication renumberMesh -overwrite -noFunctionObjects

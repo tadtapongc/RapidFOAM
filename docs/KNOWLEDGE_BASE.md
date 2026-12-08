@@ -299,6 +299,18 @@ domain-box request and shares concurrent STL loads.
   tunnel floor — used by the Ahmed benchmarks), `slip` (free air). `null`
   derives from `flow.ground`. Slip ground is treated as free air for domain
   and wake-box sizing.
+- **Ground splits.** `flow.ground_no_slip_start` (upstream slip) and `flow.belt`
+  (partial-width moving belt, `<ground>_belt`) are applied after meshing by
+  `topoSet` + `createPatch` (`meshing/writers/split_ground.py`); upstream comes
+  first, and validation keeps the belt downstream of it.
+- **Wheels** (opt-in `wheels` section; pure math in `core/wheels.py`, STL slicing in
+  `geometry/contact.py`, orchestration in `casegen/wheels.py`). Rotating parts
+  get `rotatingWallVelocity` blocks in `0/U` (a literal patch name overrides the
+  body regex) from the derived `cfg["wheel_motion"]`. Contact plinths are
+  generated STLs named `<ground>_plinth_<stem>` that are meshed (they are added
+  to `MeshContext.stl_names` from `cfg["contact_plinths"]`) but are **not** in
+  `cfg["stl_names"]`, so they are not car parts: no forces, ground BCs, and the
+  `ground` prefix makes post-processing treat them as floor.
 - **`p` is kinematic** (m²/s²); multiply by ρ for Pa.
 - **y+ sizing is an estimate.** The flat-plate `u_tau` is typically 30–40 % off
   on a real car; the realised `yPlus` output is authoritative.

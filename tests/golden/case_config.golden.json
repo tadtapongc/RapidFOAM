@@ -263,6 +263,9 @@
       "maxConcave": 82
     }
   },
+  "mesh_check": {
+    "stop_on_invalid_cells": true
+  },
   "surface_check": {
     "enabled": true,
     "enforce": false,

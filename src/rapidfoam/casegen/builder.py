@@ -9,6 +9,7 @@ through a ``reporter`` callable; user-facing failures raise
 from __future__ import annotations
 
 import copy
+import dataclasses
 import json
 import shutil
 from pathlib import Path
@@ -51,6 +52,12 @@ def build_case(
     """
     report: Reporter = reporter if reporter is not None else _default_reporter
 
+    from rapidfoam.casegen.wheels import (
+        add_plinths_to_mesh,
+        build_contact_plinths,
+        plinth_summary,
+        write_plinth_stls,
+    )
     from rapidfoam.config import (
         CASE_DIR,
         STL_DIR,
@@ -61,8 +68,16 @@ def build_case(
         validate,
     )
     from rapidfoam.core.axes import flow_axis_index_sign, vec_str
-    from rapidfoam.core.faces import face_assignments, face_role, ground_no_slip_start, ground_upstream_patch
+    from rapidfoam.core.faces import (
+        face_assignments,
+        face_role,
+        ground_belt_box,
+        ground_belt_patch,
+        ground_no_slip_start,
+        ground_upstream_patch,
+    )
     from rapidfoam.core.fields import turbulence_values, velocity_vector
+    from rapidfoam.core.wheels import include_wheels_in_forces, wheel_motion, wheel_parts
     from rapidfoam.geometry.stl import EdgeStats, FeatureAngleStats, copy_stl, stl_analyze_full
     from rapidfoam.meshing.context import build_mesh_context
     from rapidfoam.meshing.domain import compute_domain_box
@@ -170,6 +185,15 @@ def build_case(
                 f"inside the domain along the {'xyz'[flow_idx]} axis ({dmin:g}, {dmax:g})"
             )
 
+    # Rotating wheels (opt-in wheels section): rotatingWallVelocity settings
+    # derived from each wheel STL's bounding box.
+    wheel_bboxes = {stem: bbox for stem, (_solid, _n, bbox) in stl_info_map.items()}
+    if wheel_parts(cfg):
+        try:
+            cfg["wheel_motion"] = wheel_motion(cfg, wheel_bboxes)
+        except ValueError as exc:
+            raise CaseGenerationError(f"ERROR: {exc}") from exc
+
     # Check STL clearance relative to domain boundaries
     box = cfg["domain_box"]
     domain_faces = {d: face_role(cfg, p) for d, p in cfg["domain_faces"].items()}
@@ -236,6 +260,23 @@ def build_case(
         base_edge_level=base_edge_level,
     )
     apply_plan_to_cfg(cfg, plan)
+
+    # Tyre contact plinths (opt-in wheels.contact.plinth): a step under each tyre
+    # footprint plus a refinement box around it, added to the derived mesh.
+    plinths: list[dict[str, Any]] = []
+    if wheel_parts(cfg):
+        try:
+            plinths, plinth_warnings = build_contact_plinths(
+                cfg, dict(stl_pairs), wheel_bboxes, float(cfg["mesh_params"]["base_cell_size"])
+            )
+        except ValueError as exc:
+            raise CaseGenerationError(f"ERROR: {exc}") from exc
+        for w in plinth_warnings:
+            report(f"  ⚠  {w}")
+        if plinths:
+            add_plinths_to_mesh(cfg, plinths)
+            cfg["contact_plinths"] = plinth_summary(plinths)
+            plan = dataclasses.replace(plan, mesh_params=copy.deepcopy(cfg["mesh_params"]))
     layer_resolution = dict(plan.layer_spec.resolved)
     if layer_resolution.get("y_plus_target") is not None and _is_set("layers", "first_layer_thickness"):
         report("  ⚠  layers.first_layer_thickness overrides layers.y_plus_target")
@@ -368,6 +409,32 @@ def build_case(
     if split_start is not None and upstream_patch:
         flow_idx, _ = flow_axis_index_sign(cfg)
         split_note = f"upstream slip before {'xyz'[flow_idx]} = {split_start:g} m (patch {upstream_patch})"
+    belt_patch = ground_belt_patch(cfg)
+    belt_box = ground_belt_box(cfg)
+    belt_note = None
+    if belt_patch and belt_box is not None:
+        belt_note = (f"{vec_str(tuple(belt_box['min']))} to {vec_str(tuple(belt_box['max']))} "
+                     f"(patch {belt_patch})")
+    wheel_notes = [
+        f"{w['patch']}: r = {w['radius'] * 1000:.1f} mm, omega = {w['omega']:.4g} rad/s, "
+        f"origin {vec_str(tuple(w['origin']))}, axis {vec_str(tuple(w['axis']))}"
+        for w in cfg.get("wheel_motion", [])
+    ]
+    plinth_notes = [
+        f"{p['patch']}: {len(p['footprints'])} footprint(s), height {p['height'] * 1000:.2f} mm, "
+        f"level {p['level']}, walls {p['mode']}"
+        for p in plinths
+    ]
+    if wheel_parts(cfg) and not include_wheels_in_forces(cfg):
+        wheel_notes.append("wheels left out of the total forces (per-part forces still written)")
+
+    def _report_wheels(indent: str) -> None:
+        if belt_note:
+            report(f"{indent}Moving belt: {belt_note}")
+        for note in wheel_notes:
+            report(f"{indent}Wheel {note}")
+        for note in plinth_notes:
+            report(f"{indent}Contact plinth {note}")
 
     # Dry run — stop here
     if dry_run:
@@ -377,6 +444,7 @@ def build_case(
             report(f"    Ground BC:  {ground_mode_label}")
         if split_note:
             report(f"    Ground split: {split_note}")
+        _report_wheels("    ")
         report(f"    k={k:.5g}  ω={omega:.5g}  νt={nut:.5g}")
         report(f"    Surfaces:   {', '.join(stl_names)}")
         report(f"    Pipeline:   potentialFoam → simpleFoam ({end_time} iters, {div_u_scheme})")
@@ -390,6 +458,7 @@ def build_case(
         report(f"  Ground BC: {ground_mode_label}")
     if split_note:
         report(f"  Ground split: {split_note}")
+    _report_wheels("  ")
     report(f"  Surfaces: {', '.join(stl_names)}")
     report(f"  Pipeline: potentialFoam → simpleFoam ({end_time} iters, {div_u_scheme})")
     report(f"{'='*60}")
@@ -409,6 +478,10 @@ def build_case(
         except ValueError as e:
             report(f"    ✗ {stem} ERROR: {e}")
             raise CaseGenerationError(f"ERROR: {stem}: {e}") from e
+    if plinths:
+        write_plinth_stls(plinths, tri_dir)
+        for plinth in plinths:
+            report(f"    ✓ {plinth['patch']} (generated contact plinth, {len(plinth['triangles']):,} triangles)")
 
     # Write all OpenFOAM files
     from rapidfoam.casegen.constants import write_constant

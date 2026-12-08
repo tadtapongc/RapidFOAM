@@ -89,6 +89,11 @@ case "$name" in
     snappyHexMesh)
         echo "$*" >> "$HARNESS_ROOT/snappy.log"
         ;;
+    checkMesh)
+        if [ "${CHECKMESH_MODE:-}" = negative ]; then
+            echo " ***Zero or negative cell volume detected." | tee -a log.checkMesh
+        fi
+        ;;
     topoSet|createPatch|renumberMesh)
         echo "$name $*" >> "$HARNESS_ROOT/mesh_order.log"
         ;;
@@ -128,10 +133,10 @@ esac
                     "SLURM_NTASKS": "2", "TMPDIR": str(self.scratch),
                     "HARNESS_ROOT": str(self.root), "ORIG_CASE": str(self.case),
                     "FOAM_INST_DIR": "", "FAIL_STAGE": "", "COPYBACK_FAIL": "0",
-                    "SURFACE_MODE": "",
+                    "SURFACE_MODE": "", "CHECKMESH_MODE": "",
                     "WAIT_SOLVER": "0", "SOLVER_STATUS": "0", "RECONSTRUCT_STATUS": "0"}
 
-    def generate(self, surface=None, full_model=False, solver=None, monitor=None, flow=None):
+    def generate(self, surface=None, full_model=False, solver=None, monitor=None, flow=None, mesh_check=None):
         cfg = copy.deepcopy(DEFAULT_CONFIG)
         cfg["parallel"]["n_procs"] = 2
         cfg["slurm"].update(openfoam_source=None, openfoam_module=None)
@@ -149,6 +154,8 @@ esac
             cfg["monitor"].update(monitor)
         if flow:
             cfg["flow"].update(flow)
+        if mesh_check:
+            cfg["mesh_check"].update(mesh_check)
         write_scripts(cfg, self.case)
 
     def run_script(self, name, **env):
@@ -329,6 +336,32 @@ esac
         result = self.run_script("Allrun.parallel")
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertIn("Divergence guard", result.stderr)
+
+    def test_invalid_cell_guard_stops_before_the_solver(self):
+        # Windsor standard (job 337300): the layer pass left 62 negative-volume cells,
+        # checkMesh exits 0, and simpleFoam crashed on its first pressure solve.
+        self.generate()
+        for script in ("Allrun", "Allrun.parallel", "run.sh"):
+            with self.subTest(script=script):
+                (self.root / "solver.started").unlink(missing_ok=True)
+                (self.case / "log.checkMesh").unlink(missing_ok=True)
+                result = self.run_script(script, CHECKMESH_MODE="negative")
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("zero- or negative-volume cells", result.stderr)
+                self.assertFalse((self.root / "solver.started").exists())
+
+    def test_invalid_cell_guard_passes_a_clean_mesh(self):
+        self.generate()
+        result = self.run_script("Allrun.parallel")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((self.root / "solver.started").exists())
+
+    def test_invalid_cell_guard_can_be_turned_off(self):
+        self.generate(mesh_check={"stop_on_invalid_cells": False})
+        self.assertNotIn("Zero or negative cell volume", (self.case / "run.sh").read_text(encoding="utf-8"))
+        result = self.run_script("Allrun.parallel", CHECKMESH_MODE="negative")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((self.root / "solver.started").exists())
 
     def test_split_ground_runs_toposet_and_createpatch_before_renumber(self):
         self.generate(flow={"ground": True, "ground_mode": "fixed", "ground_no_slip_start": -2.339})

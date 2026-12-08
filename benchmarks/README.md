@@ -580,6 +580,16 @@ Sources for the sizes: a Formula Student full car converged at about 20–25 M c
 
 **First step:** `baseline_windsor_squareback_nw` runs the shipped `fast` and `standard` on Windsor, to measure where the old presets start on a geometry they were never tuned on.
 
+**Search tool.** A study of kind `search` (`benchmarks/sensitivity.py`) holds a `space` of settings, each with a list of values, and samples `n_samples` combinations from it with a seeded Latin hypercube: every value of a setting appears about equally often, and the seed is fixed in the study file before any run. Combination `c00` is the preset as shipped. Every combination runs on every tuning case, with the benchmark-specific mesh, layer and solver settings removed first (`common_overrides`), so each run is "the preset plus this combination". `evaluate` applies the gates and the score above, ranks the combinations, breaks ties within `tie_pts` on core-hours, and checks the leaders against the budget on a car (`--role budget`: DrivAer, full model, cells halved, wall time scaled linearly to the budget's cores). Held-back cases run with `--role heldback`. Large geometry files are symlinked into the cases rather than copied.
+
+```bash
+python benchmarks/sensitivity.py plan search_fast_r1                  # the combinations and run count
+python benchmarks/sensitivity.py generate search_fast_r1 [--combo c07] [--role tuning|heldback|budget]
+python benchmarks/sensitivity.py evaluate search_fast_r1 --record
+```
+
+**Round 1 (`search_fast_r1`, fixed 2026-12-08, not yet run):** `fast` only; 30 sampled combinations plus `c00` on the ten tuning cases (310 runs). Settings searched: `cells_per_length` 14–28, `surface_level` [2,3] to [4,5], `edge_level` 4–6, `near_wake_level` 1–3, 3/5/8 layers, y<sup>+</sup> 30/50/100, expansion ratio 1.1/1.2, ground layers off/on, `limitedLinear` or `linearUpwind` for U, 500/800/1200 iterations, and `auto_size` off/on (a heuristic; making it a default stays a team decision). Round 1 narrows the space for a second, focused round; it does not ship a preset by itself.
+
 ## References
 
 1. Ahmed, S. R., Ramm, G. & Faltin, G. (1984). Some salient features of the time-averaged ground vehicle wake. *SAE Technical Paper* 840300. doi:[10.4271/840300](https://doi.org/10.4271/840300)

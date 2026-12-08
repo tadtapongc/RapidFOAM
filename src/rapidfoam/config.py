@@ -43,7 +43,28 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # Optional flow-axis coordinate (metres) where the no-slip/moving ground starts;
         # ground faces upstream of it are split into a slip patch (<ground>_upstream)
         # via topoSet + createPatch. Unset/null keeps the whole ground uniform.
+        # Optional partial-width moving belt (rolling road), unset/null by default:
+        #   "belt": {"min": [x, y, z], "max": [x, y, z]}
+        # Ground faces inside the box (its up-axis extent is ignored) move into
+        # <ground>_belt, which moves at the free-stream speed; the rest of the
+        # floor keeps flow.ground_mode, which must be "fixed". Same
+        # topoSet + createPatch step as ground_no_slip_start.
     },
+
+    # Optional wheel treatment (core/wheels.py), absent by default so generated
+    # output is unchanged:
+    #   "wheels": {
+    #       "parts": [],               # STL stems, or {"stl", "rotating", "centre", "axis", "radius"}
+    #       "include_in_forces": true, # false: leave the wheels out of the total forces
+    #       "contact": {
+    #           "plinth": false,         # generate a contact plinth under each tyre
+    #           "height": null,          # plinth height, m (null: 2 % of the tyre radius)
+    #           "refinement_level": null # null: coarsest level with the plinth >= 3 cells tall
+    #       }
+    #   }
+    # A rotating part (default) gets rotatingWallVelocity with omega = U / r so the
+    # tread moves with the ground; it must hold one wheel. centre/axis/radius are
+    # derived from the STL bounding box unless given.
 
     # Output axes
     "outputs": {
@@ -305,6 +326,14 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # final mesh stays inside the good/caution bands. Override per case with
         # mesh_quality.layering_relaxed.
         "layering_relaxed": dict(LAYERING_LIMITS),
+    },
+
+    # Post-mesh guard: stop before the solver when checkMesh finds zero- or
+    # negative-volume cells. Such a mesh gives no valid result (the solve
+    # usually crashes; if it survives, the forces are invalid), so the guard only
+    # saves the solve. Turn off to get forces from a broken mesh for inspection.
+    "mesh_check": {
+        "stop_on_invalid_cells": True,
     },
 
     # Pre-mesh surface integrity gate (surfaceCheck). Runs before meshing and
@@ -928,6 +957,11 @@ def validate(
                     "bound the final mesh at the layering limit. Lower "
                     "layering_relaxed.maxNonOrtho to match the tightened main gate."
                 )
+    mesh_check = cfg.get("mesh_check", {})
+    if not isinstance(mesh_check, dict):
+        errors.append("mesh_check must be an object")
+    elif "stop_on_invalid_cells" in mesh_check and not isinstance(mesh_check["stop_on_invalid_cells"], bool):
+        errors.append("mesh_check.stop_on_invalid_cells must be true or false")
     surface_check = cfg.get("surface_check", {})
     for key in ("enabled", "enforce", "check_self_intersection", "allow_open"):
         if key in surface_check and not isinstance(surface_check[key], bool):
@@ -1116,7 +1150,157 @@ def validate(
                         f"flow.ground_no_slip_start ({float(split_start):g}) must lie strictly "
                         f"inside domain_box along the {'xyz'[flow_idx]} axis ({dmin:g}, {dmax:g})"
                     )
+        _validate_belt(cfg, errors, roles, stems, patch_names, flow_idx, int(flow_vec[flow_idx]), up_idx)
+    _validate_wheels(cfg, errors, warnings, stems, patch_names)
     return errors, warnings
+
+
+def _finite_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _validate_belt(
+    cfg: dict[str, Any],
+    errors: list[str],
+    roles: Mapping[str, str],
+    stems: set[str],
+    patch_names: list[Any],
+    flow_idx: int,
+    flow_sign: int,
+    up_idx: int,
+) -> None:
+    """Validate ``flow.belt`` (partial-width moving belt)."""
+    flow = cfg.get("flow", {})
+    belt = flow.get("belt")
+    if belt is None:
+        return
+    if not isinstance(belt, dict) or set(belt) - {"min", "max"}:
+        errors.append('flow.belt must be null or {"min": [x, y, z], "max": [x, y, z]}')
+        return
+    lo, hi = belt.get("min"), belt.get("max")
+    if not all(isinstance(v, (list, tuple)) and len(v) == 3 and all(_finite_number(c) for c in v) for v in (lo, hi)):
+        errors.append("flow.belt.min and flow.belt.max must each contain three finite numbers")
+        return
+    for i in range(3):
+        if i != up_idx and not lo[i] < hi[i]:
+            errors.append(f"flow.belt.min must be below flow.belt.max along {'xyz'[i]}")
+    mode = flow.get("ground_mode")
+    if not (isinstance(mode, str) and mode.strip().lower() == "fixed"):
+        errors.append(
+            "flow.belt needs flow.ground_mode 'fixed' (the floor outside the belt is a "
+            "stationary no-slip wall)"
+        )
+    if "ground" not in roles.values():
+        errors.append("flow.belt requires a ground face in domain_faces")
+    belt_patch = f"{cfg['patches']['ground']}_belt"
+    if belt_patch in set(patch_names) or belt_patch in stems:
+        errors.append(f"flow.belt patch name '{belt_patch}' collides with an existing patch or STL name")
+    split = flow.get("ground_no_slip_start")
+    if _finite_number(split):
+        upstream_edge = lo[flow_idx] if flow_sign > 0 else hi[flow_idx]
+        if (upstream_edge < float(split)) if flow_sign > 0 else (upstream_edge > float(split)):
+            errors.append(
+                f"flow.belt must lie downstream of flow.ground_no_slip_start ({float(split):g}) "
+                "so the two ground splits do not overlap"
+            )
+
+
+def _validate_wheels(
+    cfg: dict[str, Any],
+    errors: list[str],
+    warnings: list[str],
+    stems: set[str],
+    patch_names: list[Any],
+) -> None:
+    """Validate the opt-in ``wheels`` section (see ``core/wheels.py``)."""
+    from rapidfoam.core.faces import effective_ground_mode
+    from rapidfoam.core.wheels import CONTACT_KEYS, PART_KEYS, axis_vector, plinth_patch_name
+
+    if "wheels" not in cfg or cfg.get("wheels") is None:
+        return
+    wheels = cfg["wheels"]
+    if not isinstance(wheels, dict):
+        errors.append("'wheels' must be an object")
+        return
+    extra = set(wheels) - {"parts", "include_in_forces", "contact"}
+    if extra:
+        errors.append(f"wheels has unknown keys: {sorted(extra)}")
+    parts = wheels.get("parts", [])
+    if not isinstance(parts, list):
+        errors.append("wheels.parts must be a list of STL stems or part objects")
+        parts = []
+    seen: set[str] = set()
+    rotating_any = False
+    for idx, item in enumerate(parts):
+        label = f"wheels.parts[{idx}]"
+        spec = {"stl": item} if isinstance(item, str) else item
+        if not isinstance(spec, dict):
+            errors.append(f"{label} must be an STL stem or an object")
+            continue
+        unknown = set(spec) - PART_KEYS
+        if unknown:
+            errors.append(f"{label} has unknown keys: {sorted(unknown)}")
+        stl = spec.get("stl")
+        stem = stl.rsplit(".", 1)[0] if isinstance(stl, str) and "." in stl else stl
+        if not isinstance(stem, str) or not stem:
+            errors.append(f"{label}.stl must name one of stl_files")
+            continue
+        if stem not in stems:
+            errors.append(f"{label}.stl '{stem}' is not one of stl_files {sorted(stems)}")
+        if stem in seen:
+            errors.append(f"{label}.stl '{stem}' is listed twice")
+        seen.add(stem)
+        rotating = spec.get("rotating", True)
+        if not isinstance(rotating, bool):
+            errors.append(f"{label}.rotating must be true or false")
+        rotating_any = rotating_any or rotating is True
+        centre = spec.get("centre")
+        if centre is not None and not (
+                isinstance(centre, (list, tuple)) and len(centre) == 3 and all(_finite_number(v) for v in centre)):
+            errors.append(f"{label}.centre must be null or three finite numbers")
+        axis = spec.get("axis")
+        if axis is not None and axis_vector(axis) is None:
+            errors.append(f"{label}.axis must be null, '+x'..'-z', or three finite numbers (not all zero)")
+        radius = spec.get("radius")
+        if radius is not None and (not _finite_number(radius) or radius <= 0):
+            errors.append(f"{label}.radius must be null or a finite number > 0")
+        plinth = plinth_patch_name(cfg, stem)
+        if plinth in set(patch_names) or plinth in stems:
+            errors.append(f"wheels: plinth patch name '{plinth}' collides with an existing patch or STL name")
+
+    include = wheels.get("include_in_forces", True)
+    if not isinstance(include, bool):
+        errors.append("wheels.include_in_forces must be true or false")
+    elif include is False and seen and not (stems - seen):
+        errors.append("wheels.include_in_forces false needs at least one STL part that is not a wheel")
+
+    contact = wheels.get("contact", {})
+    if not isinstance(contact, dict):
+        errors.append("wheels.contact must be an object")
+        contact = {}
+    unknown = set(contact) - CONTACT_KEYS
+    if unknown:
+        errors.append(f"wheels.contact has unknown keys: {sorted(unknown)}")
+    if not isinstance(contact.get("plinth", False), bool):
+        errors.append("wheels.contact.plinth must be true or false")
+    height = contact.get("height")
+    if height is not None and (not _finite_number(height) or height <= 0):
+        errors.append("wheels.contact.height must be null or a finite number > 0 (metres)")
+    level = contact.get("refinement_level")
+    if level is not None and (not isinstance(level, int) or isinstance(level, bool) or not 0 <= level <= 12):
+        errors.append("wheels.contact.refinement_level must be null or an integer in [0, 12]")
+    if contact.get("plinth") is True and not seen:
+        errors.append("wheels.contact.plinth needs at least one entry in wheels.parts")
+
+    if rotating_any:
+        mode = effective_ground_mode(cfg)
+        if mode == "slip":
+            warnings.append("wheels: rotating wheels with a slip ground (free air) - check that this is intended")
+        elif mode == "fixed" and cfg.get("flow", {}).get("belt") is None:
+            warnings.append(
+                "wheels: rotating wheels on a fixed (stationary) floor - set flow.ground_mode 'moving' "
+                "or a flow.belt so the ground moves with the tread"
+            )
 
 
 def _find_stl(stl_dir: Path, name: str) -> Path | None:

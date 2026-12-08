@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from rapidfoam.core.axes import parse_axis
-from rapidfoam.core.faces import face_assignments, ground_upstream_patch, patch_role
+from rapidfoam.core.faces import face_assignments, ground_belt_patch, ground_upstream_patch, patch_role
 from rapidfoam.core.hostlist import hostlist_value
 
 MONITOR_CLEANUP = """\
@@ -155,14 +155,20 @@ def write_scripts(cfg: dict[str, Any], case_dir: Path) -> None:
     patches = cfg.get("patches", {})
     is_symmetry = any(patch_role(patches, name) == "symmetry" for name in faces.values())
     allow_open = bool(surface_check.get("allow_open", False)) or is_symmetry
-    has_split_ground = bool(ground_upstream_patch(cfg)) and patches.get("ground") in set(faces.values())
+    split_parts = [
+        label for label, active in (
+            ("upstream slip", bool(ground_upstream_patch(cfg))),
+            ("moving belt", bool(ground_belt_patch(cfg))),
+        ) if active
+    ]
+    has_split_ground = bool(split_parts) and patches.get("ground") in set(faces.values())
     allrun_split_ground = (
         "runApplication topoSet\nrunApplication createPatch -overwrite\n"
         if has_split_ground
         else ""
     )
     slurm_split_ground = (
-        '\necho ">>> Splitting ground patch (upstream slip)"\n'
+        f'\necho ">>> Splitting ground patch ({", ".join(split_parts)})"\n'
         "topoSet > log.topoSet 2>&1\n"
         "createPatch -overwrite > log.createPatch 2>&1\n"
         if has_split_ground
@@ -201,6 +207,19 @@ for stl in constant/triSurface/*.stl; do
     surfaceCheck{surface_self_flag} "$stl" >> log.surfaceCheck 2>&1
 done{surface_tail}
 """
+
+    # ---- Invalid-cell guard (after checkMesh, before the solve) ----
+    # A mesh with zero- or negative-volume cells gives no valid result
+    # (postproc.summary.mesh_fatal_issues), whether or not the solver happens to
+    # survive it, so stop before spending the solve. checkMesh itself exits 0.
+    mesh_check = cfg.get("mesh_check", {})
+    if not isinstance(mesh_check, dict):
+        mesh_check = {}
+    invalid_cell_guard = "" if not bool(mesh_check.get("stop_on_invalid_cells", True)) else """
+if grep -qs "Zero or negative cell volume" log.checkMesh; then
+    echo "ERROR: checkMesh found zero- or negative-volume cells - no valid result is possible on this mesh. Stopping before the solver (see log.checkMesh; turn off with mesh_check.stop_on_invalid_cells)." >&2
+    exit 1
+fi"""
 
     reconstruct_mode = str(cfg.get("solver", {}).get("reconstruct", "latest") or "latest").strip().lower()
     mon_cfg = cfg.get("monitor", {})
@@ -305,7 +324,7 @@ if [ -f system/snappyHexMeshDict_layering ]; then
     runParallel -s layering snappyHexMesh -overwrite -noFunctionObjects -dict system/snappyHexMeshDict_layering
 fi
 runParallel checkMesh -allGeometry -allTopology -noFunctionObjects
-{PRESERVE_LAYER_FIELDS}
+{PRESERVE_LAYER_FIELDS}{invalid_cell_guard}
 runApplication reconstructParMesh -constant
 rm -rf processor*
 {allrun_split_ground}runApplication renumberMesh -overwrite -noFunctionObjects
@@ -351,7 +370,7 @@ if [ -f system/snappyHexMeshDict_layering ]; then
     runApplication -s layering snappyHexMesh -overwrite -noFunctionObjects -dict system/snappyHexMeshDict_layering
 fi
 runApplication checkMesh -allGeometry -allTopology -noFunctionObjects
-{PRESERVE_LAYER_FIELDS}
+{PRESERVE_LAYER_FIELDS}{invalid_cell_guard}
 {allrun_split_ground}runApplication renumberMesh -overwrite -noFunctionObjects
 # potentialFoam only initialises the flow field; a failure is non-fatal but is
 # surfaced so a poor start field is not later mistaken for a solver problem.
@@ -510,7 +529,7 @@ fi
 echo ">>> Checking mesh (parallel)"
 mpirun -np $SLURM_NTASKS checkMesh -allGeometry -allTopology -noFunctionObjects -parallel > log.checkMesh 2>&1
 
-{PRESERVE_LAYER_FIELDS}
+{PRESERVE_LAYER_FIELDS}{invalid_cell_guard}
 
 echo ">>> Reconstructing mesh"
 reconstructParMesh -constant > log.reconstructParMesh 2>&1

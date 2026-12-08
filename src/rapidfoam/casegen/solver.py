@@ -13,6 +13,7 @@ from typing import Any
 
 from rapidfoam.core.axes import parse_axis
 from rapidfoam.core.foam import FOOTER, bool_str, foam_header
+from rapidfoam.core.wheels import force_patches as wheel_force_patches
 
 # ============================================================
 # CONTROLDICT
@@ -21,7 +22,11 @@ from rapidfoam.core.foam import FOOTER, bool_str, foam_header
 def write_control_dict(cfg: dict[str, Any], case_dir: Path) -> None:
     """Generate controlDict with force function objects."""
     stl_names = cfg["stl_names"]
-    force_patches = " ".join(stl_names)
+    # Total force objects: every STL part, minus the wheels when wheels.include_in_forces
+    # is false (a balance that does not measure independently supported wheels).
+    force_patches = " ".join(wheel_force_patches(cfg, stl_names))
+    # Wall shear stress is a flow field, not a balance reading: always every part.
+    shear_patches = " ".join(stl_names)
     solver = cfg["solver"]
 
     drag_vec = parse_axis(cfg["outputs"]["drag_axis"])
@@ -60,7 +65,7 @@ def write_control_dict(cfg: dict[str, Any], case_dir: Path) -> None:
             "        type            wallShearStress;\n"
             "        libs            (fieldFunctionObjects);\n"
             "        writeControl    writeTime;\n"
-            f"        patches         ({force_patches});\n"
+            f"        patches         ({shear_patches});\n"
             "    }\n"
         )
     # Locate the extrema of a volume field: gives the max y+ AND its coordinate,

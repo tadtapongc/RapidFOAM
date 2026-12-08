@@ -1,0 +1,64 @@
+{
+  "name": "search_fast_r1",
+  "kind": "search",
+  "preset": "fast",
+  "question": "Preset rebuild, round 1 (README section 10): which combination of fast-preset settings, changed all at once, gives the lowest family-mean error to the wind tunnel on the ten tuning cases (Ahmed 0/12.5/25/35 deg, Tyrrell h/c 0.112 and free air, the three Zerihan two-element cases, Windsor without wheels), within the fast budget?",
+  "decision": "Fixed before running (2026-12-08). Every run must pass the gates: no fatal mesh issue, not diverged, forces present, cell cap not reached; a combination with any tuning case failing a gate is out. Case score in points of the reference: wings 2/3 |C_L error| + 1/3 |C_D error|, bodies |C_D error|. Combination score: mean over families (ahmed, tyrrell, zerihan, windsor), each family the mean of its cases. Lowest score leads; combinations within 1.0 point of the lowest are decided by tuning cost (core-hours). The leaders then run on the budget case (DrivAer notchback, full model, generated with --role budget): over 5 M half-car cells (full-model cells / 2), over 1 h wall estimated on 32 cores (linear scaling from the cores used), or a reached cell cap puts a combination out; DrivAer forces are reported, not gated, until the tyre-contact feature exists. The final candidates run the held-back cases (--role heldback); a held-back score more than 5 points above the tuning score is flagged and reported. Round 1 narrows the space; it does not by itself ship a preset. The Zerihan family is free-transition data scored with a fully turbulent model (flagged). A winner using mesh_params.auto_size (a heuristic, off by default) is reported but turning it on by default stays the user's decision.",
+  "thresholds": {
+    "cl_weight": 0.6667,
+    "tie_pts": 1.0,
+    "heldback_flag_pts": 5.0,
+    "budget_cells_max": 5000000,
+    "budget_wall_hours": 1.0,
+    "budget_cores": 32
+  },
+  "seed": 20261208,
+  "n_samples": 30,
+  "include_preset": true,
+  "common_overrides": {
+    "mesh_params": {
+      "base_cell_size": null,
+      "surface_level": null,
+      "edge_level": null
+    },
+    "layers": null,
+    "mesh_quality": null,
+    "mesh_regions": null,
+    "solver": {
+      "end_time": null,
+      "write_interval": null
+    },
+    "slurm": {
+      "time": "04:00:00",
+      "mem_per_cpu": "2G"
+    }
+  },
+  "space": [
+    {"key": "mesh_params.cells_per_length", "values": [14, 17, 20, 24, 28]},
+    {"key": "mesh_params.surface_level", "values": [[2, 3], [3, 4], [3, 5], [4, 5]]},
+    {"key": "mesh_params.edge_level", "values": [4, 5, 6]},
+    {"key": "mesh_params.near_wake_level", "values": [1, 2, 3]},
+    {"key": "layers.n_layers", "values": [3, 5, 8]},
+    {"key": "layers.y_plus_target", "values": [30, 50, 100]},
+    {"key": "layers.expansion_ratio", "values": [1.1, 1.2]},
+    {"key": "layers.ground_layers", "values": [false, true]},
+    {"key": "schemes.div_U", "values": ["bounded Gauss limitedLinear 1", "bounded Gauss linearUpwind grad(U)"]},
+    {"key": "solver.end_time", "values": [500, 800, 1200]},
+    {"key": "mesh_params.auto_size", "values": [false, true]}
+  ],
+  "cases": [
+    {"benchmark": "ahmed_0deg", "family": "ahmed", "n_procs": 16},
+    {"benchmark": "ahmed_12_5deg", "family": "ahmed", "n_procs": 16},
+    {"benchmark": "ahmed_25deg", "family": "ahmed", "n_procs": 16},
+    {"benchmark": "ahmed_35deg", "family": "ahmed", "n_procs": 16},
+    {"benchmark": "tyrrell026_ground_h0112", "family": "tyrrell", "n_procs": 16},
+    {"benchmark": "tyrrell026_freestream", "family": "tyrrell", "n_procs": 16},
+    {"benchmark": "zerihan_double_datum_h0158", "family": "zerihan", "n_procs": 16},
+    {"benchmark": "zerihan_double_datum_h0395", "family": "zerihan", "n_procs": 16},
+    {"benchmark": "zerihan_double_low_h0395", "family": "zerihan", "n_procs": 16},
+    {"benchmark": "windsor_squareback_nw", "family": "windsor", "n_procs": 32},
+    {"benchmark": "tyrrell026_ground_h0224", "family": "tyrrell", "role": "heldback", "n_procs": 16},
+    {"benchmark": "tyrrell026_ground_h0448", "family": "tyrrell", "role": "heldback", "n_procs": 16},
+    {"benchmark": "drivaer_notchback", "role": "budget", "full_model": true, "n_procs": 32}
+  ]
+}
