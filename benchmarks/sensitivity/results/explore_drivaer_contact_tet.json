@@ -1,0 +1,75 @@
+{
+  "study": "explore_drivaer_contact_tet",
+  "stage": 2,
+  "kind": "mesh",
+  "benchmark": "drivaer_notchback",
+  "question": "Exploratory, mesh only: with level-7 tyre-contact boxes, does the layering gate minTetQuality -1e30 also fill DrivAer's prism layers, and how close is the car mesh to usable?",
+  "decision": "EXPLORATORY (2026-12-08): not a decision rule. These runs look for promising standard settings for cars; nothing here changes a default. A candidate that looks good must pass a confirmation study with a rule fixed before running, on cases not used here. The thresholds are the confirmation trade-off rule, applied only to report how each run would score. The control is the contact screen's box7_fast case (same generated case; linked, not re-run).",
+  "thresholds": {
+    "stack_fraction_gain_pts": 10.0,
+    "max_skewness_at_most": 6.0
+  },
+  "rows": [
+    {
+      "name": "box7_fast",
+      "label": "fast + level-7 contact boxes (control; the contact screen's case)",
+      "position": null,
+      "case_dir": "cases/sens_explore_drivaer_contact_tet_box7_fast",
+      "run": true,
+      "stack_fraction": 0.3067,
+      "first_layer": 0.5866,
+      "layer_patches": {
+        "drivaer_body": 0.354,
+        "drivaer_wheels": 0.248,
+        "drivaer_plinths": 0.642
+      },
+      "cells": 3122956,
+      "max_non_ortho": 71.553147,
+      "max_skewness": 7.3259735,
+      "mesh_verdict": "bad",
+      "mesh_fatal": [
+        "extreme skewness (7.32597 > 6)"
+      ],
+      "cap_reached": false,
+      "cd_vs_ref_pct": null,
+      "cd_vs_baseline_pct": null,
+      "cl_vs_ref_pct": null,
+      "cl_vs_baseline_pct": null,
+      "verdict": "control"
+    },
+    {
+      "name": "box7_tet_fast",
+      "label": "fast + level-7 contact boxes + layering minTetQuality -1e30",
+      "position": null,
+      "case_dir": "cases/sens_explore_drivaer_contact_tet_box7_tet_fast",
+      "run": true,
+      "compare_to": "box7_fast",
+      "stack_fraction": 0.7745,
+      "first_layer": 0.9271,
+      "layer_patches": {
+        "drivaer_body": 0.796,
+        "drivaer_wheels": 0.748,
+        "drivaer_plinths": 0.904
+      },
+      "cells": 4140521,
+      "max_non_ortho": 64.995381,
+      "max_skewness": 7.3259735,
+      "mesh_verdict": "bad",
+      "mesh_fatal": [
+        "extreme skewness (7.32597 > 6)"
+      ],
+      "cap_reached": false,
+      "cd_vs_ref_pct": null,
+      "cd_vs_baseline_pct": null,
+      "cl_vs_ref_pct": null,
+      "cl_vs_baseline_pct": null,
+      "stack_gain_pts": 46.78,
+      "first_layer_gain_pts": 34.05,
+      "cells_change_pct": 32.58339214513428,
+      "improved": true,
+      "harmed": false,
+      "verdict": "PASS"
+    }
+  ],
+  "recorded_utc": "2026-12-08T08:40:14Z"
+}

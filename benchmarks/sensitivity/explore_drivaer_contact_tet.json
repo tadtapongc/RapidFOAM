@@ -1,0 +1,163 @@
+{
+  "name": "explore_drivaer_contact_tet",
+  "stage": 2,
+  "kind": "mesh",
+  "question": "Exploratory, mesh only: with level-7 tyre-contact boxes, does the layering gate minTetQuality -1e30 also fill DrivAer's prism layers, and how close is the car mesh to usable?",
+  "benchmark": "drivaer_notchback",
+  "common_overrides": {
+    "solver": {
+      "end_time": 1,
+      "write_interval": 1
+    },
+    "slurm": {
+      "time": "03:00:00"
+    }
+  },
+  "variants": [
+    {
+      "name": "box7_fast",
+      "label": "fast + level-7 contact boxes (control; the contact screen's case)",
+      "base": "presets_drivaer_notchback/fast",
+      "overrides": {
+        "mesh_params": {
+          "extra_refinement_regions": [
+            {
+              "name": "contactFL_L7",
+              "min": [
+                -0.109,
+                -0.863,
+                -0.3186
+              ],
+              "max": [
+                0.122,
+                -0.657,
+                -0.305
+              ],
+              "level": 7
+            },
+            {
+              "name": "contactFR_L7",
+              "min": [
+                -0.109,
+                0.657,
+                -0.3186
+              ],
+              "max": [
+                0.122,
+                0.863,
+                -0.305
+              ],
+              "level": 7
+            },
+            {
+              "name": "contactRL_L7",
+              "min": [
+                2.677,
+                -0.866,
+                -0.3186
+              ],
+              "max": [
+                2.909,
+                -0.66,
+                -0.305
+              ],
+              "level": 7
+            },
+            {
+              "name": "contactRR_L7",
+              "min": [
+                2.677,
+                0.66,
+                -0.3186
+              ],
+              "max": [
+                2.909,
+                0.866,
+                -0.305
+              ],
+              "level": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "box7_tet_fast",
+      "label": "fast + level-7 contact boxes + layering minTetQuality -1e30",
+      "base": "presets_drivaer_notchback/fast",
+      "compare_to": "box7_fast",
+      "overrides": {
+        "mesh_params": {
+          "extra_refinement_regions": [
+            {
+              "name": "contactFL_L7",
+              "min": [
+                -0.109,
+                -0.863,
+                -0.3186
+              ],
+              "max": [
+                0.122,
+                -0.657,
+                -0.305
+              ],
+              "level": 7
+            },
+            {
+              "name": "contactFR_L7",
+              "min": [
+                -0.109,
+                0.657,
+                -0.3186
+              ],
+              "max": [
+                0.122,
+                0.863,
+                -0.305
+              ],
+              "level": 7
+            },
+            {
+              "name": "contactRL_L7",
+              "min": [
+                2.677,
+                -0.866,
+                -0.3186
+              ],
+              "max": [
+                2.909,
+                -0.66,
+                -0.305
+              ],
+              "level": 7
+            },
+            {
+              "name": "contactRR_L7",
+              "min": [
+                2.677,
+                0.66,
+                -0.3186
+              ],
+              "max": [
+                2.909,
+                0.866,
+                -0.305
+              ],
+              "level": 7
+            }
+          ]
+        },
+        "mesh_quality": {
+          "layering_relaxed": {
+            "minTetQuality": -1e+30
+          }
+        }
+      }
+    }
+  ],
+  "decision": "EXPLORATORY (2026-12-08): not a decision rule. These runs look for promising standard settings for cars; nothing here changes a default. A candidate that looks good must pass a confirmation study with a rule fixed before running, on cases not used here. The thresholds are the confirmation trade-off rule, applied only to report how each run would score. The control is the contact screen's box7_fast case (same generated case; linked, not re-run).",
+  "thresholds": {
+    "stack_fraction_gain_pts": 10.0,
+    "max_skewness_at_most": 6.0
+  }
+}

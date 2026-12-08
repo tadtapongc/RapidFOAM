@@ -1,0 +1,92 @@
+{
+  "name": "explore_wing_tyrrell026_freestream",
+  "stage": 2,
+  "kind": "variants",
+  "question": "Exploratory: which standard near-wall or surface setting improves wing lift and drag together? linearUpwind + fine's y+ 1 stack combined; a cheaper y+ 5 stack (12 layers, expansion 1.2); and that y+ 5 stack with surface level (5, 6) instead of (4, 5), to isolate leading-edge resolution.",
+  "benchmark": "tyrrell026_freestream",
+  "variants": [
+    {
+      "name": "control_standard",
+      "label": "standard preset as shipped (control; the wing study's case)",
+      "base": "presets_tyrrell026_freestream/standard",
+      "overrides": {}
+    },
+    {
+      "name": "lu_yplus1_standard",
+      "label": "standard + linearUpwind for U + fine's y+ 1 stack (as yplus1_standard)",
+      "base": "presets_tyrrell026_freestream/standard",
+      "compare_to": "control_standard",
+      "overrides": {
+        "layers": {
+          "n_layers": 20,
+          "expansion_ratio": 1.1,
+          "y_plus_target": 1
+        },
+        "mesh_quality": {
+          "layering_relaxed": {
+            "minDeterminant": 1e-06,
+            "minVol": 1e-20,
+            "minTetQuality": -1e+30
+          },
+          "verdict_bands": {
+            "max_aspect_ratio": {
+              "good": 500.0,
+              "caution": 1000.0
+            }
+          }
+        },
+        "slurm": {
+          "time": "16:00:00"
+        },
+        "schemes": {
+          "div_U": "bounded Gauss linearUpwind grad(U)"
+        }
+      }
+    },
+    {
+      "name": "yplus5_standard",
+      "label": "standard + y+ 5 stack: 12 layers, expansion 1.2",
+      "base": "presets_tyrrell026_freestream/standard",
+      "compare_to": "control_standard",
+      "overrides": {
+        "layers": {
+          "n_layers": 12,
+          "expansion_ratio": 1.2,
+          "y_plus_target": 5
+        }
+      }
+    },
+    {
+      "name": "surf56_yplus5_standard",
+      "label": "standard + y+ 5 stack + surface level (5, 6); cell cap raised to 40 M so the mesh is not truncated",
+      "base": "presets_tyrrell026_freestream/standard",
+      "compare_to": "control_standard",
+      "n_procs": 32,
+      "overrides": {
+        "layers": {
+          "n_layers": 12,
+          "expansion_ratio": 1.2,
+          "y_plus_target": 5
+        },
+        "mesh_params": {
+          "surface_level": [
+            5,
+            6
+          ],
+          "maxGlobalCells": 40000000
+        },
+        "slurm": {
+          "time": "16:00:00",
+          "mem_per_cpu": "3G"
+        }
+      }
+    }
+  ],
+  "decision": "EXPLORATORY (2026-12-08): not a decision rule. These runs look for promising standard settings for wings; nothing here changes a default. A candidate that looks good must pass a confirmation study with a rule fixed before running, on cases not used here. The thresholds are the confirmation trade-off rule, applied only to report how each run would score. The control is the wing study's control_standard case (same generated case; linked, not re-run).",
+  "thresholds": {
+    "net_gain_pts": 3.0,
+    "cl_weight": 0.6667,
+    "max_loss_pts": 5.0,
+    "require_converged": true
+  }
+}
