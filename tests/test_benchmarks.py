@@ -52,6 +52,7 @@ from benchmarks.sensitivity import (  # noqa: E402
     variant_override_layers,
     variant_overrides,
 )
+from benchmarks.windsor_squareback_nw import prepare_geometry as windsor_prep  # noqa: E402
 from benchmarks.wing.generate_stl import (  # noqa: E402
     _box_triangles,
     build_multi_element_triangles,
@@ -262,6 +263,7 @@ class BenchmarkSuiteTest(unittest.TestCase):
             "zerihan_double_datum_h0158",
             "zerihan_double_low_h0395",
             "drivaer_notchback",
+            "windsor_squareback_nw",
         ):
             self.assertIn(expected, benches)
 
@@ -1180,6 +1182,70 @@ endsolid Tire_Plinth_front
             u_text = (case_dir / "0" / "U").read_text(encoding="utf-8")
             self.assertIn("ground_upstream", u_text)
             self.assertIn("createPatch -overwrite", (case_dir / "run.sh").read_text(encoding="utf-8"))
+
+
+class WindsorBenchmarkTest(unittest.TestCase):
+    """The Windsor body in the Loughborough tunnel; its geometry is not stored in git."""
+
+    @staticmethod
+    def _binary_stl(triangles):
+        import struct
+
+        data = bytearray(80)
+        data += struct.pack("<I", len(triangles))
+        for tri in triangles:
+            data += struct.pack("<12f", 0.0, 0.0, 1.0, *tri)
+            data += bytes(2)
+        return bytes(data)
+
+    def test_prepare_converts_binary_millimetres_to_ascii_metres(self):
+        data = self._binary_stl([(-560.8, 0.0, 50.0, 483.2, 0.0, 50.0, 0.0, 194.5, 339.0)])
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "windsor_nw.stl"
+            stats = windsor_prep.convert(data, out)
+            text = out.read_text(encoding="ascii")
+        self.assertEqual(stats["facets"], 1)
+        self.assertTrue(text.startswith("solid windsor_nw\n"))
+        self.assertTrue(text.rstrip().endswith("endsolid windsor_nw"))
+        self.assertAlmostEqual(stats["min"][0], -0.5608, places=6)
+        self.assertAlmostEqual(stats["max"][2], 0.339, places=6)
+
+    def test_prepare_rejects_a_file_that_is_not_binary_stl(self):
+        with self.assertRaisesRegex(ValueError, "not a binary STL"):
+            list(windsor_prep.binary_triangles(b"solid ascii\n" + b" " * 100))
+
+    def test_reference_scores_drag_only_at_the_measured_conditions(self):
+        ref, cfg, _ = load_benchmark_spec("windsor_squareback_nw")
+        self.assertEqual(ref["reference"]["cd"], 0.307)
+        self.assertEqual(ref["reference"]["cd_tolerance_pct"], 10.0)
+        self.assertIsNone(ref["reference"]["cl"])
+        self.assertEqual(cfg["flow"]["velocity"], ref["conditions"]["velocity_m_s"])
+        self.assertEqual(cfg["force_refs"]["Aref"], ref["conditions"]["aref_full_m2"])
+        re_l = ref["conditions"]["velocity_m_s"] * ref["conditions"]["length_m"] / ref["conditions"]["nu_m2_s"]
+        self.assertAlmostEqual(re_l / ref["conditions"]["reynolds_length"], 1.0, places=3)
+
+    def test_generates_the_tunnel_working_section_from_stand_in_geometry(self):
+        _ref, _cfg, bench_dir = load_benchmark_spec("windsor_squareback_nw")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            root = tmp_root / "benchmarks"
+            shutil.copytree(bench_dir, root / "windsor_squareback_nw",
+                            ignore=shutil.ignore_patterns("*.stl", "__pycache__"))
+            write_stl(root / "windsor_squareback_nw" / "windsor_nw.stl", "windsor_nw",
+                      _box_triangles(-0.5608, 0.4832, -0.1945, 0.1945, 0.05, 0.339))
+            case_dir = generate_benchmark_case(
+                "windsor_squareback_nw", root=root, project_dir=tmp_root,
+                case_dir=tmp_root / "windsor", fidelity="fast", reporter=lambda _: None,
+            )
+            block = (case_dir / "system" / "blockMeshDict").read_text(encoding="utf-8")
+            self.assertIn("(-4.0 0.0 0.0)", block)
+            self.assertIn("(6.0 0.96 1.32)", block)  # half of the 1.92 m x 1.32 m working section
+            self.assertIn("symmetry", block)
+            control = (case_dir / "system" / "controlDict").read_text(encoding="utf-8")
+            self.assertIn("dragDir         (1 0 0)", control)
+            self.assertIn("Aref            0.112", control)
+            topo = (case_dir / "system" / "topoSetDict").read_text(encoding="utf-8")
+            self.assertIn("-2.5", topo)  # no-slip floor from the end of the contraction
 
 
 if __name__ == "__main__":

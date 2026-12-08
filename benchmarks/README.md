@@ -97,6 +97,7 @@ The pass/fail tolerances are **our own choice**, not taken from the sources (see
 | `zerihan_double_datum_h0395` | Validation (free transition) | Tyrrell 026 main element + flap, datum flap, h/c = 0.395 | 7.5 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 2.12, 0.198 | [4] Figs. 36b, 38a | ±10 %, ±20 % |
 | `zerihan_double_datum_h0158` | Validation (free transition) | as above, h/c = 0.158 | 7.5 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 2.80, 0.253 | [4] Figs. 36b, 38a | ±10 %, ±20 % |
 | `zerihan_double_low_h0395` | Validation (free transition) | as above, flap −8.5°, h/c = 0.395 | 7.5 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 1.46, 0.102 | [4] Figs. 36b, 38a | ±10 %, ±20 % |
+| `windsor_squareback_nw` | Validation | Windsor body, square-back, no wheels, in the tunnel's working section | 3.00 × 10⁶ (L) | C<sub>D</sub>, body + pins | 0.307 | [15] Set A | ±10 % |
 | `drivaer_notchback` | Validation (full car) | DrivAer notchback, closed cooling, static floor and wheels, full model | 1.19 × 10⁷ (L) | C<sub>D</sub>, whole car | 0.255 | [13] via [14] Table 1 | ±10 % |
 | `naca0012_wing_a8` | Theory estimate | NACA 0012 rectangular wing, AR = 6, α = 8°, free air | 9.9 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 0.625, 0.044 | [6] + lifting line | ±10 %, ±20 % |
 | `naca4412_ground_h015` | Regression check | Inverted NACA 4412 + endplates, h/c = 0.15 | 4.9 × 10⁵ (c) | C<sub>L</sub> | 1.25 | estimate (no source) | ±25 % |
@@ -179,6 +180,15 @@ C<sub>L</sub> = 1.25 (accepted range 1.0–1.6) is an engineering estimate for a
 - **Scoring:** only C<sub>D</sub> of the whole car (body + wheels + plinths), ±10 %. Lift is reported, not scored: RANS lift on this car is known to be poor (the SRS result above is 0.033 against 0.087). RapidFOAM reports downforce, so the measured lift corresponds to C<sub>L</sub> = −0.087.
 - **Geometry:** not stored in this repository. `benchmarks/drivaer_notchback/prepare_geometry.py` downloads the workshop STL, checks its SHA-256, drops the workshop's own domain and control surfaces, and writes `drivaer_body.stl`, `drivaer_wheels.stl` and `drivaer_plinths.stl` (about 8.5 million triangles in total) into the benchmark folder.
 - **Known differences, fixed before any run:** the floor splits at x = −2.339 m (`flow.ground_no_slip_start`: slip upstream, fixed no-slip downstream) to match the workshop's 55 mm floor boundary-layer start. The inlet uses ν<sub>t</sub>/ν = 10 instead of the workshop's 5 m length scale, and no open-jet correction is applied.
+
+### 3.9 Windsor body: Varney et al. (2021) [15]
+
+- **Model and facility:** the 25 % scale Windsor body (1.044 m long, 0.389 m wide, 50 mm ground clearance), square-back, without wheels, on four mounting pins, in the Loughborough Large Wind Tunnel: a closed 1.92 m × 1.32 m working section with a fixed floor. Measured at 39.67 m/s (Re<sub>L</sub> = 3.0 × 10⁶ at the recorded 277.7 K), 300 s mean.
+- **Reference:** C<sub>D</sub> = 0.307, C<sub>L</sub> = −0.0296 (lift positive upward), frontal area 0.112 m², printed in the dataset's force file. The same set has 128 mean surface pressures (centreline, upper glasshouse, front bumper, base) and PIV planes, kept for later comparison.
+- **Scoring:** C<sub>D</sub> of the whole model (body + pins), ±10 %. The pins carry the model to the balance below the floor, so their force is assumed to be part of the measurement (the dataset does not say so explicitly). Lift is reported as an absolute error, not scored: it is close to zero, so a percentage band would be meaningless.
+- **Tunnel walls:** the data are **not corrected for blockage** (4.4 %), so the domain is the working section itself, taken from the dataset's tunnel geometry: half model, 0.96 m to the side wall, 1.32 m to the roof, slip side and top walls. The floor is no-slip from x = −2.5 m (the end of the contraction), slip upstream to the inlet at −4.0 m; the outlet at +6.0 m is a straight extension where the tunnel has its diffuser.
+- **Assumptions fixed before any run:** inlet turbulence intensity 0.2 % (not stated in the dataset), ν<sub>t</sub>/ν = 10, the force basis above. The wake is known to switch between two asymmetric states [15]; a steady RANS solve on a half model cannot show this.
+- **Geometry:** not stored in this repository (licence CC BY-NC 4.0). `benchmarks/windsor_squareback_nw/prepare_geometry.py` converts the dataset's binary STL (mm) to `windsor_nw.stl` (ASCII, metres) after checking its SHA-256.
 
 ## 4. Numerical method
 
@@ -522,6 +532,19 @@ The mesh screen rejected `tet` (layering `minTetQuality` −1e30) on checkMesh f
 - **Reported, not judged:** face-tet error counts, mesh verdicts and cells. The extra cells are the prism layers the preset specifies; the +33 % on DrivAer `fast` was already known from the screen, so a cell limit chosen now could not be neutral, and none is set.
 - **Order and decision:** all `fast` runs and the Ahmed and Tyrrell `standard` runs first (14 runs); DrivAer `standard` (about 2,000 core-hours) only if all of those PASS. The setting becomes the proposed layering default for `fast` and `standard` only if every run PASSES; one FAIL ends it.
 
+### Stage 2 tet-gate results (2026-12-08)
+
+All 14 runs finished; scored with `evaluate --record` (`results/tet_*.json`). Changes are in \|error\| points against the control of the same preset.
+
+| Case | `fast` | `standard` |
+| :--- | :--- | :--- |
+| Ahmed 25° | PASS (C<sub>D</sub> +7.7 % → +7.1 %, −0.6) | PASS (−0.9 % → −0.9 %, −0.0) |
+| Tyrrell, h/c 0.112 | **FAIL**: C<sub>L</sub> −13.3 % → −25.6 % (+12.3) | PASS (C<sub>L</sub> +0.5, C<sub>D</sub> −0.5) |
+| Tyrrell, free air | **FAIL**: C<sub>D</sub> +85.3 % → +93.1 % (+7.7) | PASS (C<sub>L</sub> −0.1, C<sub>D</sub> −0.1) |
+| DrivAer | PASS, shared mesh issue (C<sub>D</sub> +13.5 % → +13.5 %) | not run |
+
+Two `fast` runs fail, so under the rule fixed in advance the setting is not adopted and DrivAer `standard` was not run. On `standard` it changed the forces by at most 0.5 points either way. On DrivAer `fast` the layers were much more complete (stack 0.29 → 0.74 of target) and the drag did not move, so building the layers did not improve the forces anywhere it was measured. This closes Stage 2; the presets are now being rebuilt from scratch (section 10).
+
 Commands:
 
 ```bash
@@ -530,6 +553,32 @@ python benchmarks/sensitivity.py generate grid_ahmed_25deg            # writes c
 # solve each case (sbatch run.sh), then:
 python benchmarks/sensitivity.py evaluate grid_ahmed_25deg --record   # writes sensitivity/results/grid_ahmed_25deg.json
 ```
+
+## 10. Rebuilding the presets (plan fixed 2026-12-08, before any rebuild run)
+
+Stage 2 changed the old defaults one setting at a time and found no change that helped everywhere. The presets are now rebuilt from scratch: any setting may change, tested as widely as needed, judged against wind-tunnel data on more geometries. This section fixes the rules before any rebuild run; they are not changed after results.
+
+**Budgets.** Hard limits, measured on a full car (half model; a full-model case may use twice the cells). A setting that goes over, or reaches its `maxGlobalCells` cap, is out.
+
+| Preset | Use | Cells (half car) | Wall time | Accuracy aimed for |
+| :--- | :--- | :---: | :--- | :--- |
+| `fast` | comparing design changes, many a day | 3–5 M | ≤ 1 h on 32 cores | direction and ranking of changes right; about ±10–15 % |
+| `standard` | design decisions | 10–15 M | ≤ 4 h on 64 cores | C<sub>D</sub> about ±5 %, C<sub>L</sub> about ±10 % |
+| `fine` | final numbers | 30–40 M | ≤ 12 h on 128 cores | close to the tunnel's own scatter; forces that stop changing with refinement |
+
+Sources for the sizes: a Formula Student full car converged at about 20–25 M cells (whole car) [16]; on the DrivAer fastback, RANS drag error fell from 8.2 % at 6 M to 2.2 % at 24 M cells (whole car) [17]; our runs cost about 10 core-hours per million cells, meshing included. The accuracy column is reported, not a gate: if a preset cannot reach it within its budget, that is reported and the budget is not raised without a decision.
+
+**Gates (every case, every candidate):** the mesh has no fatal issue, the run does not diverge, forces are present, and the cell cap is not reached. Cars enter the gates only once the tyre-contact feature exists; until then their runs are reported but not used to reject a candidate.
+
+**Score.** For each scored case, the error in points of the reference: wings ⅔ \|C<sub>L</sub> error\| + ⅓ \|C<sub>D</sub> error\|; bodies \|C<sub>D</sub> error\| (plus lift where a case scores it). A preset's score is the mean over geometry families, so a family with several cases (Ahmed's four slant angles, Zerihan's three settings, a later wing-angle sweep) counts once, as the mean of its cases. Surface-pressure and trend errors are reported next to the score. Within a preset's budget the lowest score wins; candidates within 1 point of each other are decided by cost. The Zerihan two-element cases are free-transition data scored with a fully turbulent model; they stay in the score but their family is flagged.
+
+**Tuning and held-back cases.** Tuning: Ahmed 0°, 12.5°, 25°, 35°; Tyrrell h/c 0.112 and free air; the three Zerihan cases; Windsor without wheels. Held back, run only on the final candidates: Tyrrell h/c 0.224 and 0.448, and later Windsor in yaw. A preset whose held-back error is more than 5 points above its tuning score is flagged and reported. The NACA cases are theory estimates or regression checks and are not scored.
+
+**New cases.** Each new benchmark gets its reference and tolerance written before its first run. Windsor without wheels is the first (section 3.9). DrivAer hp-F (moving belt, rotating wheels, rear-wing sweep) and the Loughborough DrivAer rear shapes follow once RapidFOAM can model rotating wheels and the tyre contact.
+
+**Decisions.** The rule picks the winner; a choice against it (a trade-off judged better by the team) may be made but is written down as an engineering judgement with its reasons, next to the rule's own result.
+
+**First step:** `baseline_windsor_squareback_nw` runs the shipped `fast` and `standard` on Windsor, to measure where the old presets start on a geometry they were never tuned on.
 
 ## References
 
@@ -547,3 +596,6 @@ python benchmarks/sensitivity.py evaluate grid_ahmed_25deg --record   # writes s
 12. ASME (2009). *V&V 20-2009: Standard for Verification and Validation in Computational Fluid Dynamics and Heat Transfer*. American Society of Mechanical Engineers, New York.
 13. Hupertz, B., Chalupa, K., Krueger, L., Howard, K., Glueck, H.-D., Lewington, N., Chang, J.-H. & Shin, Y.-s. (2021). On the aerodynamics of the notchback Open Cooling DrivAer: a detailed investigation of wind tunnel data for improved correlation and reference. *SAE Technical Paper* 2021-01-0958. doi:[10.4271/2021-01-0958](https://doi.org/10.4271/2021-01-0958)
 14. Ashton, N. et al. (2024). DrivAerML: high-fidelity computational fluid dynamics dataset for road-car external aerodynamics. arXiv:[2408.11969](https://arxiv.org/abs/2408.11969)
+15. Varney, M., Pavia, G., Passmore, M. & Crickmore, C. (2021). *Windsor Model Experimental Aerodynamic Dataset* (version 2). Loughborough University. doi:[10.17028/rd.lboro.13161284](https://doi.org/10.17028/rd.lboro.13161284)
+16. SimScale (2020). Dynamis PRC Formula Student team, full-car CFD after mesh convergence studies, about 20–25 million cells. [simscale.com/blog/dynamis-prc](https://www.simscale.com/blog/dynamis-prc/)
+17. Elrefaie, M., Morar, F., Dai, A. & Ahmed, F. (2024). DrivAerNet++: a large-scale multimodal car dataset with computational fluid dynamics simulations and deep learning benchmarks. arXiv:[2406.09624](https://arxiv.org/abs/2406.09624)

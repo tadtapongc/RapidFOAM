@@ -1,0 +1,56 @@
+{
+  "case_name": "bench_windsor_squareback_nw",
+  "stl_files": ["windsor_nw.stl"],
+  "fidelity": "standard",
+  "flow": {
+    "velocity": 39.67,
+    "direction": "+x",
+    "ground": true,
+    "ground_mode": "fixed",
+    "ground_no_slip_start": -2.5
+  },
+  "outputs": {
+    "drag_axis": "+x",
+    "downforce_axis": "-z"
+  },
+  "fluid": {
+    "nu": 1.38e-5,
+    "rho": 1.26
+  },
+  "turbulence": {
+    "model": "kOmegaSST",
+    "intensity": 0.002,
+    "nut_ratio": 10
+  },
+  "force_refs": {
+    "lRef": 0.637,
+    "Aref": 0.112,
+    "CofR": [0.0, 0.0, 0.0]
+  },
+  "domain_box": {
+    "min": [-4.0, 0.0, 0.0],
+    "max": [6.0, 0.96, 1.32]
+  },
+  "domain_faces": {
+    "-x": "inlet",
+    "+x": "outlet",
+    "-z": "ground",
+    "+z": "walls",
+    "-y": "symmetry",
+    "+y": "walls"
+  },
+  "symmetry_plane": 0.0,
+  "ground_plane": 0.0,
+  "solver": {
+    "end_time": 2500,
+    "write_interval": 1250,
+    "purge_write": 1,
+    "reconstruct": "none"
+  },
+  "parallel": {
+    "n_procs": 16
+  },
+  "slurm": {
+    "time": "16:00:00"
+  }
+}

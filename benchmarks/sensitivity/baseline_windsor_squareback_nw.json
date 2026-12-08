@@ -1,0 +1,52 @@
+{
+  "name": "baseline_windsor_squareback_nw",
+  "kind": "presets",
+  "question": "Preset rebuild, starting point on a geometry the old presets were never tuned on (Windsor square-back, no wheels, fixed floor, tunnel walls modelled): how close do the shipped fast and standard presets come to the measured C_D 0.307 (+-10 %), and at what cost (cells, wall-clock hours)?",
+  "benchmark": "windsor_squareback_nw",
+  "baseline": {
+    "label": "no recorded run (new benchmark)"
+  },
+  "variants": [
+    {
+      "name": "fast",
+      "label": "fast preset as shipped",
+      "n_procs": 16,
+      "overrides": {
+        "fidelity": "fast",
+        "layers": null,
+        "mesh_quality": null,
+        "solver": {
+          "end_time": null,
+          "write_interval": null
+        },
+        "slurm": {
+          "time": "06:00:00",
+          "mem_per_cpu": "3G"
+        }
+      }
+    },
+    {
+      "name": "standard",
+      "label": "standard preset as shipped",
+      "n_procs": 32,
+      "overrides": {
+        "fidelity": "standard",
+        "layers": null,
+        "mesh_quality": null,
+        "solver": {
+          "end_time": null,
+          "write_interval": null
+        },
+        "slurm": {
+          "time": "16:00:00",
+          "mem_per_cpu": "3G"
+        }
+      }
+    }
+  ],
+  "decision": "Fixed before running (2026-12-08). A measurement of where the shipped presets start, not a decision about them: each preset is reported against the benchmark's fixed tolerance (C_D 0.307 +-10 %, solver-usable), with lift (absolute error), cells and hours. Nothing is changed on the result alone; it feeds the preset rebuild (README section 10).",
+  "thresholds": {
+    "benchmark_tolerance": true,
+    "cd_tolerance_pct": 10.0
+  }
+}

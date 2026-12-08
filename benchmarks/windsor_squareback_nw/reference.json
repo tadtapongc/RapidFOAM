@@ -1,0 +1,49 @@
+{
+  "name": "windsor_squareback_nw",
+  "title": "Windsor body, square-back, no wheels (Loughborough Large Wind Tunnel, fixed floor)",
+  "category": "bluff_body",
+  "geometry": {
+    "external": true,
+    "prepare": "benchmarks/windsor_squareback_nw/prepare_geometry.py",
+    "files": [
+      "windsor_nw.stl"
+    ],
+    "note": "Not stored in git (dataset licence CC BY-NC 4.0). Download Geometry.zip from doi:10.17028/rd.lboro.13161284 and run the prepare script on it; it checks the SHA-256 of the assembly STL and writes windsor_nw.stl (ASCII, metres) into this folder."
+  },
+  "conditions": {
+    "velocity_m_s": 39.67,
+    "nu_m2_s": 1.38e-05,
+    "rho_kg_m3": 1.26,
+    "length_m": 1.044,
+    "wheelbase_m": 0.637,
+    "reynolds_length": 3001500,
+    "aref_full_m2": 0.112,
+    "ground_clearance_m": 0.05,
+    "air_temperature_k": 277.73,
+    "test_section_m": [1.92, 1.32],
+    "turbulence_intensity": 0.002
+  },
+  "reference": {
+    "cd": 0.307,
+    "cd_tolerance_pct": 10.0,
+    "cl": null,
+    "cl_tolerance_pct": null,
+    "force_parts": ["windsor_nw"],
+    "force_parts_note": "Scored on the whole model: body plus its four mounting pins. The pins carry the model to the balance under the floor, so their force is part of the measurement (assumed from the dataset's description of the set-up; the dataset does not say so explicitly).",
+    "lift_note": "Lift is reported, not scored: the measured value is close to zero (Cl -0.0296, lift positive upward), so a percentage band is meaningless. RapidFOAM's downforce axis is -z, so the experiment corresponds to cl_sim = +0.0296. Absolute error is reported."
+  },
+  "sources": [
+    {
+      "citation": "Varney, M., Pavia, G., Passmore, M., & Crickmore, C. (2021). Windsor Model Experimental Aerodynamic Dataset (Version 2). Loughborough University. Dataset.",
+      "doi": "10.17028/rd.lboro.13161284",
+      "cd": 0.307,
+      "cl_lift_up": -0.0296,
+      "notes": "Set A, Force_Mean/FCAV0D_NW_0_0yaw_Force.csv: square-back, no wheels, aerodynamic 0 deg yaw, 300 s mean. 39.67 m/s, 277.73 K, 100458 Pa, rho 1.260 kg/m3, frontal area 0.112 m2, wheelbase 0.637 m; Cd 0.3070, Cl -0.0296, pitch coefficient -0.0360. Loughborough Large Wind Tunnel: closed 1.92 m x 1.32 m (2.5 m2) working section, fixed floor, open return. 'No corrections (for example blockage) have been applied to the data' (README). The same set gives 128 mean surface pressures (centreline, upper glasshouse, front bumper, base)."
+    },
+    {
+      "citation": "Varney, M. (2020). Base Drag Reduction for Squareback Road Vehicles. PhD thesis, Loughborough University.",
+      "notes": "Main publication for the dataset; not read for this benchmark."
+    }
+  ],
+  "notes": "Half model with a symmetry plane at y = 0, in the dataset's own frame (x rearward = flow, z up, origin mid-wheelbase on the floor). Because the data are not blockage-corrected, the domain is the tunnel's working section: 1.92 m wide (half: 0.96 m) and 1.32 m high, sliced from the dataset's tunnel geometry (Lboro_LWT.stl; the walls diverge by about 10 mm over the section, ignored). Side and top walls are slip; the floor is a fixed no-slip wall from x = -2.5 m (the end of the contraction in the tunnel geometry), with a slip floor upstream to the inlet at x = -4.0 m, so the floor boundary layer grows from about the real start. The outlet is at x = +6.0 m, a straight extension where the real tunnel has its diffuser. Assumptions fixed before any run: inlet turbulence intensity 0.2 % (not stated in the dataset), nut_ratio 10, and the force basis above. The pass band (Cd +-10 %) was set before any run. The flow is known to be bi-stable laterally (Pavia et al. 2020); a steady RANS solve on a half model cannot show that."
+}
