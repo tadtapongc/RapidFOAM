@@ -173,7 +173,9 @@ def is_usable(status: str, forces_available: bool, mesh_fatal: list[str], surfac
     return bool(status != "diverged" and forces_available and not mesh_fatal and surface_ok)
 
 
-def _read_coefficients(case_dir: Path, sym_factor: float) -> tuple[float | None, float | None]:
+def _read_coefficients(
+    case_dir: Path, sym_factor: float, window: int = 200,
+) -> tuple[float | None, float | None]:
     coeff_files = find_coefficient_files(case_dir)
     if not coeff_files:
         return None, None
@@ -189,8 +191,8 @@ def _read_coefficients(case_dir: Path, sym_factor: float) -> tuple[float | None,
     cols = normalize_coefficient_columns(rows, header)
     cd_series = cols.get("Cd")
     cl_series = cols.get("Cl")
-    cd_val = _clean_float(window_stats(cd_series)[0] * sym_factor) if cd_series else None
-    cl_val = _clean_float(window_stats(cl_series)[0] * sym_factor) if cl_series else None
+    cd_val = _clean_float(window_stats(cd_series, window)[0] * sym_factor) if cd_series else None
+    cl_val = _clean_float(window_stats(cl_series, window)[0] * sym_factor) if cl_series else None
     return cd_val, cl_val
 
 
@@ -244,7 +246,8 @@ def evaluate_case(
         full_drag = d_avg * sym_factor
         full_df = f_avg * sym_factor
         ld = (full_df / full_drag) if abs(full_drag) > 1e-12 else None
-        cd_val, cl_val = _read_coefficients(base, sym_factor)
+        # Same trailing window as the force averages above.
+        cd_val, cl_val = _read_coefficients(base, sym_factor, mon_window)
 
         parts: dict[str, dict[str, float | None]] = {}
         for part_name, pfiles in find_per_part_force_files(base).items():

@@ -15,6 +15,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, HTTPException
 
 from rapidfoam.config import DEFAULT_CONFIG
+from rapidfoam.core import caseconfig
 from rapidfoam.postproc.forces import (
     check_convergence,
     find_force_files,
@@ -22,6 +23,7 @@ from rapidfoam.postproc.forces import (
     load_axis_config,
     read_forces,
 )
+from rapidfoam.postproc.summary import read_monitor_status
 from rapidfoam.web.services.telemetry import read_file_tail
 from rapidfoam.web.state import CASE_NAME_REGEX, PROJECT_ROOT, ssh_client
 
@@ -118,7 +120,12 @@ def _scan_local_cases() -> dict[str, dict[str, Any]]:
                     downforces = [dfv * 2.0 for dfv in downforces]
                 if times:
                     latest_iter = int(times[-1])
-                    c_conv, _, _, d_avg, f_avg = check_convergence(drags, downforces)
+                    window, threshold = caseconfig.monitor_settings(caseconfig.read_case_config(
+                        config_path=str(cfg_file) if cfg_file.is_file() else None, case_dir=d,
+                    ))
+                    c_conv, _, _, d_avg, f_avg = check_convergence(
+                        drags, downforces, window=window, threshold=threshold
+                    )
                     converged = c_conv
                     downforce_val = round(f_avg, 2)
                     drag_val = round(d_avg, 2)
@@ -193,6 +200,13 @@ def _scan_local_cases() -> dict[str, dict[str, Any]]:
                     status = "Failed"
             elif has_mesh:
                 status = "Meshed"
+
+        # A divergence-guard stop still ends simpleFoam with "End"; without this
+        # check the run would be listed as completed.
+        monitor = read_monitor_status(d)
+        if isinstance(monitor, dict) and monitor.get("status") == "diverged":
+            status = "Diverged"
+            converged = False
 
         cases[case_name] = {
             "name": case_name,

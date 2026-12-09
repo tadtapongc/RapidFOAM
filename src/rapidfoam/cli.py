@@ -388,7 +388,10 @@ def forces_main() -> None:
 
     # Check mode
     if args.check:
-        conv, dp, fp, da, fa = check_convergence(drags, downforces)
+        from rapidfoam.core.caseconfig import monitor_settings, read_case_config
+
+        window, threshold = monitor_settings(read_case_config(config_path=args.config, case_dir=case_dir))
+        conv, dp, fp, da, fa = check_convergence(drags, downforces, window=window, threshold=threshold)
         if conv:
             print(f"CONVERGED: drag={da:.3f}N df={fa:.3f}N")
             sys.exit(0)

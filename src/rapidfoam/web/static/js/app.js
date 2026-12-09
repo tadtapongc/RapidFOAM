@@ -5311,7 +5311,7 @@ class CFDApp {
         if (f === 'converged') return c.converged || s === 'converged';
         if (f === 'completed') return s === 'completed';
         if (f === 'solving') return ['solving', 'meshing', 'queued', 'completing'].includes(s);
-        if (f === 'failed') return s === 'failed';
+        if (f === 'failed') return s === 'failed' || s === 'diverged';
         if (f === 'generated') return ['generated', 'meshed', 'ready'].includes(s);
         return s === f;
       });
@@ -5357,7 +5357,7 @@ class CFDApp {
         badgeClass = 'status-queued';
       } else if (statusLower === 'completing') {
         badgeClass = 'status-completing';
-      } else if (statusLower === 'failed') {
+      } else if (statusLower === 'failed' || statusLower === 'diverged') {
         badgeClass = 'status-failed';
       }
       const statusBadge = `<span class="status-badge ${badgeClass}">${this.escapeHtml(c.status || 'Ready')}</span>`;

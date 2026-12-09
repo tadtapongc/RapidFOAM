@@ -3005,6 +3005,34 @@ class TestWebAPI(unittest.TestCase):
         # The internal bookkeeping timestamp never leaks into API snapshots.
         self.assertNotIn("_updated", web_state._get_download_progress("fresh_done"))
 
+    def test_local_case_list_marks_divergence_guard_stop(self):
+        # Regression: a divergence-guard stop ends simpleFoam with "End", so the
+        # local case list showed the run as Completed.
+        import shutil
+
+        from rapidfoam.web.routers.cases import _invalidate_local_cases_cache, _scan_local_cases
+        from rapidfoam.web.state import PROJECT_ROOT
+
+        case_name = "test_diverged_status_probe"
+        case_dir = PROJECT_ROOT / "cases" / case_name
+        self.addCleanup(lambda: (shutil.rmtree(case_dir, ignore_errors=True), _invalidate_local_cases_cache()))
+        forces = case_dir / "postProcessing" / "forces" / "0"
+        forces.mkdir(parents=True, exist_ok=True)
+        # Swinging forces: not converged, so the run reads as Completed until the guard is seen.
+        rows = "".join(f"{i} (0.0 {-200.0 - 60.0 * (i % 2)} -50.0) (0 0 0) (0 0 0)\n" for i in range(1, 41))
+        (forces / "force.dat").write_text("# Time total(fx fy fz)\n" + rows, encoding="utf-8")
+        (case_dir / "log.simpleFoam").write_text("Time = 40\nEnd\n", encoding="utf-8")
+
+        _invalidate_local_cases_cache()
+        self.assertEqual(_scan_local_cases()[case_name]["status"], "Completed")
+
+        (case_dir / "monitor_status.json").write_text(json.dumps({"status": "diverged", "iteration": 40}),
+                                                     encoding="utf-8")
+        _invalidate_local_cases_cache()
+        listed = _scan_local_cases()[case_name]
+        self.assertEqual(listed["status"], "Diverged")
+        self.assertFalse(listed["converged"])
+
     def test_two_pass_meshing_local_status_stage_logs_and_slurm_merge(self):
         """Two-pass meshing must track log.snappyHexMesh.layering in status, stage, and log tail."""
         import shutil

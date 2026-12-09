@@ -1409,5 +1409,57 @@ class AuditFixRegressionTest(unittest.TestCase):
         self.assertEqual(parse_surfacecheck(open_log)["single_edges"], 12)
 
 
+class MonitorSettingsRegressionTest(unittest.TestCase):
+    """Readers must use the case's monitor window/threshold, not the 200 / 0.5 % defaults."""
+
+    def _case(self, root, monitor, drag_rows, coeff_rows=None):
+        case = root / "case"
+        forces = case / "postProcessing" / "forces" / "0"
+        forces.mkdir(parents=True)
+        (forces / "force.dat").write_text("# Time total(fx fy fz)\n" + "".join(drag_rows), encoding="utf-8")
+        if coeff_rows is not None:
+            coeffs = case / "postProcessing" / "forceCoeffs" / "0"
+            coeffs.mkdir(parents=True)
+            (coeffs / "coefficient.dat").write_text("# Time Cd Cl\n" + "".join(coeff_rows), encoding="utf-8")
+        (case / "case_config.json").write_text(json.dumps({
+            "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+            "domain_faces": {"-x": "farField", "+x": "farField", "-y": "ground",
+                             "+y": "farField", "+z": "inlet", "-z": "outlet"},
+            "monitor": monitor,
+        }), encoding="utf-8")
+        return case
+
+    def test_evaluate_case_averages_coefficients_over_the_monitor_window(self):
+        # Regression: Cd/Cl were averaged over a fixed 200 iterations while the
+        # forces used monitor.window, so the two disagreed for any other window.
+        from rapidfoam.postproc.summary import evaluate_case
+
+        with tempfile.TemporaryDirectory() as tmp:
+            drag_rows = [force_row(i, 50) for i in range(1, 51)]
+            coeff_rows = [f"{i} {1.0 if i <= 40 else 2.0} 3.0\n" for i in range(1, 51)]
+            case = self._case(Path(tmp), {"window": 10}, drag_rows, coeff_rows)
+            result = evaluate_case(case)
+        self.assertAlmostEqual(result["forces"]["cd"], 2.0)
+        self.assertAlmostEqual(result["forces"]["cl"], 3.0)
+
+    def test_forces_check_uses_the_monitor_threshold(self):
+        # Regression: `read_forces.py --check` judged with the fixed 0.5 % threshold.
+        from rapidfoam.cli import forces_main
+
+        drag_rows = [force_row(i, 50 + (i % 2) * 0.5) for i in range(1, 41)]
+
+        def exit_code(monitor):
+            with tempfile.TemporaryDirectory() as tmp:
+                case = self._case(Path(tmp), monitor, drag_rows)
+                with patch.object(sys, "argv", ["read_forces.py", str(case), "--check"]), \
+                        contextlib.redirect_stdout(io.StringIO()), \
+                        self.assertRaises(SystemExit) as stop:
+                    forces_main()
+                return stop.exception.code
+
+        self.assertEqual(exit_code({"window": 30, "threshold": 2.0}), 0)
+        self.assertEqual(exit_code({"window": 30, "threshold": 0.1}), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -112,5 +112,71 @@ class RemoteCasesParityTest(unittest.TestCase):
         self.assertEqual(by_name["two_pass_gap"]["status"], "Meshing")
 
 
+    def _solver_case(self, name, rows, config=None, monitor_status=None):
+        case = self.repo / "cases" / name
+        forces = case / "postProcessing" / "forces" / "0"
+        forces.mkdir(parents=True, exist_ok=True)
+        (forces / "force.dat").write_text(FORCE_HEADER + "".join(rows), encoding="utf-8")
+        cfg = {"outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+               "domain_faces": {"-x": "farField", "+x": "farField", "-y": "ground",
+                                "+y": "farField", "+z": "inlet", "-z": "outlet"}}
+        cfg.update(config or {})
+        (case / "case_config.json").write_text(json.dumps(cfg), encoding="utf-8")
+        (case / "log.simpleFoam").write_text("Time = 40\nEnd\n", encoding="utf-8")
+        if monitor_status is not None:
+            (case / "monitor_status.json").write_text(json.dumps(monitor_status), encoding="utf-8")
+        return case
+
+    def test_divergence_guard_stop_is_listed_as_diverged(self):
+        # Regression: a guard stop ends simpleFoam with "End", so the run was
+        # listed as Completed.
+        rows = [f"{i} (0.0 -200.0 -50.0) (0 0 0) (0 0 0)\n" for i in range(1, 41)]
+        self._solver_case("blown", rows, monitor_status={"status": "diverged", "iteration": 40})
+        blown = {c["name"]: c for c in run_inventory(self.repo)}["blown"]
+        self.assertEqual(blown["status"], "Diverged")
+        self.assertFalse(blown["converged"])
+
+        # The monitor log alone (no status file) is enough too.
+        case = self._solver_case("blown_log", rows)
+        (case / "log.convergenceMonitor").write_text("  DIVERGING at iteration 40: drag = 1e6 N\n",
+                                                      encoding="utf-8")
+        self.assertEqual({c["name"]: c for c in run_inventory(self.repo)}["blown_log"]["status"], "Diverged")
+
+    def test_non_finite_force_rows_are_skipped(self):
+        # Regression: a nan row reached json.dumps as NaN, which the Studio API
+        # cannot return, so the whole cluster case list failed to load.
+        rows = [f"{i} (0.0 -200.0 -50.0) (0 0 0) (0 0 0)\n" for i in range(1, 41)]
+        rows.append("41 (nan nan nan) (0 0 0) (0 0 0)\n")
+        self._solver_case("nan_case", rows)
+        repo = str(self.repo)
+        argv = sys.argv
+        sys.argv = ["remote_cases.py", repo]
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                runpy.run_path(str(RUNTIME), run_name="__main__")
+        finally:
+            sys.argv = argv
+        payload = buf.getvalue().split("__CASE_JSON_START__")[1].split("__CASE_JSON_END__")[0]
+        self.assertNotIn("NaN", payload)
+        nan_case = {c["name"]: c for c in json.loads(payload)}["nan_case"]
+        self.assertEqual(nan_case["latest_iter"], 40)
+        self.assertAlmostEqual(nan_case["drag"], 50.0)
+
+    def test_convergence_uses_the_case_monitor_settings(self):
+        # Regression: the inventory judged convergence with a fixed 200-iteration
+        # window and 0.5 % threshold, ignoring the case's monitor settings.
+        rows = [f"{i} (0.0 -200.0 {-(50.0 + (i % 2) * 0.5)}) (0 0 0) (0 0 0)\n" for i in range(1, 41)]
+        self._solver_case("loose", rows, config={"monitor": {"threshold": 2.0, "window": 30}})
+        self._solver_case("strict", rows, config={"monitor": {"threshold": 0.1, "window": 30}})
+        self._solver_case("override", rows, config={"monitor": {"threshold": 0.1},
+                                                    "overrides": {"monitor": {"threshold": 2.0}}})
+        by_name = {c["name"]: c for c in run_inventory(self.repo)}
+        self.assertTrue(by_name["loose"]["converged"])
+        self.assertEqual(by_name["loose"]["status"], "Converged")
+        self.assertFalse(by_name["strict"]["converged"])
+        self.assertTrue(by_name["override"]["converged"])
+
+
 if __name__ == "__main__":
     unittest.main()

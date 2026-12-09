@@ -141,6 +141,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at the end, which is reported as a warning.
 
 ### Fixed
+- **Studio case lists show a divergence-guard stop as `Diverged`.** The guard stops the solver with
+  `stopAt writeNow`, so `log.simpleFoam` still ends with `End` and both the local list and the cluster list
+  (`runtime/remote_cases.py`) showed the run as `Completed`. They now read the monitor outcome
+  (`monitor_status.json`, else `log.convergenceMonitor`); the Studio shows it with the failed badge and filter.
+- **One non-finite force row no longer breaks the cluster case list.** `remote_cases.py` kept `nan`/`inf` force
+  rows, so a blown-up run put `NaN` into the inventory JSON, which the Studio API cannot return. Such rows are
+  now skipped, as `postproc.forces` already does.
+- **Convergence is judged with the case's own monitor settings everywhere.** The local and cluster case lists and
+  `read_forces.py --check` used a fixed 200-iteration window and 0.5 % threshold, and `evaluate_case` averaged
+  Cd/Cl over 200 iterations while its forces used `monitor.window`. All now use the case's `monitor.window` /
+  `monitor.threshold` (`overrides` included). Cases with the default settings are unchanged.
 - **`fine` meshes are no longer failed by fixed checkMesh limits.** The mesh report judged aspect ratio against a
   fixed 100 and the determinant, interpolation weight and volume ratio against the default main gate, so a
   two-pass `fine` mesh (layering gate `minDeterminant` 1e-6, aspect-ratio caution band 1000) was always reported

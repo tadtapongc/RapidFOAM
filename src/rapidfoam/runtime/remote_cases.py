@@ -8,6 +8,7 @@ case in ``<repo>/cases`` (metadata, status, latest forces). Run as a script:
 
 import datetime
 import json
+import math
 import re
 import statistics
 import sys
@@ -22,6 +23,26 @@ def parse_axis(axis_str):
     sign = -1.0 if s.startswith("-") else 1.0
     idx = AXIS_MAP.get(s.lstrip("+-"), 0)
     return idx, sign
+
+def monitor_outcome(case_dir):
+    """"diverged" / "converged" from the convergence monitor, else None.
+
+    Mirrors postproc.summary.monitor_status_from_texts: monitor_status.json
+    first, then the monitor log. A divergence-guard stop still ends simpleFoam
+    with "End", so without this a diverged run would be listed as completed.
+    """
+    try:
+        raw = json.loads((case_dir / "monitor_status.json").read_text(encoding="utf-8"))
+        if isinstance(raw, dict) and raw.get("status") in ("diverged", "converged"):
+            return raw["status"]
+    except Exception:
+        pass
+    tail = read_tail(case_dir / "log.convergenceMonitor", 65536)
+    if "DIVERGING at iteration" in tail:
+        return "diverged"
+    if "CONVERGED at iteration" in tail:
+        return "converged"
+    return None
 
 def read_tail(fpath, max_bytes=8192):
     try:
@@ -56,6 +77,8 @@ if cases_dir.is_dir():
         drag_idx, drag_sign = 2, -1.0
         df_idx, df_sign = 1, -1.0
         is_sym = False
+        # Convergence monitor window / threshold (%), as the case was run.
+        mon_window, mon_threshold = 200, 0.5
 
         if cfg_file.is_file():
             try:
@@ -74,6 +97,15 @@ if cases_dir.is_dir():
                         drag_idx, drag_sign = parse_axis(outputs["drag_axis"])
                     if "downforce_axis" in outputs:
                         df_idx, df_sign = parse_axis(outputs["downforce_axis"])
+                    mon = dict(cd.get("monitor") or {})
+                    overrides = cd.get("overrides") or {}
+                    if isinstance(overrides, dict) and isinstance(overrides.get("monitor"), dict):
+                        mon.update(overrides["monitor"])
+                    try:
+                        mon_window = int(mon.get("window", mon_window))
+                        mon_threshold = float(mon.get("threshold", mon_threshold))
+                    except (TypeError, ValueError):
+                        mon_window, mon_threshold = 200, 0.5
                     faces = cd.get("domain_faces")
                     if not faces:
                         # No explicit faces: the generator defaults the lateral-min
@@ -135,6 +167,11 @@ if cases_dir.is_dir():
                                                + float(parts[4 + drag_idx])) * drag_sign * sym_scale
                                         df = (float(parts[1 + df_idx])
                                               + float(parts[4 + df_idx])) * df_sign * sym_scale
+                                    # A blown-up run can write nan/inf; skip such rows
+                                    # (json.dumps would emit NaN, which the Studio
+                                    # API cannot return, failing the whole list).
+                                    if not all(math.isfinite(v) for v in (t, drg, df)):
+                                        continue
                                     samples[t] = (t, drg, df)
                                 except ValueError:
                                     continue
@@ -148,7 +185,7 @@ if cases_dir.is_dir():
                 downforces = [s[2] for s in sorted_samples]
                 latest_iter = int(times[-1])
 
-                window = 200
+                window = max(mon_window, 2)
                 if len(drags) < window:
                     window = len(drags)
 
@@ -172,7 +209,7 @@ if cases_dir.is_dir():
                         f_pct = max(f_std / f_ref * 100.0, f_drift)
                     else:
                         f_pct = 100.0
-                    converged = (d_pct < 0.5 and f_pct < 0.5)
+                    converged = (d_pct < mon_threshold and f_pct < mon_threshold)
                 else:
                     d_avg = statistics.mean(drags) if drags else 0.0
                     f_avg = statistics.mean(downforces) if downforces else 0.0
@@ -226,6 +263,10 @@ if cases_dir.is_dir():
                 status = "Meshing"
         elif has_mesh:
             status = "Meshed"
+
+        if monitor_outcome(d) == "diverged":
+            status = "Diverged"
+            converged = False
 
         is_running_loc = (d / ".running_location").is_file()
 
