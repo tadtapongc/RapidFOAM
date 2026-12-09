@@ -38,12 +38,22 @@ it reports none.
 | RapidFOAM plan (`case_config.json`) | cfMesh `meshDict` |
 | :--- | :--- |
 | `base_cell_size` | `maxCellSize` |
-| surface level `[lo, hi]` | `localRefinement` per part, `cellSize` = base / 2^lo |
+| surface level `[lo, hi]` | `localRefinement` per part at level lo |
 | edge level | `edgeMeshRefinement` on the part's `.eMesh` (from `surfaceFeatureExtract`) |
 | distance shells `(d, level)` | `surfaceMeshRefinement` on the part STL, `refinementThickness` d |
 | refinement boxes (wake boxes) | `objectRefinements`, `type box` |
 | layers `n_layers`, `expansion_ratio`, `first_layer_thickness`; ground layers | `boundaryLayers.patchBoundaryLayers`: `nLayers`, `thicknessRatio`, `maxFirstLayerThickness` |
 | blockMesh patch types | `renameBoundary` (same names and types) |
+
+Every refinement `cellSize` is written as **1.5 × the snappy level size** (base / 2^level).
+cfMesh turns a `cellSize` into an octree level in two ways (`plugins/cfmesh`, v2606):
+- `objectRefinements`, `surfaceMeshRefinement` and `edgeMeshRefinement` add a level for every
+  size from `maxCellSize` down that is still ≥ the request. An exact level size therefore lands
+  one level finer than snappy's.
+- `localRefinement` stops at the first size ≤ the request.
+
+A size halfway between two levels gives snappy's level under both rules.
+`test_cell_sizes_land_on_snappy_levels` replays both rules.
 
 Gaps, stated rather than approximated:
 
@@ -154,3 +164,18 @@ on 2026-12-09 (jobs 337783–337786, 16 cores, 2 GB per core, 3 h).
     only, as the rule says.
   - snappy's meshing time had read 0 s because its logs carry no `ClockTime` lines. The time is
     now read from "Finished meshing in".
+- **Both cfMesh twins above are void: the translation over-refined them.** The `meshDict` asked
+  for exact level sizes, so cfMesh's wake boxes, distance shells and feature edges came out one
+  level finer than snappy's. That means half the cell size and 8 × the cells in each region.
+  - The Tyrrell log shows the near-wake box at level 12 (2.5 mm cells) where snappy uses level 11
+    (5 mm). That is about 11 M cells instead of 1.4 M, and 18.35 M cells before any layers.
+  - The extra wall faces also inflated the layer split.
+  - The Ahmed out-of-memory crash almost certainly has the same cause.
+
+  The Tyrrell no-go and the Ahmed memory failure therefore measure the translation, not
+  cfMesh. Job 337806 was cancelled before it started. The old twin directories are kept on the
+  cluster with a `_void_levels` suffix. The Stage 1 rule is unchanged.
+- **Twins, attempt with the level fix.** Both twins were regenerated from the commit that fixes
+  the translation. The snappy controls are reused: the fix does not touch them, and they were
+  generated from `cf5c76c`. Each twin runs on 16 cores at 6 GB per core (96 GB), so a memory
+  limit does not end the run early. Peak memory is reported as a cost.

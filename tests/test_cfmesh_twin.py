@@ -173,9 +173,9 @@ class MeshDictTests(unittest.TestCase):
     def test_translation(self):
         text = twin.build_mesh_dict(_cfg(), PATCH_TYPES)
         self.assertIn("maxCellSize 0.04;", text)
-        self.assertIn("cellSize 0.0025;", text)  # surface level 4
+        self.assertIn("cellSize 0.00375;", text)  # surface level 4: 1.5 x 0.0025
         self.assertIn('edgeFile "constant/triSurface/body.eMesh";', text)
-        self.assertIn("cellSize 0.000625;", text)  # edge level 6
+        self.assertIn("cellSize 0.0009375;", text)  # edge level 6: 1.5 x 0.000625
         self.assertIn("body_shell1", text)
         self.assertIn("refinementThickness 0.032;", text)
         self.assertIn("centre (0.25 0.2 -0.5);", text)
@@ -189,6 +189,32 @@ class MeshDictTests(unittest.TestCase):
         rename = text[text.index("renameBoundary"):]
         self.assertIn("newName symmetry;\n            type symmetry;", rename)
         self.assertIn("newName post;\n            type wall;", rename)
+
+    def test_cell_sizes_land_on_snappy_levels(self):
+        # Regression: exact level sizes (base / 2^L) made cfMesh's object, surface-shell and edge
+        # refinements one level finer than snappy (Tyrrell twin: 18 M cells before layers).
+        # Both of cfMesh's cellSize -> level rules (plugins/cfmesh, v2606) are replayed here.
+        def additive_rule(max_size, cs):  # objectRefinement, surface/edge mesh refinement
+            level, s = 0, max_size
+            while cs <= s * (1 + 1e-15):
+                level, s = level + 1, s / 2
+            return level
+
+        def local_rule(max_size, cs):  # localRefinement
+            level = 0
+            while max_size / 2 ** level > cs:
+                level += 1
+            return level
+
+        self.assertEqual(additive_rule(0.04, twin.cell_size(0.04, 3)), 4)  # the old bug
+        for base in (0.04, 0.0348):
+            for level in range(10):
+                cs = twin.cfmesh_cell_size(base, level)
+                self.assertEqual(additive_rule(base, cs), level, (base, level))
+                self.assertEqual(local_rule(base, cs), level, (base, level))
+        text = twin.build_mesh_dict(_cfg(), PATCH_TYPES)
+        box = text[text.index("nearWakeBox"):]
+        self.assertIn("cellSize 0.0075;", box)  # level 3 of 0.04: 5 mm cells, not 2.5 mm
 
     def test_ground_layers(self):
         specs = twin.layer_specs(_cfg(ground_layers=True, ground_n_layers=4))

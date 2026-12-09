@@ -96,6 +96,20 @@ def cell_size(base: float, level: int) -> float:
     return float(base) / (2 ** int(level))
 
 
+# cfMesh turns a requested cellSize into an octree level two ways (plugins/cfmesh, v2606):
+#   objectRefinements, surfaceMeshRefinement, edgeMeshRefinement add one level for every
+#     s = maxCellSize, maxCellSize/2, ... with cellSize <= s, so asking for exactly
+#     base/2^L gives level L+1 (cells half the size snappy uses);
+#   localRefinement stops at the first level with size <= cellSize, so base/2^L gives L.
+# Asking for 1.5 x the level size sits between two levels, and both rules give level L.
+LEVEL_SIZE_FACTOR = 1.5
+
+
+def cfmesh_cell_size(base: float, level: int) -> float:
+    """cellSize to write in a meshDict so cfMesh refines to snappy level ``level`` (see above)."""
+    return LEVEL_SIZE_FACTOR * cell_size(base, level)
+
+
 # --------------------------------------------------------------------------- config
 
 
@@ -164,6 +178,8 @@ def build_mesh_dict(cfg: dict[str, Any], patch_types: dict[str, str]) -> str:
       distance shells (d, lvl)   -> surfaceMeshRefinement on the part STL, refinementThickness d
       refinement boxes           -> objectRefinements (type box)
       layers n / ratio / first   -> boundaryLayers.patchBoundaryLayers
+    Every refinement cellSize is written as 1.5 x the snappy level size (cfmesh_cell_size), so
+    cfMesh lands on the same level as snappy.
     """
     mesh = cfg["mesh_params"]
     base = float(mesh["base_cell_size"])
@@ -196,7 +212,7 @@ def build_mesh_dict(cfg: dict[str, Any], patch_types: dict[str, str]) -> str:
     ]
     for stem in parts:
         lo, _hi, _e = part_levels(stem)
-        lines += [f"    {stem}", "    {", f"        cellSize {_fmt(cell_size(base, lo))};", "    }"]
+        lines += [f"    {stem}", "    {", f"        cellSize {_fmt(cfmesh_cell_size(base, lo))};", "    }"]
     lines += ["}", "", "edgeMeshRefinement", "{"]
     for stem in parts:
         _lo, _hi, e = part_levels(stem)
@@ -204,7 +220,7 @@ def build_mesh_dict(cfg: dict[str, Any], patch_types: dict[str, str]) -> str:
             f"    {stem}",
             "    {",
             f'        edgeFile "constant/triSurface/{stem}.eMesh";',
-            f"        cellSize {_fmt(cell_size(base, e))};",
+            f"        cellSize {_fmt(cfmesh_cell_size(base, e))};",
             "    }",
         ]
     lines += ["}", "", "surfaceMeshRefinement", "{"]
@@ -214,7 +230,7 @@ def build_mesh_dict(cfg: dict[str, Any], patch_types: dict[str, str]) -> str:
                 f"    {stem}_shell{k}",
                 "    {",
                 f'        surfaceFile "constant/triSurface/{stem}.stl";',
-                f"        cellSize {_fmt(cell_size(base, level))};",
+                f"        cellSize {_fmt(cfmesh_cell_size(base, level))};",
                 f"        refinementThickness {_fmt(dist)};",
                 "    }",
             ]
@@ -229,7 +245,7 @@ def build_mesh_dict(cfg: dict[str, Any], patch_types: dict[str, str]) -> str:
             f"    {region['name']}",
             "    {",
             "        type box;",
-            f"        cellSize {_fmt(cell_size(base, region['level']))};",
+            f"        cellSize {_fmt(cfmesh_cell_size(base, region['level']))};",
             "        centre ({});".format(" ".join(_fmt(c) for c in centre)),
             f"        lengthX {_fmt(length[0])};",
             f"        lengthY {_fmt(length[1])};",
