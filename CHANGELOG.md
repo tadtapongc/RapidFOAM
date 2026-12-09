@@ -36,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `benchmarks/README.md`: gates, family-mean error to the wind tunnel, ties within 1 point decided by cost, the
   budget checked on a car and held-back cases flagged. New `plan` command; `generate --combo/--role`. Large STLs
   share one copy per benchmark through symlinks. Round 1 (`search_fast_r1`): `fast`, 31 combinations × 10 cases.
+- **Provenance in sensitivity results.** `sensitivity.py evaluate` now records, for each search run, the SLURM
+  job id(s), node, cores, start/end and the OpenFOAM build, read from the case's own job log and solver log; and
+  for every results file the code commit (and whether the tree was dirty), RapidFOAM and Python versions and the
+  host. Round 1's run log and deviations: `benchmarks/sensitivity/notes/search_fast_r1.md`.
 - **Windsor body benchmark (`windsor_squareback_nw`) and the preset-rebuild plan.** A new validation case: the
   Loughborough Windsor body, square-back without wheels, in its tunnel's working section (half model, slip side
   and top walls, fixed floor from the end of the contraction), scored on C<sub>D</sub> 0.307 ±10 %. Its geometry is

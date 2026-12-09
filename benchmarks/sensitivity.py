@@ -48,9 +48,11 @@ import datetime
 import filecmp
 import json
 import os
+import platform
 import random
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -267,6 +269,99 @@ def _read_clock_hours(case_dir: Path | None) -> float | None:
             total_s += float(matches[-1])
             found = True
     return round(total_s / 3600.0, 2) if found else None
+
+
+_JOB_LOG_RE = re.compile(r"_(\d+)\.log$")
+_JOB_FIELD_RE = re.compile(r"^(Job ID|Node|Cores|Started)\s*:\s*(.+?)\s*$", re.MULTILINE)
+_JOB_END_RE = re.compile(r"^Job finished at\s+(.+?)\s*$", re.MULTILINE)
+_FOAM_BUILD_RE = re.compile(r"^Build\s*:\s*(.+?)\s*$", re.MULTILINE)
+
+
+def _parse_job_date(text: str | None) -> str | None:
+    """``date`` output such as ``Tue Dec  8 20:10:18 +07 2026`` as ISO 8601, or None."""
+    if not text:
+        return None
+    norm = re.sub(r"\s+", " ", text.strip())
+    norm = re.sub(r" ([+-]\d{2}) ", r" \g<1>00 ", norm)  # "+07" -> "+0700" for %z
+    try:
+        return datetime.datetime.strptime(norm, "%a %b %d %H:%M:%S %z %Y").isoformat()
+    except ValueError:
+        return None
+
+
+def run_provenance(case_dir: Path) -> dict[str, Any]:
+    """Where and how a finished case ran, read from its own files (nothing is guessed).
+
+    The SLURM job log (``<case>_<jobid>.log``, written by the generated ``run.sh``) gives
+    the job id, node, cores and start/end; the ``log.simpleFoam`` header (else
+    ``log.snappyHexMesh``) gives the OpenFOAM build. A case resubmitted more than once
+    keeps every job id; the fields describe the newest job. Missing items stay None.
+    """
+    prov: dict[str, Any] = {
+        "job_id": None, "job_ids": [], "node": None, "cores": None,
+        "started": None, "finished": None, "elapsed_hours": None, "openfoam_build": None,
+    }
+    jobs = []
+    for path in case_dir.glob(f"{case_dir.name}_*.log"):
+        m = _JOB_LOG_RE.search(path.name)
+        if m:
+            jobs.append((int(m.group(1)), path))
+    if jobs:
+        jobs.sort()
+        prov["job_ids"] = [j for j, _ in jobs]
+        job_id, path = jobs[-1]
+        prov["job_id"] = job_id
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = ""
+        fields = {k: v for k, v in _JOB_FIELD_RE.findall(text)}
+        prov["node"] = fields.get("Node")
+        cores = fields.get("Cores", "")
+        prov["cores"] = int(cores) if cores.isdigit() else None
+        prov["started"] = _parse_job_date(fields.get("Started"))
+        end = _JOB_END_RE.findall(text)
+        prov["finished"] = _parse_job_date(end[-1]) if end else None
+        if prov["started"] and prov["finished"]:
+            span = datetime.datetime.fromisoformat(prov["finished"]) - datetime.datetime.fromisoformat(prov["started"])
+            prov["elapsed_hours"] = round(span.total_seconds() / 3600.0, 3)
+    for log_name in ("log.simpleFoam", "log.snappyHexMesh"):
+        log_path = case_dir / log_name
+        if not log_path.is_file():
+            continue
+        try:
+            with log_path.open(encoding="utf-8", errors="replace") as fh:
+                head = "".join(fh.readline() for _ in range(40))
+        except OSError:
+            continue
+        m = _FOAM_BUILD_RE.search(head)
+        if m:
+            prov["openfoam_build"] = m.group(1)
+            break
+    return prov
+
+
+def _git(*args: str) -> str | None:
+    try:
+        out = subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def evaluator_provenance(cases_root: Path) -> dict[str, Any]:
+    """The code and machine that produced a results file (the evaluation, not the runs)."""
+    from rapidfoam import __version__
+
+    status = _git("status", "--porcelain", "--untracked-files=no")
+    return {
+        "git_commit": _git("rev-parse", "HEAD"),
+        "git_dirty": None if status is None else bool(status),
+        "rapidfoam_version": __version__,
+        "python": platform.python_version(),
+        "host": platform.node(),
+        "cases_root": str(cases_root),
+    }
 
 
 def _baseline_entry(study: dict[str, Any]) -> dict[str, Any]:
@@ -686,6 +781,7 @@ def evaluate_study(name: str, *, cases_root: Path | None = None) -> dict[str, An
     variants = [_variant_entry(study, v, root) for v in study["variants"]]
     report = summarise(study, baseline, variants)
     report["recorded_utc"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    report["provenance"] = evaluator_provenance(root)
     return report
 
 
@@ -1153,6 +1249,7 @@ def _search_run_entry(study: dict[str, Any], case: dict[str, Any], combo: dict[s
         "mesh_fatal": res.get("mesh_fatal") or [],
         "cells": res.get("mesh_cells"),
         "hours": _read_clock_hours(case_dir),
+        "provenance": run_provenance(case_dir),
     })
     return entry
 
@@ -1167,6 +1264,7 @@ def evaluate_search(name: str, *, cases_root: Path | None = None) -> dict[str, A
     ]
     report = score_search(study, rows)
     report["recorded_utc"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    report["provenance"] = evaluator_provenance(root)
     return report
 
 

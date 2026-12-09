@@ -18,8 +18,10 @@ from benchmarks.sensitivity import (  # noqa: E402
     _link_large_stls,
     case_score,
     check_study,
+    evaluator_provenance,
     latin_sample,
     load_study,
+    run_provenance,
     score_search,
     search_case_layers,
     search_combos,
@@ -240,6 +242,67 @@ class SharedStlTest(unittest.TestCase):
                 self.assertEqual(stl.read_text(), "x" * 2000)
             self.assertFalse((root / "c" / "constant" / "triSurface" / "body.stl").is_symlink())
             self.assertFalse((root / "d" / "constant" / "triSurface" / "body.stl").is_symlink())  # small
+
+
+JOB_LOG = """==========================================
+SLURM_JOB_ID = {jid}
+==========================================
+==============================================
+Job ID   : {jid}
+Node     : cpu-sr850-01.stg
+Cores    : 16
+QoS      : cu_hpc
+Started  : Tue Dec  8 20:10:18 +07 2026
+==============================================
+>>> Job exiting...
+==============================================
+Job finished at Tue Dec  8 21:40:18 +07 2026
+==============================================
+"""
+
+FOAM_HEADER = """/*---------------------------------------------------------------------------*\\
+| =========                 |                                                 |
+|  \\\\    /   O peration     | Version:  2606                                  |
+\\*---------------------------------------------------------------------------*/
+Build  : _481094fdf3-20260618 OPENFOAM=2606 version=v2606
+Arch   : "LSB;label=32;scalar=64"
+Exec   : simpleFoam -parallel
+"""
+
+
+class RunProvenanceTest(unittest.TestCase):
+    def test_reads_job_log_and_openfoam_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp) / "sens_x_c00_ahmed"
+            case.mkdir()
+            (case / "sens_x_c00_ahmed_337001.log").write_text(JOB_LOG.format(jid=337001))
+            (case / "sens_x_c00_ahmed_337368.log").write_text(JOB_LOG.format(jid=337368))
+            (case / "log.simpleFoam").write_text(FOAM_HEADER)
+            prov = run_provenance(case)
+        self.assertEqual(prov["job_ids"], [337001, 337368])
+        self.assertEqual(prov["job_id"], 337368)  # the newest job describes the run
+        self.assertEqual(prov["node"], "cpu-sr850-01.stg")
+        self.assertEqual(prov["cores"], 16)
+        self.assertEqual(prov["started"], "2026-12-08T20:10:18+07:00")
+        self.assertEqual(prov["finished"], "2026-12-08T21:40:18+07:00")
+        self.assertEqual(prov["elapsed_hours"], 1.5)
+        self.assertEqual(prov["openfoam_build"], "_481094fdf3-20260618 OPENFOAM=2606 version=v2606")
+
+    def test_missing_files_stay_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp) / "case"
+            case.mkdir()
+            (case / "case_77.log").write_text("Job ID   : 77\n")  # killed before it logged anything else
+            prov = run_provenance(case)
+        self.assertEqual(prov["job_id"], 77)
+        for key in ("node", "cores", "started", "finished", "elapsed_hours", "openfoam_build"):
+            self.assertIsNone(prov[key], key)
+
+    def test_evaluator_provenance_names_code_and_machine(self):
+        prov = evaluator_provenance(Path("cases"))
+        self.assertEqual(set(prov), {"git_commit", "git_dirty", "rapidfoam_version", "python", "host", "cases_root"})
+        self.assertTrue(prov["rapidfoam_version"])
+        self.assertEqual(prov["cases_root"], "cases")
 
 
 if __name__ == "__main__":
