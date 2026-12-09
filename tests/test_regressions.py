@@ -1306,5 +1306,108 @@ class TruncatedCheckMeshTest(unittest.TestCase):
         self.assertEqual(result["verdict"], "bad")
 
 
+
+class AuditFixRegressionTest(unittest.TestCase):
+    """Bugs confirmed by the 2026-12 hard-coded values audit."""
+
+    def test_fine_preset_mesh_not_failed_by_fixed_checkmesh_limits(self):
+        # Regression: check_mesh_quality hard-coded aspect ratio <= 100 and
+        # determinant >= 0.001, so a two-pass `fine` mesh (layering gate
+        # minDeterminant 1e-6, aspect-ratio caution band 1000) was never ok.
+        from rapidfoam.core.caseconfig import mesh_targets, verdict_bands
+        from rapidfoam.postproc.checkmesh import check_mesh_quality, gate_limits
+
+        cfg = {
+            "layers": {"two_pass": True},
+            "mesh_quality": {
+                "maxNonOrtho": 60, "maxInternalSkewness": 3.5,
+                "minDeterminant": 0.001, "minFaceWeight": 0.05, "minVolRatio": 0.01,
+                "layering_relaxed": {"maxNonOrtho": 65, "maxInternalSkewness": 5, "minDeterminant": 1e-6},
+                "verdict_bands": {"max_aspect_ratio": {"good": 500.0, "caution": 1000.0}},
+            },
+        }
+        stats = {"cells": 1000, "max_aspect_ratio": 400.0, "min_determinant": 1e-4,
+                 "min_interp_weight": 0.2, "min_volume_ratio": 0.1, "max_non_ortho": 50.0,
+                 "max_skewness": 2.0, "min_volume": 1e-12}
+        fine = check_mesh_quality(stats, **gate_limits(mesh_targets(cfg)), bands=verdict_bands(cfg))
+        self.assertFalse([i for i in fine["issues"] if "violates" in i], fine["issues"])
+
+        # Without the case's gate and bands the defaults still flag both.
+        default = check_mesh_quality(stats)
+        violations = " ".join(default["issues"])
+        self.assertIn("Max aspect ratio", violations)
+        self.assertIn("Min cell determinant", violations)
+
+    def test_crease_percentile_accepts_the_preset_value(self):
+        # Regression: validation allowed [0, 50] while every preset uses 99.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_stl(root / "stl" / "body.stl", "body", [((0, 0, 1), (0, 0, 0), (1, 0, 0), (0, 1, 3))])
+
+            def errors(value):
+                path = root / "config.json"
+                path.write_text(json.dumps({"case_name": "crease_case", "stl_files": ["body.stl"],
+                                            "mesh_params": {"crease_percentile": value}}))
+                return [e for e in validate(load_config(path), root)[0] if "crease_percentile" in e]
+
+            self.assertEqual(errors(99.0), [])
+            self.assertTrue(errors(101.0))
+            self.assertTrue(errors(-1.0))
+
+    def test_surface_gate_uses_max_illegal_triangles(self):
+        # Regression: the enforce gate failed on any illegal triangle.
+        import copy
+
+        from rapidfoam.config import DEFAULT_CONFIG
+        cfg = copy.deepcopy(DEFAULT_CONFIG)
+        cfg["surface_check"].update({"enforce": True, "max_illegal_triangles": 7})
+        with tempfile.TemporaryDirectory() as tmp:
+            write_scripts(cfg, Path(tmp))
+            for name in ("Allrun", "Allrun.parallel", "run.sh"):
+                with self.subTest(script=name):
+                    text = (Path(tmp) / name).read_text(encoding="utf-8")
+                    self.assertIn("awk -v max=7 '{ total += $3 }", text)
+                    self.assertNotIn("[1-9][0-9]* illegal triangles", text)
+
+
+    def test_surfacecheck_reader_counts_every_surface(self):
+        # Regression: parse_surfacecheck read only the first match in a
+        # multi-surface log.surfaceCheck, so later surfaces' illegal triangles,
+        # inconsistent normals and triangle counts were dropped.
+        from rapidfoam.postproc.surfacecheck import check_surface, parse_surfacecheck
+
+        def block(name, triangles, illegal, zones, parts=1):
+            illegal_line = (f"Surface has {illegal} illegal triangles." if illegal
+                            else "Surface has no illegal triangles.")
+            return "\n".join([
+                f"surfaceCheck: constant/triSurface/{name}.stl",
+                f"Triangles    : {triangles}",
+                illegal_line,
+                "Surface is closed. All edges connected to two faces.",
+                f"Number of unconnected parts : {parts}",
+                f"Number of zones (connected area with consistent normal) : {zones}",
+            ]) + "\n"
+
+        log = block("body", 1000, 2, 1) + block("wing", 500, 5, 3) + block("wheel", 200, 0, 1)
+        stats = parse_surfacecheck(log)
+        self.assertEqual(stats["triangles"], 1700)
+        self.assertEqual(stats["illegal_triangles"], 7)
+        self.assertEqual(stats["unconnected_parts"], 1)  # worst single surface, not a sum
+        self.assertFalse(stats["consistent_normals"])
+        self.assertTrue(stats["closed"])
+        report = check_surface(stats, max_illegal_triangles=5)
+        self.assertFalse(report["ok"])
+        self.assertIn("7 illegal", " ".join(report["issues"]))
+
+        # One open surface makes the whole set open.
+        open_log = block("body", 10, 0, 1) + "\n".join([
+            "surfaceCheck: constant/triSurface/wing.stl",
+            "Surface is not closed since not all edges connected to two faces:",
+            "    connected to one face : 12",
+        ]) + "\n"
+        self.assertFalse(parse_surfacecheck(open_log)["closed"])
+        self.assertEqual(parse_surfacecheck(open_log)["single_edges"], 12)
+
+
 if __name__ == "__main__":
     unittest.main()

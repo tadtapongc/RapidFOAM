@@ -815,8 +815,8 @@ def validate(
         errors.append("mesh_params.auto_feature_angle must be true or false")
     crease_percentile = cfg.get("mesh_params", {}).get("crease_percentile")
     if crease_percentile is not None and (
-            not finite(crease_percentile) or not (0.0 <= crease_percentile <= 50.0)):
-        errors.append("mesh_params.crease_percentile must be a number in [0, 50]")
+            not finite(crease_percentile) or not (0.0 <= crease_percentile <= 100.0)):
+        errors.append("mesh_params.crease_percentile must be a number in [0, 100]")
     feature_angle_ratio = cfg.get("mesh_params", {}).get("feature_angle_ratio")
     if feature_angle_ratio is not None and (
             not finite(feature_angle_ratio) or not (0.05 <= feature_angle_ratio <= 1.0)):

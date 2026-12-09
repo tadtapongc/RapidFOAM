@@ -708,7 +708,8 @@ class CFDApp {
     } else if (slurm.openfoam_module) {
       this.setVal('cfg-slurm-modules', slurm.openfoam_module);
     } else {
-      this.setVal('cfg-slurm-modules', 'GCC/11.3.0, OpenMPI/4.1.4-GCC-11.3.0');
+      // null / absent means "load no modules": keep it that way on save.
+      this.setVal('cfg-slurm-modules', '');
     }
 
 

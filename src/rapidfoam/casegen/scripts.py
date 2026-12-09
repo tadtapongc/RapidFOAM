@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from rapidfoam.core import caseconfig
 from rapidfoam.core.axes import parse_axis
 from rapidfoam.core.faces import face_assignments, ground_belt_patch, ground_upstream_patch, patch_role
 from rapidfoam.core.hostlist import hostlist_value
@@ -182,13 +183,15 @@ if grep -q "Surface is not closed" log.surfaceCheck; then
     exit 1
 fi"""
         open_note = "# Open surface allowed (symmetry half model / allow_open)." if allow_open else ""
+        # Total over all surfaces, the same limit postproc.surfacecheck applies to the report.
+        max_illegal = caseconfig.surface_policy(cfg).get("max_illegal_triangles", 0)
         surface_tail = f"""
 if grep -q "Surface is self-intersecting at" log.surfaceCheck; then
     echo "ERROR: surface is self-intersecting - repair the CAD (see log.surfaceCheck)." >&2
     exit 1
 fi
-if grep -Eq "Surface has [1-9][0-9]* illegal triangles" log.surfaceCheck; then
-    echo "ERROR: surface has illegal triangles - repair the CAD (see log.surfaceCheck)." >&2
+if grep -Eo "Surface has [0-9]+ illegal triangles" log.surfaceCheck | awk -v max={max_illegal} '{{ total += $3 }} END {{ exit !(total > max) }}'; then
+    echo "ERROR: surfaces have more than {max_illegal} illegal triangles in total (surface_check.max_illegal_triangles) - repair the CAD (see log.surfaceCheck)." >&2
     exit 1
 fi{open_gate}
 {open_note}

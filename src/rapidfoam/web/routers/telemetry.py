@@ -18,6 +18,7 @@ from rapidfoam.postproc.checkmesh import (
     check_mesh_quality,
     checkmesh_targets_from_dict,
     find_snappy_logs,
+    gate_limits,
     parse_checkmesh,
     parse_layer_coverage,
     parse_refinement_cap,
@@ -976,8 +977,7 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
         stats,
         layers,
         int(targets["target_layers"]) if "target_layers" in targets else None,
-        max_non_ortho=targets.get("max_non_ortho", 65.0),
-        max_skewness=targets.get("max_skewness", 4.0),
+        **gate_limits(targets),
         bands=verdict_bands_from_dict(config_dict),
         has_symmetry=caseconfig.has_symmetry(config_dict),
     )

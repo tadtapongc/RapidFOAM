@@ -141,6 +141,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at the end, which is reported as a warning.
 
 ### Fixed
+- **`fine` meshes are no longer failed by fixed checkMesh limits.** The mesh report judged aspect ratio against a
+  fixed 100 and the determinant, interpolation weight and volume ratio against the default main gate, so a
+  two-pass `fine` mesh (layering gate `minDeterminant` 1e-6, aspect-ratio caution band 1000) was always reported
+  not ok. The limits now come from the case: `minDeterminant`/`minFaceWeight`/`minVolRatio` from the gate that
+  built the final mesh (`core.caseconfig.mesh_targets`), and the aspect-ratio limit from its `caution` band.
+  Default cases are judged exactly as before.
+- **`surface_check.enforce` honours `max_illegal_triangles`.** The generated scripts aborted on any illegal
+  triangle; they now abort only when the surfaces together have more than the configured limit (default 0,
+  unchanged), the same total the surface report judges.
+- **The surface report reads every surface in `log.surfaceCheck`.** With several STLs the parser took only the
+  first match of each line in the shared log, so later surfaces' illegal triangles, self-intersection counts,
+  inconsistent normals and triangle counts were dropped. Each `surfaceCheck: <stl>` block is now parsed and
+  combined: counts are summed, closure and self-intersection fail if any surface does, and unconnected parts /
+  normal zones take the worst single surface.
+- **`mesh_params.crease_percentile` accepts the value the presets use.** Validation allowed `[0, 50]` while every
+  preset uses 99; the range is now `[0, 100]`.
+- **Studio no longer fills in cluster modules for `slurm.openfoam_module: null`.** Loading such a config put
+  `GCC/11.3.0, OpenMPI/4.1.4-GCC-11.3.0` in the modules field, which was saved back; the field now stays empty
+  and saves `null`.
 - **A cut-off `log.checkMesh` is no longer rated a passed check.** A serial `checkMesh` OOM-killed partway (a
   32.5 M-cell mesh) left a log that stopped before its `End` line, yet the mesh summary read the header cell count
   and reported verdict `good` with no fatal issues. The parser now records `complete` (an `End` line anywhere in

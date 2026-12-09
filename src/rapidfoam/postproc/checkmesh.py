@@ -17,6 +17,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from rapidfoam.config import DEFAULT_CONFIG
 from rapidfoam.core import caseconfig
 from rapidfoam.postproc import layerfields
 from rapidfoam.postproc.patchsets import is_domain_patch
@@ -619,14 +620,22 @@ def check_mesh_quality(
     *,
     max_non_ortho: float = 65.0,
     max_skewness: float = 4.0,
-    max_aspect_ratio: float = 100.0,
+    max_aspect_ratio: float | None = None,
+    min_determinant: float | None = None,
+    min_interp_weight: float | None = None,
+    min_volume_ratio: float | None = None,
     bands: dict[str, dict[str, float]] | None = None,
     has_symmetry: bool = False,
 ) -> dict[str, Any]:
     """Compare parsed mesh metrics against quality limits.
 
     ``max_non_ortho``/``max_skewness`` default to snappyHexMesh's configured
-    ``meshQualityControls``; ``max_aspect_ratio`` is a practical CFD guideline.
+    ``meshQualityControls``. ``min_determinant``/``min_interp_weight``/
+    ``min_volume_ratio`` are the snappy gate the mesh was built with (pass the
+    case's values via :func:`gate_limits`); unset, they fall back to the default
+    main gate. ``max_aspect_ratio`` has no snappy gate: unset, it is the
+    aspect-ratio ``caution`` band, so a preset that widens that band (``fine``,
+    for y+ ~ 1 prisms) widens the pass/fail limit with it.
     A missing layer target only reports coverage, it does not flag dropout.
 
     ``bands`` optionally overrides the good/caution verdict thresholds per
@@ -717,11 +726,19 @@ def check_mesh_quality(
 
     _metric("Max non-orthogonality", "max_non_ortho", max_non_ortho, "max")
     _metric("Max skewness", "max_skewness", max_skewness, "max")
+    if max_aspect_ratio is None:
+        max_aspect_ratio = tiers["max_aspect_ratio"][1]
+    if min_determinant is None:
+        min_determinant = _MAIN_GATE["minDeterminant"]
+    if min_interp_weight is None:
+        min_interp_weight = _MAIN_GATE["minFaceWeight"]
+    if min_volume_ratio is None:
+        min_volume_ratio = _MAIN_GATE["minVolRatio"]
     _metric("Max aspect ratio", "max_aspect_ratio", max_aspect_ratio, "max")
     _metric("Min cell volume", "min_volume", 0.0, "positive")
-    _metric("Min cell determinant", "min_determinant", 0.001, "min")
-    _metric("Min face interpolation weight", "min_interp_weight", 0.05, "min")
-    _metric("Min face volume ratio", "min_volume_ratio", 0.01, "min")
+    _metric("Min cell determinant", "min_determinant", min_determinant, "min")
+    _metric("Min face interpolation weight", "min_interp_weight", min_interp_weight, "min")
+    _metric("Min face volume ratio", "min_volume_ratio", min_volume_ratio, "min")
 
     # Failed checks that a graded metric already accounts for (see
     # _GRADED_CHECK_THRESHOLDS); only the remainder is a hard failure.
@@ -940,6 +957,23 @@ def check_mesh_quality(
     }
 
 
+# The default (main) snappy gate, used when a case does not say which gate built it.
+_MAIN_GATE: dict[str, Any] = DEFAULT_CONFIG["mesh_quality"]
+
+_GATE_KWARGS = (
+    "max_non_ortho", "max_skewness", "min_determinant", "min_interp_weight", "min_volume_ratio",
+)
+
+
+def gate_limits(targets: dict[str, float]) -> dict[str, float]:
+    """Keyword limits for :func:`check_mesh_quality` from :func:`checkmesh_targets_from_dict`.
+
+    Only limits the case config actually carries are returned, so the rest keep
+    :func:`check_mesh_quality`'s defaults.
+    """
+    return {key: targets[key] for key in _GATE_KWARGS if key in targets}
+
+
 def checkmesh_targets_from_dict(cfg: dict[str, Any] | None) -> dict[str, float]:
     """Extract layer/quality targets from an already-loaded case config."""
     return caseconfig.mesh_targets(cfg)
@@ -988,8 +1022,7 @@ def mesh_quality_report(
         stats,
         layers,
         int(targets["target_layers"]) if "target_layers" in targets else None,
-        max_non_ortho=targets.get("max_non_ortho", 65.0),
-        max_skewness=targets.get("max_skewness", 4.0),
+        **gate_limits(targets),
         bands=verdict_bands_from_dict(config_dict),
         has_symmetry=_config_has_symmetry(config_dict),
     )

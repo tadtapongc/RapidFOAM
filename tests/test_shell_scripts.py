@@ -270,6 +270,15 @@ esac
         self.assertFalse((self.case/"processor0").exists())
         self.assertIn("illegal triangles", result.stderr)
 
+    def test_surface_check_enforce_allows_illegal_triangles_up_to_the_limit(self):
+        # Regression: the generated gate failed on any illegal triangle and
+        # ignored surface_check.max_illegal_triangles (the mock reports 3 on
+        # the case's single STL, so the total is 3).
+        self.generate(surface={"enforce": True, "max_illegal_triangles": 3})
+        result = self.run_script("Allrun.parallel", SURFACE_MODE="illegal")
+        self.assertNotIn("illegal triangles", result.stderr)
+        self.assertIn(">>> Running blockMesh", result.stdout)
+
     def test_layering_pass_runs_when_dict_present(self):
         self.generate()
         (self.case/"system/snappyHexMeshDict_layering").write_text("", encoding="utf-8")

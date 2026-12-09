@@ -292,6 +292,9 @@ def mesh_targets(cfg: dict[str, Any] | None) -> dict[str, float]:
         for key, target in (
             ("maxNonOrtho", "max_non_ortho"),
             ("maxInternalSkewness", "max_skewness"),
+            ("minDeterminant", "min_determinant"),
+            ("minFaceWeight", "min_interp_weight"),
+            ("minVolRatio", "min_volume_ratio"),
         ):
             value = source.get(key)
             if isinstance(value, (int, float)) and not isinstance(value, bool):

@@ -104,12 +104,88 @@ def _parse_regions(text: str) -> dict[str, int]:
     return regions
 
 
+# The run scripts write one "surfaceCheck: <stl>" header per surface into a
+# single log.surfaceCheck, followed by that surface's output.
+_SURFACE_HEADER_RE = re.compile(r"^surfaceCheck: .*$", re.MULTILINE)
+
+
 def parse_surfacecheck(text: str) -> dict[str, Any]:
     """Parse a ``surfaceCheck`` log into a metrics dictionary.
+
+    A log holding several surfaces (one ``surfaceCheck: <stl>`` block each) is
+    parsed per surface and combined, so a defect in any surface counts, not
+    only the first one found in the text: counts (triangles, vertices, illegal
+    triangles, open edges, self-intersections, nearby points) are summed, the
+    surface is closed / non-self-intersecting only if every surface is, quality
+    and edge extremes take the worst value, and ``unconnected_parts`` /
+    ``normal_zones`` take the worst single surface (every STL is normally one
+    part, so a sum would flag any multi-part case).
 
     Returns an empty dict when the text carries no recognisable surfaceCheck
     output, so it is safe to call on an arbitrary file.
     """
+    if not text:
+        return {}
+    headers = list(_SURFACE_HEADER_RE.finditer(text))
+    if len(headers) < 2:
+        return _parse_surface_block(text)
+    blocks = [text[:headers[0].start()]] + [
+        text[header.start():(headers[i + 1].start() if i + 1 < len(headers) else len(text))]
+        for i, header in enumerate(headers)
+    ]
+    return _combine_surfaces([stats for stats in map(_parse_surface_block, blocks) if stats])
+
+
+def _combine_surfaces(parts: list[dict[str, Any]]) -> dict[str, Any]:
+    """Combine per-surface stats (see :func:`parse_surfacecheck`)."""
+    if len(parts) <= 1:
+        return parts[0] if parts else {}
+    stats: dict[str, Any] = {}
+
+    def _values(key: str) -> list[Any]:
+        return [part[key] for part in parts if key in part]
+
+    for key in ("triangles", "vertices", "illegal_triangles", "single_edges", "multi_edges",
+                "nearby_points", "nearby_unconnected", "self_intersection_locations"):
+        values = _values(key)
+        if values:
+            stats[key] = sum(values)
+    for key in ("min_quality", "min_edge"):
+        values = _values(key)
+        if values:
+            stats[key] = min(values)
+    for key in ("max_quality", "max_edge", "unconnected_parts", "normal_zones"):
+        values = _values(key)
+        if values:
+            stats[key] = max(values)
+
+    boxes = _values("bounding_box")
+    if boxes:
+        stats["bounding_box"] = {
+            "min": [min(box["min"][i] for box in boxes) for i in range(3)],
+            "max": [max(box["max"][i] for box in boxes) for i in range(3)],
+        }
+    regions: dict[str, int] = {}
+    for part in _values("regions"):
+        regions.update(part)
+    if regions:
+        stats["regions"] = regions
+
+    closed = _values("closed")
+    if closed:
+        stats["closed"] = all(closed)
+    if "normal_zones" in stats:
+        stats["consistent_normals"] = all(_values("consistent_normals"))
+    if any(_values("self_intersection_checked")):
+        stats["self_intersection_checked"] = True
+        intersecting = _values("self_intersecting")
+        if intersecting:
+            stats["self_intersecting"] = any(intersecting)
+    return stats
+
+
+def _parse_surface_block(text: str) -> dict[str, Any]:
+    """Parse the surfaceCheck output of a single surface."""
     stats: dict[str, Any] = {}
     if not text:
         return stats

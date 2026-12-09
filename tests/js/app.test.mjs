@@ -1809,6 +1809,29 @@ test('Studio form round-trips slurm.exclude and overrides.monitor controls', asy
   assert.equal(app.activeConfig.overrides?.monitor, undefined);
 });
 
+test('Studio keeps a null slurm.openfoam_module null instead of filling team modules', async () => {
+  const app = await makeApp(`
+    <div id="custom-domain-container" style="display:none"></div>
+    <div id="group-ground-relative" style="display:none"></div>
+    <div id="group-ground-absolute" style="display:none"></div>
+  ` + buildStubBody());
+  installFormStubs(app);
+  seedForm(app);
+  const doc = app._window.document;
+
+  app.activeConfig = { slurm: { qos: 'normal', partition: 'cpu', openfoam_module: null } };
+  app.updateVisualFormFromConfig(app.activeConfig);
+  assert.equal(doc.getElementById('cfg-slurm-modules').value, '');
+  app.buildConfigFromVisualForm();
+  assert.equal(app.activeConfig.slurm.openfoam_module, null);
+
+  // A configured list still round-trips.
+  app.activeConfig = { slurm: { qos: 'normal', partition: 'cpu', openfoam_module: ['GCC/12', 'OpenMPI/5'] } };
+  app.updateVisualFormFromConfig(app.activeConfig);
+  app.buildConfigFromVisualForm();
+  assert.deepEqual([...app.activeConfig.slurm.openfoam_module], ['GCC/12', 'OpenMPI/5']);
+});
+
 // ------------------------------------------------- Trust card, trend, clipping
 
 const TRUST_BODY = '<span id="trust-verdict"></span><ul id="trust-checks"></ul>';
