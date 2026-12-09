@@ -17,14 +17,18 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC = REPO_ROOT / "src" / "rapidfoam"
 sys.path.insert(0, str(SRC.parent))
 
-# source context -> contexts it must not import
+# source context -> contexts it must not import. Every name here must be a real
+# package or module under src/rapidfoam (checked by test_rules_name_real_contexts);
+# a misspelt name silently disables the rule it appears in.
 FORBIDDEN = {
-    "core": {"geometry", "meshing", "postproc", "writers", "web", "cli"},
-    "geometry": {"meshing", "postproc", "writers", "web", "cli"},
-    "meshing": {"postproc", "writers", "web", "cli"},
-    "postproc": {"meshing", "writers", "web", "cli"},
-    "writers": {"postproc", "web", "cli"},
+    "core": {"geometry", "meshing", "postproc", "casegen", "runtime", "web", "cli"},
+    "config": {"geometry", "postproc", "casegen", "runtime", "web", "cli"},
+    "geometry": {"meshing", "postproc", "casegen", "web", "cli"},
+    "meshing": {"postproc", "casegen", "web", "cli"},
+    "postproc": {"meshing", "casegen", "web", "cli"},
     "casegen": {"postproc", "web", "cli"},
+    # Copied to the cluster and run standalone on Python 3.6: stdlib only.
+    "runtime": {"core", "config", "geometry", "meshing", "postproc", "casegen", "web", "cli"},
     "web": {"cli"},
 }
 
@@ -45,14 +49,24 @@ def _module_name(path: Path) -> str:
     return ".".join(parts)
 
 
-def _imported_modules(tree: ast.AST) -> list[str]:
+def _imported_modules(tree: ast.AST, package: str) -> list[str]:
     modules: list[str] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             modules.extend(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
-            if node.level == 0 and node.module:
-                modules.append(node.module)
+            if node.level == 0:
+                if node.module:
+                    modules.append(node.module)
+                continue
+            # Resolve relative imports against the importing module's package.
+            base = package.split(".")
+            if node.level > 1:
+                base = base[: len(base) - (node.level - 1)]
+            if node.module:
+                modules.append(".".join(base + [node.module]))
+            else:
+                modules.extend(".".join(base + [alias.name]) for alias in node.names)
     return modules
 
 
@@ -74,7 +88,8 @@ class ArchitectureBoundaryTest(unittest.TestCase):
             if source_context is None or source_context not in FORBIDDEN:
                 continue
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-            for imported in _imported_modules(tree):
+            package = source_module if path.name == "__init__.py" else source_module.rpartition(".")[0]
+            for imported in _imported_modules(tree, package):
                 imported_context = _context(imported)
                 if imported_context is None:
                     continue
@@ -87,6 +102,18 @@ class ArchitectureBoundaryTest(unittest.TestCase):
                 violations.append(f"{source_module} -> {imported}")
         self.assertEqual([], sorted(set(violations)),
                          "forbidden cross-context imports found")
+
+    def test_rules_name_real_contexts(self):
+        # Regression: the rules once named a phantom "writers" context, so no
+        # module was ever stopped from importing casegen.
+        for name in CONTEXTS | set().union(*FORBIDDEN.values()):
+            self.assertTrue((SRC / name).is_dir() or (SRC / f"{name}.py").is_file(),
+                            f"architecture rule names unknown context {name!r}")
+
+    def test_relative_imports_are_resolved(self):
+        tree = ast.parse("from ..postproc import forces\nfrom . import axes\n")
+        self.assertEqual(["rapidfoam.postproc", "rapidfoam.core.axes"],
+                         _imported_modules(tree, "rapidfoam.core"))
 
 
 if __name__ == "__main__":

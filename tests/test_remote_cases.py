@@ -178,5 +178,40 @@ class RemoteCasesParityTest(unittest.TestCase):
         self.assertTrue(by_name["override"]["converged"])
 
 
+class RemoteCasesImportTest(unittest.TestCase):
+    """Regression: the script had no ``__main__`` guard, so the web server's
+    ``import`` (used only to find the file) scanned its own ``./cases`` and
+    printed the JSON markers to the server's stdout."""
+
+    def test_import_has_no_side_effects(self):
+        sys.modules.pop("rapidfoam.runtime.remote_cases", None)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            import rapidfoam.runtime.remote_cases  # noqa: F401
+        self.assertEqual("", buf.getvalue())
+
+    def test_exec_over_ssh_still_runs_main(self):
+        # ssh_client ships the file as ``python3 -c "exec(<source>)" <repo>``;
+        # exec in ``-c`` runs in __main__, so the guard must still fire there.
+        import base64
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as repo:
+            (Path(repo) / "cases" / "empty_case").mkdir(parents=True)
+            b64 = base64.b64encode(RUNTIME.read_bytes()).decode("ascii")
+            code = f"import base64; exec(base64.b64decode('{b64}').decode('utf-8'))"
+            out = subprocess.run([sys.executable, "-c", code, repo], capture_output=True,
+                                 text=True, check=True).stdout
+        payload = out.split("__CASE_JSON_START__")[1].split("__CASE_JSON_END__")[0]
+        self.assertEqual(["empty_case"], [c["name"] for c in json.loads(payload)])
+
+    def test_ssh_client_locates_script_without_importing_it(self):
+        from rapidfoam.web.ssh_client import _runtime_script_path
+
+        sys.modules.pop("rapidfoam.runtime.remote_cases", None)
+        self.assertEqual(RUNTIME, _runtime_script_path("remote_cases").resolve())
+        self.assertNotIn("rapidfoam.runtime.remote_cases", sys.modules)
+
+
 if __name__ == "__main__":
     unittest.main()

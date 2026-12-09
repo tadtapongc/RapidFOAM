@@ -2446,3 +2446,42 @@ test('the resource picture is fetched at most every 30 s unless forced, and says
   await app.refreshResources(true);
   assert.equal(n, 2, 'nothing is asked while disconnected');
 });
+
+// ------------------------------------------------- clearAllOverrides coverage
+
+test('clearAllOverrides resets grading, grading ratio and feature angle', async () => {
+  // Regression: these three were left set, so "Clear all overrides" still
+  // changed the background grading and feature extraction of the next mesh.
+  const app = await makeApp(buildStubBody());
+  installFormStubs(app);
+  app.updateLayerModeUI = () => {};
+  app.buildConfigFromVisualForm = () => {};
+  app.showToast = () => {};
+  const doc = app._window.document;
+  // Replace the stub <input> with a real <select> so setSelectValue is exercised.
+  const grading = doc.getElementById('cfg-override-grading');
+  const sel = doc.createElement('select');
+  sel.id = 'cfg-override-grading';
+  ['auto', 'on', 'off'].forEach((v) => {
+    const o = doc.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o);
+  });
+  grading.replaceWith(sel);
+  sel.value = 'on';
+  doc.getElementById('cfg-override-grading-ratio').value = '5';
+  doc.getElementById('cfg-override-feature-angle').value = '120';
+
+  app.clearAllOverrides();
+
+  assert.equal(doc.getElementById('cfg-override-grading').value, 'auto');
+  assert.equal(doc.getElementById('cfg-override-grading-ratio').value, '');
+  assert.equal(doc.getElementById('cfg-override-feature-angle').value, '');
+});
+
+test('loadCasesArchive escapes the error message', async () => {
+  const app = await makeApp('<table><tbody id="archive-tbody"></tbody></table>');
+  app._window.fetch = async () => { throw new Error('<img src=x onerror=alert(1)>'); };
+  await app.loadCasesArchive();
+  const html = app._window.document.getElementById('archive-tbody').innerHTML;
+  assert.ok(!html.includes('<img'), 'raw tag must not survive');
+  assert.ok(html.includes('&lt;img'));
+});

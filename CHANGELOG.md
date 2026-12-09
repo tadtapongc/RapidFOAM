@@ -141,6 +141,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at the end, which is reported as a warning.
 
 ### Fixed
+- **Studio: "Clear all overrides" left three mesh overrides set.** Background grading, grading ratio and the
+  feature-edge angle survived the reset, so the next generated mesh still used them.
+- **Web server no longer runs the cluster inventory script on import.** `runtime/remote_cases.py` now has a
+  `__main__` guard, and `web/ssh_client.py` finds the file with `importlib.util.find_spec` instead of importing it,
+  so listing cluster cases no longer scans the server's local `./cases` or prints the JSON markers to its stdout.
+- **Studio: two error/help messages were inserted as raw HTML.** The archive load error and the "run command"
+  hint are now escaped.
+- **Architecture test protected a non-existent `writers` context.** The rules now name `casegen`, also cover
+  `config.py` and `runtime/` (stdlib-only), resolve relative imports, and fail if a rule names an unknown context.
 - **Every log the run scripts write can be opened in the Studio console.** `log.surfaceCheck`, `topoSet`,
   `createPatch`, `decomposePar`, `decomposePar.solver`, `layerSummary` and `reconstructPar` were rejected by the
   log API and missing from the console dropdown. A test now pins the allow-list and the dropdown to the logs

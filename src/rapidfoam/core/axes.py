@@ -35,9 +35,12 @@ def axis_index_sign(axis_str: str) -> tuple[int, int]:
 
 
 def up_axis_index(cfg: dict[str, Any]) -> int:
-    """Determine the 'up' axis index from downforce direction.
+    """Index of the vertical axis, taken from ``outputs.downforce_axis``.
 
-    Convention: downforce_axis='-y' means downforce points -y, so up is +y, index=1.
+    The sign is deliberately dropped: geometry always treats ``+index`` as up
+    (ground on the ``-index`` face). The sign of ``downforce_axis`` only sets the
+    force-reporting convention, e.g. the Studio's ``+y`` "aircraft lift" option
+    reports lift as positive while the ground stays at ``-y``.
     """
     df_vec = parse_axis(cfg["outputs"]["downforce_axis"])
     for i, v in enumerate(df_vec):

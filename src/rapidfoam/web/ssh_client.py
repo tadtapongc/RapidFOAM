@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import functools
+import importlib.util
 import io
 import json
 import logging
@@ -26,6 +27,17 @@ try:
 except ImportError:
     PARAMIKO_AVAILABLE = False
     paramiko = None  # type: ignore
+
+
+def _runtime_script_path(name: str) -> Path:
+    """Path of a standalone ``rapidfoam.runtime`` script, found without importing it.
+
+    Importing a runtime script would run its top-level code in the web server.
+    """
+    spec = importlib.util.find_spec(f"rapidfoam.runtime.{name}")
+    if spec is None or not spec.origin:
+        raise FileNotFoundError(f"rapidfoam.runtime.{name} not found")
+    return Path(spec.origin)
 
 
 def _synchronized(method):
@@ -773,9 +785,9 @@ class ClusterSSHClient:
         if not self.is_connected:
             return []
 
-        from rapidfoam.runtime import remote_cases
-
-        remote_script = Path(remote_cases.__file__).read_text(encoding="utf-8")
+        # Locate the script without importing it: it is a standalone program for
+        # the cluster, not a library.
+        remote_script = _runtime_script_path("remote_cases").read_text(encoding="utf-8")
         try:
             b64 = base64.b64encode(remote_script.encode("utf-8")).decode("ascii")
             quoted_repo = shlex.quote(self.remote_repo_path or ".")

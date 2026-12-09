@@ -69,21 +69,27 @@ forbidden cross-context import**. Current rules (source → must not import):
 
 | Context | Forbidden imports |
 | --- | --- |
-| `core` | geometry, meshing, postproc, writers, web, cli |
-| `geometry` | meshing, postproc, writers, web, cli |
-| `meshing` | postproc, writers, web, cli |
-| `postproc` | meshing, writers, web, cli |
+| `core` | geometry, meshing, postproc, casegen, runtime, web, cli |
+| `config` | geometry, postproc, casegen, runtime, web, cli |
+| `geometry` | meshing, postproc, casegen, web, cli |
+| `meshing` | postproc, casegen, web, cli |
+| `postproc` | meshing, casegen, web, cli |
 | `casegen` | postproc, web, cli |
+| `runtime` | every other context (stdlib only — it runs standalone on the cluster) |
 | `web` | cli |
+
+Relative imports are resolved and checked too, and a test fails if a rule names
+a context that does not exist (the rules once named a phantom `writers` context,
+which left `casegen` unprotected).
 
 Practical consequences:
 
 - **Generation never imports measurement and vice versa.** `meshing`/`casegen`
   derive and write; `postproc` only reads files OpenFOAM produced. Anything
   both need goes in `core`.
-- `config.py` is outside the checked contexts and sits under everything
-  (`core.caseconfig` imports it; it imports `meshing.quality` for the limit
-  tables).
+- `config.py` sits under everything (`core.caseconfig` imports it). It still
+  imports `meshing.quality` / `meshing.presets` for the limit and preset tables,
+  so `meshing` is not yet forbidden for it.
 - The `KNOWN_DEBT` / `CONTEXT_DEBT` allow-lists are currently **empty** — keep
   them that way; fix the dependency instead of adding an exception.
 

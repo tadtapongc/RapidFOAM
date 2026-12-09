@@ -1683,6 +1683,8 @@ class CFDApp {
       'cfg-override-farwake',
       'cfg-override-featurecells',
       'cfg-override-maxsurflevel',
+      'cfg-override-grading-ratio',
+      'cfg-override-feature-angle',
       'cfg-override-layer-nlayers',
       'cfg-override-layer-expansion',
       'cfg-override-layer-yplus',
@@ -1696,6 +1698,7 @@ class CFDApp {
       'cfg-override-turb-nut-ratio',
     ];
     overrideIds.forEach((id) => this.setVal(id, ''));
+    this.setSelectValue('cfg-override-grading', 'auto');
     this.setSelectValue('cfg-override-layer-mode', 'auto');
     this.setSelectValue('cfg-override-layer-ground', 'auto');
     this.setSelectValue('cfg-override-layer-twopass', 'auto');
@@ -4109,7 +4112,7 @@ class CFDApp {
             emptyDesc.textContent = `Case is in '${stage}' state. Run the OpenFOAM solver to stream live forces and residuals.`;
           }
           if (emptyAction) {
-            emptyAction.innerHTML = `<code>${data.run_command || `./Allrun.parallel  # In cases/${caseName}`}</code>`;
+            emptyAction.innerHTML = `<code>${this.escapeHtml(data.run_command || `./Allrun.parallel  # In cases/${caseName}`)}</code>`;
           }
         }
 
@@ -5292,7 +5295,7 @@ class CFDApp {
 
       this.renderCasesArchiveTable();
     } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">Failed to load cases: ${err.message}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">Failed to load cases: ${this.escapeHtml(err.message)}</td></tr>`;
     }
   }
 

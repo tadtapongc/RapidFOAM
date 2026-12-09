@@ -220,6 +220,21 @@ class ProjectTest(unittest.TestCase):
         cfg["domain_faces"] = face_assignments(cfg)
         self.assertEqual(implicit, compute_domain_box(cfg, ((0, 0, 0), (1, 1, 3))))
 
+    def test_upward_downforce_axis_keeps_ground_at_minus_y(self):
+        # Pins the convention that up_axis_index drops the sign: the Studio's
+        # "+y (aircraft lift)" option only flips force reporting, so the ground
+        # must stay on -y and the wheel/frame up vector stays +y. An audit flagged
+        # the dropped sign as a bug; "fixing" it would put the ground in the sky.
+        from rapidfoam.core.wheels import frame
+
+        cfg = load_config(self.config())
+        cfg["outputs"]["downforce_axis"] = "+y"
+        cfg.pop("domain_faces", None)
+        faces = face_assignments(cfg)
+        self.assertNotEqual(cfg["patches"]["walls"], faces["-y"])
+        self.assertEqual(cfg["patches"]["walls"], faces["+y"])
+        self.assertEqual((0.0, 1.0, 0.0), frame(cfg)["up"])
+
     def test_custom_patch_names_have_correct_types_and_alignment(self):
         case = self.generate(patches={"ground": "road", "symmetry": "centre"},
                              domain_faces={"-x": "symmetry", "+x": "farField", "-y": "ground",
