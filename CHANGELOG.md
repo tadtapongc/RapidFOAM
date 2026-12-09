@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **cfMesh experiment (`benchmarks/cfmesh/`).** `cfmesh_twin.py` writes a benchmark twice from one generation:
+  the snappyHexMesh case as generated and a twin whose mesh step runs cfMesh's `cartesianMesh` on a `meshDict`
+  translated from the same derived mesh plan, with everything else identical. The twin's closed fluid surface
+  (domain box minus the parts) is built with manifold3d, a local-only dependency of the script; nothing in `src/`
+  changes. `wall_cells.py` measures the first wall-cell height of any mesh, so both meshers are compared on one layer
+  metric. Stage 1 (mesh only, Ahmed 25° and Tyrrell h/c 0.112 at `standard`) and its go/no-go rule are fixed in
+  `benchmarks/cfmesh/README.md` before any run.
 - **Wheel modelling (opt-in `wheels` section and `flow.belt`).** Three options for cars on wheels, all off unless
   set, so generated output is unchanged by default:
   - *Rotating wheels* (`wheels.parts`): each listed wheel STL gets a `rotatingWallVelocity` boundary condition with
