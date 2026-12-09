@@ -116,7 +116,7 @@ class TestStlAnalyze(unittest.TestCase):
 class TestFeatureSizing(unittest.TestCase):
     def _cfg(self, preset="standard", **mesh):
         cfg = deep_merge(DEFAULT_CONFIG, {
-            "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+            "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"downforce_axis": "-y"},
             "fidelity": preset,
         })
@@ -156,7 +156,7 @@ class TestFeatureSizing(unittest.TestCase):
 
     def test_auto_size_off_by_default(self):
         cfg = deep_merge(DEFAULT_CONFIG, {
-            "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+            "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"downforce_axis": "-y"},
             "fidelity": "standard",
         })
@@ -249,7 +249,7 @@ class TestStlAnalyzeFull(unittest.TestCase):
 class TestFeatureAngleDerivation(unittest.TestCase):
     def _cfg(self, preset="standard", **mesh):
         cfg = deep_merge(DEFAULT_CONFIG, {
-            "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+            "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"downforce_axis": "-y"},
             "fidelity": preset,
         })
@@ -295,7 +295,7 @@ class TestFeatureAngleDerivation(unittest.TestCase):
 
     def test_auto_feature_angle_off_by_default(self):
         cfg = deep_merge(DEFAULT_CONFIG, {
-            "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+            "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"downforce_axis": "-y"},
             "fidelity": "standard",
         })
@@ -311,7 +311,7 @@ class TestFeatureAngleDerivation(unittest.TestCase):
 class TestFeatureExtractAlignment(unittest.TestCase):
     def _cfg(self, preset="standard"):
         cfg = deep_merge(DEFAULT_CONFIG, {
-            "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+            "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"downforce_axis": "-y"},
             "fidelity": preset,
         })

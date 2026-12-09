@@ -339,7 +339,7 @@ class TestWebAPI(unittest.TestCase):
         valid_cfg = {
             "case_name": "test_case_web",
             "stl_files": ["sample_wing.stl"],
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "parallel": {"n_procs": 16},
         }
@@ -392,7 +392,7 @@ class TestWebAPI(unittest.TestCase):
         cfg = {
             "case_name": case_name,
             "stl_files": ["definitely_absent_geometry.stl"],
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
         }
         req = GenerateCaseRequest(
@@ -421,7 +421,7 @@ class TestWebAPI(unittest.TestCase):
         valid_cfg = {
             "case_name": case_name,
             "stl_files": ["sample_wing.stl"],
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "parallel": {"n_procs": 8},
         }
@@ -1087,7 +1087,7 @@ class TestWebAPI(unittest.TestCase):
             "case_name": "studycase",
             "stl_files": ["geometry.stl"],
             "fidelity": "standard",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
         }
         for name in ("studycase", "studycase_cpl20", "studycase_cpl30", "studycase_cpl45"):
@@ -1109,7 +1109,7 @@ class TestWebAPI(unittest.TestCase):
             "case_name": "studycase2",
             "stl_files": ["geometry.stl"],
             "fidelity": "standard",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
         }
         for name in ("studycase2", "studycase2_cpl20", "studycase2_cpl30", "studycase2_cpl45"):
@@ -1219,7 +1219,7 @@ class TestWebAPI(unittest.TestCase):
         """Test computing wind tunnel domain box from geometry bounds."""
         req = DomainBoxRequest(
             config={
-                "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+                "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
                 "fidelity": "standard",
                 "symmetry_plane": -0.1185,
                 "ground_clearance": 0.035,
@@ -1244,7 +1244,7 @@ class TestWebAPI(unittest.TestCase):
         p = patch.object(case_router, "PROJECT_ROOT", lib.parent)
         p.start()
         self.addCleanup(p.stop)
-        req = DomainBoxRequest(config={"flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+        req = DomainBoxRequest(config={"flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
                                        "stl_files": ["car.stl"]})
         with patch.object(case_router, "stl_analyze_full", side_effect=real_analyze) as spy:
             first = asyncio.run(api_geometry_domain_box(req))
@@ -1258,7 +1258,7 @@ class TestWebAPI(unittest.TestCase):
         """Test 2 + 1 ground clearance styles: None (touching CAD bottom), Relative, and Absolute."""
         bounds = {"min": [-0.7, 0.035, -1.8], "max": [0.7, 1.1, 1.2]}
         base_cfg = {
-            "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+            "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
             "fidelity": "standard",
             "symmetry_plane": -0.1185,
         }
@@ -1282,7 +1282,7 @@ class TestWebAPI(unittest.TestCase):
         # bounds with asymmetric X min = -0.8639691, max = 0.6265309
         bounds = {"min": [-0.8640, 0.0, -1.71], "max": [0.6266, 1.0, 1.44]}
         cfg = {
-            "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+            "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
         }
         res = asyncio.run(api_geometry_domain_box(DomainBoxRequest(config=cfg, bounds=bounds)))
@@ -1295,7 +1295,7 @@ class TestWebAPI(unittest.TestCase):
         """Preset y+ target is resolved to an absolute first-layer thickness."""
         bounds = {"min": [-0.745, 0.0, -2.961], "max": [0.745, 1.145, 0.296]}
         cfg = {
-            "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+            "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
             "fluid": {"nu": 1.516e-5, "rho": 1.225},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "fidelity": "standard",
@@ -1325,7 +1325,7 @@ class TestWebAPI(unittest.TestCase):
             tiny_stats.add(0.004)
         merged = {
             "fidelity": "standard",
-            "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+            "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "layers": {"n_layers": 8},
             "mesh_params": {"auto_size": True, "base_cell_size": 0.1,
@@ -1357,7 +1357,7 @@ class TestWebAPI(unittest.TestCase):
             tiny_stats.add(0.004)
         merged = {
             "fidelity": "fast",
-            "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+            "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "mesh_params": {"auto_size": True},
         }
@@ -1376,7 +1376,7 @@ class TestWebAPI(unittest.TestCase):
         """Explicit absolute thickness wins and reports its effective y+."""
         bounds = {"min": [-0.745, 0.0, -2.961], "max": [0.745, 1.145, 0.296]}
         cfg = {
-            "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+            "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
             "fluid": {"nu": 1.516e-5, "rho": 1.225},
             "fidelity": "standard",
             "layers": {"relativeSizes": False, "first_layer_thickness": 2e-5, "min_thickness": 2e-5},
@@ -1635,7 +1635,7 @@ class TestWebAPI(unittest.TestCase):
             config={
                 "case_name": case_name,
                 "stl_files": ["sample_wing.stl"],
-                "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+                "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
                 "overrides": {
                     "fluid": {"rho": 1.15},
@@ -1909,7 +1909,7 @@ class TestWebAPI(unittest.TestCase):
 
         (case_dir / "case_config.json").write_text(json.dumps({
             "case_name": case_name,
-            "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+            "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
         }))
 
         rows = [
@@ -1935,7 +1935,7 @@ class TestWebAPI(unittest.TestCase):
         self.addCleanup(lambda: shutil.rmtree(case_dir, ignore_errors=True))
         (case_dir / "case_config.json").write_text(json.dumps({
             "case_name": case_name,
-            "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+            "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
             "symmetry_plane": 0.25,
             "domain_faces": {"-x": "farField", "+x": "symmetry", "-y": "ground", "+y": "farField",
                              "-z": "outlet", "+z": "inlet"},

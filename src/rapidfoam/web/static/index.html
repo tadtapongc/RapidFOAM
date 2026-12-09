@@ -291,24 +291,13 @@
                 </div>
 
                 <div class="form-group">
-                  <label>Road boundary condition</label>
-                  <label class="switch-control">
-                    <input type="checkbox" id="cfg-flow-ground" checked>
-                    <span class="switch-slider"></span>
-                    <span class="switch-label">Moving ground wall</span>
-                  </label>
-                  <span class="field-hint">Applies freestream velocity matching road motion.</span>
-                </div>
-
-                <div class="form-group">
-                  <label for="cfg-flow-ground-mode">Ground BC override (optional)</label>
+                  <label for="cfg-flow-ground-mode">Ground boundary condition</label>
                   <select id="cfg-flow-ground-mode" class="input">
-                    <option value="auto" selected>Auto (follow the moving ground wall setting)</option>
-                    <option value="moving">Moving (freestream road)</option>
+                    <option value="moving" selected>Moving (freestream road — default)</option>
                     <option value="fixed">Fixed (stationary wind-tunnel floor / noSlip)</option>
-                    <option value="slip">Slip (free-air)</option>
+                    <option value="slip">Slip (free-air / no ground)</option>
                   </select>
-                  <span class="field-hint">Use "Fixed" for stationary wind-tunnel benchmarks (e.g. Ahmed body).</span>
+                  <span class="field-hint">Moving road for vehicles, Fixed for stationary wind-tunnel floors (e.g. Ahmed body), Slip for free-air wings.</span>
                 </div>
 
                 <div class="form-group">

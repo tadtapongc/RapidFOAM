@@ -45,7 +45,7 @@ class PresetCoverageTest(unittest.TestCase):
             "case_name": "preset_min",
             "stl_files": ["body.stl"],
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
         })
         run_sh = (case / "run.sh").read_text(encoding="utf-8")
@@ -85,7 +85,7 @@ class FineLayerGateTest(unittest.TestCase):
             "case_name": f"layer_gate_{fidelity}",
             "stl_files": ["body.stl"],
             "fidelity": fidelity,
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
         }
         cfg.update(extra)

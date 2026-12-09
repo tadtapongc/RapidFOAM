@@ -232,7 +232,7 @@ class HalfModelWheelsCaseTest(_CaseMixin, unittest.TestCase):
             "case_name": "half_wheels",
             "stl_files": ["body.stl", "wheel_f.stl", "wheel_r.stl"],
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "ground_plane": 0.0,
             "symmetry_plane": 0.0,
@@ -318,7 +318,7 @@ class FullModelBeltCaseTest(_CaseMixin, unittest.TestCase):
                       _tyre_triangles((x, y, self.radius - 0.001), self.radius, 0.08, 0, 1, 2, n=120))
 
     def _config(self, flow_extra=None, wheels_extra=None):
-        flow = {"velocity": 40.0, "direction": "+x", "ground": True, "ground_mode": "fixed",
+        flow = {"velocity": 40.0, "direction": "+x", "ground_mode": "fixed",
                 "belt": {"min": [-0.5, -0.6, 0.0], "max": [2.25, 0.6, 0.0]}}
         flow.update(flow_extra or {})
         return {
@@ -394,7 +394,7 @@ class WheelValidationTest(unittest.TestCase):
         raw = {
             "case_name": "v",
             "stl_files": ["body.stl", "w.stl"],
-            "flow": {"velocity": 20.0, "direction": "+x", "ground": True, "ground_mode": "fixed"},
+            "flow": {"velocity": 20.0, "direction": "+x", "ground_mode": "fixed"},
             "outputs": {"drag_axis": "+x", "downforce_axis": "-z"},
         }
         for key, value in extra.items():
@@ -450,7 +450,7 @@ class WheelValidationTest(unittest.TestCase):
             write_stl(root / "stl" / "body.stl", "body", _box_triangles((-0.2, -0.3, 0.04), (1.4, 0.3, 0.45)))
             raw = {
                 "case_name": "multi", "stl_files": ["body.stl", "wheels.stl"], "fidelity": "fast",
-                "flow": {"velocity": 40.0, "direction": "+x", "ground": True},
+                "flow": {"velocity": 40.0, "direction": "+x", "ground_mode": "moving"},
                 "outputs": {"drag_axis": "+x", "downforce_axis": "-z"},
                 "domain_faces": {"-x": "inlet", "+x": "outlet", "-z": "ground", "+z": "walls",
                                  "-y": "walls", "+y": "walls"},

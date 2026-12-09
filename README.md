@@ -319,7 +319,7 @@ name (without extension) becomes the patch name.
   "case_name": "front_wing_v1",
   "stl_files": ["my_wing.stl"],
   "fidelity": "standard",
-  "flow": { "velocity": 20.0, "direction": "-z", "ground": true },
+  "flow": { "velocity": 20.0, "direction": "-z", "ground_mode": "moving" },
   "outputs": { "drag_axis": "-z", "downforce_axis": "-y" },
   "domain_box": "auto",
   "symmetry_plane": 0.0,
@@ -381,8 +381,7 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `fidelity` | string | `"fast"`, `"standard"` or `"fine"` | `"standard"` |
 | `flow.velocity` | float | freestream speed, m/s | `16.67` (60 km/h) |
 | `flow.direction` | string | direction the air travels (`"-z"`, `"+x"`, …) | `"-z"` |
-| `flow.ground` | bool | moving ground at freestream speed | `true` |
-| `flow.ground_mode` | string / null | override: `"moving"` (road), `"fixed"` (no-slip tunnel floor), `"slip"` (free air) | `null` |
+| `flow.ground_mode` | string | ground BC: `"moving"` (moving road at freestream speed), `"fixed"` (no-slip tunnel floor), or `"slip"` (free air) | `"moving"` |
 | `flow.ground_no_slip_start` | float / null | flow-axis coordinate (m) where no-slip/moving ground starts; ground upstream of it is split via `topoSet` + `createPatch` into a slip patch (`<ground>_upstream`) | unset |
 | `flow.belt` | object / null | partial-width moving belt `{"min": [x,y,z], "max": [x,y,z]}` (up-axis extent ignored): ground faces inside move into `<ground>_belt` at the freestream speed, the rest stays fixed (needs `flow.ground_mode: "fixed"`; same `topoSet` + `createPatch` step) | unset |
 | `fluid.nu` / `fluid.rho` | float | kinematic viscosity (m²/s) / density (kg/m³) | `1.516e-5` / `1.225` |

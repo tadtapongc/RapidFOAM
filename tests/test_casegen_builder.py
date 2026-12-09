@@ -34,7 +34,7 @@ class BuildCaseTest(unittest.TestCase):
             "case_name": "builder_test",
             "stl_files": ["body.stl"],
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
         }), encoding="utf-8")
 
@@ -70,7 +70,7 @@ class BuildCaseTest(unittest.TestCase):
             "case_name": "twopass",
             "stl_files": ["body.stl"],
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "overrides": {"layers": {"two_pass": True}},
         }), encoding="utf-8")
@@ -84,7 +84,7 @@ class BuildCaseTest(unittest.TestCase):
             "case_name": "half_enforce",
             "stl_files": ["body.stl"],
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "surface_check": {"enabled": True, "enforce": True},
         }), encoding="utf-8")
@@ -98,7 +98,7 @@ class BuildCaseTest(unittest.TestCase):
             "case_name": "full_enforce",
             "stl_files": ["body.stl"],
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "domain_faces": {
                 "-x": "farField", "+x": "farField", "-y": "ground",
@@ -140,7 +140,7 @@ class MeshRegionEmissionTest(unittest.TestCase):
             "case_name": name,
             "stl_files": ["body.stl", "bracket.stl"],
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
         }
         cfg.update(extra)
@@ -205,7 +205,7 @@ class PhysicsConfigTest(unittest.TestCase):
             "case_name": "physics_test",
             "stl_files": ["body.stl"],
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
         }), encoding="utf-8")
         return build_case(path, self.root, reporter=lambda _: None)

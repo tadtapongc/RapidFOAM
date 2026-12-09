@@ -43,7 +43,6 @@ class SplitGroundTest(unittest.TestCase):
             "flow": {
                 "velocity": 38.889,
                 "direction": "+x",
-                "ground": True,
                 "ground_mode": "fixed",
                 **flow_extra,
             },
@@ -145,7 +144,7 @@ class SplitGroundTest(unittest.TestCase):
             "flow": {
                 "velocity": 20.0,
                 "direction": "-z",
-                "ground": True,
+                "ground_mode": "moving",
                 "ground_no_slip_start": 2.0,
             },
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},

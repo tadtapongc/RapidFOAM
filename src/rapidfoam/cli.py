@@ -93,7 +93,7 @@ def _do_init(project_dir: Path) -> None:
         "flow": {
             "velocity": 16.67,
             "direction": "-z",
-            "ground": True,
+            "ground_mode": "moving",
         },
         "outputs": {
             "drag_axis": "-z",

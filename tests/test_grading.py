@@ -30,7 +30,7 @@ BODY_TRIANGLES = [((0, 0, 1), (0, 0, 0), (1, 0, 0), (0, 1, 3))]
 
 def base_cfg():
     return {
-        "flow": {"velocity": 16.67, "direction": "-z", "ground": True},
+        "flow": {"velocity": 16.67, "direction": "-z", "ground_mode": "moving"},
         "outputs": {"downforce_axis": "-y"},
         "fluid": {"nu": 1.516e-5, "rho": 1.225},
         "fidelity": "standard",

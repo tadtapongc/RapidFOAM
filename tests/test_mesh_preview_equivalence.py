@@ -36,7 +36,7 @@ class MeshPreviewEquivalenceTest(unittest.TestCase):
         raw = {
             "case_name": name,
             "stl_files": ["body.stl"],
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             **extra,
         }

@@ -298,7 +298,7 @@ function installFormStubs(app) {
 }
 
 const CONFIG_STUB_IDS = [
-  'cfg-case-name', 'cfg-flow-velocity-ms', 'cfg-flow-direction', 'cfg-flow-ground', 'cfg-flow-ground-mode',
+  'cfg-case-name', 'cfg-flow-velocity-ms', 'cfg-flow-direction', 'cfg-flow-ground-mode',
   'cfg-outputs-drag', 'cfg-outputs-downforce', 'cfg-domain-box', 'cfg-symmetry-plane',
   'cfg-ground-style', 'cfg-ground-clearance', 'cfg-ground-plane',
   'cfg-face-neg-x', 'cfg-face-pos-x', 'cfg-face-neg-y', 'cfg-face-pos-y',
@@ -1730,7 +1730,11 @@ test('updateComponentHistory maps force and moment series onto datasets', async 
 // ---------------------------------------------- New robustness form controls
 
 test('Studio form round-trips flow.ground_mode, solver.reconstruct, mesh_params.auto_gap, and standard 2500 placeholder', async () => {
-  const app = await makeApp(buildStubBody());
+  const app = await makeApp(`
+    <div id="custom-domain-container" style="display:none"></div>
+    <div id="group-ground-relative" style="display:none"></div>
+    <div id="group-ground-absolute" style="display:none"></div>
+  ` + buildStubBody());
   installFormStubs(app);
   seedForm(app);
   const doc = app._window.document;
@@ -1746,18 +1750,28 @@ test('Studio form round-trips flow.ground_mode, solver.reconstruct, mesh_params.
   app.buildConfigFromVisualForm();
 
   assert.equal(app.activeConfig.flow.ground_mode, 'fixed');
+  assert.equal(app.activeConfig.flow.ground, undefined);
   assert.equal(app.activeConfig.overrides.solver.reconstruct, 'none');
   assert.equal(app.activeConfig.overrides.mesh_params.auto_gap, true);
 
-  // Returning to 'auto' removes the explicit overrides cleanly
-  doc.getElementById('cfg-flow-ground-mode').value = 'auto';
+  // Returning to 'moving' / 'auto' updates flow.ground_mode and removes optional overrides cleanly
+  doc.getElementById('cfg-flow-ground-mode').value = 'moving';
   doc.getElementById('cfg-override-solver-reconstruct').value = 'auto';
   doc.getElementById('cfg-override-autogap').value = 'auto';
   app.buildConfigFromVisualForm();
 
-  assert.equal(app.activeConfig.flow.ground_mode, undefined);
+  assert.equal(app.activeConfig.flow.ground_mode, 'moving');
+  assert.equal(app.activeConfig.flow.ground, undefined);
   assert.equal(app.activeConfig.overrides?.solver?.reconstruct, undefined);
   assert.equal(app.activeConfig.overrides?.mesh_params?.auto_gap, undefined);
+
+  // Loading a legacy config with flow.ground: false maps cleanly into 'slip' and strips flow.ground on save
+  app.activeConfig = { flow: { velocity: 16.67, direction: '-z', ground: false } };
+  app.updateVisualFormFromConfig(app.activeConfig);
+  assert.equal(doc.getElementById('cfg-flow-ground-mode').value, 'slip');
+  app.buildConfigFromVisualForm();
+  assert.equal(app.activeConfig.flow.ground_mode, 'slip');
+  assert.equal(app.activeConfig.flow.ground, undefined);
 });
 
 test('Studio form round-trips slurm.exclude and overrides.monitor controls', async () => {

@@ -24,7 +24,7 @@ def base_cfg(preset="standard"):
     p = FIDELITY_PRESETS[preset]
     length = BOUNDS[1][2] - BOUNDS[0][2]
     return {
-        "flow": {"velocity": U, "direction": "-z", "ground": True},
+        "flow": {"velocity": U, "direction": "-z", "ground_mode": "moving"},
         "outputs": {"downforce_axis": "-y"},
         "fluid": {"nu": NU, "rho": 1.225},
         "mesh_params": {
@@ -248,7 +248,7 @@ class TestGroundLayerEmission(unittest.TestCase):
     def _dict_text(self, ground, ground_n=None):
         cfg = deep_merge(DEFAULT_CONFIG, {
             "stl_files": ["body.stl"],
-            "flow": {"velocity": U, "direction": "-z", "ground": True},
+            "flow": {"velocity": U, "direction": "-z", "ground_mode": "moving"},
         })
         cfg["stl_names"] = ["body"]
         cfg["domain_box"] = {"min": [0.0, 0.0, -2.0], "max": [4.0, 3.0, 6.0]}
@@ -284,7 +284,7 @@ class TestTwoPassLayering(unittest.TestCase):
     def _write(self, two_pass):
         cfg = deep_merge(DEFAULT_CONFIG, {
             "stl_files": ["body.stl"],
-            "flow": {"velocity": U, "direction": "-z", "ground": True},
+            "flow": {"velocity": U, "direction": "-z", "ground_mode": "moving"},
         })
         cfg["stl_names"] = ["body"]
         cfg["domain_box"] = {"min": [0.0, 0.0, -2.0], "max": [4.0, 3.0, 6.0]}
@@ -323,7 +323,7 @@ class TestTwoPassLayering(unittest.TestCase):
     def test_layering_relaxed_override_is_honoured(self):
         cfg = deep_merge(DEFAULT_CONFIG, {
             "stl_files": ["body.stl"],
-            "flow": {"velocity": U, "direction": "-z", "ground": True},
+            "flow": {"velocity": U, "direction": "-z", "ground_mode": "moving"},
         })
         cfg["stl_names"] = ["body"]
         cfg["domain_box"] = {"min": [0.0, 0.0, -2.0], "max": [4.0, 3.0, 6.0]}
@@ -465,7 +465,7 @@ class TestYPlusFit(unittest.TestCase):
     def test_fitted_ratio_reaches_emitted_dict(self):
         cfg = deep_merge(DEFAULT_CONFIG, {
             "stl_files": ["body.stl"],
-            "flow": {"velocity": U, "direction": "-z", "ground": True},
+            "flow": {"velocity": U, "direction": "-z", "ground_mode": "moving"},
         })
         cfg["stl_names"] = ["body"]
         cfg["domain_box"] = {"min": [0.0, 0.0, -2.0], "max": [4.0, 3.0, 6.0]}
@@ -486,7 +486,7 @@ class TestPerSurfaceLevelEmission(unittest.TestCase):
     def _dict_text(self):
         cfg = deep_merge(DEFAULT_CONFIG, {
             "stl_files": ["body.stl", "wing.stl"],
-            "flow": {"velocity": U, "direction": "-z", "ground": True},
+            "flow": {"velocity": U, "direction": "-z", "ground_mode": "moving"},
         })
         cfg["stl_names"] = ["body", "wing"]
         cfg["domain_box"] = {"min": [0.0, 0.0, -2.0], "max": [4.0, 3.0, 6.0]}
@@ -510,7 +510,7 @@ class TestPerSurfaceLevelEmission(unittest.TestCase):
     def test_per_surface_layer_override_emitted(self):
         cfg = deep_merge(DEFAULT_CONFIG, {
             "stl_files": ["body.stl", "bracket.stl"],
-            "flow": {"velocity": U, "direction": "-z", "ground": True},
+            "flow": {"velocity": U, "direction": "-z", "ground_mode": "moving"},
         })
         cfg["stl_names"] = ["body", "bracket"]
         cfg["domain_box"] = {"min": [0.0, 0.0, -2.0], "max": [4.0, 3.0, 6.0]}

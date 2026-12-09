@@ -217,7 +217,7 @@ class CFDApp {
       flow: {
         velocity: 16.67,
         direction: "-z",
-        ground: true,
+        ground_mode: "moving",
       },
       outputs: {
         drag_axis: "-z",
@@ -600,10 +600,12 @@ class CFDApp {
     this.setVal('cfg-flow-velocity-kmh', kmh.toFixed(1));
     this.setVal('slider-velocity', Math.min(Math.max(kmh, 5), 150));
     this.setSelectValue('cfg-flow-direction', flow.direction || '-z');
-    this.setCheck('cfg-flow-ground', flow.ground !== false);
-    const flowGroundMode = (typeof flow.ground_mode === 'string' && flow.ground_mode.trim())
+    const rawGroundMode = (typeof flow.ground_mode === 'string' && flow.ground_mode.trim())
       ? flow.ground_mode.trim().toLowerCase()
-      : 'auto';
+      : (flow.ground === false ? 'slip' : 'moving');
+    const flowGroundMode = (rawGroundMode === 'moving' || rawGroundMode === 'fixed' || rawGroundMode === 'slip')
+      ? rawGroundMode
+      : 'moving';
     this.setSelectValue('cfg-flow-ground-mode', flowGroundMode);
 
     // Outputs
@@ -870,15 +872,17 @@ class CFDApp {
     cfg.fidelity = studyPreset || (selectedFidelityCard ? selectedFidelityCard.dataset.fidelity : 'standard');
 
     // Flow
-    const flowGroundMode = (this.getVal('cfg-flow-ground-mode') || 'auto').trim().toLowerCase();
+    const rawGroundMode = (this.getVal('cfg-flow-ground-mode') || 'moving').trim().toLowerCase();
+    const flowGroundMode = (rawGroundMode === 'moving' || rawGroundMode === 'fixed' || rawGroundMode === 'slip')
+      ? rawGroundMode
+      : 'moving';
     cfg.flow = {
+      ...(cfg.flow || {}),
       velocity: parseFloat(this.getVal('cfg-flow-velocity-ms')) || 16.67,
       direction: this.getVal('cfg-flow-direction') || '-z',
-      ground: this.getCheck('cfg-flow-ground'),
+      ground_mode: flowGroundMode,
     };
-    if (flowGroundMode === 'moving' || flowGroundMode === 'fixed' || flowGroundMode === 'slip') {
-      cfg.flow.ground_mode = flowGroundMode;
-    }
+    delete cfg.flow.ground;
 
     // Outputs
     cfg.outputs = {

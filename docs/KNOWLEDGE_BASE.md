@@ -183,7 +183,7 @@ into `meshDiagnostics/` and summarise them into `meshDiagnostics/first_layer.jso
 | Module | Role |
 | --- | --- |
 | `presets.py` | `FIDELITY_PRESETS` (`fast` / `standard` / `fine`) + `apply_fidelity_preset` — the *only* preset application, shared by CLI and Studio preview |
-| `domain.py` | domain box; `GROUND_EMBED`; ground vs free-air detection (physical ground needs `flow.ground` true **and** `ground_mode != "slip"`) |
+| `domain.py` | domain box; `GROUND_EMBED`; ground vs free-air detection (physical ground when `effective_ground_mode(cfg) != "slip"`) |
 | `params.py` | `compute_mesh_params`: base cell = longest extent / `cells_per_length`, distance shells, wake boxes, gap refinement, grading |
 | `sizing.py` | opt-in feature-based auto-size, feature-angle derivation, per-surface levels, `apply_mesh_regions` |
 | `grading.py` | opt-in `blockMesh` `simpleGrading` toward ground/symmetry |
@@ -295,10 +295,11 @@ domain-box request and shares concurrent STL loads.
 - **Symmetry.** `has_symmetry` decides from the explicit `domain_faces` first;
   `symmetry_plane` alone does *not* make a case a half model (the Studio
   always writes it). Half-model forces are reported ×2 as full-car values.
-- **Ground modes.** `flow.ground_mode`: `moving` (road), `fixed` (no-slip
-  tunnel floor — used by the Ahmed benchmarks), `slip` (free air). `null`
-  derives from `flow.ground`. Slip ground is treated as free air for domain
-  and wake-box sizing.
+- **Ground modes.** `flow.ground_mode` (default `moving`): `moving` (road),
+  `fixed` (no-slip tunnel floor — used by the Ahmed and Windsor benchmarks),
+  `slip` (free air). Slip ground is treated as free air for domain and
+  wake-box sizing. Legacy `flow.ground` booleans on old `case_config.json`
+  files are read-only mapped (`true` → `moving`, `false` → `slip`) on load.
 - **Ground splits.** `flow.ground_no_slip_start` (upstream slip) and `flow.belt`
   (partial-width moving belt, `<ground>_belt`) are applied after meshing by
   `topoSet` + `createPatch` (`meshing/writers/split_ground.py`); upstream comes

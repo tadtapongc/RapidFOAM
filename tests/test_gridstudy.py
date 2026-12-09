@@ -119,7 +119,7 @@ class GridStudyTest(unittest.TestCase):
             "case_name": "ahmed_snap",
             "stl_files": ["body.stl"],
             "fidelity": "standard",
-            "flow": {"velocity": 40.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 40.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "mesh_params": {
                 "base_cell_size": 0.0348,
@@ -315,7 +315,7 @@ class RefinementStudyConfigTest(unittest.TestCase):
             "case_name": "wing",
             "stl_files": ["wing.stl"],
             "fidelity": "standard",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "overrides": {"layers": {"y_plus_target": 30, "n_layers": 8}, "solver": {"end_time": 1500}},
         }
@@ -334,7 +334,7 @@ class RefinementStudyConfigTest(unittest.TestCase):
             self.assertEqual(cfg["overrides"]["layers"]["y_plus_target"], 30)
             self.assertEqual(cfg["overrides"]["layers"]["n_layers"], 8)
             self.assertEqual(cfg["overrides"]["solver"]["end_time"], 1500)
-            self.assertEqual(cfg["flow"], {"velocity": 20.0, "direction": "-z", "ground": True})
+            self.assertEqual(cfg["flow"], {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"})
 
     def test_variant_naming(self):
         self.assertEqual(refinement_variant_name("wing", 30), "wing_cpl30")
@@ -398,7 +398,7 @@ class RefinementStudyConfigTest(unittest.TestCase):
             "case_name": "wing",
             "stl_files": ["wing.stl"],
             "fidelity": "standard",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
         }
         p = self.root / "wing_bare.json"
@@ -421,7 +421,7 @@ class RefinementStudyConfigTest(unittest.TestCase):
             "case_name": "wing",
             "stl_files": ["wing.stl"],
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
         }
         p = self.root / "wing_fast.json"
@@ -463,7 +463,7 @@ class RefinementStudyConfigTest(unittest.TestCase):
             "case_name": "wing",
             "stl_files": ["wing.stl"],
             "fidelity": "standard",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
         }
         p = self.root / "wing_diff.json"

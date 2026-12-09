@@ -43,5 +43,5 @@
       "notes": "Regression check, not validation: confirms that moving-ground cases, multi-STL wing + endplate snapping and per-part forces (forces_wing, forces_endplate) still work. A pass does not show accuracy. For validation against wind-tunnel data in ground effect, see the tyrrell026_ground_* benchmarks."
     }
   ],
-  "notes": "Exercises exact RapidWing physics: cambered inverted wing + rectangular endplate over a moving ground belt (flow.ground=true) at h/c = 0.15 (37.5 mm clearance) with multiRegionFeatureSnap."
+  "notes": "Exercises exact RapidWing physics: cambered inverted wing + rectangular endplate over a moving ground belt (flow.ground_mode='moving') at h/c = 0.15 (37.5 mm clearance) with multiRegionFeatureSnap."
 }

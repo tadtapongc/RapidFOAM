@@ -52,7 +52,7 @@ class TelemetryConfigTest(unittest.TestCase):
         self._write_raw_config({
             "case_name": self.name,
             "stl_files": ["body.stl"],
-            "flow": {"velocity": 20.2, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.2, "direction": "-z", "ground_mode": "moving"},
             "overrides": {
                 "fluid": {"rho": 1.18},
                 "force_refs": {"Aref": 0.85, "lRef": 1.25, "CofR": [0.1, 0.0, 0.5]},
@@ -73,7 +73,7 @@ class TelemetryConfigTest(unittest.TestCase):
         self._write_raw_config({
             "case_name": self.name,
             "stl_files": ["body.stl"],
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
         })
         (self.case_dir / "case_config.json").write_text(
             json.dumps({"layers": {"n_layers": 8, "y_plus_target": 30}}), encoding="utf-8"
@@ -105,7 +105,7 @@ class TelemetryConfigTest(unittest.TestCase):
         self._write_raw_config({
             "case_name": self.name,
             "stl_files": ["body.stl"],
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
         })
         write_force_dat(self.case_dir / "postProcessing" / "forces" / "0" / "force.dat", 500)
 

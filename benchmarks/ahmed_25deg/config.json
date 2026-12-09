@@ -5,7 +5,6 @@
   "flow": {
     "velocity": 40.0,
     "direction": "-z",
-    "ground": true,
     "ground_mode": "fixed"
   },
   "outputs": {

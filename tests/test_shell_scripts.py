@@ -364,7 +364,7 @@ esac
         self.assertTrue((self.root / "solver.started").exists())
 
     def test_split_ground_runs_toposet_and_createpatch_before_renumber(self):
-        self.generate(flow={"ground": True, "ground_mode": "fixed", "ground_no_slip_start": -2.339})
+        self.generate(flow={"ground_mode": "fixed", "ground_no_slip_start": -2.339})
         for script in ("Allrun", "Allrun.parallel", "run.sh"):
             order_log = self.root / "mesh_order.log"
             order_log.unlink(missing_ok=True)

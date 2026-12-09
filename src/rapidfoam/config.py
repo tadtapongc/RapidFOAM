@@ -34,12 +34,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
 
     # Flow conditions
     "flow": {
-        "velocity": 16.67,       # m/s
-        "direction": "-z",       # freestream direction
-        "ground": True,          # moving ground BC (overridden by ground_mode if set)
-        # Optional explicit ground BC: "moving" | "fixed" (stationary no-slip tunnel floor) | "slip".
-        # null derives from flow.ground ("moving" if true else "slip").
-        "ground_mode": None,
+        "velocity": 16.67,          # m/s
+        "direction": "-z",          # freestream direction
+        # Ground BC mode: "moving" (moving road), "fixed" (stationary no-slip tunnel floor), or "slip" (free air).
+        "ground_mode": "moving",
         # Optional flow-axis coordinate (metres) where the no-slip/moving ground starts;
         # ground faces upstream of it are split into a slip patch (<ground>_upstream)
         # via topoSet + createPatch. Unset/null keeps the whole ground uniform.
@@ -407,6 +405,15 @@ def effective_config(raw_user: dict[str, Any]) -> dict[str, Any]:
     cfg = deep_merge(DEFAULT_CONFIG, clean_cfg)
     if overrides:
         cfg = deep_merge(cfg, overrides)
+    # Read-only compatibility for legacy on-disk case_config.json files that used flow.ground.
+    flow = cfg.get("flow")
+    if isinstance(flow, dict) and "ground" in flow:
+        legacy_ground = flow.pop("ground")
+        raw_flow = clean_cfg.get("flow") if isinstance(clean_cfg.get("flow"), dict) else {}
+        ovr_flow = overrides.get("flow") if isinstance(overrides.get("flow"), dict) else {}
+        explicit_mode = ovr_flow.get("ground_mode") if "ground_mode" in ovr_flow else raw_flow.get("ground_mode")
+        if explicit_mode is None and isinstance(legacy_ground, bool):
+            flow["ground_mode"] = "moving" if legacy_ground else "slip"
     return cfg
 
 
@@ -416,7 +423,7 @@ def load_config(config_path: str | Path) -> dict[str, Any]:
     User only needs to specify:
       - case_name
       - stl_files
-      - flow (velocity, direction, ground)
+      - flow (velocity, direction, ground_mode)
       - outputs (drag_axis, downforce_axis)
 
     Everything else uses universal defaults.
@@ -491,13 +498,9 @@ def validate(
     # Flow
     flow = cfg.get("flow", {})
     positive("flow", "velocity")
-    if not isinstance(flow.get("ground"), bool):
-        errors.append("flow.ground must be true or false")
     ground_mode = flow.get("ground_mode")
-    if ground_mode is not None and (
-            not isinstance(ground_mode, str)
-            or ground_mode.strip().lower() not in ("moving", "fixed", "slip")):
-        errors.append("flow.ground_mode must be 'moving', 'fixed', 'slip', or null")
+    if not isinstance(ground_mode, str) or ground_mode.strip().lower() not in ("moving", "fixed", "slip"):
+        errors.append("flow.ground_mode must be 'moving', 'fixed', or 'slip'")
 
     split_start = flow.get("ground_no_slip_start")
     if split_start is not None:
@@ -505,17 +508,11 @@ def validate(
             errors.append(
                 "flow.ground_no_slip_start must be a finite number (metres along the flow axis) or null"
             )
-        else:
-            eff_mode = (
-                ground_mode.strip().lower()
-                if isinstance(ground_mode, str) and ground_mode.strip()
-                else ("moving" if flow.get("ground") is True else "slip")
+        elif isinstance(ground_mode, str) and ground_mode.strip().lower() == "slip":
+            errors.append(
+                "flow.ground_no_slip_start requires an active ground "
+                "(cannot be used when flow.ground_mode is 'slip')"
             )
-            if eff_mode == "slip":
-                errors.append(
-                    "flow.ground_no_slip_start requires an active ground "
-                    "(cannot be used when flow.ground is false or flow.ground_mode is 'slip')"
-                )
 
     try:
         parse_axis(flow.get("direction", ""))

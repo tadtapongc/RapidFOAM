@@ -61,7 +61,7 @@ class OptimizationHooksTest(unittest.TestCase):
         raw = {
             "case_name": "wing_layers",
             "fidelity": "standard",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "mesh_params": {
                 "base_cell_size": 0.16,
@@ -103,7 +103,7 @@ class OptimizationHooksTest(unittest.TestCase):
             "case_name": "wing_gap",
             "stl_files": ["mainplane.stl", "flap1.stl"],
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "snap": {"multiRegionFeatureSnap": True},
             "mesh_params": {
@@ -146,7 +146,7 @@ class OptimizationHooksTest(unittest.TestCase):
         raw = {
             "case_name": "bad_gap",
             "stl_files": ["wing.stl"],
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "mesh_regions": {
                 "wing": {"gap_level": [0, 5, 3], "gap_mode": "bogus"},
@@ -173,7 +173,7 @@ class OptimizationHooksTest(unittest.TestCase):
             "case_name": "short_wake",
             "stl_files": ["wing.stl"],
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "mesh_params": {
                 "near_wake_length_factor": 1.0,  # 0.6 m (bypasses 2.0 m floor)
@@ -195,7 +195,7 @@ class OptimizationHooksTest(unittest.TestCase):
             "case_name": "mon_cfg",
             "stl_files": ["wing.stl"],
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "monitor": {
                 "threshold": 1.25,
@@ -286,7 +286,7 @@ class OptimizationHooksTest(unittest.TestCase):
         raw = {
             "case_name": "trial_42",
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "mesh_regions": {"flap1": {"surface_level": [4, 5]}},
         }
@@ -319,7 +319,7 @@ class OptimizationHooksTest(unittest.TestCase):
             {
                 "case_name": "eval_test",
                 "fidelity": "fast",
-                "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+                "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
                 "symmetry_plane": 0.0,
             },
@@ -384,7 +384,7 @@ class OptimizationHooksTest(unittest.TestCase):
             {
                 "case_name": "mesh_usable_test",
                 "fidelity": "fast",
-                "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+                "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             },
             self.root,
@@ -480,32 +480,35 @@ class OptimizationHooksTest(unittest.TestCase):
     def test_ground_mode_fixed_moving_slip_and_validation(self):
         write_stl(self.root / "stl" / "body.stl", "body", _tri(0, 0.1, 0, 0.4, 0.2, 0.6))
 
-        # Fixed wind-tunnel floor: noSlip + wall functions
+        # Fixed wind-tunnel floor: noSlip + wall functions + physical ground domain
         fixed_lines: list[str] = []
         fixed_dir = build_case_from_dict(
             {
                 "case_name": "g_fixed",
                 "stl_files": ["body.stl"],
                 "fidelity": "fast",
-                "flow": {"velocity": 40.0, "direction": "-z", "ground": True, "ground_mode": "fixed"},
+                "flow": {"velocity": 40.0, "direction": "-z", "ground_mode": "fixed"},
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             },
             self.root,
             reporter=fixed_lines.append,
         )
         self.assertTrue(any("Ground BC: fixed" in ln for ln in fixed_lines))
+        fixed_cc = json.loads((fixed_dir / "case_config.json").read_text(encoding="utf-8"))
+        self.assertAlmostEqual(fixed_cc["domain_box"]["min"][1], 0.1, places=6)
+        self.assertNotIn("ground", fixed_cc["flow"])
         u_fixed = (fixed_dir / "0" / "U").read_text(encoding="utf-8")
         nut_fixed = (fixed_dir / "0" / "nut").read_text(encoding="utf-8")
         self.assertIn("ground\n    {\n        type            noSlip;", u_fixed)
         self.assertIn("ground\n    {\n        type            nutUSpaldingWallFunction;", nut_fixed)
 
-        # Slip floor override even when ground=True
+        # Slip floor (free-air)
         slip_dir = build_case_from_dict(
             {
                 "case_name": "g_slip",
                 "stl_files": ["body.stl"],
                 "fidelity": "fast",
-                "flow": {"velocity": 40.0, "direction": "-z", "ground": True, "ground_mode": "slip"},
+                "flow": {"velocity": 40.0, "direction": "-z", "ground_mode": "slip"},
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             },
             self.root,
@@ -518,18 +521,32 @@ class OptimizationHooksTest(unittest.TestCase):
         self.assertIn("ground\n    {\n        type            zeroGradient;", k_slip)
         self.assertIn("ground\n    {\n        type            calculated;", nut_slip)
 
-        # Invalid ground_mode fails validation
-        bad_cfg = effective_config({
-            "case_name": "g_bad",
-            "stl_files": ["body.stl"],
-            "flow": {"velocity": 40.0, "direction": "-z", "ground": True, "ground_mode": "treadmill"},
-            "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+        # Invalid or null ground_mode fails validation
+        for bad_mode in ("treadmill", None):
+            bad_cfg = effective_config({
+                "case_name": "g_bad",
+                "stl_files": ["body.stl"],
+                "flow": {"velocity": 40.0, "direction": "-z", "ground_mode": bad_mode},
+                "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+            })
+            errors, _ = validate(bad_cfg, self.root)
+            self.assertTrue(any("ground_mode" in e for e in errors), f"expected error for {bad_mode!r}")
+
+        # Read-only legacy fallback: old on-disk configs with flow.ground map cleanly to ground_mode
+        leg_slip = effective_config({"flow": {"velocity": 20.0, "direction": "-z", "ground": False}})
+        self.assertEqual(leg_slip["flow"]["ground_mode"], "slip")
+        self.assertNotIn("ground", leg_slip["flow"])
+        leg_mov = effective_config({"flow": {"velocity": 20.0, "direction": "-z", "ground": True}})
+        self.assertEqual(leg_mov["flow"]["ground_mode"], "moving")
+        self.assertNotIn("ground", leg_mov["flow"])
+        leg_ovr = effective_config({
+            "flow": {"velocity": 20.0, "direction": "-z", "ground": False, "ground_mode": "fixed"},
         })
-        errors, _ = validate(bad_cfg, self.root)
-        self.assertTrue(any("ground_mode" in e for e in errors))
+        self.assertEqual(leg_ovr["flow"]["ground_mode"], "fixed")
+        self.assertNotIn("ground", leg_ovr["flow"])
 
     def test_free_air_slip_wake_box_and_gap_safe_max_stack(self):
-        # Free-air wing elevated at y=0.6..1.1m with ground=False and domain_box='auto'
+        # Free-air wing elevated at y=0.6..1.1m with ground_mode='slip' and domain_box='auto'
         write_stl(self.root / "stl" / "wing.stl", "wing", _tri(0.0, 0.6, -0.3, 0.5, 1.1, 0.3))
         case_dir = build_case_from_dict(
             {
@@ -537,7 +554,7 @@ class OptimizationHooksTest(unittest.TestCase):
                 "stl_files": ["wing.stl"],
                 "fidelity": "fast",
                 "domain_box": "auto",
-                "flow": {"velocity": 20.0, "direction": "-z", "ground": False, "ground_mode": "slip"},
+                "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
                 "layers": {"n_layers": 4, "expansion_ratio": 1.15, "y_plus_target": 50, "max_stack_m": 0.0025},
             },
@@ -563,7 +580,7 @@ class OptimizationHooksTest(unittest.TestCase):
             "case_name": "auto_gap_case",
             "stl_files": ["main.stl", "flap.stl"],
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "mesh_params": {
                 "surface_level": [3, 4],
@@ -590,7 +607,7 @@ class OptimizationHooksTest(unittest.TestCase):
                 "case_name": "auto_gap_off",
                 "stl_files": ["main.stl"],
                 "fidelity": "fast",
-                "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+                "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
                 "mesh_params": {"surface_level": [3, 4], "auto_gap": False},
             },
@@ -603,7 +620,7 @@ class OptimizationHooksTest(unittest.TestCase):
         bad_cfg = effective_config({
             "case_name": "bad_auto_gap",
             "stl_files": ["main.stl"],
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "mesh_params": {"auto_gap": "yes"},
         })
@@ -618,7 +635,7 @@ class OptimizationHooksTest(unittest.TestCase):
                 "case_name": "small_wake",
                 "stl_files": ["small.stl"],
                 "fidelity": "fast",
-                "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+                "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             },
             self.root,
@@ -636,7 +653,7 @@ class OptimizationHooksTest(unittest.TestCase):
                 "case_name": "car_wake",
                 "stl_files": ["car.stl"],
                 "fidelity": "fast",
-                "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+                "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             },
             self.root,
@@ -662,7 +679,7 @@ class OptimizationHooksTest(unittest.TestCase):
                 "case_name": "ex_str",
                 "stl_files": ["wing.stl"],
                 "fidelity": "fast",
-                "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+                "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
                 "slurm": {"exclude": "cpu-dx360m4-[01-02]"},
             },
@@ -677,7 +694,7 @@ class OptimizationHooksTest(unittest.TestCase):
                 "case_name": "ex_list",
                 "stl_files": ["wing.stl"],
                 "fidelity": "fast",
-                "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+                "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
                 "slurm": {"exclude": ["cpu-dx360m4-01", "cpu-dx360m4-02"]},
             },
@@ -690,7 +707,7 @@ class OptimizationHooksTest(unittest.TestCase):
         bad = effective_config({
             "case_name": "ex_bad",
             "stl_files": ["wing.stl"],
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "slurm": {"exclude": "node1; rm -rf /"},
         })
@@ -702,7 +719,7 @@ class OptimizationHooksTest(unittest.TestCase):
             "case_name": name,
             "stl_files": ["wing.stl"],
             "fidelity": "fast",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": False},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
             "slurm": slurm,
         }

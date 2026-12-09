@@ -5,7 +5,7 @@
   "flow": {
     "velocity": 30.0,
     "direction": "-z",
-    "ground": true
+    "ground_mode": "moving"
   },
   "outputs": {
     "drag_axis": "-z",

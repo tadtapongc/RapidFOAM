@@ -46,7 +46,7 @@ class CasegenGoldenTest(unittest.TestCase):
             "case_name": "golden_test",
             "stl_files": ["body.stl"],
             "fidelity": "standard",
-            "flow": {"velocity": 20.0, "direction": "-z", "ground": True},
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
             "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
         }
         path = self.root / "config.json"

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index
-from rapidfoam.core.faces import face_assignments, face_role
+from rapidfoam.core.faces import effective_ground_mode, face_assignments, face_role
 from rapidfoam.geometry.stl import BBox
 
 # Small distance the ground patch is embedded below the configured plane so the
@@ -64,9 +64,7 @@ def compute_domain_box(cfg: dict[str, Any], combined_bounds: BBox) -> dict[str, 
     up_extent = max(extents[up_idx], 0.1)
     domain_faces = {d: face_role(cfg, name) for d, name in face_assignments(cfg).items()}
     up_min_key = f"-{'xyz'[up_idx]}"
-    flow_cfg = cfg.get("flow") or {}
-    ground_mode = str(flow_cfg.get("ground_mode") or "").lower()
-    has_physical_ground = bool(flow_cfg.get("ground", True)) and ground_mode != "slip"
+    has_physical_ground = effective_ground_mode(cfg) != "slip"
     is_ground = has_physical_ground and ("ground" in domain_faces.get(up_min_key, "").lower())
 
     ground_coord = cfg.get("ground_plane")
