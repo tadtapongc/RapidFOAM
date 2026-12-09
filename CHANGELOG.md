@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-10
+
+> **Mesh output changes with unchanged configs.** `flow.ground_mode: "slip"` now writes the ground as a plain
+> `patch` with no ground prism layers or ground-side grading, and floor vs free-air domain sizing follows
+> `domain_faces`. Cases regenerated with 1.9.0 under those settings will not match their 1.8.0 meshes exactly;
+> compare results across versions with that in mind. Configs and `case_config.json` files that still use
+> `flow.ground` keep loading (it is mapped to `flow.ground_mode`).
+
 ### Changed
 - **Single ground boundary setting (`flow.ground_mode`).** Replaced the overlapping `flow.ground` boolean and
   `flow.ground_mode` override with one canonical setting `flow.ground_mode` (`"moving"` | `"fixed"` | `"slip"`,
