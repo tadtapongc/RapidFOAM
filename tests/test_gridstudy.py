@@ -487,5 +487,29 @@ class RefinementStudyConfigTest(unittest.TestCase):
         self.assertEqual(differing, {"case_name", "overrides.mesh_params.cells_per_length"})
 
 
+class PresetFallbackParityTest(unittest.TestCase):
+    """gridstudy's ``_PRESET_FALLBACK`` is a copy of meshing's ``FIDELITY_PRESETS``.
+
+    postproc may not import meshing (test_architecture), so the grid study keeps
+    its own copy of the preset values it needs. This test fails the moment a
+    preset is tuned without updating that copy.
+    """
+
+    def test_fallback_matches_fidelity_presets(self):
+        from rapidfoam.meshing.presets import FIDELITY_PRESETS
+        from rapidfoam.postproc.gridstudy import _PRESET_FALLBACK
+
+        self.assertEqual(set(_PRESET_FALLBACK), set(FIDELITY_PRESETS))
+        for fidelity, values in _PRESET_FALLBACK.items():
+            for key, value in values.items():
+                with self.subTest(fidelity=fidelity, key=key):
+                    self.assertIn(key, FIDELITY_PRESETS[fidelity])
+                    self.assertEqual(
+                        value, FIDELITY_PRESETS[fidelity][key],
+                        f"postproc/gridstudy.py _PRESET_FALLBACK[{fidelity!r}][{key!r}] has drifted "
+                        "from meshing/presets.py FIDELITY_PRESETS; update the copy",
+                    )
+
+
 if __name__ == "__main__":
     unittest.main()
