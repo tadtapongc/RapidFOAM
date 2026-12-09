@@ -504,7 +504,7 @@ class OptimizationHooksTest(unittest.TestCase):
         self.assertIn("ground\n    {\n        type            nutUSpaldingWallFunction;", nut_fixed)
         self.assertIn("ground\n    {\n        type wall;", bm_fixed)
 
-        # Slip floor (free-air or inviscid slip plane): non-wall patch, no ground layers, no ground grading
+        # Explicit ground face with slip BC: snaps to lowest STL, non-wall patch, no ground layers/grading
         slip_dir = build_case_from_dict(
             {
                 "case_name": "g_slip",
@@ -512,7 +512,14 @@ class OptimizationHooksTest(unittest.TestCase):
                 "fidelity": "fast",
                 "flow": {"velocity": 40.0, "direction": "-z", "ground_mode": "slip"},
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
-                "ground_plane": 0.0,
+                "domain_faces": {
+                    "-x": "symmetry",
+                    "+x": "farField",
+                    "-y": "ground",
+                    "+y": "farField",
+                    "+z": "inlet",
+                    "-z": "outlet",
+                },
                 "mesh_params": {"grading": "auto"},
                 "layers": {"ground_layers": True, "ground_n_layers": 2},
             },
@@ -528,16 +535,40 @@ class OptimizationHooksTest(unittest.TestCase):
         self.assertIn("ground\n    {\n        type            slip;", u_slip)
         self.assertIn("ground\n    {\n        type            zeroGradient;", k_slip)
         self.assertIn("ground\n    {\n        type            calculated;", nut_slip)
-        # Slip ground uses type patch (not wall) so wallDist/yPlus ignore it, while still honoring ground_plane
+        # Slip ground uses type patch (not wall) so wallDist/yPlus ignore it, and snaps to lowest STL
         self.assertIn("ground\n    {\n        type patch;", bm_slip)
-        self.assertAlmostEqual(slip_cc["domain_box"]["min"][1], 0.0, places=6)
+        self.assertAlmostEqual(slip_cc["domain_box"]["min"][1], 0.1, places=6)
         # Ground prism layers and vertical ground-side auto-grading are skipped on a slip ground
         self.assertFalse(slip_cc["layers"]["_resolved"]["ground_layers"])
         self.assertEqual(slip_cc["layers"]["_resolved"]["ground_layers_note"], "disabled: slip ground")
         self.assertNotIn('"ground" { nSurfaceLayers', snappy_slip)
         self.assertEqual(slip_cc["mesh_params"]["grading"][1], 1.0)
 
-        # Inverted (+up) ground face under slip also gets free-air padding rather than snapping to +up
+        # Switching the floor face from ground to farField extends the bottom domain into free air
+        far_dir = build_case_from_dict(
+            {
+                "case_name": "g_farfield",
+                "stl_files": ["body.stl"],
+                "fidelity": "fast",
+                "flow": {"velocity": 40.0, "direction": "-z", "ground_mode": "slip"},
+                "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+                "domain_faces": {
+                    "-x": "symmetry",
+                    "+x": "farField",
+                    "-y": "farField",
+                    "+y": "farField",
+                    "+z": "inlet",
+                    "-z": "outlet",
+                },
+            },
+            self.root,
+            reporter=lambda _: None,
+        )
+        far_cc = json.loads((far_dir / "case_config.json").read_text(encoding="utf-8"))
+        self.assertLess(far_cc["domain_box"]["min"][1], 0.0)
+        self.assertNotIn("\n    ground\n", (far_dir / "system" / "blockMeshDict").read_text(encoding="utf-8"))
+
+        # Inverted (+up) explicit ground face with slip snaps +up to geometry top and writes type patch
         slip_pos_dir = build_case_from_dict(
             {
                 "case_name": "g_slip_pos",
@@ -558,7 +589,7 @@ class OptimizationHooksTest(unittest.TestCase):
             reporter=lambda _: None,
         )
         slip_pos_cc = json.loads((slip_pos_dir / "case_config.json").read_text(encoding="utf-8"))
-        self.assertGreater(slip_pos_cc["domain_box"]["max"][2], 1.0)
+        self.assertAlmostEqual(slip_pos_cc["domain_box"]["max"][2], 0.6, places=6)
         self.assertIn("ground\n    {\n        type patch;",
                       (slip_pos_dir / "system" / "blockMeshDict").read_text(encoding="utf-8"))
 

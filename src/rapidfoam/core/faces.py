@@ -100,7 +100,9 @@ def face_assignments(cfg: dict[str, Any]) -> dict[str, str]:
     faces = {sign + axis: patches["walls"] for axis in "xyz" for sign in "-+"}
     faces[("-" if flow_sign > 0 else "+") + "xyz"[flow_idx]] = patches["inlet"]
     faces[("+" if flow_sign > 0 else "-") + "xyz"[flow_idx]] = patches["outlet"]
-    faces["-" + "xyz"[up_idx]] = patches["ground"]
+    faces["-" + "xyz"[up_idx]] = (
+        patches["walls"] if effective_ground_mode(cfg) == "slip" else patches["ground"]
+    )
     faces["-" + "xyz"[lateral_idx]] = patches["symmetry"]
     return faces
 

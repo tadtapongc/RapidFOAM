@@ -183,7 +183,7 @@ into `meshDiagnostics/` and summarise them into `meshDiagnostics/first_layer.jso
 | Module | Role |
 | --- | --- |
 | `presets.py` | `FIDELITY_PRESETS` (`fast` / `standard` / `fine`) + `apply_fidelity_preset` — the *only* preset application, shared by CLI and Studio preview |
-| `domain.py` | domain box; `GROUND_EMBED`; ground vs free-air detection (physical ground when `effective_ground_mode(cfg) != "slip"`) |
+| `domain.py` | domain box; `GROUND_EMBED`; ground vs free-air detection (from `"ground"` face presence in `face_assignments`) |
 | `params.py` | `compute_mesh_params`: base cell = longest extent / `cells_per_length`, distance shells, wake boxes, gap refinement, grading |
 | `sizing.py` | opt-in feature-based auto-size, feature-angle derivation, per-surface levels, `apply_mesh_regions` |
 | `grading.py` | opt-in `blockMesh` `simpleGrading` toward ground/symmetry |
@@ -295,14 +295,18 @@ domain-box request and shares concurrent STL loads.
 - **Symmetry.** `has_symmetry` decides from the explicit `domain_faces` first;
   `symmetry_plane` alone does *not* make a case a half model (the Studio
   always writes it). Half-model forces are reported ×2 as full-car values.
-- **Ground modes.** `flow.ground_mode` (default `moving`): `moving` (road),
-  `fixed` (no-slip tunnel floor — used by the Ahmed and Windsor benchmarks),
-  `slip` (free air or inviscid slip floor). Under `slip`, the `ground` patch is
-  written as `type patch` (not `wall`, so `wallDist`/`yPlus` ignore it), ground
-  prism layers and ground-side auto-grading are skipped, and auto domain/wake
-  sizing treats it as free air (explicit `ground_plane` is still honored).
-  Legacy `flow.ground` booleans on old `case_config.json` files are read-only
-  mapped (`true` → `moving`, `false` → `slip`) on load.
+- **Ground modes.** `flow.ground_mode` (default `moving`) controls only the
+  boundary condition on any `"ground"` face: `moving` (road), `fixed` (no-slip
+  tunnel floor — Ahmed and Windsor), or `slip` (frictionless floor; written as
+  `type patch` in `blockMeshDict` so `wallDist`/`yPlus` ignore it, skipping
+  ground prism layers and ground-side auto-grading). Floor vs free-air domain
+  sizing is governed by `domain_faces`: a `"ground"` face snaps to the lowest
+  STL / `ground_clearance` / `ground_plane`, while setting that face to
+  `farField` opens free-air bottom padding (`bottom_factor`). When
+  `domain_faces` is omitted, `face_assignments` defaults the `-up` face to
+  `farField` under `slip`. Legacy `flow.ground` booleans on old
+  `case_config.json` files are read-only mapped (`true` → `moving`,
+  `false` → `slip`) on load.
 - **Ground splits.** `flow.ground_no_slip_start` (upstream slip) and `flow.belt`
   (partial-width moving belt, `<ground>_belt`) are applied after meshing by
   `topoSet` + `createPatch` (`meshing/writers/split_ground.py`); upstream comes

@@ -11,11 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Single ground boundary setting (`flow.ground_mode`).** Replaced the overlapping `flow.ground` boolean and
   `flow.ground_mode` override with one canonical setting `flow.ground_mode` (`"moving"` | `"fixed"` | `"slip"`,
   default `"moving"`), and collapsed the Studio's `Moving ground wall` toggle + `Ground BC override` dropdown into
-  a single `Ground boundary condition` dropdown. Fixed domain/wake-box physical-ground detection (`meshing/domain.py`,
-  `meshing/params.py`) to consult `effective_ground_mode(cfg) != "slip"` (including `+up` ground faces), made
-  `ground_mode: "slip"` emit `type patch` in `blockMeshDict` (avoiding `kOmegaSST` `wallDist`/`yPlus` pollution) and
-  skip ground prism layers and ground-side auto-grading. Existing on-disk `case_config.json` files that still contain
-  `flow.ground` remain readable via a read-only load fallback.
+  a single `Ground boundary condition` dropdown. Decoupled floor vs free-air domain sizing (`meshing/domain.py`,
+  `meshing/params.py`) so an explicit `"ground"` face snaps to the lowest STL / `ground_clearance` / `ground_plane`
+  under any ground mode and switching that face to `farField` opens free-air bottom padding (while omitting
+  `domain_faces` with `ground_mode: "slip"` still defaults `-up` to `farField` in `core/faces.py`). Under `slip`,
+  the `ground` patch emits `type patch` in `blockMeshDict` (avoiding `kOmegaSST` `wallDist`/`yPlus` pollution) and
+  skips ground prism layers and ground-side auto-grading. Existing on-disk `case_config.json` files that still
+  contain `flow.ground` remain readable via a read-only load fallback.
 
 ### Added
 - **cfMesh experiment (`benchmarks/cfmesh/`).** `cfmesh_twin.py` writes a benchmark twice from one generation:

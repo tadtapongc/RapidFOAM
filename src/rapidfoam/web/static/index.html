@@ -295,9 +295,9 @@
                   <select id="cfg-flow-ground-mode" class="input">
                     <option value="moving" selected>Moving (freestream road — default)</option>
                     <option value="fixed">Fixed (stationary wind-tunnel floor / noSlip)</option>
-                    <option value="slip">Slip (free-air / no ground)</option>
+                    <option value="slip">Slip (frictionless floor)</option>
                   </select>
-                  <span class="field-hint">Moving road for vehicles, Fixed for stationary wind-tunnel floors (e.g. Ahmed body), Slip for free-air wings.</span>
+                  <span class="field-hint">BC applied to any face assigned as Ground. For free air (open bottom domain), set the ground face to Far-Field under Domain &amp; Boundaries.</span>
                 </div>
 
                 <div class="form-group">
@@ -412,34 +412,43 @@
                       </select>
                     </div>
                     <div class="face-box">
-                      <span class="face-tag">-Y face (floor)</span>
+                      <span class="face-tag">-Y face</span>
                       <select id="cfg-face-neg-y" class="input input-sm">
                         <option value="ground" selected>ground</option>
                         <option value="farField">farField</option>
                         <option value="symmetry">symmetry</option>
+                        <option value="inlet">inlet</option>
+                        <option value="outlet">outlet</option>
                       </select>
                     </div>
                     <div class="face-box">
-                      <span class="face-tag">+Y face (ceiling)</span>
+                      <span class="face-tag">+Y face</span>
                       <select id="cfg-face-pos-y" class="input input-sm">
                         <option value="farField" selected>farField</option>
                         <option value="ground">ground</option>
+                        <option value="symmetry">symmetry</option>
+                        <option value="inlet">inlet</option>
+                        <option value="outlet">outlet</option>
                       </select>
                     </div>
                     <div class="face-box">
-                      <span class="face-tag">+Z face (inlet)</span>
+                      <span class="face-tag">+Z face</span>
                       <select id="cfg-face-pos-z" class="input input-sm">
                         <option value="inlet" selected>inlet</option>
                         <option value="outlet">outlet</option>
                         <option value="farField">farField</option>
+                        <option value="ground">ground</option>
+                        <option value="symmetry">symmetry</option>
                       </select>
                     </div>
                     <div class="face-box">
-                      <span class="face-tag">-Z face (outlet)</span>
+                      <span class="face-tag">-Z face</span>
                       <select id="cfg-face-neg-z" class="input input-sm">
                         <option value="outlet" selected>outlet</option>
                         <option value="inlet">inlet</option>
                         <option value="farField">farField</option>
+                        <option value="ground">ground</option>
+                        <option value="symmetry">symmetry</option>
                       </select>
                     </div>
                   </div>
