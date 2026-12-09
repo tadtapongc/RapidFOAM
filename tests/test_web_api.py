@@ -3005,6 +3005,35 @@ class TestWebAPI(unittest.TestCase):
         # The internal bookkeeping timestamp never leaks into API snapshots.
         self.assertNotIn("_updated", web_state._get_download_progress("fresh_done"))
 
+    def test_every_generated_log_is_viewable_in_the_studio(self):
+        # Regression: log.surfaceCheck, topoSet, createPatch, decomposePar,
+        # reconstructPar and layerSummary were written by the run scripts but
+        # rejected by the log API and missing from the console dropdown.
+        import re
+
+        from rapidfoam.web.state import ALLOWED_LOG_TYPES
+
+        src = Path(__file__).resolve().parents[1] / "src" / "rapidfoam"
+        script_text = (src / "casegen" / "scripts.py").read_text(encoding="utf-8")
+        emitted = set(re.findall(r"log\.([A-Za-z][A-Za-z.]*[A-Za-z])", script_text))
+        self.assertTrue({"simpleFoam", "surfaceCheck", "topoSet"} <= emitted)
+        self.assertEqual(emitted - ALLOWED_LOG_TYPES, set())
+
+        html = (src / "web" / "static" / "index.html").read_text(encoding="utf-8")
+        select = html[html.index('id="select-log-type"'):]
+        select = select[:select.index("</select>")]
+        options = set(re.findall(r'<option value="([^"]+)"', select))
+        self.assertEqual(options, set(ALLOWED_LOG_TYPES))
+
+        case_name = "test_surface_log_probe"
+        case_dir = web_state.PROJECT_ROOT / "cases" / case_name
+        self.addCleanup(shutil.rmtree, case_dir, True)
+        case_dir.mkdir(parents=True, exist_ok=True)
+        (case_dir / "log.surfaceCheck").write_text("Surface has no illegal triangles.\n", encoding="utf-8")
+        res = asyncio.run(api_telemetry_logs(case_name, log_type="surfaceCheck"))
+        self.assertEqual(res["log_file"], "log.surfaceCheck")
+        self.assertIn("no illegal triangles", res["content"])
+
     def test_local_case_list_marks_divergence_guard_stop(self):
         # Regression: a divergence-guard stop ends simpleFoam with "End", so the
         # local case list showed the run as Completed.

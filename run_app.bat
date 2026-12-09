@@ -41,7 +41,7 @@ if not exist "%VENV_DIR%\Scripts\activate.bat" (
 call "%VENV_DIR%\Scripts\activate.bat"
 
 :: Check and install dependencies if missing
-python -c "import fastapi, uvicorn, paramiko" >nul 2>nul
+python -c "import fastapi, uvicorn, paramiko, importlib.util as u; assert u.find_spec('python_multipart') or u.find_spec('multipart')" >nul 2>nul
 if %ERRORLEVEL% neq 0 (
     echo [*] Checking and installing web dependencies...
     pip install -e ".[web]"

@@ -1461,5 +1461,19 @@ class MonitorSettingsRegressionTest(unittest.TestCase):
         self.assertEqual(exit_code({"window": 30, "threshold": 0.1}), 1)
 
 
+class LauncherDependencyCheckTest(unittest.TestCase):
+    def test_launchers_check_every_web_extra(self):
+        # Regression: run_app checked fastapi/uvicorn/paramiko but not
+        # python-multipart, so a fresh install passed the check and then the
+        # Studio failed at startup (FastAPI needs it for the upload routes).
+        root = Path(__file__).resolve().parents[1]
+        for name in ("run_app.bat", "run_app.sh"):
+            with self.subTest(launcher=name):
+                text = (root / name).read_text(encoding="utf-8")
+                check = next(line for line in text.splitlines() if "import fastapi" in line)
+                for module in ("uvicorn", "paramiko", "multipart"):
+                    self.assertIn(module, check)
+
+
 if __name__ == "__main__":
     unittest.main()

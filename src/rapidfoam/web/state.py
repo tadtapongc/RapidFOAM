@@ -35,17 +35,25 @@ PROJECT_ROOT = Path.cwd()
 
 CASE_NAME_REGEX = re.compile(r"^[A-Za-z0-9_-]+$")
 JOB_ID_REGEX = re.compile(r"^[0-9]+$")
+# Every log the generated run scripts write (pinned by tests/test_web_api.py).
 ALLOWED_LOG_TYPES = {
-    "simpleFoam",
-    "convergenceMonitor",
-    "snappyHexMesh",
-    "snappyHexMesh.layering",
+    "surfaceCheck",
     "surfaceFeatureExtract",
     "blockMesh",
+    "decomposePar",
+    "snappyHexMesh",
+    "snappyHexMesh.layering",
     "checkMesh",
+    "layerSummary",
     "reconstructParMesh",
+    "topoSet",
+    "createPatch",
     "renumberMesh",
+    "decomposePar.solver",
     "potentialFoam",
+    "simpleFoam",
+    "convergenceMonitor",
+    "reconstructPar",
 }
 
 # In-memory progress for case downloads (case_name -> snapshot). Finished

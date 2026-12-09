@@ -25,7 +25,7 @@ fi
 
 source "$VENV_DIR/bin/activate"
 
-if ! python3 -c "import fastapi, uvicorn, paramiko" &> /dev/null; then
+if ! python3 -c "import fastapi, uvicorn, paramiko, importlib.util as u; assert u.find_spec('python_multipart') or u.find_spec('multipart')" &> /dev/null; then
     echo "[*] Installing required web dependencies..."
     pip install -e ".[web]"
 fi

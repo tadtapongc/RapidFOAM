@@ -141,6 +141,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at the end, which is reported as a warning.
 
 ### Fixed
+- **Every log the run scripts write can be opened in the Studio console.** `log.surfaceCheck`, `topoSet`,
+  `createPatch`, `decomposePar`, `decomposePar.solver`, `layerSummary` and `reconstructPar` were rejected by the
+  log API and missing from the console dropdown. A test now pins the allow-list and the dropdown to the logs
+  `casegen/scripts.py` writes.
+- **`run_app.bat` / `run_app.sh` check for `python-multipart`.** The launchers' dependency check skipped it, so a
+  fresh install without it passed the check and the Studio then failed at startup.
 - **Studio case lists show a divergence-guard stop as `Diverged`.** The guard stops the solver with
   `stopAt writeNow`, so `log.simpleFoam` still ends with `End` and both the local list and the cluster list
   (`runtime/remote_cases.py`) showed the run as `Completed`. They now read the monitor outcome
