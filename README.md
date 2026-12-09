@@ -657,7 +657,7 @@ How the code fits together, the design rules and step-by-step recipes for common
 
 ## Authors
 
-- **Tadtapong C.** ([@tadtapongc](https://github.com/tadtapongc)) — lead developer and maintainer
+- **Tadtapong C.** ([@tadtapongc](https://github.com/tadtapongc)) — creator and maintainer
 - **Rapidamente Formula Student** (Chulalongkorn University) — Aerodynamics Division
 
 ## License
