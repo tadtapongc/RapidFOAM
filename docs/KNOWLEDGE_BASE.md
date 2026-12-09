@@ -87,9 +87,17 @@ Practical consequences:
 - **Generation never imports measurement and vice versa.** `meshing`/`casegen`
   derive and write; `postproc` only reads files OpenFOAM produced. Anything
   both need goes in `core`.
-- `config.py` sits under everything (`core.caseconfig` imports it). It still
-  imports `meshing.quality` / `meshing.presets` for the limit and preset tables,
-  so `meshing` is not yet forbidden for it.
+- `config.py` sits under everything (`core.caseconfig` imports it). It imports
+  `meshing.quality` / `meshing.presets` for the limit and preset tables **on
+  purpose**: those files are their single source of truth and are pure data.
+  This is safe only while they (and `meshing/__init__.py`) import nothing from
+  `rapidfoam`, so loading `config` never pulls in meshing logic or forms a
+  cycle. `test_config_reaches_meshing_only_through_leaf_tables` enforces both
+  that and that `config` reaches nothing else in `meshing`. Keep new tables
+  there dependency-free rather than moving them.
+- `core/foam.py` (OpenFOAM dictionary helpers) and `core/hostlist.py` (SLURM
+  node lists) are in `core/` because several contexts share them — the rule
+  above, not an oversight.
 - The `KNOWN_DEBT` / `CONTEXT_DEBT` allow-lists are currently **empty** — keep
   them that way; fix the dependency instead of adding an exception.
 

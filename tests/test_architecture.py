@@ -40,6 +40,10 @@ CONTEXT_DEBT: set[tuple[str, str]] = set()
 
 CONTEXTS = set(FORBIDDEN) | {"cli"}
 
+# Pure data modules config.py may import from meshing (see
+# test_config_reaches_meshing_only_through_leaf_tables).
+LEAF_TABLES = ("meshing/quality.py", "meshing/presets.py")
+
 
 def _module_name(path: Path) -> str:
     rel = path.relative_to(SRC.parent).with_suffix("")
@@ -109,6 +113,27 @@ class ArchitectureBoundaryTest(unittest.TestCase):
         for name in CONTEXTS | set().union(*FORBIDDEN.values()):
             self.assertTrue((SRC / name).is_dir() or (SRC / f"{name}.py").is_file(),
                             f"architecture rule names unknown context {name!r}")
+
+    def test_config_reaches_meshing_only_through_leaf_tables(self):
+        # config.py deliberately imports the limit/preset tables from meshing
+        # (their single source of truth), so meshing is not forbidden for it.
+        # That is only safe while those modules -- and meshing/__init__.py, which
+        # every such import runs -- stay import-free data: an internal import
+        # there would drag meshing logic into every config/core/postproc user
+        # and can create an import cycle through config.
+        for rel in ("meshing/__init__.py", *LEAF_TABLES):
+            path = SRC / rel
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            package = _module_name(path) if path.name == "__init__.py" else _module_name(path).rpartition(".")[0]
+            internal = [m for m in _imported_modules(tree, package) if m.split(".")[0] == "rapidfoam"]
+            self.assertEqual([], internal, f"{rel} must not import rapidfoam modules")
+
+        config = SRC / "config.py"
+        tree = ast.parse(config.read_text(encoding="utf-8"), filename=str(config))
+        allowed = {_module_name(SRC / rel) for rel in LEAF_TABLES}
+        reached = {m for m in _imported_modules(tree, "rapidfoam") if _context(m) == "meshing"}
+        self.assertLessEqual(reached, allowed,
+                             "config.py may import from meshing only the leaf data tables")
 
     def test_relative_imports_are_resolved(self):
         tree = ast.parse("from ..postproc import forces\nfrom . import axes\n")
