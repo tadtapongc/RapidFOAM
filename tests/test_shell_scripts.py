@@ -276,8 +276,11 @@ esac
         # the case's single STL, so the total is 3).
         self.generate(surface={"enforce": True, "max_illegal_triangles": 3})
         result = self.run_script("Allrun.parallel", SURFACE_MODE="illegal")
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
         self.assertNotIn("illegal triangles", result.stderr)
-        self.assertIn(">>> Running blockMesh", result.stdout)
+        # Allrun.parallel runs blockMesh via runApplication (no ">>> Running"
+        # banner, that is run.sh), so check the run went past the gate to the end.
+        self.assertIn("Done. Results in", result.stdout)
 
     def test_layering_pass_runs_when_dict_present(self):
         self.generate()
