@@ -129,6 +129,10 @@ class WallCellsTests(unittest.TestCase):
         heights = {"body": [(0.1, 3.0), (0.5, 1.0)], "lid": [(0.4, 1.0)]}
         out = wall_cells.summarise(heights, {"body": 0.1})
         self.assertAlmostEqual(out["body"]["near_target_area_fraction"], 0.75)
+        self.assertAlmostEqual(out["body"]["in_band_area_fraction"], 0.75)
+        thin = wall_cells.summarise({"body": [(0.02, 1.0), (0.1, 1.0)]}, {"body": 0.1})["body"]
+        self.assertAlmostEqual(thin["near_target_area_fraction"], 1.0)  # one-sided: too thin still counts
+        self.assertAlmostEqual(thin["in_band_area_fraction"], 0.5)  # two-sided: it does not
         self.assertAlmostEqual(out["body"]["h_p50_m"], 0.1)
         self.assertNotIn("near_target_area_fraction", out["lid"])
 

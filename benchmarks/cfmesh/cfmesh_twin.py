@@ -640,16 +640,17 @@ def part_patches(case: Path) -> list[str]:
     return [Path(name).stem for name in stl_files(read_case_config(case_dir=case))]
 
 
-def parts_near_target(wall: dict[str, Any] | None, parts: list[str]) -> float | None:
-    """Near-target area fraction, area-weighted over the part walls only (not ground or other walls)."""
+def parts_near_target(
+    wall: dict[str, Any] | None, parts: list[str], key: str = "near_target_area_fraction"
+) -> float | None:
+    """A wall_cells area fraction (``key``), area-weighted over the part walls only (not ground)."""
     if not wall:
         return None
-    rows = [e for name, e in wall.get("patches", {}).items()
-            if name in parts and "near_target_area_fraction" in e]
+    rows = [e for name, e in wall.get("patches", {}).items() if name in parts and key in e]
     area = sum(e["area_m2"] for e in rows)
     if area <= 0:
         return None
-    return sum(e["near_target_area_fraction"] * e["area_m2"] for e in rows) / area
+    return sum(e[key] * e["area_m2"] for e in rows) / area
 
 
 def _ntasks(case: Path) -> int | None:
@@ -669,7 +670,9 @@ def evaluate_one(case: Path) -> dict[str, Any]:
     cores = _ntasks(case)
     wall_json = case / "meshDiagnostics" / "wall_cells.json"
     wall = json.loads(wall_json.read_text(encoding="utf-8")) if wall_json.is_file() else None
-    near = parts_near_target(wall, part_patches(case))
+    parts = part_patches(case)
+    near = parts_near_target(wall, parts)
+    in_band = parts_near_target(wall, parts, "in_band_area_fraction")
     stats = mesh.get("stats") or {}
     return {
         "case": case.name,
@@ -684,6 +687,7 @@ def evaluate_one(case: Path) -> dict[str, Any]:
         "mesh_wall_s": seconds,
         "mesh_core_h": (seconds * cores / 3600.0) if seconds is not None and cores else None,
         "near_target_area_fraction": near,
+        "in_band_area_fraction": in_band,
         "wall_cells": wall,
         "status": summary.get("status"),
         "usable": summary.get("usable"),

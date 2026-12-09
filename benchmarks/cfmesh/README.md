@@ -105,13 +105,32 @@ the rule and writes the report.
 
 ## Stage 2: full solve (only for benchmarks that pass Stage 1)
 
-`--stage solve`: both cases solved as the benchmark is. Scored with
-`run_benchmark.py evaluate` against `reference.json` as usual, and compared on: |error| of
-the scored coefficient, run status and convergence, realised y⁺ on the parts, total
-core-hours. Outline of the rule: cfMesh is better on a benchmark if its run is usable, its
-scored error is no more than 1 point worse than the control's, and either its error is lower
-or its layer metric is better at no more than 1.5 × the core-hours. The exact rule is fixed
-here before any Stage 2 run.
+`--stage solve`: both cases are solved as the benchmark normally is, and each is scored with
+`run_benchmark.py evaluate` against `reference.json`. Only Ahmed 25° reached this stage. It is
+scored on body-only C_d (reference 0.299).
+
+**Rule (fixed on 2026-12-09, before the Stage 2 cases were generated).** cfMesh is *better* on
+the benchmark if all four hold:
+
+1. the twin's run is usable (`usable: true` from `run_benchmark.py evaluate`);
+2. the twin's scored error `cd_error_pct` is at most 1 percentage point above the control's;
+3. the twin job's core-hours are at most 1.5 × the control's. Core-hours are the whole job
+   (mesh + solve) from `sacct`, Elapsed × AllocCPUS.
+4. either the twin's `cd_error_pct` is lower than the control's, or its **in-band** share on
+   the part walls is higher. In-band means the first cell is within 1.5 × the target either
+   way: `in_band_area_fraction` from `wall_cells.py`, area-weighted over the parts.
+
+Otherwise cfMesh is *not better*, and any missing value means *not better*.
+
+The in-band share replaces the outline's one-sided layer measure. Stage 1 showed that measure
+counts cells that are too thin. Its addition was the only change to the outline, made before
+any Stage 2 case was generated.
+
+Reported alongside the verdict, but not scored: C_l, total C_d with the stilts, realised y⁺ on
+the parts, convergence, meshing and solve time, and peak memory.
+
+One benchmark cannot justify switching meshers. A *better* verdict here makes cfMesh worth a
+wider test, not a replacement for snappy.
 
 ## Running
 
@@ -130,7 +149,33 @@ feature-edge count. cfMesh is the open-source build in ESI OpenFOAM v2606
 
 ## Results
 
-Stage 1 not yet scored.
+### Stage 1 verdicts (twins from `96f8fb9`, controls from `cf5c76c`)
+
+| | Ahmed 25° snappy | Ahmed 25° cfMesh | Tyrrell 0.112 snappy | Tyrrell 0.112 cfMesh |
+| :--- | ---: | ---: | ---: | ---: |
+| cells | 6.14 M | 6.92 M (1.13 ×) | 5.19 M | 5.75 M (1.11 ×) |
+| fatal mesh issues | none | none | none | **15 k negative-volume cells, skewness 1.5e5** |
+| max non-orthogonality / skewness | 66.7 / 3.17 | 63.4 / 2.57 | 64.9 / 3.47 | 177 / 146 228 |
+| mesh time (core-hours) | 2,612 s (11.6) | **92 s (0.41)** | 1,268 s (5.6) | 1,370 s (6.1) |
+| peak memory of the job (Slurm MaxRSS) | 85 GB | 62 GB | 75 GB | 21 GB |
+| near-target share on the parts | 95.5 % | 100 % | 81.3 % | n/a (stopped by the guard) |
+| **Stage 1** | | **go** | | **no-go** |
+
+Reports: `results/stage1_ahmed_25deg.json`, `results/stage1_tyrrell026_ground_h0112.json`.
+
+- **Ahmed passes all three checks, and meshes about 28 × faster in core-hours.**
+- **Caveat the rule does not catch: cfMesh's first layer is about 5 × too thin.** Its median
+  first cell is 0.106 mm on the body (0.095 mm on the stilts), against the 0.544 mm target that
+  snappy hits (median 0.544 mm). The near-target measure only bounds the height from above
+  (h ≤ 1.5 × target), so cells that are too thin still count.
+  - Why: cfMesh splits its one forced layer, about a surface cell thick, into the 8 layers
+    with ratio 1.1. `maxFirstLayerThickness` only caps the first layer; it does not set it.
+  - Effect: this case targets y⁺ ≈ 30 for wall functions, so a 5 × thinner first cell puts y⁺
+    near 6, in the buffer layer where wall functions are least accurate.
+- **Tyrrell fails check 1.** With the levels fixed, the cell count is fine (1.11 ×). But
+  `cartesianMesh` left 15,144 negative-volume cells and 91 k wrongly oriented faces, and the
+  invalid-cell guard stopped the job before the solver. This is cfMesh failing to build the
+  26-layer, 15 µm stack on this geometry, not a translation error.
 
 ### Run log
 

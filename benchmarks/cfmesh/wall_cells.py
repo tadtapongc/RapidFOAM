@@ -272,6 +272,10 @@ def summarise(heights, targets):
             near = sum(a for h, a in rows if h <= NEAR_TARGET_FACTOR * target)
             entry["target_m"] = target
             entry["near_target_area_fraction"] = near / area
+            # Two-sided: within a factor NEAR_TARGET_FACTOR of the target either way, so a first
+            # cell much thinner than asked (y+ far below target) does not count either.
+            band = sum(a for h, a in rows if target / NEAR_TARGET_FACTOR <= h <= NEAR_TARGET_FACTOR * target)
+            entry["in_band_area_fraction"] = band / area
             entry["p50_over_target"] = entry["h_p50_m"] / target if entry["h_p50_m"] else None
         out[name] = entry
     return out

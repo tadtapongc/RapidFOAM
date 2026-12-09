@@ -1,0 +1,106 @@
+{
+  "control": {
+    "case": "cfm_mesh_ahmed_25deg_snappy_standard",
+    "mesher": "snappy",
+    "mesh_available": true,
+    "check_mesh_complete": true,
+    "verdict": "bad",
+    "fatal_issues": [],
+    "cells": 6140472,
+    "max_non_ortho": 66.659776,
+    "max_skewness": 3.1696997,
+    "mesh_wall_s": 2611.52,
+    "mesh_core_h": 11.606755555555555,
+    "near_target_area_fraction": 0.9548925043495962,
+    "wall_cells": {
+      "near_target_factor": 1.5,
+      "patches": {
+        "ahmed_body": {
+          "area_m2": 0.7591587748827898,
+          "faces": 185315,
+          "h_p10_m": 0.0005434211282972362,
+          "h_p50_m": 0.0005437500000000095,
+          "h_p90_m": 0.0005448224331222804,
+          "near_target_area_fraction": 0.9585499624371971,
+          "p50_over_target": 1.0000000000000175,
+          "target_m": 0.00054375
+        },
+        "ahmed_stilts": {
+          "area_m2": 0.009307414246279257,
+          "faces": 3885,
+          "h_p10_m": 0.00034716865622490647,
+          "h_p50_m": 0.0006780538495753488,
+          "h_p90_m": 0.001225988327095103,
+          "near_target_area_fraction": 0.6565721193857136,
+          "p50_over_target": 1.246995585425929,
+          "target_m": 0.00054375
+        },
+        "ground": {
+          "area_m2": 13.197373243340678,
+          "faces": 48431,
+          "h_p10_m": 0.017244897959182506,
+          "h_p50_m": 0.03448979587966191,
+          "h_p90_m": 0.03448979591836743
+        }
+      }
+    },
+    "status": "completed",
+    "usable": true
+  },
+  "twin": {
+    "case": "cfm_mesh_ahmed_25deg_cfmesh_standard",
+    "mesher": "cfmesh",
+    "mesh_available": true,
+    "check_mesh_complete": true,
+    "verdict": "bad",
+    "fatal_issues": [],
+    "cells": 6923827,
+    "max_non_ortho": 63.394435,
+    "max_skewness": 2.5738489,
+    "mesh_wall_s": 92.0,
+    "mesh_core_h": 0.4088888888888889,
+    "near_target_area_fraction": 1.0,
+    "wall_cells": {
+      "near_target_factor": 1.5,
+      "patches": {
+        "ahmed_body": {
+          "area_m2": 0.7591619757847176,
+          "faces": 218801,
+          "h_p10_m": 9.188515407145132e-05,
+          "h_p50_m": 0.00010642407013727873,
+          "h_p90_m": 0.00012402094974894862,
+          "near_target_area_fraction": 1.0,
+          "p50_over_target": 0.19572242783867352,
+          "target_m": 0.00054375
+        },
+        "ahmed_stilts": {
+          "area_m2": 0.009377893819420755,
+          "faces": 6189,
+          "h_p10_m": 5.251824331589402e-05,
+          "h_p50_m": 9.516552520301767e-05,
+          "h_p90_m": 0.00011304160935838269,
+          "near_target_area_fraction": 1.0,
+          "p50_over_target": 0.17501705784463023,
+          "target_m": 0.00054375
+        },
+        "ground": {
+          "area_m2": 13.197372545978379,
+          "faces": 59921,
+          "h_p10_m": 0.00691062760414821,
+          "h_p50_m": 0.012238403524342734,
+          "h_p90_m": 0.013141326495118556
+        }
+      }
+    },
+    "status": "completed",
+    "usable": true
+  },
+  "decision": {
+    "checks": {
+      "twin_meshed_without_fatal_issue": true,
+      "cells_within_0.5_to_2x": true,
+      "near_target_area_at_least_control": true
+    },
+    "go_to_stage2": true
+  }
+}

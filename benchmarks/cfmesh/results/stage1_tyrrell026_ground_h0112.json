@@ -54,14 +54,17 @@
     "case": "cfm_mesh_tyrrell026_ground_h0112_cfmesh_standard",
     "mesher": "cfmesh",
     "mesh_available": true,
-    "check_mesh_complete": false,
-    "verdict": "good",
-    "fatal_issues": [],
-    "cells": 32504269,
-    "max_non_ortho": null,
-    "max_skewness": null,
-    "mesh_wall_s": 1815.0,
-    "mesh_core_h": 8.066666666666666,
+    "check_mesh_complete": true,
+    "verdict": "bad",
+    "fatal_issues": [
+      "extreme non-orthogonality (177.052 > 75)",
+      "extreme skewness (146228 > 6)"
+    ],
+    "cells": 5752392,
+    "max_non_ortho": 177.0522,
+    "max_skewness": 146227.5,
+    "mesh_wall_s": 1370.0,
+    "mesh_core_h": 6.088888888888889,
     "near_target_area_fraction": null,
     "wall_cells": null,
     "status": "no_data",
@@ -69,8 +72,8 @@
   },
   "decision": {
     "checks": {
-      "twin_meshed_without_fatal_issue": null,
-      "cells_within_0.5_to_2x": false,
+      "twin_meshed_without_fatal_issue": false,
+      "cells_within_0.5_to_2x": true,
       "near_target_area_at_least_control": null
     },
     "go_to_stage2": false
