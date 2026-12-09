@@ -106,6 +106,9 @@ class GridStudyTest(unittest.TestCase):
             (case / "case_config.json").write_text(json.dumps({
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
                 "mesh_params": {"block_cells": [cpl, cpl, cpl]},
+                # Full car: without domain_faces the generator builds a half model.
+                "domain_faces": {"-x": "farField", "+x": "farField", "-y": "ground",
+                                 "+y": "farField", "+z": "inlet", "-z": "outlet"},
             }))
         report = grid_study("o", cases_root=self.root)
         self.assertAlmostEqual(report["refinement_ratio"], 1.5, places=3)

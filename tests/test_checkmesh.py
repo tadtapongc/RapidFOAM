@@ -292,8 +292,23 @@ class TestConfigHasSymmetry(unittest.TestCase):
 
     def test_no_symmetry(self):
         self.assertFalse(_config_has_symmetry({}))
-        self.assertFalse(_config_has_symmetry({"symmetry_plane": None}))
         self.assertFalse(_config_has_symmetry({"domain_faces": {"-x": "farField", "+x": "farField"}}))
+        self.assertFalse(_config_has_symmetry({"symmetry_plane": None, "domain_faces": {}}))
+
+    def test_no_face_list_is_a_half_model_like_the_generator(self):
+        # Regression: without domain_faces the generator (face_assignments) always
+        # puts the symmetry patch on the lateral-min face, but has_symmetry fell back
+        # to symmetry_plane and reported a full car, so grid studies on a raw config
+        # skipped the x2 full-car scaling.
+        import copy
+
+        from rapidfoam.config import DEFAULT_CONFIG
+        from rapidfoam.core.faces import face_assignments
+
+        for cfg in ({"symmetry_plane": None}, {"case_name": "raw"}):
+            self.assertTrue(_config_has_symmetry(cfg))
+        generated = face_assignments(copy.deepcopy(DEFAULT_CONFIG))
+        self.assertIn(DEFAULT_CONFIG["patches"]["symmetry"], generated.values())
 
 
 class TestParseLayerCoverage(unittest.TestCase):

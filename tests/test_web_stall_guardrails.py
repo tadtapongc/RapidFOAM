@@ -320,5 +320,79 @@ class SSHClientRaceTest(unittest.TestCase):
         self.assertEqual(missing.mkdirs, ["/home/u/repo", "/home/u/repo/cases", "/home/u/repo/cases/c2"])
 
 
+class ClusterRunRoutingTest(unittest.TestCase):
+    """Regression: a case generated locally and submitted to the cluster kept being
+    served from its empty local folder, so the Studio never showed the live run.
+    Local cases without a cluster submission must still stay off SSH (d11fab9)."""
+
+    def setUp(self):
+        import shutil
+        import tempfile
+
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.case = self.tmp / "cases" / "submitted"
+        self.case.mkdir(parents=True)
+
+    def _route(self, connected=True):
+        from unittest.mock import PropertyMock
+
+        from rapidfoam.web.services import telemetry as svc
+        from rapidfoam.web.ssh_client import ClusterSSHClient
+
+        with patch.object(ClusterSSHClient, "is_connected", new_callable=PropertyMock, return_value=connected):
+            return svc.should_read_remote("submitted", self.case)
+
+    def _submit(self, **result):
+        from rapidfoam.web.services import telemetry as svc
+
+        svc.record_cluster_submission(self.case, {"success": True, "job_id": "123", **result})
+
+    def test_local_case_without_submission_stays_local(self):
+        self.assertFalse(self._route())
+
+    def test_submitted_case_without_local_output_reads_cluster(self):
+        self._submit()
+        self.assertTrue(self._route())
+
+    def test_local_solver_output_wins_over_submission(self):
+        self._submit()
+        (self.case / "postProcessing").mkdir()
+        self.assertFalse(self._route())
+
+    def test_disconnected_never_reads_cluster(self):
+        self._submit()
+        self.assertFalse(self._route(connected=False))
+
+    def test_failed_submit_and_regeneration_leave_no_marker(self):
+        from rapidfoam.web.services import telemetry as svc
+
+        self._submit(success=False)
+        self.assertFalse((self.case / svc.CLUSTER_RUN_MARKER).exists())
+        self._submit()
+        svc.clear_cluster_submission(self.case)
+        self.assertFalse(self._route())
+
+    def test_submit_route_records_the_submission(self):
+        from unittest.mock import PropertyMock
+
+        from rapidfoam.web.routers import case as case_router
+        from rapidfoam.web.schemas import JobSubmitRequest
+        from rapidfoam.web.services import telemetry as svc
+        from rapidfoam.web.ssh_client import ClusterSSHClient
+        from rapidfoam.web.state import ssh_client
+
+        result = {"success": True, "job_id": "4242", "case_dir": "/remote/cases/submitted"}
+        with patch.object(case_router, "PROJECT_ROOT", self.tmp), \
+                patch.object(ClusterSSHClient, "is_connected", new_callable=PropertyMock, return_value=True), \
+                patch.object(ssh_client, "submit_job", return_value=result):
+            asyncio.run(case_router.api_case_submit(JobSubmitRequest(case_name="submitted")))
+        import json
+
+        marker = json.loads((self.case / svc.CLUSTER_RUN_MARKER).read_text(encoding="utf-8"))
+        self.assertEqual("4242", marker["job_id"])
+        self.assertTrue(self._route())
+
+
 if __name__ == "__main__":
     unittest.main()

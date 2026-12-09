@@ -922,7 +922,11 @@ class TestWebAPI(unittest.TestCase):
         from rapidfoam.web.services import telemetry as svc
 
         case_name = "remote_axes_case"
-        cfg = {"outputs": {"drag_axis": "+x", "downforce_axis": "-z"}}
+        # Full car (no symmetry face): without domain_faces the generator, and so
+        # has_symmetry, treat the case as a half model and double the forces.
+        cfg = {"outputs": {"drag_axis": "+x", "downforce_axis": "-z"},
+               "domain_faces": {"-y": "farField", "+y": "farField", "-z": "ground",
+                                "+z": "farField", "-x": "inlet", "+x": "outlet"}}
         force_lines = ["# Time total(fx fy fz) pressure(fx fy fz) viscous(fx fy fz)\n"]
         for i in range(1, 40):
             force_lines.append(f"{i} (10.0 0.0 -5.0) (0 0 0) (0 0 0)\n")

@@ -298,9 +298,19 @@ domain-box request and shares concurrent STL loads.
   `-y` (so up is `+y`), lateral `x`. Everything is derived from
   `flow.direction` and `outputs.downforce_axis` via `core.axes`; never
   hard-code an axis index.
-- **Symmetry.** `has_symmetry` decides from the explicit `domain_faces` first;
-  `symmetry_plane` alone does *not* make a case a half model (the Studio
-  always writes it). Half-model forces are reported ×2 as full-car values.
+- **Symmetry.** `has_symmetry` mirrors the generator: an explicit
+  `domain_faces` decides (a symmetry face means half model), and
+  `symmetry_plane` alone never does (the Studio always writes it). With no
+  `domain_faces` the generator always puts the symmetry patch on the
+  lateral-min face, so such a config *is* a half model. Half-model forces are
+  reported ×2 as full-car values.
+- **Telemetry source.** A case that exists locally is read from local files
+  even while connected (no SSH on every poll). The exception is a local case
+  the Studio submitted to the cluster: the submit writes
+  `<case>/.cluster_run.json`, and while the local copy has no solver output
+  (`postProcessing/` or `log.simpleFoam`) telemetry reads the cluster
+  (`web/services/telemetry.should_read_remote`). Regenerating the case locally
+  from the Studio removes the marker.
 - **Ground modes.** `flow.ground_mode` (default `moving`) controls only the
   boundary condition on any `"ground"` face: `moving` (road), `fixed` (no-slip
   tunnel floor — Ahmed and Windsor), or `slip` (frictionless floor; written as

@@ -6,6 +6,7 @@ import asyncio
 import base64
 import binascii
 import copy
+import json
 import logging
 import math
 import re
@@ -464,19 +465,62 @@ def remote_telemetry_status(case_name: str) -> dict[str, Any]:
     return dict(_remote_entry(_remote_telemetry_key(case_name)).status)
 
 
+#: Written into a local case folder when the Studio submits that case to the
+#: cluster, so telemetry knows the live run is remote (see should_read_remote).
+CLUSTER_RUN_MARKER = ".cluster_run.json"
+
+
+def record_cluster_submission(local_dir: "Path | str", submit_result: dict[str, Any]) -> None:
+    """Mark a local case as running on the cluster after a successful ``sbatch``.
+
+    Best effort: a missing local folder (cluster-only case) or a write error is
+    ignored, since telemetry for such a case is read remotely anyway.
+    """
+    case_dir = Path(local_dir)
+    if not submit_result.get("success") or not case_dir.is_dir():
+        return
+    payload = {
+        "job_id": submit_result.get("job_id"),
+        "remote_case_dir": submit_result.get("case_dir"),
+        "submitted_at": time.time(),
+    }
+    try:
+        (case_dir / CLUSTER_RUN_MARKER).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    except OSError as exc:
+        log.warning("could not record cluster submission in %s: %s", case_dir, exc)
+
+
+def clear_cluster_submission(local_dir: "Path | str") -> None:
+    """Forget a cluster submission (the local case was regenerated)."""
+    try:
+        (Path(local_dir) / CLUSTER_RUN_MARKER).unlink()
+    except OSError:
+        pass
+
+
+def _has_local_solver_output(case_dir: Path) -> bool:
+    return (case_dir / "postProcessing").is_dir() or (case_dir / "log.simpleFoam").is_file()
+
+
 def should_read_remote(case_name: str, local_dir: "Path | str | None") -> bool:
     """Whether a telemetry request should hit the cluster.
 
     A case that exists locally is served from local files even while connected,
     so connecting to a cluster never makes a local view block on SSH. The remote
-    bundle is only fetched for cluster-only cases.
+    bundle is fetched for cluster-only cases, and for a local case the Studio
+    submitted to the cluster (``CLUSTER_RUN_MARKER``) as long as the local copy
+    has no solver output of its own: otherwise a case generated here and run
+    there would only ever show its empty local folder.
     """
     if not ssh_client.is_connected:
         return False
     if local_dir is None:
         return True
     try:
-        return not Path(local_dir).is_dir()
+        case_dir = Path(local_dir)
+        if not case_dir.is_dir():
+            return True
+        return (case_dir / CLUSTER_RUN_MARKER).is_file() and not _has_local_solver_output(case_dir)
     except Exception:
         return True
 

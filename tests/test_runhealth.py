@@ -221,6 +221,10 @@ class TestTrustMatchesEvaluateCase(unittest.TestCase):
             "case_name": name,
             "solver": {"end_time": end_time},
             "monitor": {"window": 100, "threshold": 0.5},
+            # Full car: without domain_faces the generator builds a half model,
+            # and the surface check then tolerates open edges on the symmetry plane.
+            "domain_faces": {"-x": "farField", "+x": "farField", "-y": "ground",
+                             "+y": "farField", "+z": "inlet", "-z": "outlet"},
         }), encoding="utf-8")
         forces = case_dir / "postProcessing" / "forces" / "0" / "force.dat"
         forces.parent.mkdir(parents=True)

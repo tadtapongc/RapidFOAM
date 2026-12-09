@@ -26,6 +26,7 @@ from rapidfoam.web.schemas import (
 )
 from rapidfoam.web.services.downloads import _run_download
 from rapidfoam.web.services.geometry import _local_stl_exists, layer_preview, per_surface_preview
+from rapidfoam.web.services.telemetry import clear_cluster_submission, record_cluster_submission
 from rapidfoam.web.state import (
     CASE_NAME_REGEX,
     JOB_ID_REGEX,
@@ -244,6 +245,8 @@ async def api_case_generate_and_submit(req: GenerateCaseRequest) -> dict[str, An
         from rapidfoam.casegen.builder import build_case
         try:
             await asyncio.to_thread(build_case, local_cfg_path, PROJECT_ROOT, False)
+            # A fresh local generation is no longer the case running on the cluster.
+            clear_cluster_submission(PROJECT_ROOT / "cases" / case_name)
             local_actions["generated_locally"] = True
             local_actions["case_path"] = str(PROJECT_ROOT / "cases" / case_name)
         except Exception as exc:
@@ -299,6 +302,7 @@ async def api_case_generate_and_submit(req: GenerateCaseRequest) -> dict[str, An
         if req.submit_slurm:
             submit_res = await asyncio.to_thread(ssh_client.submit_job, case_name)
             cluster_actions["slurm_submit"] = submit_res
+            record_cluster_submission(PROJECT_ROOT / "cases" / case_name, submit_res)
 
     return {
         "success": True,
@@ -370,6 +374,7 @@ async def api_case_submit(req: JobSubmitRequest) -> dict[str, Any]:
     res = await asyncio.to_thread(ssh_client.submit_job, req.case_name)
     if not res.get("success"):
         raise HTTPException(status_code=500, detail=res.get("error", "Failed to submit job"))
+    record_cluster_submission(PROJECT_ROOT / "cases" / req.case_name, res)
     return res
 
 

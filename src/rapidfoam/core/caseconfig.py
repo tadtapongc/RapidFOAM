@@ -113,25 +113,26 @@ def read_case_config(
 def has_symmetry(cfg: dict[str, Any] | None) -> bool:
     """Whether the case is a half model (a symmetry boundary is assigned).
 
-    The explicit ``domain_faces`` assignment is authoritative; ``symmetry_plane``
-    / ``centerline`` is only consulted when no face list is present. This is the
-    order that makes a full-car config (``symmetry_plane`` still written by the
-    Studio, but no symmetry face) correctly report as a full model.
+    Mirrors the generator (``core.faces.face_assignments``): an explicit
+    ``domain_faces`` assignment is authoritative, so a full-car config (the
+    Studio still writes ``symmetry_plane``, but no face is symmetry) reports a
+    full model. Without ``domain_faces`` the generator always puts the symmetry
+    patch on the lateral-min face, whatever ``symmetry_plane`` says, so such a
+    config is a half model. An empty / missing config is not.
     """
     if not isinstance(cfg, dict) or not cfg:
         return False
     faces = cfg.get("domain_faces")
-    if isinstance(faces, dict) and faces:
-        patches = cfg.get("patches")
-        sym_name = _SYMMETRY_PATCH_FALLBACK
-        if isinstance(patches, dict) and isinstance(patches.get("symmetry"), str):
-            sym_name = patches["symmetry"]
-        return any(str(v) == sym_name or "symmetry" in str(v).lower() for v in faces.values())
-    for key in ("symmetry_plane", "centerline"):
-        value = cfg.get(key)
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            return True
-    return False
+    if not isinstance(faces, dict):
+        # Regression: this used to fall back to symmetry_plane / centerline and
+        # report a full car, while the generator built a half model -- so grid
+        # studies on a raw config skipped the x2 full-car scaling.
+        return True
+    patches = cfg.get("patches")
+    sym_name = _SYMMETRY_PATCH_FALLBACK
+    if isinstance(patches, dict) and isinstance(patches.get("symmetry"), str):
+        sym_name = patches["symmetry"]
+    return any(str(v) == sym_name or "symmetry" in str(v).lower() for v in faces.values())
 
 
 def symmetry_cut(cfg: dict[str, Any] | None, lateral_idx: int) -> dict[str, Any] | None:

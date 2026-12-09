@@ -141,6 +141,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at the end, which is reported as a warning.
 
 ### Fixed
+- **Studio showed an empty local folder instead of the live cluster run.** A case generated locally and then
+  submitted was always read from its local copy, which has no solver output. A successful submit now writes
+  `<case>/.cluster_run.json`; while the local copy has no `postProcessing/` or `log.simpleFoam`, telemetry reads
+  the cluster. Local cases that were never submitted still stay off SSH. Cases submitted before this change have
+  no marker and still show their local files until resubmitted.
+- **Symmetry detection disagreed with the generator for configs without `domain_faces`.** The generator always
+  builds a half model then, but `has_symmetry()` fell back to `symmetry_plane` and could report a full car, so
+  e.g. a grid study on a raw config skipped the ×2 full-car scaling. Generated `case_config.json` snapshots
+  always list `domain_faces` and are unaffected.
 - **Studio: "Clear all overrides" left three mesh overrides set.** Background grading, grading ratio and the
   feature-edge angle survived the reset, so the next generated mesh still used them.
 - **Web server no longer runs the cluster inventory script on import.** `runtime/remote_cases.py` now has a
