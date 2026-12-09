@@ -177,6 +177,25 @@ Reports: `results/stage1_ahmed_25deg.json`, `results/stage1_tyrrell026_ground_h0
   invalid-cell guard stopped the job before the solver. This is cfMesh failing to build the
   26-layer, 15 µm stack on this geometry, not a translation error.
 
+  **Cause: the layer stacks fold at the wing–endplate junction.**
+  - *When it breaks:* the mesh was valid through every earlier step; cfMesh's own checks ended
+    with 0 bad faces. When cfMesh split the one-cell boundary layer into 26 layers, about
+    490 k bad faces appeared at once. Untangling then raised that to about 589 k.
+  - *Where:* `checkMesh`'s cell sets were exported with `foamToVTK` and their cell centres
+    located. 14,235 of the 15,144 negative-volume cells (94 %), and 88 % of the concave cells,
+    sit within about 1.5 mm inboard of the endplate's inner face (x ≈ 0.548–0.550 m), inside
+    the wing's thickness. They are densest near the leading edge (z ≈ +0.10 to +0.11 m) and
+    the trailing edge (z < −0.09 m).
+  - *Why there:* the wing runs about 1 mm into the endplate, so the fluid surface has a sharp,
+    profile-shaped inside corner. Both walls carry the full 26-layer stack, and the two stacks
+    run into each other in that corner. Where the profile curves tightly, near the leading and
+    trailing edges, the split folds cells.
+  - *What it isn't:* the ground has no negative cells. Its 50 k flagged cells are 15 µm
+    layers under 40 mm cells: very thin, but valid.
+  - *Contrast with snappy:* snappy collapses layers it cannot fit, which is why the control's
+    endplate is only 36.2 % near target. cfMesh builds every requested layer, so the stack
+    inverts instead.
+
 ### Run log
 
 All four Stage 1 cases were generated from commit `cf5c76c` with a clean tree and submitted

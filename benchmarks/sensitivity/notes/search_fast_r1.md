@@ -17,6 +17,7 @@ nothing here changes the decision rule. Cluster times are local (UTC+07).
 | 2026-12-09 00:07 | Waves 2–3 (c11–c30, 200 cases) generated at commit `cbe1526`. |
 | 2026-12-09 00:29 | Waves 2–3 submission starts. |
 | 2026-12-09 | Meshes of the finished cases removed to stay within the home quota; see deviation 4. |
+| 2026-12-09 17:07 | c21 `zerihan_double_low_h0395` (job 337809) stopped by the divergence guard at iteration 140 (drag −3565 against a reference of 34.9). Mesh: 0.82 M cells, 1 bad face-tet, 13 small-determinant cells, max skewness 3.1, non-orthogonality 65. A gate failure ("diverged") under the rule, not a deviation; the processor folders are kept for inspection. The other two c21 Zerihan cases completed. |
 
 ## Deviations and things a reader must know
 
@@ -53,6 +54,18 @@ nothing here changes the decision rule. Cluster times are local (UTC+07).
    The decision rule uses core-hours only to break ties within 1.0 point; when it does,
    the write-up must say which node each tied run used (recorded per run in the
    results file, `runs[].provenance.node`).
+
+6. **Code changed on `main` while the round was running (2026-12-09, `cf5c76c`..`81500d2`).**
+   Two changes touch this study:
+   - `f526bda` adds a fatal mesh issue, "checkMesh incomplete" (a `log.checkMesh` with
+     no `End` line), which the "no fatal mesh issue" gate will apply. Checked on the
+     cluster on 2026-12-09: all 276 round-1 `log.checkMesh` files present then have
+     their `End` line, so the gate gives the same answer with or without this change.
+   - `2f207ba`/`a28d962`/`81500d2` replace `flow.ground` with `flow.ground_mode` and
+     change how a slip ground is meshed. All 310 tuning cases were generated before
+     this, so no tuning run is affected. The budget (DrivAer) and held-back cases are
+     not generated yet; if they are generated from the new code, the write-up must
+     say so and show that their benchmark settings still mesh the same way.
 
 ## Provenance recorded in the results file
 
