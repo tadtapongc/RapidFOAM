@@ -539,7 +539,7 @@ class TestWebAPI(unittest.TestCase):
             "    Max aspect ratio = 12.5 OK.\n"
             "    Mesh non-orthogonality Max: 45.2 average: 3.1\n"
             "    Max skewness = 1.2 OK.\n"
-            "Mesh OK.\n",
+            "Mesh OK.\n\nEnd\n",
             encoding="utf-8",
         )
         (case_dir / "log.snappyHexMesh").write_text(
@@ -584,7 +584,7 @@ class TestWebAPI(unittest.TestCase):
         case_dir = Path(f"cases/{case_name}")
         case_dir.mkdir(parents=True, exist_ok=True)
         self.addCleanup(lambda: shutil.rmtree(case_dir, ignore_errors=True))
-        (case_dir / "log.checkMesh").write_text("    cells: 100\nMesh OK.\n", encoding="utf-8")
+        (case_dir / "log.checkMesh").write_text("    cells: 100\nMesh OK.\n\nEnd\n", encoding="utf-8")
         (case_dir / "case_config.json").write_text(
             json.dumps({"layers": {"n_layers": 8}}), encoding="utf-8"
         )
@@ -611,7 +611,7 @@ class TestWebAPI(unittest.TestCase):
         case_dir = Path(f"cases/{case_name}")
         (case_dir / "meshDiagnostics").mkdir(parents=True, exist_ok=True)
         self.addCleanup(lambda: shutil.rmtree(case_dir, ignore_errors=True))
-        (case_dir / "log.checkMesh").write_text("    cells: 100\nMesh OK.\n", encoding="utf-8")
+        (case_dir / "log.checkMesh").write_text("    cells: 100\nMesh OK.\n\nEnd\n", encoding="utf-8")
         (case_dir / "case_config.json").write_text(json.dumps({"layers": {"n_layers": 8}}), encoding="utf-8")
         coverage = {
             "available": True,
@@ -638,7 +638,7 @@ class TestWebAPI(unittest.TestCase):
         case_dir = Path(f"cases/{case_name}")
         case_dir.mkdir(parents=True, exist_ok=True)
         self.addCleanup(lambda: shutil.rmtree(case_dir, ignore_errors=True))
-        (case_dir / "log.checkMesh").write_text("    cells: 100\nMesh OK.\n", encoding="utf-8")
+        (case_dir / "log.checkMesh").write_text("    cells: 100\nMesh OK.\n\nEnd\n", encoding="utf-8")
         (case_dir / "log.snappyHexMesh").write_text(
             "No cells marked for refinement since reached limit 32000000.\n", encoding="utf-8"
         )
@@ -694,7 +694,7 @@ class TestWebAPI(unittest.TestCase):
         case_dir = Path(f"cases/{case_name}")
         case_dir.mkdir(parents=True, exist_ok=True)
         self.addCleanup(lambda: shutil.rmtree(case_dir, ignore_errors=True))
-        (case_dir / "log.checkMesh").write_text("    cells: 100\nMesh OK.\n", encoding="utf-8")
+        (case_dir / "log.checkMesh").write_text("    cells: 100\nMesh OK.\n\nEnd\n", encoding="utf-8")
         # Pass-1 snappy log carries no layers (addLayers false).
         (case_dir / "log.snappyHexMesh").write_text(
             "patch    faces    layers    overall thickness\n"
@@ -725,7 +725,7 @@ class TestWebAPI(unittest.TestCase):
         case_dir = Path(f"cases/{case_name}")
         case_dir.mkdir(parents=True, exist_ok=True)
         self.addCleanup(lambda: shutil.rmtree(case_dir, ignore_errors=True))
-        (case_dir / "log.checkMesh").write_text("    cells: 100\nMesh OK.\n", encoding="utf-8")
+        (case_dir / "log.checkMesh").write_text("    cells: 100\nMesh OK.\n\nEnd\n", encoding="utf-8")
         fmm = case_dir / "postProcessing" / "fieldMinMax" / "400"
         fmm.mkdir(parents=True)
         (fmm / "fieldMinMax.dat").write_text(
@@ -960,7 +960,7 @@ class TestWebAPI(unittest.TestCase):
         coverage = {"available": True, "patches": {}, "note": "first-layer coverage 97%",
                     "body": {"faces": 100, "layered": 97, "coverage": 0.97, "histogram": {"0": 3, "20": 97}}}
         bundle = {
-            f"cases/{case_name}/log.checkMesh": "    cells: 40061489\nMesh OK.\n",
+            f"cases/{case_name}/log.checkMesh": "    cells: 40061489\nMesh OK.\n\nEnd\n",
             # The tail: layer table only, no cap line.
             snappy: "Layer mesh : cells:40061489  faces:121149654\n",
             snappy + REFINEMENT_CAP_SUFFIX: "No cells marked for refinement since reached limit 32000000.",
@@ -2414,7 +2414,7 @@ class TestWebAPI(unittest.TestCase):
     def test_mesh_endpoint_explains_skipped_layer_coverage(self):
         from rapidfoam.web.services import telemetry as svc
 
-        checkmesh = "    cells:            2000\n    Max skewness = 1.2 OK.\nMesh OK.\n"
+        checkmesh = "    cells:            2000\n    Max skewness = 1.2 OK.\nMesh OK.\n\nEnd\n"
 
         def mock_run(cmd, timeout=30.0):
             if "wc -c" in cmd:

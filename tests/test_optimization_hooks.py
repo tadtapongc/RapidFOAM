@@ -409,7 +409,7 @@ class OptimizationHooksTest(unittest.TestCase):
             "    Max skewness = 1.97 OK.\n"
             "    Cell determinant (wellposedness) : minimum: 0.0006 average: 1.005\n"
             " ***Concave cells (using face planes) found, number of cells: 50741\n"
-            "Failed 2 mesh checks.\n",
+            "Failed 2 mesh checks.\n\nEnd\n",
             encoding="utf-8",
         )
         ev_ok = evaluate_case(case_dir)
@@ -424,7 +424,7 @@ class OptimizationHooksTest(unittest.TestCase):
             "    cells:            2000000\n"
             "    Min volume = -1.0e-12. Max volume = 1e-04.  Total volume = 10.\n"
             "    Mesh non-orthogonality Max: 85.0 average: 12.0\n"
-            "Failed 2 mesh checks.\n",
+            "Failed 2 mesh checks.\n\nEnd\n",
             encoding="utf-8",
         )
         ev_bad = evaluate_case(case_dir)
@@ -438,7 +438,8 @@ class OptimizationHooksTest(unittest.TestCase):
             "    Max aspect ratio = 19.8 OK.\n"
             "    Min volume = 1.2e-11. Max volume = 1e-04.  Total volume = 10.  Cell volumes OK.\n"
             "    Mesh non-orthogonality Max: 50.0 average: 6.1\n"
-            "    Max skewness = 1.97 OK.\n",
+            "    Max skewness = 1.97 OK.\n"
+            "Mesh OK.\n\nEnd\n",
             encoding="utf-8",
         )
         (case_dir / "log.snappyHexMesh").write_text(

@@ -29,6 +29,8 @@ Checking geometry...
     Max skewness = 1.2 OK.
 
 Mesh OK.
+
+End
 """
 
 

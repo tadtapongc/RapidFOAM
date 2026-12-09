@@ -60,6 +60,8 @@ Checking patch topology for multiply connected surfaces...
     Face volume ratio : minimum: 0.019349737 average: 0.98115324
   ***Concave cells (using face planes) found, number of cells: 61471
 Failed 1 mesh checks.
+
+End
 """
 
 OPEN_PATCH_CHECKMESH = """\
@@ -68,6 +70,8 @@ Checking patch topology for multiply connected surfaces...
                    Patch    Faces   Points  Surface topology  Bounding box
                 geometry    124862   129704  ok (non-closed singly connected) (-0.5 -0.1 -0.26) (0.5 -0.04 0.26)
 Mesh OK.
+
+End
 """
 
 GOOD_CHECKMESH = """\
@@ -85,6 +89,8 @@ Checking geometry...
     Max skewness = 1.2 OK.
 
 Mesh OK.
+
+End
 """
 
 FAILING_CHECKMESH = """\
@@ -101,6 +107,8 @@ FAILING_CHECKMESH = """\
   ***Concave cells (using face planes) found, number of cells: 61471
 
 Failed 1 mesh checks.
+
+End
 """
 
 LAYER_TABLE = """\
@@ -186,7 +194,7 @@ class TestParseBoundaryPatches(unittest.TestCase):
             "                   Patch    Faces   Points  Surface topology\n"
             "                  ground    15522    16614  ok (non-closed singly connected) (0 0 0) (1 1 1)\n"
             "                farField     5040     5422  ok (non-closed singly connected) (0 0 0) (1 1 1)\n"
-            "Mesh OK.\n"
+            "Mesh OK.\n\nEnd\n"
         )
         result = check_mesh_quality(parse_checkmesh(text))
         self.assertEqual(result["open_patches"], [])
@@ -226,7 +234,7 @@ class TestParseBoundaryPatches(unittest.TestCase):
         "(-0.022665404 -0.81638423 -0.3176) (2.8281503 0.81638423 -0.31519302)\n"
         '                    ".*"  2244866  2520919  multiply connected (shared edge) '
         "(-19.2591 -9.1347 -0.31760003) (40.7074 9.1347 6.7828)\n"
-        "Mesh OK.\n"
+        "Mesh OK.\n\nEnd\n"
     )
 
     def test_touching_parts_are_not_a_leak(self):
@@ -251,7 +259,7 @@ class TestParseBoundaryPatches(unittest.TestCase):
             "                  ground    15522    16614  ok (non-closed singly connected) (-10 -10 0) (10 10 0)\n"
             "                farField     5040     5422  ok (non-closed singly connected) (-10 -10 0) (10 10 10)\n"
             "                    wing     9000     9100  ok (non-closed singly connected) (-1 -1 0.1) (1 1 0.3)\n"
-            "Mesh OK.\n"
+            "Mesh OK.\n\nEnd\n"
         )
         result = check_mesh_quality(parse_checkmesh(text))
         self.assertEqual(result["open_patches"], ["wing"])
@@ -264,7 +272,7 @@ class TestParseBoundaryPatches(unittest.TestCase):
             "                   Patch    Faces   Points  Surface topology\n"
             "                    body     9000     9100  ok (non-closed singly connected)\n"
             "                  wheels     4000     4100  ok (non-closed singly connected)\n"
-            "Mesh OK.\n"
+            "Mesh OK.\n\nEnd\n"
         )
         result = check_mesh_quality(parse_checkmesh(text))
         self.assertEqual(sorted(result["open_patches"]), ["body", "wheels"])
@@ -611,7 +619,7 @@ class TestVerdict(unittest.TestCase):
             "    cells:            2000000\n"
             "    Cell determinant (wellposedness) : minimum: 0.0005 average: 1.0\n"
             "***Error in face pyramids: 3 faces are incorrectly oriented.\n"
-            "Failed 1 mesh checks.\n"
+            "Failed 1 mesh checks.\n\nEnd\n"
         )
         self.assertEqual(check_mesh_quality(parse_checkmesh(text))["verdict"], "bad")
 
@@ -854,6 +862,8 @@ REAL_SNAPPY_CHECKMESH = """\
     Face volume ratio : minimum: 0.013570745 average: 0.9323185
     Face volume ratio check OK.
 Failed 3 mesh checks.
+
+End
 """
 
 
@@ -890,6 +900,8 @@ Mesh non-orthogonality Max: 101.83896 average: 10.910046
 ***Faces with small interpolation weight (< 0.05) found, number of faces: 14
 ***Faces with small volume ratio (< 0.01) found, number of faces: 2
 Failed 8 mesh checks.
+
+End
 """
 
     def test_parse_failure_reasons(self):

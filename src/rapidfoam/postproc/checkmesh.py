@@ -57,6 +57,9 @@ _VOLRATIO_RE = re.compile(
 )
 _FAILED_RE = re.compile(r"Failed (\d+) mesh checks")
 _MESH_OK_RE = re.compile(r"\bMesh OK\b")
+# checkMesh's closing line. A parallel run prints "Finalising parallel run"
+# after it, so it need not be the last line; a killed run (OOM) never prints it.
+_END_RE = re.compile(r"^\s*End\s*$", re.MULTILINE)
 
 # Individual failure reasons (the "***" lines), for a readable verdict.
 _NONORTHO_ERRORS_RE = re.compile(r"Number of non-orthogonality errors:\s*(\d+)")
@@ -157,6 +160,7 @@ _VERDICT_LABEL = {
     "usable": "Usable",
     "marginal": "Marginal",
     "bad": "Bad",
+    "unknown": "Unknown",
 }
 
 # A patch whose layers are all present (coverage at or above
@@ -370,6 +374,12 @@ def parse_checkmesh(text: str) -> dict[str, Any]:
                 failures.append(f"{count} {label}")
     if failures:
         stats["failures"] = failures
+
+    # Only a log with recognisable checkMesh output is judged; ``complete`` is
+    # False when the run stopped before its "End" line, so the checks it never
+    # reached cannot be read as passed.
+    if stats:
+        stats["complete"] = bool(_END_RE.search(text))
 
     return stats
 
@@ -651,6 +661,16 @@ def check_mesh_quality(
             "note": "no checkMesh or snappyHexMesh log found",
         }
 
+    # A checkMesh log cut off before "End" (e.g. an OOM-killed serial run)
+    # still carries the header counts but not the checks it never reached, so
+    # it must not be rated: the verdict is "unknown" and the summary flags it.
+    check_incomplete = stats.get("complete") is False
+    if check_incomplete:
+        issues.append(
+            "checkMesh did not finish (no 'End' line in log.checkMesh; the run was "
+            "probably killed), so the mesh checks are incomplete"
+        )
+
     def _finite(value: Any) -> float | None:
         if isinstance(value, (int, float)) and not isinstance(value, bool) \
                 and math.isfinite(value):
@@ -870,6 +890,10 @@ def check_mesh_quality(
         verdict = "bad"
     elif warnings and verdict == "good":
         verdict = "usable"
+    if check_incomplete and not hard_fail:
+        # What the cut-off log shows is not the whole mesh; a hard failure it
+        # already shows still stands, but nothing short of that can be rated.
+        verdict = "unknown"
     verdict_label = _VERDICT_LABEL[verdict]
 
     if ok and not warnings and verdict == "good":
@@ -911,6 +935,7 @@ def check_mesh_quality(
         "issues": issues,
         "warnings": warnings,
         "ok": ok,
+        "check_incomplete": check_incomplete,
         "note": note,
     }
 

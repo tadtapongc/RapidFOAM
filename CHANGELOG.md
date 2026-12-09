@@ -129,6 +129,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at the end, which is reported as a warning.
 
 ### Fixed
+- **A cut-off `log.checkMesh` is no longer rated a passed check.** A serial `checkMesh` OOM-killed partway (a
+  32.5 M-cell mesh) left a log that stopped before its `End` line, yet the mesh summary read the header cell count
+  and reported verdict `good` with no fatal issues. The parser now records `complete` (an `End` line anywhere in
+  the log; a parallel run prints `Finalising parallel run` after it). An incomplete log gets verdict `unknown`
+  (`bad` still stands if the partial log already shows a hard failure), an issue, `check_incomplete: true` in the
+  mesh report and in `evaluate_case`, and the fatal issue "checkMesh incomplete", so the run is not `usable` in
+  the Web Studio trust card, `run_benchmark.py evaluate` or the sensitivity tools.
 - **An STL name with a hyphen no longer stops the run before meshing.** The `0/` field files match the
   body patches with a regex built by Python's `re.escape`, which wrote `car-body` as `car\-body`;
   OpenFOAM's (ECMAScript) regex rejects that escape, so `decomposePar` failed. Only regex syntax

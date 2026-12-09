@@ -114,6 +114,10 @@ def mesh_fatal_issues(mesh: dict[str, Any]) -> list[str]:
         fatal.append(f"mesh truncated at maxGlobalCells ({cap.get('limit')})")
     if not mesh.get("available"):
         return fatal
+    # A checkMesh run killed before "End" checked only part of the mesh; its result
+    # must not count as a passed check.
+    if mesh.get("check_incomplete"):
+        fatal.append("checkMesh incomplete (log.checkMesh has no 'End' line)")
     stats = mesh.get("stats") if isinstance(mesh.get("stats"), dict) else {}
     if mesh.get("open_patches"):
         fatal.append(f"open patches: {mesh['open_patches']}")
@@ -317,6 +321,7 @@ def evaluate_case(
             "available": bool(mesh.get("available")),
             "verdict": mesh.get("verdict", "unknown"),
             "ok": mesh.get("ok"),
+            "check_incomplete": bool(mesh.get("check_incomplete")),
             "solver_usable": mesh_usable,
             "fatal_issues": mesh_fatal,
             "stats": mesh.get("stats", {}),

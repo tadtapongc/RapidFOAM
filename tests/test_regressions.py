@@ -1214,5 +1214,97 @@ class InvalidCellGuardTest(unittest.TestCase):
             self.assertTrue(any("mesh_check.stop_on_invalid_cells" in e for e in bad))
 
 
+class TruncatedCheckMeshTest(unittest.TestCase):
+    """A checkMesh log cut off before "End" must not be rated a passed check.
+
+    Regression: a serial checkMesh on a 32.5 M-cell mesh was OOM-killed after the
+    "solution (non-empty) directions" lines; evaluate_case still read the header cell
+    count and reported verdict "good" with no fatal issues.
+    """
+
+    HEADER = (
+        "Create time\n\n"
+        "Create mesh for time = 0\n\n"
+        "Time = 0\n\n"
+        "Mesh stats\n"
+        "    points:           34012345\n"
+        "    faces:            99876543\n"
+        "    internal faces:   98765432\n"
+        "    cells:            32500000\n"
+        "    faces per cell:   6.1\n"
+        "    boundary patches: 7\n"
+        "    point zones:      0\n"
+        "    face zones:       0\n"
+        "    cell zones:       0\n\n"
+        "Checking topology...\n"
+        "    Boundary definition OK.\n"
+        "    Cell to face addressing OK.\n"
+        "    Point usage OK.\n"
+        "    Upper triangular ordering OK.\n"
+        "    Face vertices OK.\n"
+        "    Number of regions: 1 (OK).\n\n"
+        "Checking geometry...\n"
+        "    Overall domain bounding box (-10 0 -30) (10 10 10)\n"
+        "    Mesh has 3 geometric (non-empty/wedge) directions (1 1 1)\n"
+        "    Mesh has 3 solution (non-empty) directions (1 1 1)\n"
+    )
+    TAIL = (
+        "    Max aspect ratio = 19.8 OK.\n"
+        "    Min volume = 1.2e-11. Max volume = 1e-04.  Total volume = 10.  Cell volumes OK.\n"
+        "    Mesh non-orthogonality Max: 50.0 average: 6.1\n"
+        "    Non-orthogonality check OK.\n"
+        "    Max skewness = 1.97 OK.\n\n"
+        "Mesh OK.\n\n"
+        "End\n\n"
+    )
+
+    def _evaluate(self, text: str) -> dict:
+        from rapidfoam.postproc.summary import evaluate_case
+
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "log.checkMesh").write_text(text, encoding="utf-8")
+            return evaluate_case(tmp)["mesh"]
+
+    def test_truncated_log_is_incomplete_not_good(self):
+        mesh = self._evaluate(self.HEADER)
+        self.assertTrue(mesh["available"])
+        self.assertEqual(mesh["stats"]["cells"], 32500000)
+        self.assertFalse(mesh["stats"]["complete"])
+        self.assertTrue(mesh["check_incomplete"])
+        self.assertEqual(mesh["verdict"], "unknown")
+        self.assertFalse(mesh["ok"])
+        self.assertFalse(mesh["solver_usable"])
+        self.assertTrue(any("checkMesh incomplete" in f for f in mesh["fatal_issues"]))
+        self.assertTrue(any("did not finish" in i for i in mesh["issues"]))
+
+    def test_complete_serial_log_is_rated(self):
+        mesh = self._evaluate(self.HEADER + self.TAIL)
+        self.assertTrue(mesh["stats"]["complete"])
+        self.assertFalse(mesh["check_incomplete"])
+        self.assertEqual(mesh["verdict"], "good")
+        self.assertEqual(mesh["fatal_issues"], [])
+
+    def test_complete_parallel_log_ends_after_end_line(self):
+        # A parallel checkMesh prints "Finalising parallel run" after "End".
+        mesh = self._evaluate(self.HEADER + self.TAIL + "Finalising parallel run\n")
+        self.assertTrue(mesh["stats"]["complete"])
+        self.assertFalse(mesh["check_incomplete"])
+        self.assertEqual(mesh["verdict"], "good")
+        self.assertEqual(mesh["fatal_issues"], [])
+
+    def test_truncated_log_keeps_a_hard_failure_it_already_shows(self):
+        from rapidfoam.postproc.checkmesh import check_mesh_quality, parse_checkmesh
+
+        text = (
+            "    cells: 10\n"
+            "Checking patch topology for multiply connected surfaces...\n"
+            "                   Patch    Faces   Points  Surface topology  Bounding box\n"
+            "                    wing     9000     9100  ok (non-closed singly connected) (-1 -1 0.1) (1 1 0.3)\n"
+        )
+        result = check_mesh_quality(parse_checkmesh(text))
+        self.assertTrue(result["check_incomplete"])
+        self.assertEqual(result["verdict"], "bad")
+
+
 if __name__ == "__main__":
     unittest.main()
