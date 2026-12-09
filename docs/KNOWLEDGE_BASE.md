@@ -297,9 +297,12 @@ domain-box request and shares concurrent STL loads.
   always writes it). Half-model forces are reported ×2 as full-car values.
 - **Ground modes.** `flow.ground_mode` (default `moving`): `moving` (road),
   `fixed` (no-slip tunnel floor — used by the Ahmed and Windsor benchmarks),
-  `slip` (free air). Slip ground is treated as free air for domain and
-  wake-box sizing. Legacy `flow.ground` booleans on old `case_config.json`
-  files are read-only mapped (`true` → `moving`, `false` → `slip`) on load.
+  `slip` (free air or inviscid slip floor). Under `slip`, the `ground` patch is
+  written as `type patch` (not `wall`, so `wallDist`/`yPlus` ignore it), ground
+  prism layers and ground-side auto-grading are skipped, and auto domain/wake
+  sizing treats it as free air (explicit `ground_plane` is still honored).
+  Legacy `flow.ground` booleans on old `case_config.json` files are read-only
+  mapped (`true` → `moving`, `false` → `slip`) on load.
 - **Ground splits.** `flow.ground_no_slip_start` (upstream slip) and `flow.belt`
   (partial-width moving belt, `<ground>_belt`) are applied after meshing by
   `topoSet` + `createPatch` (`meshing/writers/split_ground.py`); upstream comes

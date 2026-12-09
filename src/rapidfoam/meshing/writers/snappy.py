@@ -243,7 +243,7 @@ def write_snappy_hex_mesh_dict(plan: MeshPlan, ctx: MeshContext, case_dir: Path)
     for name in stl_names:
         layer_lines.append(f'        "{name}" {{ nSurfaceLayers {_n_layers_for(name)}; }}')
     active_patches = set(ctx.faces.values())
-    if layers.get("ground_layers", False) and patches["ground"] in active_patches:
+    if layers.get("ground_layers", False) and ctx.ground_mode != "slip" and patches["ground"] in active_patches:
         try:
             ground_n = int(layers.get("ground_n_layers", 2) or 2)
         except (TypeError, ValueError):

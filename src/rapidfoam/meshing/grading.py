@@ -6,7 +6,7 @@ import math
 from typing import Any
 
 from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index
-from rapidfoam.core.faces import face_assignments, face_role
+from rapidfoam.core.faces import effective_ground_mode, face_assignments, face_role
 from rapidfoam.geometry.stl import BBox
 
 # Far/near cell-size ratio for the auto-graded background mesh. The near-body
@@ -141,10 +141,11 @@ def compute_block_grading(
         return domain_faces.get(f"{sign}{'xyz'[idx]}", "")
 
     fine_side: dict[int, bool] = {}
-    if _role(up_idx, "-") == "ground":
-        fine_side[up_idx] = True
-    elif _role(up_idx, "+") == "ground":
-        fine_side[up_idx] = False
+    if effective_ground_mode(cfg) != "slip":
+        if _role(up_idx, "-") == "ground":
+            fine_side[up_idx] = True
+        elif _role(up_idx, "+") == "ground":
+            fine_side[up_idx] = False
     if _role(lateral_idx, "-") == "symmetry":
         fine_side[lateral_idx] = True
     elif _role(lateral_idx, "+") == "symmetry":

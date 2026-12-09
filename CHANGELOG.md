@@ -12,8 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `flow.ground_mode` override with one canonical setting `flow.ground_mode` (`"moving"` | `"fixed"` | `"slip"`,
   default `"moving"`), and collapsed the Studio's `Moving ground wall` toggle + `Ground BC override` dropdown into
   a single `Ground boundary condition` dropdown. Fixed domain/wake-box physical-ground detection (`meshing/domain.py`,
-  `meshing/params.py`) to consult `effective_ground_mode(cfg) != "slip"` instead of `flow.ground`. Existing on-disk
-  `case_config.json` files that still contain `flow.ground` remain readable via a read-only load fallback.
+  `meshing/params.py`) to consult `effective_ground_mode(cfg) != "slip"` (including `+up` ground faces), made
+  `ground_mode: "slip"` emit `type patch` in `blockMeshDict` (avoiding `kOmegaSST` `wallDist`/`yPlus` pollution) and
+  skip ground prism layers and ground-side auto-grading. Existing on-disk `case_config.json` files that still contain
+  `flow.ground` remain readable via a read-only load fallback.
 
 ### Added
 - **cfMesh experiment (`benchmarks/cfmesh/`).** `cfmesh_twin.py` writes a benchmark twice from one generation:

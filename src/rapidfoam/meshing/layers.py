@@ -11,6 +11,7 @@ import math
 from typing import Any
 
 from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index
+from rapidfoam.core.faces import effective_ground_mode
 from rapidfoam.geometry.stl import BBox
 from rapidfoam.meshing.domain import GROUND_EMBED
 
@@ -179,6 +180,12 @@ def _apply_ground_layer_policy(
     resolved["ground_layers_note"] = ""
 
     if not requested:
+        return
+
+    if effective_ground_mode(cfg) == "slip":
+        layers["ground_layers"] = False
+        resolved["ground_layers"] = False
+        resolved["ground_layers_note"] = "disabled: slip ground"
         return
 
     first = resolved.get("first_layer_thickness") if resolved.get("mode") == "absolute" else None

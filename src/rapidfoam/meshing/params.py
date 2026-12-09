@@ -252,7 +252,7 @@ def compute_mesh_params(
     domain_box = cfg.get("domain_box")
     if not isinstance(domain_box, dict):
         domain_box = compute_domain_box(cfg, combined_bounds)
-    if domain_faces.get(f"+{'xyz'[up_idx]}") == "ground":
+    if has_physical_ground and domain_faces.get(f"+{'xyz'[up_idx]}") == "ground":
         for upper in (near_max, far_max):
             upper[up_idx] = domain_box["max"][up_idx] + 0.01
     if domain_faces.get(f"+{'xyz'[lateral_idx]}") == "symmetry":

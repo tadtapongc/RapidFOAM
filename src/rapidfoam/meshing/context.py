@@ -12,6 +12,7 @@ from typing import Any, Mapping, Sequence
 
 from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index
 from rapidfoam.core.faces import (
+    effective_ground_mode,
     face_assignments,
     ground_belt_box,
     ground_belt_patch,
@@ -31,6 +32,7 @@ class MeshContext:
     flow_sign: int
     up_index: int
     lateral_index: int
+    ground_mode: str = "moving"
     ground_no_slip_start: float | None = None
     ground_upstream_patch: str | None = None
     ground_belt_box: Mapping[str, Any] | None = None
@@ -64,6 +66,7 @@ def build_mesh_context(
         flow_sign=flow_sign,
         up_index=up_index,
         lateral_index=lateral_index,
+        ground_mode=effective_ground_mode(cfg),
         ground_no_slip_start=ground_no_slip_start(cfg),
         ground_upstream_patch=ground_upstream_patch(cfg),
         ground_belt_box=ground_belt_box(cfg),

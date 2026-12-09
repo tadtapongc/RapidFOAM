@@ -63,7 +63,8 @@ def write_block_mesh_dict(plan: MeshPlan, ctx: MeshContext, case_dir: Path) -> N
 
     boundary_lines = []
     for patch_name, faces in patch_faces.items():
-        patch_type = _PATCH_TYPES.get(patch_role(ctx.patches, patch_name), "patch")
+        role = patch_role(ctx.patches, patch_name)
+        patch_type = "patch" if (role == "ground" and ctx.ground_mode == "slip") else _PATCH_TYPES.get(role, "patch")
         faces_str = " ".join(faces)
         boundary_lines.append(f"""\
     {patch_name}

@@ -499,10 +499,12 @@ class OptimizationHooksTest(unittest.TestCase):
         self.assertNotIn("ground", fixed_cc["flow"])
         u_fixed = (fixed_dir / "0" / "U").read_text(encoding="utf-8")
         nut_fixed = (fixed_dir / "0" / "nut").read_text(encoding="utf-8")
+        bm_fixed = (fixed_dir / "system" / "blockMeshDict").read_text(encoding="utf-8")
         self.assertIn("ground\n    {\n        type            noSlip;", u_fixed)
         self.assertIn("ground\n    {\n        type            nutUSpaldingWallFunction;", nut_fixed)
+        self.assertIn("ground\n    {\n        type wall;", bm_fixed)
 
-        # Slip floor (free-air)
+        # Slip floor (free-air or inviscid slip plane): non-wall patch, no ground layers, no ground grading
         slip_dir = build_case_from_dict(
             {
                 "case_name": "g_slip",
@@ -510,6 +512,9 @@ class OptimizationHooksTest(unittest.TestCase):
                 "fidelity": "fast",
                 "flow": {"velocity": 40.0, "direction": "-z", "ground_mode": "slip"},
                 "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+                "ground_plane": 0.0,
+                "mesh_params": {"grading": "auto"},
+                "layers": {"ground_layers": True, "ground_n_layers": 2},
             },
             self.root,
             reporter=lambda _: None,
@@ -517,9 +522,45 @@ class OptimizationHooksTest(unittest.TestCase):
         u_slip = (slip_dir / "0" / "U").read_text(encoding="utf-8")
         k_slip = (slip_dir / "0" / "k").read_text(encoding="utf-8")
         nut_slip = (slip_dir / "0" / "nut").read_text(encoding="utf-8")
+        bm_slip = (slip_dir / "system" / "blockMeshDict").read_text(encoding="utf-8")
+        snappy_slip = (slip_dir / "system" / "snappyHexMeshDict").read_text(encoding="utf-8")
+        slip_cc = json.loads((slip_dir / "case_config.json").read_text(encoding="utf-8"))
         self.assertIn("ground\n    {\n        type            slip;", u_slip)
         self.assertIn("ground\n    {\n        type            zeroGradient;", k_slip)
         self.assertIn("ground\n    {\n        type            calculated;", nut_slip)
+        # Slip ground uses type patch (not wall) so wallDist/yPlus ignore it, while still honoring ground_plane
+        self.assertIn("ground\n    {\n        type patch;", bm_slip)
+        self.assertAlmostEqual(slip_cc["domain_box"]["min"][1], 0.0, places=6)
+        # Ground prism layers and vertical ground-side auto-grading are skipped on a slip ground
+        self.assertFalse(slip_cc["layers"]["_resolved"]["ground_layers"])
+        self.assertEqual(slip_cc["layers"]["_resolved"]["ground_layers_note"], "disabled: slip ground")
+        self.assertNotIn('"ground" { nSurfaceLayers', snappy_slip)
+        self.assertEqual(slip_cc["mesh_params"]["grading"][1], 1.0)
+
+        # Inverted (+up) ground face under slip also gets free-air padding rather than snapping to +up
+        slip_pos_dir = build_case_from_dict(
+            {
+                "case_name": "g_slip_pos",
+                "stl_files": ["body.stl"],
+                "fidelity": "fast",
+                "flow": {"velocity": 40.0, "direction": "+x", "ground_mode": "slip"},
+                "outputs": {"drag_axis": "+x", "downforce_axis": "-z"},
+                "domain_faces": {
+                    "-x": "inlet",
+                    "+x": "outlet",
+                    "-y": "farField",
+                    "+y": "farField",
+                    "-z": "farField",
+                    "+z": "ground",
+                },
+            },
+            self.root,
+            reporter=lambda _: None,
+        )
+        slip_pos_cc = json.loads((slip_pos_dir / "case_config.json").read_text(encoding="utf-8"))
+        self.assertGreater(slip_pos_cc["domain_box"]["max"][2], 1.0)
+        self.assertIn("ground\n    {\n        type patch;",
+                      (slip_pos_dir / "system" / "blockMeshDict").read_text(encoding="utf-8"))
 
         # Invalid or null ground_mode fails validation
         for bad_mode in ("treadmill", None):

@@ -107,7 +107,7 @@ def compute_domain_box(cfg: dict[str, Any], combined_bounds: BBox) -> dict[str, 
         dmax[lateral_idx] = smax[lateral_idx] + lat_extent * lateral
 
     # The positive-face variants retain the half-model on the opposite side.
-    if domain_faces.get(f"+{'xyz'[up_idx]}") == "ground":
+    if has_physical_ground and domain_faces.get(f"+{'xyz'[up_idx]}") == "ground":
         dmin[up_idx] = smin[up_idx] - up_extent * top
         dmax[up_idx] = (float(ground_coord) if ground_coord is not None else
                         smax[up_idx] + float(cfg.get("ground_clearance") or 0))
