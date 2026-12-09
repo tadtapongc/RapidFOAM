@@ -243,7 +243,8 @@ class RunScriptTests(unittest.TestCase):
 
 class DecisionTests(unittest.TestCase):
     def _row(self, **kw):
-        base = {"mesh_available": True, "fatal_issues": [], "cells": 1_000_000, "near_target_area_fraction": 0.5}
+        base = {"mesh_available": True, "check_mesh_complete": True, "fatal_issues": [], "cells": 1_000_000,
+                "near_target_area_fraction": 0.5}
         return {**base, **kw}
 
     def test_go(self):
@@ -260,6 +261,58 @@ class DecisionTests(unittest.TestCase):
         self.assertIsNone(d["checks"]["near_target_area_at_least_control"])
         self.assertFalse(d["go_to_stage2"])
 
+
+    def test_unfinished_checkmesh_is_missing_not_a_pass(self):
+        # Regression: the Tyrrell twin's checkMesh was OOM-killed, the cut-off log parsed as
+        # "good" and check 1 passed.
+        d = twin.stage1_decision(self._row(), self._row(check_mesh_complete=False))
+        self.assertIsNone(d["checks"]["twin_meshed_without_fatal_issue"])
+        self.assertFalse(d["go_to_stage2"])
+
+
+class EvaluationHelperTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.case = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_snappy_log_time(self):
+        # Regression: snappy logs have no ClockTime lines, so the control's mesh time read 0 s.
+        log = self.case / "log.snappyHexMesh"
+        log.write_text("Time = 0\nFinished meshing without any errors\nFinished meshing in = 341.03 s.\nEnd\n")
+        self.assertAlmostEqual(twin._log_seconds(log), 341.03)
+
+    def test_clocktime_log_time(self):
+        log = self.case / "log.cartesianMesh"
+        log.write_text("ExecutionTime = 5 s  ClockTime = 7 s\nExecutionTime = 22259.3 s  ClockTime = 1815 s\nEnd\n")
+        self.assertEqual(twin._log_seconds(log), 1815.0)
+        self.assertIsNone(twin._log_seconds(self.case / "log.missing"))
+
+    def test_check_mesh_complete(self):
+        self.assertFalse(twin.check_mesh_complete(self.case))
+        log = self.case / "log.checkMesh"
+        log.write_text("Checking geometry...\n    Mesh has 3 solution (non-empty) directions (1 1 1)\n")
+        self.assertFalse(twin.check_mesh_complete(self.case))
+        log.write_text("Checking geometry...\nMesh OK.\n\nEnd\n\n")
+        self.assertTrue(twin.check_mesh_complete(self.case))
+        log.write_text("Failed 4 mesh checks.\n\nEnd\n\nFinalising parallel run\n")  # parallel checkMesh
+        self.assertTrue(twin.check_mesh_complete(self.case))
+
+    def test_near_target_over_parts_only(self):
+        # Regression: the 10 m2 ground was averaged in, dragging the Tyrrell control from ~81 % to 7 %.
+        (self.case / "case_config.json").write_text(json.dumps({"stl_files": ["wing.stl", "endplate.stl"]}))
+        parts = twin.part_patches(self.case)
+        self.assertEqual(sorted(parts), ["endplate", "wing"])
+        wall = {"patches": {
+            "wing": {"area_m2": 0.25, "near_target_area_fraction": 0.9},
+            "endplate": {"area_m2": 0.05, "near_target_area_fraction": 0.4},
+            "ground": {"area_m2": 10.0, "near_target_area_fraction": 0.05},
+        }}
+        self.assertAlmostEqual(twin.parts_near_target(wall, parts), (0.25 * 0.9 + 0.05 * 0.4) / 0.30)
+        self.assertIsNone(twin.parts_near_target(wall, ["missing"]))
+        self.assertIsNone(twin.parts_near_target(None, parts))
 
 # ----------------------------------------------------------------- fluid surface
 

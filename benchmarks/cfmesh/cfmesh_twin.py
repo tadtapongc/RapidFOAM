@@ -590,12 +590,50 @@ _MESH_LOGS = {
 }
 
 
-def _clock_time(log: Path) -> float | None:
-    """Last 'ClockTime = N s' of an OpenFOAM log (wall-clock seconds)."""
+def _log_seconds(log: Path) -> float | None:
+    """Wall-clock seconds an OpenFOAM utility reports in its log, or None.
+
+    snappyHexMesh ends with 'Finished meshing in = N s.' and writes no ClockTime lines; other
+    utilities (cartesianMesh, surfaceFeatureExtract) report 'ClockTime = N s'. Logs with neither
+    (blockMesh, decomposePar) count as nothing.
+    """
     if not log.is_file():
         return None
-    found = re.findall(r"ClockTime\s*=\s*([\d.]+)\s*s", log.read_text(encoding="utf-8", errors="replace"))
+    text = log.read_text(encoding="utf-8", errors="replace")
+    found = re.findall(r"Finished meshing in\s*=\s*([\d.]+)\s*s", text)
+    if not found:
+        found = re.findall(r"ClockTime\s*=\s*([\d.]+)\s*s", text)
     return float(found[-1]) if found else None
+
+
+def check_mesh_complete(case: Path) -> bool:
+    """True if log.checkMesh reached its closing 'End' line (a killed run leaves a cut-off log).
+
+    A parallel run prints 'Finalising parallel run' after it, so 'End' need not be the last line.
+    """
+    log = case / "log.checkMesh"
+    if not log.is_file():
+        return False
+    return any(ln.strip() == "End" for ln in log.read_text(encoding="utf-8", errors="replace").splitlines())
+
+
+def part_patches(case: Path) -> list[str]:
+    """Patch names of the case's parts: the STL stems listed in its case_config.json."""
+    from rapidfoam.core.caseconfig import read_case_config, stl_files
+
+    return [Path(name).stem for name in stl_files(read_case_config(case_dir=case))]
+
+
+def parts_near_target(wall: dict[str, Any] | None, parts: list[str]) -> float | None:
+    """Near-target area fraction, area-weighted over the part walls only (not ground or other walls)."""
+    if not wall:
+        return None
+    rows = [e for name, e in wall.get("patches", {}).items()
+            if name in parts and "near_target_area_fraction" in e]
+    area = sum(e["area_m2"] for e in rows)
+    if area <= 0:
+        return None
+    return sum(e["near_target_area_fraction"] * e["area_m2"] for e in rows) / area
 
 
 def _ntasks(case: Path) -> int | None:
@@ -610,22 +648,18 @@ def evaluate_one(case: Path) -> dict[str, Any]:
     mesher = "cfmesh" if (case / "system" / "meshDict").is_file() else "snappy"
     summary = evaluate_case(case)
     mesh = summary.get("mesh") or {}
-    times = [_clock_time(case / name) for name in _MESH_LOGS[mesher]]
+    times = [_log_seconds(case / name) for name in _MESH_LOGS[mesher]]
     seconds = sum(t for t in times if t is not None) if any(t is not None for t in times) else None
     cores = _ntasks(case)
     wall_json = case / "meshDiagnostics" / "wall_cells.json"
     wall = json.loads(wall_json.read_text(encoding="utf-8")) if wall_json.is_file() else None
-    near = None
-    if wall:
-        rows = [e for e in wall["patches"].values() if "near_target_area_fraction" in e]
-        area = sum(e["area_m2"] for e in rows)
-        if area > 0:
-            near = sum(e["near_target_area_fraction"] * e["area_m2"] for e in rows) / area
+    near = parts_near_target(wall, part_patches(case))
     stats = mesh.get("stats") or {}
     return {
         "case": case.name,
         "mesher": mesher,
         "mesh_available": mesh.get("available"),
+        "check_mesh_complete": check_mesh_complete(case),
         "verdict": mesh.get("verdict"),
         "fatal_issues": mesh.get("fatal_issues"),
         "cells": stats.get("cells"),
@@ -643,7 +677,12 @@ def evaluate_one(case: Path) -> dict[str, Any]:
 def stage1_decision(control: dict[str, Any], twin: dict[str, Any]) -> dict[str, Any]:
     """Apply the pre-registered Stage 1 rule (README.md) to one control/twin pair."""
     checks: dict[str, bool | None] = {}
-    checks["twin_meshed_without_fatal_issue"] = bool(twin["mesh_available"]) and not twin["fatal_issues"]
+    if not twin["mesh_available"]:
+        checks["twin_meshed_without_fatal_issue"] = False
+    elif not twin.get("check_mesh_complete"):
+        checks["twin_meshed_without_fatal_issue"] = None  # checkMesh never finished: a missing value
+    else:
+        checks["twin_meshed_without_fatal_issue"] = not twin["fatal_issues"]
     if control["cells"] and twin["cells"]:
         ratio = twin["cells"] / control["cells"]
         checks["cells_within_0.5_to_2x"] = 0.5 <= ratio <= 2.0

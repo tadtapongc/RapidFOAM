@@ -1,0 +1,78 @@
+{
+  "control": {
+    "case": "cfm_mesh_tyrrell026_ground_h0112_snappy_standard",
+    "mesher": "snappy",
+    "mesh_available": true,
+    "check_mesh_complete": true,
+    "verdict": "bad",
+    "fatal_issues": [],
+    "cells": 5193600,
+    "max_non_ortho": 64.933585,
+    "max_skewness": 3.468848,
+    "mesh_wall_s": 1268.1799999999998,
+    "mesh_core_h": 5.6363555555555545,
+    "near_target_area_fraction": 0.813115627644975,
+    "wall_cells": {
+      "near_target_factor": 1.5,
+      "patches": {
+        "endplate": {
+          "area_m2": 0.04854263126051807,
+          "faces": 41476,
+          "h_p10_m": 1.4999999999876222e-05,
+          "h_p50_m": 6.141066084897024e-05,
+          "h_p90_m": 0.0005392558357736818,
+          "near_target_area_fraction": 0.3619216073656889,
+          "p50_over_target": 4.094044056598016,
+          "target_m": 1.5e-05
+        },
+        "ground": {
+          "area_m2": 9.999999999999975,
+          "faces": 36394,
+          "h_p10_m": 0.019736840897464282,
+          "h_p50_m": 0.039473683935198754,
+          "h_p90_m": 0.039473700712257455,
+          "near_target_area_fraction": 0.04740800735710394,
+          "p50_over_target": 2631.57892901325,
+          "target_m": 1.5e-05
+        },
+        "wing": {
+          "area_m2": 0.2543416212296917,
+          "faces": 74970,
+          "h_p10_m": 1.4998942870562985e-05,
+          "h_p50_m": 1.500010152880223e-05,
+          "h_p90_m": 2.4960033368379987e-05,
+          "near_target_area_fraction": 0.8992287256407947,
+          "p50_over_target": 1.0000067685868153,
+          "target_m": 1.5e-05
+        }
+      }
+    },
+    "status": "completed",
+    "usable": true
+  },
+  "twin": {
+    "case": "cfm_mesh_tyrrell026_ground_h0112_cfmesh_standard",
+    "mesher": "cfmesh",
+    "mesh_available": true,
+    "check_mesh_complete": false,
+    "verdict": "good",
+    "fatal_issues": [],
+    "cells": 32504269,
+    "max_non_ortho": null,
+    "max_skewness": null,
+    "mesh_wall_s": 1815.0,
+    "mesh_core_h": 8.066666666666666,
+    "near_target_area_fraction": null,
+    "wall_cells": null,
+    "status": "no_data",
+    "usable": false
+  },
+  "decision": {
+    "checks": {
+      "twin_meshed_without_fatal_issue": null,
+      "cells_within_0.5_to_2x": false,
+      "near_target_area_at_least_control": null
+    },
+    "go_to_stage2": false
+  }
+}

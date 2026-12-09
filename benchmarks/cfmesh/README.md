@@ -120,4 +120,37 @@ feature-edge count. cfMesh is the open-source build in ESI OpenFOAM v2606
 
 ## Results
 
-None yet.
+Stage 1 not yet scored.
+
+### Run log
+
+All four Stage 1 cases were generated from commit `cf5c76c` with a clean tree and submitted
+on 2026-12-09 (jobs 337783–337786, 16 cores, 2 GB per core, 3 h).
+
+- **Ahmed 25°, cfMesh twin, attempt 1 (job 337783): ran out of memory.** `cartesianMesh`
+  built the refined mesh and the forced first layer (about 1.33 M layer cells) and untangled
+  it to zero bad faces. It then crashed with a bus error after 8.6 min, while splitting that
+  layer into the 8 requested layers. Slurm recorded a peak of 67 GB for the single
+  `cartesianMesh` process against the 32 GB the job requested. The snappy control meshed
+  4.8 M cells before layers within the same 32 GB, spread over 16 MPI ranks. Its logs are
+  kept in the case under `attempt1_337783/`.
+- **Ahmed 25°, cfMesh twin, attempt 2 (job 337806):** the same case, with only
+  `--mem-per-cpu` raised from 2 GB to 6 GB (96 GB) in `run.sh`. The cores, walltime, mesh
+  settings and Stage 1 rule are unchanged. Re-running answers whether cfMesh's mesh passes;
+  the comparison reports its peak memory beside the control's as a cost.
+- **Tyrrell h/c 0.112, cfMesh twin (job 337785): no-go.** `cartesianMesh` finished in
+  1,815 s (8.1 core-hours) with **32.5 M cells**, 6.3 × the snappy control's 5.19 M, so check 2
+  fails. The layer split alone added about 13 M cells: cfMesh built the full 26-layer stack from
+  15 µm on all 10 m² of ground, where the control has a near-target first cell on only 4.7 % of
+  the ground. Untangling ended with about 60 k inverted faces, and the serial `checkMesh` was
+  killed for running out of memory at 32 GB, so check 1 and check 3 have no value (each counts
+  as a fail). Control on the part walls: 81.3 % of the area near target (wing 89.9 %,
+  endplate 36.2 %); meshing time 1,268 s (5.6 core-hours).
+- **Evaluator fixes made after the first Tyrrell evaluation, before Ahmed was scored.** The
+  rule itself is unchanged; these make `evaluate` apply it as written.
+  - Check 1 had passed on a `checkMesh` log that a kill cut short. It now counts as a missing
+    value.
+  - The near-target fraction had included the ground. It is now averaged over the part walls
+    only, as the rule says.
+  - snappy's meshing time had read 0 s because its logs carry no `ClockTime` lines. The time is
+    now read from "Finished meshing in".
