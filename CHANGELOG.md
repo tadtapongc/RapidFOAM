@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Divergence guard no longer stops a run whose lift swings through zero.** The guard compared lift with 50 ×
+  its own rolling median (floored at 1 N); on a full car, lift crosses zero early in the run, its median is near
+  zero, and an ordinary swing read as a blow-up. Three DrivAer runs (round-1 budget step) were stopped at about
+  iteration 100 with drag steady near 950 N. Lift is now floored at 25 % of the drag median, as the convergence
+  check already does; a real blow-up still trips on drag or on a lift far beyond the drag scale.
+
 ## [1.9.0] - 2026-12-10
 
 > **Mesh output changes with unchanged configs.** `flow.ground_mode: "slip"` now writes the ground as a plain

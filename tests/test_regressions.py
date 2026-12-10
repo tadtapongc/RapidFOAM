@@ -319,6 +319,24 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual(blown[0], "drag")
         self.assertIsNone(detect([10.0] * 40, [20.0] * 40))  # too few samples
 
+    def test_blowup_guard_ignores_lift_swinging_through_zero(self):
+        """DrivAer budget runs c04/c25/c28 (search_fast_r1, 2026-12-10) were stopped at
+        iteration ~100: lift swung through zero (median ~2 N) and -151 N read as a blow-up
+        while drag sat steady near 950 N. Lift is now floored at 25 % of the drag median."""
+        cfg = load_config(self.config())
+        namespace = {"__name__": "standalone_lift_swing_test"}
+        exec(_convergence_monitor_script(cfg), namespace)
+        for detect in (namespace["detect_blowup"], convergence_monitor.detect_blowup):
+            drags = [950.0 + (i % 7) for i in range(50)]
+            lift = [-120.0 + 5.0 * i for i in range(49)] + [-151.0]  # median ~0, as in c04
+            self.assertIsNone(detect(drags, lift))
+            # A real lift blow-up, far beyond the drag scale, still trips.
+            blown = detect(drags, lift[:-1] + [-1.0e6])
+            self.assertIsNotNone(blown)
+            self.assertEqual(blown[0], "downforce")
+            # So does drag.
+            self.assertEqual(detect(drags[:-1] + [1.0e6], lift)[0], "drag")
+
     def test_generated_monitor_shares_the_postproc_kernel(self):
         """The generated cluster script and the postproc CLI use one kernel."""
         cfg = load_config(self.config())

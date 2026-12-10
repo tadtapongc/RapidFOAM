@@ -264,17 +264,27 @@ def detect_blowup(drags, downforces, factor=BLOWUP_FACTOR, window=BLOWUP_WINDOW)
     smooth transient tracks its own median, while an exponential divergence
     outruns it by orders of magnitude within a few iterations. The 1 N floor
     keeps a near-zero reference from turning numerical noise into a trigger.
+
+    Downforce is also floored at 25 % of the drag median, as in
+    :func:`check_convergence`: on a body whose lift swings through zero early in
+    the run (a full car), its own median is near zero, and an ordinary lift
+    swing would otherwise read as a blow-up while drag is steady. A real blow-up
+    still trips, either on drag or on a lift far beyond the drag scale.
     """
     if factor <= 0 or window < 2 or len(drags) < window:
         return None
+    drag_scale = 0.0
     for name, series in (("drag", drags), ("downforce", downforces)):
         recent = series[-window:]
         if not all(math.isfinite(v) for v in recent):
             return name, float("nan"), 0.0
         value = recent[-1]
         reference = statistics.median(recent)
-        if abs(value) > factor * max(abs(reference), 1.0):
+        floor = max(1.0, 0.25 * drag_scale) if name == "downforce" else 1.0
+        if abs(value) > factor * max(abs(reference), floor):
             return name, value, reference
+        if name == "drag":
+            drag_scale = abs(reference)
     return None
 
 
