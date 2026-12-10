@@ -4,6 +4,20 @@
 cases a usable mesh with boundary layers closer to the requested first-layer thickness than
 snappyHexMesh, and, if so, are the forces at least as close to the wind tunnel?
 
+**Answer (2026-12-10): no. snappyHexMesh stays.** cfMesh failed Stage 1 on Tyrrell h/c 0.112:
+its layer stacks fold where the wing meets the endplate. It passed Stage 1 on Ahmed 25° but was
+*not better* in Stage 2: body C_d was 5.6 % off against snappy's 0.9 %, at 1.4 × the core-hours.
+
+With our layer requirements, cfMesh's boundary layers are the problem:
+- It builds the layer stack by splitting one cell about a surface cell thick, so the first cell
+  can only be set within that cell. On Ahmed it came out about 5 × too thin (body y⁺ ≈ 5
+  against a target of 30), in the buffer layer where wall functions are least accurate.
+- It builds every requested layer, even where the stacks collide, so a thin 26-layer stack
+  inverts at a concave junction instead of thinning out as snappy's does.
+
+Its strengths, about 26 × faster meshing and lower skewness, were outweighed by a slower,
+less converged solve. Details are under *Results*.
+
 This is an experiment, not a feature. It lives outside `src/`; nothing in the package
 depends on it, and no default changes. Plan and rule written 2026-12-09, before any run.
 
@@ -196,6 +210,43 @@ Reports: `results/stage1_ahmed_25deg.json`, `results/stage1_tyrrell026_ground_h0
     endplate is only 36.2 % near target. cfMesh builds every requested layer, so the stack
     inverts instead.
 
+### Stage 2 verdict: Ahmed 25° (cases from `2725756`)
+
+| | snappy (control) | cfMesh (twin) |
+| :--- | ---: | ---: |
+| body C_d (reference 0.299) | 0.2964 | 0.3158 |
+| `cd_error_pct` | **0.88** | **5.62** |
+| body C_l (Meile et al. lift 0.345 up = −0.345 here) | −0.380 | −0.196 |
+| total C_d with stilts | 0.323 | 0.343 |
+| run status | converged at iteration 1,763 | `completed`: all 2,500 iterations, not converged (drag still drifting ±1.1 % over the monitor window) |
+| average y⁺, body / stilts (target 30, band 15–45) | 30.7 / 38.6 | **5.1 / 4.4** |
+| in-band first-cell share on the parts | 92.9 % | **0 %** |
+| near-target (one-sided) share on the parts | 95.5 % | 100 % |
+| meshing time | 2,671 s | 102 s |
+| whole job, core-hours (Elapsed × 16) | 119.1 | 169.3 (1.42 ×) |
+| peak memory of the job (Slurm MaxRSS) | 78 GB | 65 GB |
+
+The rule, check by check:
+
+1. Twin usable: **pass**.
+2. Twin error at most 1 point above the control's (limit 1.88 %): **fail**, at 5.62 %.
+3. Core-hours at most 1.5 ×: **pass**, at 1.42 ×.
+4. Lower error, or higher in-band share: **fail** on both.
+
+**Verdict: cfMesh is not better.**
+
+Reports: `results/stage2_ahmed_25deg_snappy.json` and `results/stage2_ahmed_25deg_cfmesh.json`
+(`run_benchmark.py evaluate --json`), plus `results/stage2_ahmed_25deg_twin.json`
+(`cfmesh_twin.py evaluate`, for cells, mesh time and the layer shares). Their `git_sha` is the
+cluster checkout at scoring time (`7b4540d`). The cases themselves record `2725756` in
+`cfmesh_twin.json`.
+
+The thin first layer flagged in Stage 1 explains the result. The body's average y⁺ is 5.1, as
+predicted from the first-cell heights. The forces are worse: drag is 5.6 % high and lift is about
+half the measured value. The solve is also harder: it did not converge in 2,500 iterations,
+where snappy converged in 1,763. cfMesh's 26 × faster meshing does not make up for the longer
+solve.
+
 ### Run log
 
 All four Stage 1 cases were generated from commit `cf5c76c` with a clean tree and submitted
@@ -243,3 +294,8 @@ on 2026-12-09 (jobs 337783–337786, 16 cores, 2 GB per core, 3 h).
   the translation. The snappy controls are reused: the fix does not touch them, and they were
   generated from `cf5c76c`. Each twin runs on 16 cores at 6 GB per core (96 GB), so a memory
   limit does not end the run early. Peak memory is reported as a cost.
+- **Stage 2, Ahmed 25° (jobs 337866 snappy, 337867 cfMesh), submitted 2026-12-09.** Both
+  were generated from `2725756` with a clean tree: 16 cores, 16 h walltime, 2,500 iterations.
+  After generation, the twin's `--mem-per-cpu` was raised from 2 GB to 6 GB, because its Stage 1
+  mesh peaked at 62 GB. Memory is not part of the rule. snappy finished in 7.4 h, converged at
+  iteration 1,763; cfMesh finished in 10.6 h after all 2,500 iterations.

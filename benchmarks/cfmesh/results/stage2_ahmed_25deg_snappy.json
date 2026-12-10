@@ -1,0 +1,81 @@
+{
+  "benchmark": "ahmed_25deg",
+  "title": "Ahmed Body \u2014 25\u00b0 Rear Slant",
+  "case_dir": "cases/cfm_solve_ahmed_25deg_snappy_standard",
+  "passed": true,
+  "usable": true,
+  "status": "converged",
+  "force_basis": "parts: ahmed_body",
+  "force_basis_error": null,
+  "cd_total": 0.32323,
+  "cd_ref": 0.299,
+  "cd_sim": 0.29637,
+  "cd_error_pct": 0.88,
+  "cd_tolerance_pct": 15.0,
+  "cd_ok": true,
+  "cl_ref": null,
+  "cl_sim": -0.38013,
+  "cl_error_pct": null,
+  "cl_tolerance_pct": null,
+  "cl_ok": null,
+  "forces": {
+    "drag_N": 35.487630503,
+    "downforce_N": -41.691122973,
+    "iterations": 1765,
+    "parts": {
+      "ahmed_body": {
+        "drag_N": 32.539390067,
+        "downforce_N": -41.73533686,
+        "drag_variation_pct": 0.1690170499893056,
+        "downforce_variation_pct": 0.4876257729413079
+      },
+      "ahmed_stilts": {
+        "drag_N": 2.9482404402,
+        "downforce_N": 0.044213879496,
+        "drag_variation_pct": 0.07225466318668537,
+        "downforce_variation_pct": 0.006824173451250219
+      }
+    }
+  },
+  "mesh_verdict": "bad",
+  "mesh_fatal": [],
+  "mesh_cells": 6140472,
+  "yplus": {
+    "available": true,
+    "target": 30.0,
+    "band": [
+      15.0,
+      45.0
+    ],
+    "patches": {
+      "ground": {
+        "min": 3.77044559,
+        "max": 1896.45228,
+        "average": 546.610296,
+        "time": 1765.0,
+        "status": "off_target"
+      },
+      "ahmed_body": {
+        "min": 1.37613979,
+        "max": 293.234386,
+        "average": 30.6819308,
+        "time": 1765.0,
+        "status": "on_target"
+      },
+      "ahmed_stilts": {
+        "min": 1.10743977,
+        "max": 244.765645,
+        "average": 38.5636485,
+        "time": 1765.0,
+        "status": "on_target"
+      }
+    },
+    "off_target": [
+      "ground"
+    ],
+    "worst_patch": "ground",
+    "note": "y+ target 30 missed on 1 patch(es): ground avg 546.6 (target band 15.0-45.0)"
+  },
+  "git_sha": "7b4540d",
+  "recorded_utc": "2026-12-10T02:06:44Z"
+}
