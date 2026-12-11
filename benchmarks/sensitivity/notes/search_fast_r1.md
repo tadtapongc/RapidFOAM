@@ -33,6 +33,8 @@ nothing here changes the decision rule. Cluster times are local (UTC+07).
 | 2026-12-11 | The two budget gates implemented in `benchmarks/sensitivity.py` (optional `thresholds.budget_layer_coverage_min` and `budget_gate_diverged`, with tests; uncommitted). Re-evaluating round 1 on the light copies with the new code changes no round-1 verdict (the study has neither key). As an illustration only, applying them to round 1's data would put c20 out on layers (0.1 % of wall faces) and c24 out as diverged, leaving c00 as the only combination within budget; round 1 is not re-scored. The draft moved to `benchmarks/sensitivity/drafts/` so the study-validity test does not load it. |
 | 2026-12-11 | Free-air Tyrrell drag checked (no cluster runs). No setup error found: the reference area, half-model doubling and force parts are shared with the ground cases, and the wall-resolved 8.4 M-cell benchmark run is also 55 % high. The drag excess grows with height (fine runs: +0.002 at h/c 0.112, +0.009 at 0.224 and 0.448, +0.016 in free air), and the reference C_D 0.0285 at C_L 0.69 is below the wing's induced-drag estimate (about 0.029) before skin friction (about 0.009 in the runs), so the reference looks too low. Whether the thesis applied tunnel-wall corrections could not be checked (the repository returned HTTP 403). Round 1 is not re-scored. The user chose to score this case on lift only in round 2: `"score": "lift"` added to the evaluator (with tests) and to the round-2 draft, the reason written into its decision text. Re-evaluating round 1 with the new code changes no score. |
 | 2026-12-11 | Preview, not recorded: round 1's data scored with the round-2 rules (lift-only free-air Tyrrell, the two new budget gates). All ten combinations with a budget run are out (eight on cells or time, c24 diverged, c20 on layers); the rule would lead with c13 (14.67), which has no budget run; c00 15.74 passes. c20 with the preset's layers (jobs 338085 and 338089–338098) scores 14.42 under the same rules and passes every budget check. Because it was built after round 1's results it is not a round-1 outcome; the user chose to add it to round 2 as a fixed reference combination (`fixed_combos`, new in `benchmarks/sensitivity.py` with tests; name `r1c20L`), rerun with round 2's code. |
+| 2026-12-11 | Held-back jobs 338196–338201 all completed (3.7–6.8 min each, all converged; five on `cpu-x3850x6-01`, 338201 on `cpu-sr850-01`). |
+| 2026-12-11 08:48 | Round recorded on the cluster: `sensitivity.py evaluate search_fast_r1 --record` at `ba20676` (clean tree), results file copied back unchanged. Against the 2026-12-10 record no tuning score changed; the new record adds the budget runs (corrected half-model rule, deviation 8), the held-back runs and per-run layer coverage. Outcome and decision below. |
 
 ## Deviations and things a reader must know
 
@@ -180,6 +182,51 @@ nothing here changes the decision rule. Cluster times are local (UTC+07).
      and the thicker stack that survives on the DrivAer costs 1.6 points: c20 is
      accurate where its layers hold and loses them on the car. Still better than the
      shipped preset c00 (18.62).
+
+## Outcome and decision (2026-12-11)
+
+**What the rule gives** (results file, recorded 2026-12-11):
+
+- Leader **c24** (16.05, 37.4 tuning core-hours), within 1.0 point: c17 (16.29) and c20
+  (15.46); c20 scores lowest but c24 wins the tie on cost. c24's budget run is within
+  budget (`leader_budget_checked` true).
+- All seven combinations scoring below c20 (c04, c25, c27, c16, c28, c09, c26) are out on
+  the budget, on cells, wall time or both; so is c30.
+- Held-back (Tyrrell h/c 0.224 and 0.448, limit tuning score + 5 points):
+
+  | Combo | Tuning | Held-back | Limit | Flag |
+  | :--- | :--- | :--- | :--- | :--- |
+  | c20 | 15.46 | 21.99 | 20.46 | **flagged** |
+  | c24 | 16.05 | 20.22 | 21.05 | no |
+  | c17 | 16.29 | 13.84 | 21.29 | no |
+
+  C_L at h/c 0.224 (reference 1.19): c20 0.969 (−19 %), c24 1.073 (−10 %), c17 1.176
+  (−1 %); at 0.448 (reference 0.91): 0.790, 0.880, 0.859. Drag is over-predicted by
+  30–58 % in all six.
+- c17 had no budget run (it was outside the leader's cost tie-break, so the rule did not
+  require one).
+
+**Note on the held-back flag.** The rule compares a wing-only held-back score with the
+all-family tuning score. Against its own Tyrrell tuning family (28.53), c20's held-back
+score (21.99) is better, not worse. The rule is fixed, so the flag stands as recorded;
+this is a reader's note, not a change.
+
+**Decision (engineering judgement, recorded with the user's agreement):**
+
+1. **No preset ships from round 1.** The shipped `fast` preset (c00) stays. This matches
+   the rule's own statement that round 1 narrows the space and does not ship a preset.
+2. **c24 is the rule's result and is reported as such.** It is not shipped either: its
+   car run diverged (gated in round 2, not in round 1), and its round-1 score depends on
+   the free-air Tyrrell drag that round 2 no longer scores.
+3. **c20 is no longer carried forward as round 1's candidate** (the earlier judgement
+   in deviation 9): it lost its prism layers on the car and is flagged on held-back,
+   under-predicting near-ground wing lift by 13–19 %.
+4. **c17 is noted as the most consistent on the wings** (held-back better than tuning),
+   with an unchecked budget.
+5. **Round 2 keeps `r1c20L`** (c20's mesh with the preset's layers) as its fixed
+   reference combination. It shares c20's mesh, so it may share the weak near-ground
+   lift; round 2's held-back cases test it under the same rule as every other
+   combination.
 
 ## Provenance recorded in the results file
 
