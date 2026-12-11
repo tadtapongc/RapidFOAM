@@ -237,5 +237,11 @@
       },
       "note": "Round 1's c20 with the preset's layer settings (all layers.* removed, so the fast preset's 5 layers at y+ 50, expansion 1.15, no ground layers apply). Built after round 1's results, when c20's DrivAer was found to lose its prism layers; scored with the round-2 rules on round-1 data it gave 14.42 and passed every budget check (preview, not recorded). Included as a reference combination chosen before round 2 runs; it is rerun with round 2's code, not taken from round 1."
     }
+  ],
+  "corrections": [
+    {
+      "date": "2026-12-11",
+      "text": "The status note's last sentence is wrong: max_surface_level does not lower a manual surface level when auto_size is off. Checked on the generated cases before any run: c01 (surface_level [4, 5], max_surface_level 4, auto_size off) has [4, 5]; every case whose surface or edge level differs from the combination's value has auto_size on (62 cases). So max_surface_level only acts in combinations with auto_size on. The decision rule is unchanged."
+    }
   ]
 }
