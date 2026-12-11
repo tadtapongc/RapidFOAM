@@ -21,6 +21,7 @@ from benchmarks.sensitivity import (  # noqa: E402
     evaluator_provenance,
     latin_sample,
     load_study,
+    read_layer_extrusion,
     run_provenance,
     score_search,
     search_case_layers,
@@ -114,6 +115,12 @@ class CheckSearchTest(unittest.TestCase):
                          "reserved", "repeats a value", "needs a 'family'", "unknown benchmark",
                          "role must be"):
             self.assertIn(expected, text)
+
+    def test_checks_the_optional_budget_gates(self):
+        th = dict(_study()["thresholds"], budget_layer_coverage_min=50, budget_gate_diverged="yes")
+        problems = check_study(_study(thresholds=th), "search_test")
+        self.assertIn("thresholds.budget_layer_coverage_min must be a fraction between 0 and 1", problems)
+        self.assertIn("thresholds.budget_gate_diverged must be true or false", problems)
 
     def test_the_shipped_round_one_study_is_valid(self):
         study = load_study("search_fast_r1")
@@ -222,6 +229,71 @@ class ScoreSearchTest(unittest.TestCase):
         _report, combos = self._scored(study, rows)
         self.assertAlmostEqual(combos["c00"]["heldback_score"], 10.0, places=1)
         self.assertTrue(combos["c00"]["heldback_flag"])
+
+
+    def _budget_rows(self, **budget):
+        rows = _tuning_rows("c00", (1, 1), 1, 1) + _tuning_rows("c01", (2, 2), 2, 2)
+        for combo in ("c00", "c01"):
+            extra = dict(cells=1_500_000, hours=0.6, n_procs=32, full_model=False)
+            extra.update(budget.get(combo, {}))
+            rows.append(_row(combo, "drivaer_notchback", "drivaer_notchback", role="budget", **extra))
+        return rows
+
+    def test_a_diverged_budget_run_is_out_only_when_the_study_gates_it(self):
+        rows = self._budget_rows(c00={"status": "diverged"})
+        gated = _study(n_samples=1, thresholds=dict(_study()["thresholds"], budget_gate_diverged=True))
+        report, combos = self._scored(gated, rows)
+        self.assertEqual(combos["c00"]["budget"]["verdict"], "over")
+        self.assertIn("drivaer_notchback: diverged", combos["c00"]["budget"]["reasons"])
+        self.assertEqual(combos["c01"]["budget"]["verdict"], "ok")
+        self.assertEqual(report["leader"], "c01")
+        # A study without the key (round 1) keeps its old verdicts.
+        _report, combos = self._scored(_study(n_samples=1), self._budget_rows(c00={"status": "diverged"}))
+        self.assertEqual(combos["c00"]["budget"]["verdict"], "ok")
+
+    def test_budget_layer_coverage_below_the_minimum_is_out(self):
+        th = dict(_study()["thresholds"], budget_layer_coverage_min=0.5)
+        rows = self._budget_rows(c00={"layer_coverage": 0.0012}, c01={"layer_coverage": 0.73})
+        _report, combos = self._scored(_study(n_samples=1, thresholds=th), rows)
+        self.assertEqual(combos["c00"]["budget"]["verdict"], "over")
+        self.assertIn("drivaer_notchback: prism layers on 0.1 % of wall faces (minimum 50 %)",
+                      combos["c00"]["budget"]["reasons"])
+        self.assertEqual(combos["c01"]["budget"]["verdict"], "ok")
+        self.assertEqual(combos["c01"]["budget"]["cases"][0]["layer_coverage"], 0.73)
+        # Coverage that could not be read is not a pass.
+        _report, combos = self._scored(_study(n_samples=1, thresholds=th),
+                                       self._budget_rows(c00={"layer_coverage": None}))
+        self.assertIn("drivaer_notchback: layer coverage not found", combos["c00"]["budget"]["reasons"])
+        # A study without the key (round 1) ignores coverage.
+        _report, combos = self._scored(_study(n_samples=1), self._budget_rows(c00={"layer_coverage": 0.0}))
+        self.assertEqual(combos["c00"]["budget"]["verdict"], "ok")
+
+
+LAYER_LOG = """Layer addition iteration 0
+Extruding 141725 out of 190498 faces (74.397107%). Removed extrusion at 33227 faces.
+Layer addition iteration 1
+Extruding 91468 out of 190498 faces (48.015202%). Removed extrusion at 30311 faces.
+Layer addition iteration 47
+Extruding 227 out of 190498 faces (0.11916136%). Removed extrusion at 2 faces.
+"""
+
+
+class LayerExtrusionTest(unittest.TestCase):
+    def test_reads_the_last_extrusion_line_of_the_layer_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp)
+            (case / "log.snappyHexMesh.layering").write_text(LAYER_LOG)
+            (case / "log.snappyHexMesh").write_text("Extruding 9 out of 10 faces (90%).\n")
+            self.assertAlmostEqual(read_layer_extrusion(case), 227 / 190498)
+
+    def test_falls_back_to_the_snappy_log_and_returns_none_without_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp)
+            self.assertIsNone(read_layer_extrusion(case))
+            (case / "log.snappyHexMesh").write_text("Extruding 9 out of 10 faces (90%).\n")
+            self.assertAlmostEqual(read_layer_extrusion(case), 0.9)
+            (case / "log.snappyHexMesh").write_text("no layers here\n")
+            self.assertIsNone(read_layer_extrusion(case))
 
 
 @unittest.skipUnless(os.name == "posix", "symlinks are made on the cluster only")

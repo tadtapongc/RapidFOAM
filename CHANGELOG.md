@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Two optional budget gates for preset searches.** A `search` study may set
+  `thresholds.budget_layer_coverage_min` (a fraction): a budget run whose snappyHexMesh kept prism layers on fewer
+  wall faces than that (last `Extruding N out of M faces` line of the layer log) is out, and a run whose coverage
+  cannot be read is not a pass. `thresholds.budget_gate_diverged: true` puts out a combination whose budget run
+  diverged. Studies without the keys, round 1 included, keep their verdicts; each budget case now also reports its
+  status and layer coverage. Found in round 1: c20's DrivAer kept layers on 0.1 % of the car, and c24's DrivAer
+  diverged, and neither was a gate.
+
 ### Fixed
 
 - **Divergence guard no longer stops a run whose lift swings through zero.** The guard compared lift with 50 ×

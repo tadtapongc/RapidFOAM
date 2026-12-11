@@ -59,6 +59,13 @@
     {"benchmark": "windsor_squareback_nw", "family": "windsor", "n_procs": 32},
     {"benchmark": "tyrrell026_ground_h0224", "family": "tyrrell", "role": "heldback", "n_procs": 16},
     {"benchmark": "tyrrell026_ground_h0448", "family": "tyrrell", "role": "heldback", "n_procs": 16},
-    {"benchmark": "drivaer_notchback", "role": "budget", "full_model": true, "n_procs": 32}
+    {"benchmark": "drivaer_notchback", "role": "budget", "full_model": false, "n_procs": 32,
+     "overrides": {"domain_faces": {"-y": "symmetry"}, "symmetry_plane": 0.0}}
+  ],
+  "corrections": [
+    {
+      "date": "2026-12-10",
+      "text": "Budget case changed from the full DrivAer model to a half model (symmetry plane at y = 0, forces doubled). The budgets are defined for a half car, but the rule as first written ran the full car and halved only its cells, not its wall time, so the 1 h check was about twice as strict as the budget. Found after the first five budget runs (jobs 337950-337954, full model); every budget verdict is now measured on the half model, those five leaders are rerun, and none of their verdicts changes on their full-model numbers converted to half-car terms. The tuning gates, scores and the ranking are untouched."
+    }
   ]
 }

@@ -271,6 +271,26 @@ def _read_clock_hours(case_dir: Path | None) -> float | None:
     return round(total_s / 3600.0, 2) if found else None
 
 
+_EXTRUDE_RE = re.compile(r"^Extruding (\d+) out of (\d+) faces", re.M)
+
+
+def read_layer_extrusion(case_dir: Path) -> float | None:
+    """Fraction of the wall faces snappyHexMesh kept prism layers on, from its last layer pass.
+
+    Reads the final ``Extruding N out of M faces`` line of ``log.snappyHexMesh.layering``
+    (or ``log.snappyHexMesh`` when layering ran in one step). None when no log has one.
+    """
+    for name in ("log.snappyHexMesh.layering", "log.snappyHexMesh"):
+        path = Path(case_dir) / name
+        if not path.is_file():
+            continue
+        found = _EXTRUDE_RE.findall(path.read_text(encoding="utf-8", errors="replace"))
+        if found:
+            done, total = (int(v) for v in found[-1])
+            return done / total if total else None
+    return None
+
+
 _JOB_LOG_RE = re.compile(r"_(\d+)\.log$")
 _JOB_FIELD_RE = re.compile(r"^(Job ID|Node|Cores|Started)\s*:\s*(.+?)\s*$", re.MULTILINE)
 _JOB_END_RE = re.compile(r"^Job finished at\s+(.+?)\s*$", re.MULTILINE)
@@ -962,6 +982,11 @@ def check_search(study: dict[str, Any]) -> list[str]:
             problems.append(f"thresholds.{key} is required")
     if isinstance(th.get("cl_weight"), (int, float)) and not 0.0 <= th["cl_weight"] <= 1.0:
         problems.append("thresholds.cl_weight must be between 0 and 1")
+    cov = th.get("budget_layer_coverage_min")
+    if cov is not None and (not isinstance(cov, (int, float)) or isinstance(cov, bool) or not 0.0 <= cov <= 1.0):
+        problems.append("thresholds.budget_layer_coverage_min must be a fraction between 0 and 1")
+    if "budget_gate_diverged" in th and not isinstance(th["budget_gate_diverged"], bool):
+        problems.append("thresholds.budget_gate_diverged must be true or false")
     if "common_overrides" in study and not isinstance(study["common_overrides"], dict):
         problems.append("'common_overrides' must be an object")
     known = discover_benchmarks()
@@ -1214,8 +1239,21 @@ def _search_budget(rows: list[dict[str, Any]], th: dict[str, Any]) -> dict[str, 
             reasons.append(f"{row['benchmark']}: {half / 1e6:.1f} M half-car cells")
         if wall is not None and th.get("budget_wall_hours") is not None and wall > float(th["budget_wall_hours"]):
             reasons.append(f"{row['benchmark']}: {wall:.2f} h on {th['budget_cores']} cores")
+        # Optional gates (from round 2): absent keys leave earlier studies' verdicts unchanged.
+        if th.get("budget_gate_diverged") and row.get("status") == "diverged":
+            reasons.append(f"{row['benchmark']}: diverged")
+        coverage = row.get("layer_coverage")
+        if th.get("budget_layer_coverage_min") is not None:
+            minimum = float(th["budget_layer_coverage_min"])
+            if coverage is None:
+                reasons.append(f"{row['benchmark']}: layer coverage not found")
+            elif coverage < minimum:
+                reasons.append(f"{row['benchmark']}: prism layers on {coverage * 100:.1f} % of wall faces"
+                               f" (minimum {minimum * 100:.0f} %)")
         details.append({"benchmark": row["benchmark"], "half_cells": half,
-                        "wall_hours_at_budget_cores": round(wall, 2) if wall is not None else None})
+                        "wall_hours_at_budget_cores": round(wall, 2) if wall is not None else None,
+                        "status": row.get("status"),
+                        "layer_coverage": round(coverage, 4) if coverage is not None else None})
     return {"verdict": "over" if reasons else "ok", "reasons": reasons, "cases": details}
 
 
@@ -1249,6 +1287,7 @@ def _search_run_entry(study: dict[str, Any], case: dict[str, Any], combo: dict[s
         "mesh_fatal": res.get("mesh_fatal") or [],
         "cells": res.get("mesh_cells"),
         "hours": _read_clock_hours(case_dir),
+        "layer_coverage": read_layer_extrusion(case_dir),
         "provenance": run_provenance(case_dir),
     })
     return entry

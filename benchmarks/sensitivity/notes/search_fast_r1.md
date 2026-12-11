@@ -20,7 +20,17 @@ nothing here changes the decision rule. Cluster times are local (UTC+07).
 | 2026-12-09 17:07 | c21 `zerihan_double_low_h0395` (job 337809) stopped by the divergence guard at iteration 140 (drag −3565 against a reference of 34.9). Mesh: 0.82 M cells, 1 bad face-tet, 13 small-determinant cells, max skewness 3.1, non-orthogonality 65. A gate failure ("diverged") under the rule, not a deviation; the processor folders are kept for inspection. The other two c21 Zerihan cases completed. |
 | 2026-12-10 09:10 | All 310 tuning runs finished (309 completed, 1 diverged). Last cases thinned; round scored with `evaluate search_fast_r1 --record` at commit `7b4540d` (clean tree) on the cluster. Results: `../results/search_fast_r1.json`. Every scored run carries its job id. |
 | 2026-12-10 09:35 | Budget step: DrivAer notchback (full model, `--role budget`) generated at `7b4540d` for the top five (c04, c25, c27, c16, c28; the user chose five so one failure needs no new queue wait) and submitted as jobs 337950–337954 (32 cores, 2 GB per core, 4 h limit). Generated from code after the ground change (deviation 6). With `auto_size` on, all five get surface level 6 on the car (capped) and `maxGlobalCells` 10 M, which equals the 5 M half-car budget, so a run that reaches the cap is out under the rule. |
-| 2026-12-10 ~12:00 | Budget step, first look (c16 still running; not yet recorded with `evaluate`). Full-model cells: c04 13.67 M, c25 12.71 M, c27 8.52 M, c16 16.87 M, c28 10.11 M (half-car 6.83 / 6.35 / 4.26 / 8.43 / 5.06 M). No cap message in any snappy log. Mesh + solve hours on 32 cores from the logs: c04 1.25, c25 1.97, c27 2.28 (500 iterations, completed), c28 1.14, c16 2.86 and running. c04, c25 and c28 were stopped by the divergence guard at iterations 98–101; see deviation 7. |
+| 2026-12-10 ~12:00 | Budget step, first look (c16 still running; not yet recorded with `evaluate`). Full-model cells: c04 13.67 M, c25 12.71 M, c27 8.52 M, c16 16.87 M, c28 10.11 M (half-car 6.83 / 6.35 / 4.26 / 8.43 / 5.06 M). No cap message in any snappy log. Mesh + solve hours on 32 cores from the logs: c04 1.25, c25 1.97, c27 2.28 (500 iterations, completed), c28 1.14, c16 2.86 and running. c04, c25 and c28 were stopped by the divergence guard at iterations 98–101; see deviation 7. c16 later hit its 4 h limit (TIMEOUT, job 337953). |
+| 2026-12-10 16:02 | Half-car budget runs (deviation 8) generated at `c6f6a49` with the corrected study file (not yet committed; copied to the cluster checkout) and submitted: c04 338024, c25 338025, c27 338026, c16 338027, c28 338028, c09 338029, c26 338030, c20 338031, c30 338032, c24 338033, c00 338034. All have the symmetry plane and the fixed divergence guard. |
+| 2026-12-10 ~21:30 | All 11 half-car budget runs ended: 9 completed, c26 and c24 stopped by the divergence guard (c26 lift 46 140 N against a 759 N median at iteration 136; c24 drag 91 656 N against 1 062 N at iteration 106; both real blow-ups). Preview with `evaluate` (not recorded): over budget c04 (6.44 M half-car cells, 2.54 h), c25 (5.98 M, 2.58 h), c27 (1.10 h), c16 (8.55 M, 3.49 h), c28 (1.86 h), c09 (1.35 h), c26 (6.26 M), c30 (1.23 h); within budget c20 (1.04 M, 0.39 h), c24 (1.66 M, 0.18 h, diverged so its hours cover only 106 iterations), c00 (1.08 M, 0.33 h). Every DrivAer mesh, c00 included, has skewness above 6 (6.2–11.0), the known workshop-STL defect; the rule does not gate DrivAer forces. With the over-budget combinations out, the rule's tie band (1.0 point from the best remaining, c20 at 15.46) holds c20, c24 (16.05) and c17 (16.29); the cost tie-break picks c24 (37.4 core-hours). c17 has no budget run. |
+| 2026-12-10 23:00 | Light copies of all cases (logs and postProcessing, no meshes or geometry, 1.1 GB) copied to the dev box (`cases/r1_light/`, not committed) for analysis. Re-running `evaluate` on them gives every recorded tuning score unchanged. Analysis found that c20's half-car DrivAer has almost no prism layers; see deviation 9. |
+| 2026-12-10 23:37 | Layer test (deviation 9) generated at `c6f6a49` with the corrected study file and submitted as job 338085: case `test_r1_c20_c00layers_drivaer_notchback`, the c20 settings with every `layers.*` setting removed so the preset's layer settings apply (those c00 ran with). Background mesh and every non-layer snappy setting checked identical to the c20 budget case. Not part of the round's scoring. |
+| 2026-12-11 00:19 | Layer test job 338085 completed (43 min, node `cpu-x3850x6-01`); result under deviation 9. |
+| 2026-12-11 | The same combination (c20 with the preset's layer settings) generated at `c6f6a49` on the 10 tuning cases, as `test_r1_c20_c00layers_<benchmark>`, and submitted as jobs 338089–338098 (script `~/r1_layer_test_tuning.py` on the cluster). Checked against c20's own cases: blockMeshDict, fvSchemes and every non-layer snappy line identical; controlDict differs only where the convergence monitor set `stopAt writeNow` in c20's finished runs. A new combination, outside the round-1 scoring and ranking; its scores are to be computed with the round's fixed rule and reported beside c20, not inserted into the round-1 results. |
+| 2026-12-11 | Jobs 338089–338098 all completed (8–30 min each). Scored on the cluster with the round's unchanged `score_search` beside c20 (`~/r1_layer_test_score.py`, output `~/r1_layer_test_score.json`); result under deviation 9. |
+| 2026-12-11 | Held-back step: `generate search_fast_r1 --role heldback` for c20, c24 and c17 (the rule's tie band) at `c6f6a49` with the corrected study file; Tyrrell h/c 0.224 and 0.448 submitted as jobs 338196–338201 (c20 338196/338197, c24 338198/338199, c17 338200/338201). |
+| 2026-12-11 | Round 2 drafted as `benchmarks/sensitivity/drafts/search_fast_r2.json` (not approved, not generated): 20 sampled combinations plus the preset, same ten tuning cases, gates and scoring as round 1, plus two budget gates proposed (budget run diverged; prism layers on under 50 % of the car's wall faces) that need evaluator code before it can run. |
+| 2026-12-11 | The two budget gates implemented in `benchmarks/sensitivity.py` (optional `thresholds.budget_layer_coverage_min` and `budget_gate_diverged`, with tests; uncommitted). Re-evaluating round 1 on the light copies with the new code changes no round-1 verdict (the study has neither key). As an illustration only, applying them to round 1's data would put c20 out on layers (0.1 % of wall faces) and c24 out as diverged, leaving c00 as the only combination within budget; round 1 is not re-scored. The draft moved to `benchmarks/sensitivity/drafts/` so the study-validity test does not load it. |
 
 ## Deviations and things a reader must know
 
@@ -98,10 +108,76 @@ nothing here changes the decision rule. Cluster times are local (UTC+07).
    applies only to cases generated after it; the round-1 cases keep the guard they
    ran with.
 
-8. **The wall-time check uses full-model hours.** The rule halves the full model's
-   cells to compare with the half-car budget but does not halve its hours, so the
-   1 h check is stricter than the half-car budget it stands for (roughly twice as
-   strict). The rule is applied as written; the write-up must say so.
+8. **The wall-time check used full-model hours; corrected to a half-car budget case.**
+   The rule halved the full model's cells to compare with the half-car budget but
+   did not halve its hours, so the 1 h check was about twice as strict as the
+   half-car budget it stands for. On 2026-12-10, after the first five budget runs,
+   the user chose to correct this: the budget case is now DrivAer as a half model
+   (`-y` symmetry at y = 0, forces doubled; `corrections` in the study file).
+   - The correction is applied to every budget verdict: the five leaders already run
+     on the full model (c04, c25, c27, c16, c28) are rerun as half models, and the
+     next five in the ranking (c09, c26, c20, c30, c24) plus the shipped preset
+     (c00, as a check) run the same way — 11 half-car runs.
+   - On their full-model numbers converted to half-car terms, none of the first five
+     verdicts changes (four over 5 M cells, c27 about 1.1 h), so the correction does
+     not favour a combination that had already been judged.
+   - The half model uses RapidFOAM's normal half-model domain (lateral extent 3 car
+     half-widths, y 0 to 4.06 m), which is narrower than half of the full-model
+     domain (7.10 m). It measures what a user's own half-car case costs.
+   - The full-model cases are kept in `cases/_fullmodel_budget_search_fast_r1/`;
+     their numbers stay in this log as first measured.
+
+9. **c20's DrivAer budget mesh lost its prism layers.** Found in the analysis of
+   2026-12-10, after scoring; it changes no score or verdict, because the rule has no
+   layer gate and a gate is not added after the results. Evidence, all from
+   `log.snappyHexMesh.layering` of job 338031:
+   - The final layer table gives `drivaer_body` 0.004 of its 3 target layers
+     (0.12 % of the target thickness), and `drivaer_wheels` and `ground` none.
+   - Extrusion fell every iteration, from 74 % of the 190 498 wall faces at
+     iteration 1 to 48 %, 7.5 % (iteration 10), 1.9 % (20) and 0.1 % at the end
+     (iteration 48). Iteration 1 found 102 101 illegal faces (concave, zero area or
+     negative pyramid volume); from iteration 7, 50–900 cells a pass also failed
+     `minDeterminant 0.001`, so the removal never stopped.
+   - The other ten half-car DrivAer runs kept layers on 54–79 % of the car (c24, the
+     closest setting, 75 %, its errors settling at about 44 cells a pass), and c20's
+     own tuning cases 92–99 %.
+   - Likely cause: c20 has the thinnest layer stack of the round (y+ 30, 3 layers,
+     expansion 1.2: 0.65 mm first cell, 2.4 mm stack) on 10–21 mm surface cells
+     (level 3–4), a stack about a quarter of the cell; on the DrivAer's defective
+     surface (deviation 8 notes skewness 6.2–11 on every DrivAer mesh) those thin
+     cells fail the quality checks. c00 has a 7.3 mm stack (about half its cell),
+     c24 18 mm.
+   - Consequences: c20's budget numbers (1.04 M cells, 0.39 h) are for a mesh
+     without layers; snappy's own "ideal layer addition" count is 1.60 M cells,
+     still inside the 3–5 M budget, wall time not measured. It weighs against c20
+     as the `fast` preset for a car, and it is noted for round 2, whose rule should
+     gate layer coverage on the budget case before it runs.
+   - `meshDiagnostics/first_layer.json` for this case counts 9 258 wall faces
+     against snappy's 176 378 (body + wheels); its 2 % coverage agrees with snappy,
+     but the face count looks wrong and is to be checked.
+   - Test: job 338085 (timeline) runs c20 with the preset's layer settings, to see
+     whether a thicker stack alone keeps the layers on this mesh.
+   - Result (job 338085, 2026-12-11, evaluated with `evaluate_benchmark`, not part of
+     the round's scoring): layers kept on 73 % of the car's wall faces (snappy's
+     extrusion 90 % at iteration 1, 75 % at iteration 10, 73 % at the end); body 2.72
+     and wheels 1.31 of 5 target layers on average. 1.47 M cells against c20's 1.04 M
+     (snappy's ideal count 1.93 M); 0.63 h mesh + solve on 32 cores, on the older
+     node type (c20's 0.39 h ran on the faster `cpu-sr850-01`). Completed all 1200
+     iterations, drag settled (±0.4 %), lift still moving (±4.7 %). C_D 0.289 against
+     c20's 0.296 and the reference 0.255; DrivAer forces are not scored (skewness
+     6.28, the STL defect, unchanged). So a thicker stack alone keeps the layers on
+     this mesh, and c20's mesh with the preset's layers stays well inside the fast
+     budget (1.47 M cells, under 1 h).
+   - Tuning cases (jobs 338089–338098, same rule, not entered in the round-1
+     results): c20 with the preset's layers scores 17.02 against c20's 15.46
+     (family means: Ahmed 19.57 vs 19.16, Tyrrell 31.43 vs 28.53, Zerihan 16.62 vs
+     14.10, Windsor 0.44 vs 0.04), 57.3 tuning core-hours against 47.5, largest mesh
+     1.69 M cells. Worse on every family, most on the wings (Tyrrell free-stream drag
+     error +77 % against +62 %); layer coverage on the tuning cases was high for both
+     (95–100 %). So on these cases the thin y+ 30 stack is what makes c20 accurate,
+     and the thicker stack that survives on the DrivAer costs 1.6 points: c20 is
+     accurate where its layers hold and loses them on the car. Still better than the
+     shipped preset c00 (18.62).
 
 ## Provenance recorded in the results file
 
