@@ -1,0 +1,51 @@
+{
+  "name": "windsor_squareback_ww",
+  "title": "Windsor body, square-back, with stationary wheels (Loughborough Large Wind Tunnel, fixed floor)",
+  "category": "bluff_body",
+  "geometry": {
+    "external": true,
+    "prepare": "benchmarks/windsor_squareback_ww/prepare_geometry.py",
+    "files": [
+      "windsor_ww_body.stl",
+      "windsor_ww_wheel_front.stl",
+      "windsor_ww_wheel_rear.stl"
+    ],
+    "note": "Not stored in git (dataset licence CC BY-NC 4.0). Download Geometry.zip from doi:10.17028/rd.lboro.13161284 and run the prepare script on it; it checks the SHA-256 of the with-wheels assembly STL and writes the body and the two +y wheels (ASCII, metres) into this folder."
+  },
+  "conditions": {
+    "velocity_m_s": 39.56,
+    "nu_m2_s": 1.363e-05,
+    "rho_kg_m3": 1.269,
+    "length_m": 1.044,
+    "wheelbase_m": 0.637,
+    "reynolds_length": 3030000,
+    "aref_full_m2": 0.118,
+    "ground_clearance_m": 0.05,
+    "air_temperature_k": 275.93,
+    "test_section_m": [
+      1.92,
+      1.32
+    ],
+    "turbulence_intensity": 0.002,
+    "wheel_radius_m": 0.075
+  },
+  "reference": {
+    "cd": 0.389,
+    "cd_tolerance_pct": 10.0,
+    "cl": null,
+    "cl_tolerance_pct": null,
+    "force_parts": [],
+    "force_parts_note": "Scored on the whole model's total force: body, mounting pins and both wheels (include_in_forces true); the contact plinths are floor patches and are not counted. The wheels are taken to be weighed with the body: the dataset's with-wheels floor insert (Lboro_LWT_Floor_wW.stl) has a 25 mm deep pocket under each tyre, absent from the no-wheels floor, so the wheels clear the floor and hang on the model's axles (assumed from the CAD; the dataset does not say so explicitly).",
+    "lift_note": "Lift is reported, not scored, as for windsor_squareback_nw and drivaer_notchback, so a search scores this body on drag as it does the other bodies (a cl reference would weight lift 2/3). Measured Cl 0.1435 (lift positive upward); RapidFOAM's downforce axis is -z, so the experiment corresponds to cl_sim = -0.1435. Absolute error is reported."
+  },
+  "sources": [
+    {
+      "citation": "Varney, M., Pavia, G., Passmore, M., & Crickmore, C. (2021). Windsor Model Experimental Aerodynamic Dataset (Version 2). Loughborough University. Dataset.",
+      "doi": "10.17028/rd.lboro.13161284",
+      "cd": 0.3889,
+      "cl_lift_up": 0.1435,
+      "notes": "Set A, Force_Mean/FCAV0D_WW_0_0yaw_Force.csv: square-back, with wheels, aerodynamic 0 deg yaw, 300 s mean. 39.56 m/s, 275.93 K, 100549 Pa, rho 1.269 kg/m3, frontal area 0.118 m2, wheelbase 0.637 m; drag 45.55 N, lift 16.81 N; Cd 0.3889, Cl 0.1435, pitch coefficient 0.0699. Same tunnel and floor as the no-wheels set; 'No corrections (for example blockage) have been applied to the data' (README). Wheels stationary (the README's rotating-wheel work is a separate campaign with different mounting). nu from Sutherland's law at 275.93 K, the same method as windsor_squareback_nw."
+    }
+  ],
+  "notes": "Same domain, floor and inlet as windsor_squareback_nw (half model, the tunnel's working section, slip side and top walls, no-slip floor from x = -2.5 m). Differences, fixed before any run: the with-wheels assembly with its open wheel arches; two stationary wheels on the +y side (rotating false: the floor is fixed and the wheels did not turn); a contact plinth under each tyre (RapidFOAM's default 2 % of the 75 mm radius, 1.5 mm) to remove the tyre/floor wedge, where the tunnel had a 25 mm pocket under each tyre that is not modelled; the conditions and frontal area of the with-wheels run. Inlet turbulence intensity 0.2 % and nut_ratio 10 as for the no-wheels case. The pass band (Cd +-10 %) was set before any run."
+}

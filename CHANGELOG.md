@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Lift-only cases in preset searches.** A case in a `search` study may set `"score": "lift"`: it is scored on its
   |C_L| error alone and its drag is still reported. Round 2's draft uses it for the free-air Tyrrell wing, whose
   reference drag is below the wing's own induced-drag estimate. Cases without it score as before.
+- **Windsor body with wheels benchmark** (`windsor_squareback_ww`): the Loughborough Windsor square-back with
+  stationary wheels, C<sub>D</sub> 0.389 ±10 % on body, pins and wheels, in the same tunnel set-up as the
+  no-wheels case. Its prepare script splits the dataset's assembly into the body and the two +y wheels.
 - **Fixed reference combinations in preset searches.** A `search` study may list `fixed_combos` (a name that is
   not `c<number>`, `settings`, and a `note` with the reason): they run after the sampled combinations and are
   scored by the same rule; the sample itself does not change. Round 2's draft uses one, round 1's c20 with the

@@ -1,0 +1,87 @@
+{
+  "case_name": "bench_windsor_squareback_ww",
+  "stl_files": [
+    "windsor_ww_body.stl",
+    "windsor_ww_wheel_front.stl",
+    "windsor_ww_wheel_rear.stl"
+  ],
+  "fidelity": "standard",
+  "flow": {
+    "velocity": 39.56,
+    "direction": "+x",
+    "ground_mode": "fixed",
+    "ground_no_slip_start": -2.5
+  },
+  "outputs": {
+    "drag_axis": "+x",
+    "downforce_axis": "-z"
+  },
+  "fluid": {
+    "nu": 1.363e-05,
+    "rho": 1.269
+  },
+  "turbulence": {
+    "model": "kOmegaSST",
+    "intensity": 0.002,
+    "nut_ratio": 10
+  },
+  "force_refs": {
+    "lRef": 0.637,
+    "Aref": 0.118,
+    "CofR": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "domain_box": {
+    "min": [
+      -4.0,
+      0.0,
+      0.0
+    ],
+    "max": [
+      6.0,
+      0.96,
+      1.32
+    ]
+  },
+  "domain_faces": {
+    "-x": "inlet",
+    "+x": "outlet",
+    "-z": "ground",
+    "+z": "walls",
+    "-y": "symmetry",
+    "+y": "walls"
+  },
+  "wheels": {
+    "parts": [
+      {
+        "stl": "windsor_ww_wheel_front",
+        "rotating": false
+      },
+      {
+        "stl": "windsor_ww_wheel_rear",
+        "rotating": false
+      }
+    ],
+    "include_in_forces": true,
+    "contact": {
+      "plinth": true
+    }
+  },
+  "symmetry_plane": 0.0,
+  "ground_plane": 0.0,
+  "solver": {
+    "end_time": 2500,
+    "write_interval": 1250,
+    "purge_write": 1,
+    "reconstruct": "none"
+  },
+  "parallel": {
+    "n_procs": 16
+  },
+  "slurm": {
+    "time": "16:00:00"
+  }
+}

@@ -53,6 +53,7 @@ from benchmarks.sensitivity import (  # noqa: E402
     variant_overrides,
 )
 from benchmarks.windsor_squareback_nw import prepare_geometry as windsor_prep  # noqa: E402
+from benchmarks.windsor_squareback_ww import prepare_geometry as windsor_ww_prep  # noqa: E402
 from benchmarks.wing.generate_stl import (  # noqa: E402
     _box_triangles,
     build_multi_element_triangles,
@@ -264,6 +265,7 @@ class BenchmarkSuiteTest(unittest.TestCase):
             "zerihan_double_low_h0395",
             "drivaer_notchback",
             "windsor_squareback_nw",
+            "windsor_squareback_ww",
         ):
             self.assertIn(expected, benches)
 
@@ -1250,6 +1252,69 @@ class WindsorBenchmarkTest(unittest.TestCase):
             self.assertIn("Aref            0.112", control)
             topo = (case_dir / "system" / "topoSetDict").read_text(encoding="utf-8")
             self.assertIn("-2.5", topo)  # no-slip floor from the end of the contraction
+
+
+class WindsorWithWheelsBenchmarkTest(unittest.TestCase):
+    def test_prepare_splits_body_and_the_plus_y_wheels(self):
+        tris = [
+            (0.0, 0.0, 50.0, 100.0, 0.0, 50.0, 0.0, 100.0, 339.0),  # body
+            (-330.0, 150.0, 5.0, -310.0, 150.0, 5.0, -320.0, 190.0, 10.0),  # front +y tyre, near the floor
+            (320.0, 160.0, 140.0, 330.0, 160.0, 140.0, 325.0, 180.0, 148.0),  # rear +y tyre, near the top
+            (-320.0, -160.0, 5.0, -310.0, -160.0, 5.0, -315.0, -180.0, 8.0),  # front -y tyre: dropped
+            (-320.0, 160.0, 200.0, -310.0, 160.0, 200.0, -315.0, 180.0, 210.0),  # above the wheel: body (arch)
+        ]
+        data = WindsorBenchmarkTest._binary_stl(tris)
+        with tempfile.TemporaryDirectory() as tmp:
+            stats = windsor_ww_prep.split(data, Path(tmp))
+            front = (Path(tmp) / "windsor_ww_wheel_front.stl").read_text(encoding="ascii")
+        self.assertEqual({k: v["facets"] for k, v in stats.items()},
+                         {"windsor_ww_body": 2, "windsor_ww_wheel_front": 1, "windsor_ww_wheel_rear": 1})
+        self.assertTrue(front.startswith("solid windsor_ww_wheel_front\n"))
+        self.assertAlmostEqual(stats["windsor_ww_wheel_front"]["min"][0], -0.33, places=6)
+
+    def test_reference_scores_drag_of_body_and_wheels(self):
+        ref, cfg, _ = load_benchmark_spec("windsor_squareback_ww")
+        self.assertEqual(ref["reference"]["cd"], 0.389)
+        self.assertEqual(ref["reference"]["cd_tolerance_pct"], 10.0)
+        self.assertIsNone(ref["reference"]["cl"])  # bodies are scored on drag
+        self.assertFalse(ref["reference"]["force_parts"])
+        self.assertTrue(cfg["wheels"]["include_in_forces"])
+        self.assertTrue(cfg["wheels"]["contact"]["plinth"])
+        self.assertTrue(all(p["rotating"] is False for p in cfg["wheels"]["parts"]))
+        self.assertEqual(cfg["flow"]["velocity"], ref["conditions"]["velocity_m_s"])
+        self.assertEqual(cfg["force_refs"]["Aref"], ref["conditions"]["aref_full_m2"])
+        re_l = ref["conditions"]["velocity_m_s"] * ref["conditions"]["length_m"] / ref["conditions"]["nu_m2_s"]
+        self.assertAlmostEqual(re_l / ref["conditions"]["reynolds_length"], 1.0, places=3)
+        # Same tunnel set-up as the no-wheels case.
+        _ref_nw, cfg_nw, _ = load_benchmark_spec("windsor_squareback_nw")
+        for key in ("domain_box", "domain_faces", "turbulence", "symmetry_plane", "ground_plane"):
+            self.assertEqual(cfg[key], cfg_nw[key], key)
+        self.assertEqual(cfg["flow"]["ground_no_slip_start"], cfg_nw["flow"]["ground_no_slip_start"])
+
+    def test_generates_stationary_wheels_with_plinths_from_stand_in_geometry(self):
+        _ref, _cfg, bench_dir = load_benchmark_spec("windsor_squareback_ww")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            root = tmp_root / "benchmarks"
+            dst = root / "windsor_squareback_ww"
+            shutil.copytree(bench_dir, dst, ignore=shutil.ignore_patterns("*.stl", "__pycache__"))
+            write_stl(dst / "windsor_ww_body.stl", "windsor_ww_body",
+                      _box_triangles(-0.5608, 0.4832, -0.1945, 0.1945, 0.05, 0.339))
+            write_stl(dst / "windsor_ww_wheel_front.stl", "windsor_ww_wheel_front",
+                      _box_triangles(-0.39375, -0.24375, 0.1395, 0.1945, 0.0, 0.15))
+            write_stl(dst / "windsor_ww_wheel_rear.stl", "windsor_ww_wheel_rear",
+                      _box_triangles(0.24375, 0.39375, 0.1395, 0.1945, 0.0, 0.15))
+            case_dir = generate_benchmark_case(
+                "windsor_squareback_ww", root=root, project_dir=tmp_root,
+                case_dir=tmp_root / "windsor_ww", fidelity="fast", reporter=lambda _: None,
+            )
+            u = (case_dir / "0" / "U").read_text(encoding="utf-8")
+            self.assertNotIn("rotatingWallVelocity", u)
+            tri = sorted(f.name for f in (case_dir / "constant" / "triSurface").glob("ground_plinth_*.stl"))
+            self.assertEqual(tri, ["ground_plinth_windsor_ww_wheel_front.stl",
+                                   "ground_plinth_windsor_ww_wheel_rear.stl"])
+            control = (case_dir / "system" / "controlDict").read_text(encoding="utf-8")
+            self.assertIn("Aref            0.118", control)
 
 
 if __name__ == "__main__":

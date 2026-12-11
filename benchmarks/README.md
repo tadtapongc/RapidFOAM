@@ -98,6 +98,7 @@ The pass/fail tolerances are **our own choice**, not taken from the sources (see
 | `zerihan_double_datum_h0158` | Validation (free transition) | as above, h/c = 0.158 | 7.5 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 2.80, 0.253 | [4] Figs. 36b, 38a | ±10 %, ±20 % |
 | `zerihan_double_low_h0395` | Validation (free transition) | as above, flap −8.5°, h/c = 0.395 | 7.5 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 1.46, 0.102 | [4] Figs. 36b, 38a | ±10 %, ±20 % |
 | `windsor_squareback_nw` | Validation | Windsor body, square-back, no wheels, in the tunnel's working section | 3.00 × 10⁶ (L) | C<sub>D</sub>, body + pins | 0.307 | [15] Set A | ±10 % |
+| `windsor_squareback_ww` | Validation | Windsor body, square-back, with stationary wheels, in the tunnel's working section | 3.03 × 10⁶ (L) | C<sub>D</sub>, body + pins + wheels | 0.389 | [15] Set A | ±10 % |
 | `drivaer_notchback` | Validation (full car) | DrivAer notchback, closed cooling, static floor and wheels, full model | 1.19 × 10⁷ (L) | C<sub>D</sub>, whole car | 0.255 | [13] via [14] Table 1 | ±10 % |
 | `naca0012_wing_a8` | Theory estimate | NACA 0012 rectangular wing, AR = 6, α = 8°, free air | 9.9 × 10⁵ (c) | C<sub>L</sub>, C<sub>D</sub> | 0.625, 0.044 | [6] + lifting line | ±10 %, ±20 % |
 | `naca4412_ground_h015` | Regression check | Inverted NACA 4412 + endplates, h/c = 0.15 | 4.9 × 10⁵ (c) | C<sub>L</sub> | 1.25 | estimate (no source) | ±25 % |
@@ -189,6 +190,15 @@ C<sub>L</sub> = 1.25 (accepted range 1.0–1.6) is an engineering estimate for a
 - **Tunnel walls:** the data are **not corrected for blockage** (4.4 %), so the domain is the working section itself, taken from the dataset's tunnel geometry: half model, 0.96 m to the side wall, 1.32 m to the roof, slip side and top walls. The floor is no-slip from x = −2.5 m (the end of the contraction), slip upstream to the inlet at −4.0 m; the outlet at +6.0 m is a straight extension where the tunnel has its diffuser.
 - **Assumptions fixed before any run:** inlet turbulence intensity 0.2 % (not stated in the dataset), ν<sub>t</sub>/ν = 10, the force basis above. The wake is known to switch between two asymmetric states [15]; a steady RANS solve on a half model cannot show this.
 - **Geometry:** not stored in this repository (licence CC BY-NC 4.0). `benchmarks/windsor_squareback_nw/prepare_geometry.py` converts the dataset's binary STL (mm) to `windsor_nw.stl` (ASCII, metres) after checking its SHA-256.
+
+### 3.10 Windsor body with wheels: Varney et al. (2021) [15]
+
+- **Model and facility:** the same body and tunnel as §3.9, in the with-wheels configuration: open wheel arches and four stationary 150 mm wheels. Measured at 39.56 m/s (Re<sub>L</sub> = 3.03 × 10⁶ at the recorded 275.9 K), 300 s mean.
+- **Reference:** C<sub>D</sub> = 0.389, C<sub>L</sub> = 0.1435 (lift positive upward), frontal area 0.118 m², from the dataset's with-wheels force file.
+- **Scoring:** C<sub>D</sub> of the whole model (body + pins + wheels), ±10 %, set before any run. Lift is reported, not scored, as for the other bodies, so a search scores this case on drag like them.
+- **Wheels:** taken to be weighed with the body. The dataset's with-wheels floor insert has a 25 mm pocket under each tyre (absent from the no-wheels floor), so the wheels hang on the model's axles and clear the floor. They are modelled as stationary walls (`rotating: false`, the floor is fixed) with RapidFOAM's contact plinth (1.5 mm) under each tyre; the floor pockets are not modelled.
+- **Everything else** (half model, working-section domain, floor split, inlet turbulence) is as in §3.9.
+- **Geometry:** not stored in this repository (licence CC BY-NC 4.0). `benchmarks/windsor_squareback_ww/prepare_geometry.py` checks the SHA-256 of the with-wheels assembly STL, splits it into the body and the two +y wheels and writes them in metres.
 
 ## 4. Numerical method
 
