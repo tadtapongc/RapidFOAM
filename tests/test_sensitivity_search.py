@@ -16,6 +16,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from benchmarks.run_benchmark import load_benchmark_spec, merge_config  # noqa: E402
 from benchmarks.sensitivity import (  # noqa: E402
     _link_large_stls,
+    _search_run_entry,
     case_score,
     check_study,
     evaluator_provenance,
@@ -116,6 +117,12 @@ class CheckSearchTest(unittest.TestCase):
                          "role must be"):
             self.assertIn(expected, text)
 
+    def test_a_case_score_option_must_be_lift(self):
+        cases = [dict(c) for c in _study()["cases"]]
+        cases[0]["score"] = "drag"
+        self.assertIn("case 'ahmed_25deg': 'score' must be \"lift\" when given",
+                      check_study(_study(cases=cases), "search_test"))
+
     def test_checks_the_optional_budget_gates(self):
         th = dict(_study()["thresholds"], budget_layer_coverage_min=50, budget_gate_diverged="yes")
         problems = check_study(_study(thresholds=th), "search_test")
@@ -157,6 +164,30 @@ class ScoreSearchTest(unittest.TestCase):
         self.assertAlmostEqual(case_score(wing, 2 / 3), 2 / 3 * 15 + 1 / 3 * 10)
         self.assertAlmostEqual(case_score({"cd": 0.27, "cd_ref": 0.3, "cl": 0.1}, 2 / 3), 10.0)
         self.assertIsNone(case_score({"cd": 0.1, "cd_ref": 0.1, "cl_ref": 1.0}, 2 / 3))
+
+    def test_a_lift_only_case_ignores_drag(self):
+        wing = {"cd": 0.15, "cd_ref": 0.1, "cl": 0.9, "cl_ref": 1.0, "score_on": "lift"}
+        self.assertAlmostEqual(case_score(wing, 2 / 3), 10.0)
+        self.assertAlmostEqual(case_score(dict(wing, cd=None), 2 / 3), 10.0)  # drag not needed
+        self.assertIsNone(case_score(dict(wing, cl=None), 2 / 3))
+
+    def test_the_study_marks_lift_only_cases_and_other_cases_keep_both(self):
+        cases = [dict(c) for c in _study()["cases"]]
+        for c in cases:
+            if c["benchmark"] == "tyrrell026_ground_h0112":
+                c["score"] = "lift"
+        study = _study(n_samples=1, cases=cases)
+        rows = _tuning_rows("c00", (2, 2), 10, 60)
+        rows[2]["score_on"] = "lift"  # what the evaluator copies from the case
+        _report, combos = self._scored(study, rows)
+        self.assertAlmostEqual(rows[2]["score"], 10.0)
+        self.assertAlmostEqual(rows[2]["cd_err_pct"], 60.0)  # drag still reported
+        self.assertAlmostEqual(combos["c00"]["score"], (2.0 + 10.0) / 2)
+        # The evaluator copies the case's option onto its rows, even before the case exists.
+        entry = _search_run_entry(study, cases[2], {"name": "c00", "settings": {}}, Path("no_such_root"))
+        self.assertEqual(entry["score_on"], "lift")
+        self.assertNotIn("score_on", _search_run_entry(study, cases[0], {"name": "c00", "settings": {}},
+                                                       Path("no_such_root")))
 
     def _scored(self, study, rows):
         report = score_search(study, rows)

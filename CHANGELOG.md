@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   diverged. Studies without the keys, round 1 included, keep their verdicts; each budget case now also reports its
   status and layer coverage. Found in round 1: c20's DrivAer kept layers on 0.1 % of the car, and c24's DrivAer
   diverged, and neither was a gate.
+- **Lift-only cases in preset searches.** A case in a `search` study may set `"score": "lift"`: it is scored on its
+  |C_L| error alone and its drag is still reported. Round 2's draft uses it for the free-air Tyrrell wing, whose
+  reference drag is below the wing's own induced-drag estimate. Cases without it score as before.
 
 ### Fixed
 

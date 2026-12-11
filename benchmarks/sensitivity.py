@@ -1007,6 +1007,8 @@ def check_search(study: dict[str, Any]) -> list[str]:
             problems.append(f"case {bench!r} needs a 'family'")
         if "overrides" in case and not isinstance(case["overrides"], dict):
             problems.append(f"case {bench!r}: 'overrides' must be an object")
+        if "score" in case and case["score"] != "lift":
+            problems.append(f"case {bench!r}: 'score' must be \"lift\" when given")
     if not any(c.get("role", "tuning") == "tuning" for c in cases):
         problems.append("at least one tuning case is required")
     space = study.get("space") or []
@@ -1090,9 +1092,15 @@ def _link_large_stls(case_dir: Path, shared_dir: Path, over_mb: float) -> None:
 
 
 def case_score(row: dict[str, Any], cl_weight: float) -> float | None:
-    """Error points of one case (section 10): wings weight |C_L| error, bodies use |C_D|."""
+    """Error points of one case (section 10): wings weight |C_L| error, bodies use |C_D|.
+
+    A case the study marks ``"score": "lift"`` (copied to the row as ``score_on``) is
+    scored on |C_L| error alone; its drag is still reported.
+    """
     cd_err = _pct(row.get("cd"), row.get("cd_ref"))
     cl_err = _pct(row.get("cl"), row.get("cl_ref"))
+    if row.get("score_on") == "lift":
+        return abs(cl_err) if cl_err is not None else None
     if row.get("cl_ref") is not None:
         if cd_err is None or cl_err is None:
             return None
@@ -1269,6 +1277,8 @@ def _search_run_entry(study: dict[str, Any], case: dict[str, Any], combo: dict[s
         "full_model": bool(case.get("full_model")),
         "run": False,
     }
+    if case.get("score"):
+        entry["score_on"] = case["score"]
     if not case_dir.is_dir():
         return entry
     try:
