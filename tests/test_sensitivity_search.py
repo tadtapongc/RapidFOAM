@@ -136,6 +136,18 @@ class CheckSearchTest(unittest.TestCase):
         self.assertEqual(check_study(_study(fixed_combos=[{"name": "ref20", "settings": {"layers.n_layers": 5}}]),
                                      "search_test"), [])
 
+    def test_checks_the_held_back_comparison(self):
+        study = _study()
+        study["thresholds"]["heldback_compare"] = "per-case"
+        self.assertIn("thresholds.heldback_compare must be \"overall\" or \"family\"",
+                      " | ".join(check_study(study, "search_test")))
+        study["thresholds"]["heldback_compare"] = "family"
+        self.assertEqual(check_study(study, "search_test"), [])
+        study["cases"].append({"benchmark": "windsor_squareback_ww", "family": "wheels",
+                               "role": "heldback", "n_procs": 16})
+        self.assertIn("held-back family 'wheels' has no tuning case to compare with",
+                      " | ".join(check_study(study, "search_test")))
+
     def test_a_case_score_option_must_be_lift(self):
         cases = [dict(c) for c in _study()["cases"]]
         cases[0]["score"] = "drag"
@@ -279,6 +291,27 @@ class ScoreSearchTest(unittest.TestCase):
         _report, combos = self._scored(study, rows)
         self.assertAlmostEqual(combos["c00"]["heldback_score"], 10.0, places=1)
         self.assertTrue(combos["c00"]["heldback_flag"])
+
+    def test_family_matched_held_back_compares_each_family_with_its_own_tuning_score(self):
+        # Tuning: Ahmed 0, Tyrrell 9 -> overall 4.5. Held-back Tyrrell 10.
+        rows = _tuning_rows("c00", (0, 0), 9, 9) + [
+            _row("c00", "tyrrell026_ground_h0224", "tyrrell", role="heldback",
+                 cd=0.1, cd_ref=0.1, cl=0.85, cl_ref=1.0),
+        ]
+        _report, overall = self._scored(_study(n_samples=1), rows)
+        self.assertTrue(overall["c00"]["heldback_flag"])  # 10 > 4.5 + 5
+        self.assertNotIn("heldback_family_scores", overall["c00"])
+        study = _study(n_samples=1)
+        study["thresholds"]["heldback_compare"] = "family"
+        _report, fam = self._scored(study, rows)
+        self.assertFalse(fam["c00"]["heldback_flag"])  # 10 against Tyrrell's own 9 + 5
+        self.assertEqual(fam["c00"]["heldback_family_scores"], {"tyrrell": 10.0})
+        self.assertEqual(fam["c00"]["heldback_flagged_families"], [])
+        worse = rows[:-1] + [_row("c00", "tyrrell026_ground_h0224", "tyrrell", role="heldback",
+                                  cd=0.1, cd_ref=0.1, cl=0.7, cl_ref=1.0)]
+        _report, fam = self._scored(study, worse)
+        self.assertTrue(fam["c00"]["heldback_flag"])  # 20 > 9 + 5
+        self.assertEqual(fam["c00"]["heldback_flagged_families"], ["tyrrell"])
 
 
     def _budget_rows(self, **budget):

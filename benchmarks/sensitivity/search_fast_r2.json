@@ -1,0 +1,241 @@
+{
+  "name": "search_fast_r2",
+  "kind": "search",
+  "preset": "fast",
+  "status": "APPROVED 2026-12-11 by the user, before any round-2 run; frozen from here (changes go in 'corrections' with a date and reason). Ground layers are fixed false (layers.ground_layers has one value). mesh_params.max_surface_level only acts with auto_size on, where it caps the per-part levels; with a cap of 4 it can also lower a manual [4, 5] surface level to [4, 4].",
+  "question": "Preset rebuild, round 2 (README section 10): which fast-preset settings give the lowest family-mean error on the same ten tuning cases while keeping prism layers on a car and staying inside the fast budget (3-5 M half-car cells, 1 h on 32 cores)? Round 1 shipped nothing; its c20 with the preset's layers runs as a fixed reference (r1c20L).",
+  "decision": "Fixed before running (2026-12-11). Gates, scoring and tie band as round 1, with the changes marked CHANGED or NEW: every tuning run must pass the gates (no fatal mesh issue, not diverged, forces present, cell cap not reached); case score in points of the reference, wings 2/3 |C_L error| + 1/3 |C_D error|, bodies |C_D error| (CHANGED from round 1: the free-air Tyrrell case, tyrrell026_freestream, is scored on |C_L error| alone and its drag is reported, not scored. Reason, set before any round-2 run: its reference C_D of 0.0285 at C_L 0.69 is below this wing's own induced-drag estimate (about 0.029, C_L^2 / (pi x AR 4.92 x 1.17 endplate factor x 0.9)) before any skin friction (about 0.009 in the runs), and the thesis calls the tripped drag readings not very repeatable; every run, including the wall-resolved 8.4 M-cell benchmark, over-predicts it by 47-101 %, so the term rewards low-drag settings rather than accuracy. The three ground-effect Tyrrell cases keep lift and drag.); combination score the mean over families (ahmed, tyrrell, zerihan, windsor) of each family's case mean; lowest leads, combinations within 1.0 point of the lowest are decided by tuning core-hours. Budget case: DrivAer notchback as a half model (-y symmetry at y = 0), generated with --role budget for the ten best-scoring combinations and the preset, on 32 cores. A combination is out if its budget run has over 5 M cells, over 1 h wall on 32 cores, a reached cell cap, NEW: diverges, or NEW: keeps prism layers on less than 50 % of the car's wall faces (snappyHexMesh's final 'Extruding N out of M faces' line). DrivAer forces are reported, not gated (STL defect, skewness above 6). One fixed reference combination, r1c20L (fixed_combos, with its reason), runs and is scored exactly like the sampled ones and can lead under the same rule. The final candidates (the leader and the combinations within its tie band) run the held-back cases: Tyrrell h/c 0.224 and 0.448 and, NEW, the Windsor body with stationary wheels (windsor_squareback_ww, family windsor). CHANGED from round 1: each held-back family is compared with the same family's tuning score (thresholds.heldback_compare 'family'), and a family more than 5 points above it is flagged; round 1 compared the held-back mean with the all-family tuning score, which set a wing-only held-back result against a mean that includes the bodies. The Zerihan family is free-transition data scored with a fully turbulent model (flagged). mesh_params.auto_size stays off by default whatever wins; turning it on is the user's decision.",
+  "thresholds": {
+    "cl_weight": 0.6667,
+    "tie_pts": 1.0,
+    "heldback_flag_pts": 5.0,
+    "budget_cells_max": 5000000,
+    "budget_wall_hours": 1.0,
+    "budget_cores": 32,
+    "budget_layer_coverage_min": 0.5,
+    "budget_gate_diverged": true,
+    "heldback_compare": "family"
+  },
+  "seed": 20261211,
+  "n_samples": 20,
+  "include_preset": true,
+  "common_overrides": {
+    "mesh_params": {
+      "base_cell_size": null,
+      "surface_level": null,
+      "edge_level": null
+    },
+    "layers": null,
+    "mesh_quality": null,
+    "mesh_regions": null,
+    "solver": {
+      "end_time": null,
+      "write_interval": null
+    },
+    "slurm": {
+      "time": "04:00:00",
+      "mem_per_cpu": "2G"
+    }
+  },
+  "cases": [
+    {
+      "benchmark": "ahmed_0deg",
+      "family": "ahmed",
+      "n_procs": 16
+    },
+    {
+      "benchmark": "ahmed_12_5deg",
+      "family": "ahmed",
+      "n_procs": 16
+    },
+    {
+      "benchmark": "ahmed_25deg",
+      "family": "ahmed",
+      "n_procs": 16
+    },
+    {
+      "benchmark": "ahmed_35deg",
+      "family": "ahmed",
+      "n_procs": 16
+    },
+    {
+      "benchmark": "tyrrell026_ground_h0112",
+      "family": "tyrrell",
+      "n_procs": 16
+    },
+    {
+      "benchmark": "tyrrell026_freestream",
+      "family": "tyrrell",
+      "n_procs": 16,
+      "score": "lift"
+    },
+    {
+      "benchmark": "zerihan_double_datum_h0158",
+      "family": "zerihan",
+      "n_procs": 16
+    },
+    {
+      "benchmark": "zerihan_double_datum_h0395",
+      "family": "zerihan",
+      "n_procs": 16
+    },
+    {
+      "benchmark": "zerihan_double_low_h0395",
+      "family": "zerihan",
+      "n_procs": 16
+    },
+    {
+      "benchmark": "windsor_squareback_nw",
+      "family": "windsor",
+      "n_procs": 32
+    },
+    {
+      "benchmark": "tyrrell026_ground_h0224",
+      "family": "tyrrell",
+      "role": "heldback",
+      "n_procs": 16
+    },
+    {
+      "benchmark": "tyrrell026_ground_h0448",
+      "family": "tyrrell",
+      "role": "heldback",
+      "n_procs": 16
+    },
+    {
+      "benchmark": "windsor_squareback_ww",
+      "family": "windsor",
+      "role": "heldback",
+      "n_procs": 32
+    },
+    {
+      "benchmark": "drivaer_notchback",
+      "role": "budget",
+      "full_model": false,
+      "n_procs": 32,
+      "overrides": {
+        "domain_faces": {
+          "-y": "symmetry"
+        },
+        "symmetry_plane": 0.0
+      }
+    }
+  ],
+  "space": [
+    {
+      "key": "mesh_params.cells_per_length",
+      "values": [
+        20,
+        24,
+        28,
+        32
+      ]
+    },
+    {
+      "key": "mesh_params.surface_level",
+      "values": [
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          4,
+          5
+        ]
+      ]
+    },
+    {
+      "key": "mesh_params.edge_level",
+      "values": [
+        4,
+        5
+      ]
+    },
+    {
+      "key": "mesh_params.near_wake_level",
+      "values": [
+        1,
+        2
+      ]
+    },
+    {
+      "key": "mesh_params.auto_size",
+      "values": [
+        false,
+        true
+      ]
+    },
+    {
+      "key": "mesh_params.max_surface_level",
+      "values": [
+        4,
+        5
+      ]
+    },
+    {
+      "key": "layers.n_layers",
+      "values": [
+        5,
+        6,
+        8
+      ]
+    },
+    {
+      "key": "layers.y_plus_target",
+      "values": [
+        30,
+        40,
+        50
+      ]
+    },
+    {
+      "key": "layers.expansion_ratio",
+      "values": [
+        1.15,
+        1.2
+      ]
+    },
+    {
+      "key": "layers.ground_layers",
+      "values": [
+        false
+      ]
+    },
+    {
+      "key": "schemes.div_U",
+      "values": [
+        "bounded Gauss limitedLinear 1",
+        "bounded Gauss linearUpwind grad(U)"
+      ]
+    },
+    {
+      "key": "solver.end_time",
+      "values": [
+        1200,
+        1600,
+        2000
+      ]
+    }
+  ],
+  "fixed_combos": [
+    {
+      "name": "r1c20L",
+      "settings": {
+        "mesh_params.cells_per_length": 28,
+        "mesh_params.surface_level": [
+          3,
+          4
+        ],
+        "mesh_params.edge_level": 4,
+        "mesh_params.near_wake_level": 1,
+        "schemes.div_U": "bounded Gauss limitedLinear 1",
+        "solver.end_time": 1200,
+        "mesh_params.auto_size": false
+      },
+      "note": "Round 1's c20 with the preset's layer settings (all layers.* removed, so the fast preset's 5 layers at y+ 50, expansion 1.15, no ground layers apply). Built after round 1's results, when c20's DrivAer was found to lose its prism layers; scored with the round-2 rules on round-1 data it gave 14.42 and passed every budget check (preview, not recorded). Included as a reference combination chosen before round 2 runs; it is rerun with round 2's code, not taken from round 1."
+    }
+  ]
+}

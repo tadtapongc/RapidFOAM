@@ -991,6 +991,14 @@ def check_search(study: dict[str, Any]) -> list[str]:
         problems.append("thresholds.budget_layer_coverage_min must be a fraction between 0 and 1")
     if "budget_gate_diverged" in th and not isinstance(th["budget_gate_diverged"], bool):
         problems.append("thresholds.budget_gate_diverged must be true or false")
+    compare = th.get("heldback_compare", "overall")
+    if compare not in ("overall", "family"):
+        problems.append('thresholds.heldback_compare must be "overall" or "family"')
+    elif compare == "family":
+        tuned_fams = {c.get("family") for c in study.get("cases") or [] if c.get("role", "tuning") == "tuning"}
+        for fam in sorted({c.get("family") for c in study.get("cases") or [] if c.get("role") == "heldback"}
+                          - tuned_fams, key=str):
+            problems.append(f"held-back family {fam!r} has no tuning case to compare with")
     if "common_overrides" in study and not isinstance(study["common_overrides"], dict):
         problems.append("'common_overrides' must be an object")
     known = discover_benchmarks()
@@ -1204,7 +1212,17 @@ def score_search(study: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str,
             held_score, _ = _family_mean(held)
             entry["heldback_score"] = round(held_score, 2) if held_score is not None else None
             limit = th.get("heldback_flag_pts")
-            if held_score is not None and entry["score"] is not None and limit is not None:
+            if th.get("heldback_compare") == "family":
+                # Each held-back family against the same family's tuning score.
+                held_fams = _family_mean(held)[1]
+                entry["heldback_family_scores"] = {k: round(v, 2) for k, v in held_fams.items()}
+                tuned = entry["family_scores"]
+                if limit is not None and entry["score"] is not None and held_fams:  # no flag on a missing score
+                    flagged = sorted(f for f, v in held_fams.items()
+                                     if tuned.get(f) is not None and v > tuned[f] + float(limit))
+                    entry["heldback_flagged_families"] = flagged
+                    entry["heldback_flag"] = bool(flagged)
+            elif held_score is not None and entry["score"] is not None and limit is not None:
                 entry["heldback_flag"] = held_score > entry["score"] + float(limit)
         entry["budget"] = _search_budget([r for r in mine if r["role"] == "budget"], th)
         if gates:
