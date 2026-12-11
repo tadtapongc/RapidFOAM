@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Lift-only cases in preset searches.** A case in a `search` study may set `"score": "lift"`: it is scored on its
   |C_L| error alone and its drag is still reported. Round 2's draft uses it for the free-air Tyrrell wing, whose
   reference drag is below the wing's own induced-drag estimate. Cases without it score as before.
+- **Fixed reference combinations in preset searches.** A `search` study may list `fixed_combos` (a name that is
+  not `c<number>`, `settings`, and a `note` with the reason): they run after the sampled combinations and are
+  scored by the same rule; the sample itself does not change. Round 2's draft uses one, round 1's c20 with the
+  preset's layer settings.
 
 ### Fixed
 

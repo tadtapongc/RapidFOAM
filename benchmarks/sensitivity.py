@@ -931,7 +931,9 @@ def latin_sample(space: list[dict[str, Any]], n: int, seed: int) -> list[dict[st
 
 
 def search_combos(study: dict[str, Any]) -> list[dict[str, Any]]:
-    """The study's combinations: ``c00`` (the preset as shipped, if asked) then the sample."""
+    """The study's combinations: ``c00`` (the preset as shipped, if asked), the sample, then
+    any ``fixed_combos`` (named reference combinations chosen before the round, run and scored
+    like the rest; they do not change the sample)."""
     combos: list[dict[str, Any]] = []
     if study.get("include_preset", True):
         combos.append({"name": "c00", "settings": {}})
@@ -939,6 +941,8 @@ def search_combos(study: dict[str, Any]) -> list[dict[str, Any]]:
     sample = latin_sample(study["space"], int(study["n_samples"]), int(study["seed"]))
     for i, settings in enumerate(sample):
         combos.append({"name": f"c{first + i:02d}", "settings": settings})
+    for fixed in study.get("fixed_combos") or []:
+        combos.append({"name": fixed["name"], "settings": dict(fixed["settings"])})
     return combos
 
 
@@ -1009,6 +1013,21 @@ def check_search(study: dict[str, Any]) -> list[str]:
             problems.append(f"case {bench!r}: 'overrides' must be an object")
         if "score" in case and case["score"] != "lift":
             problems.append(f"case {bench!r}: 'score' must be \"lift\" when given")
+    seen_fixed: set[str] = set()
+    for fixed in study.get("fixed_combos") or []:
+        name = fixed.get("name") if isinstance(fixed, dict) else None
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9]+", name) or re.fullmatch(r"c\d+", name):
+            problems.append(f"fixed combination {name!r}: name must be letters and digits, not c<number>")
+        if name in seen_fixed:
+            problems.append(f"fixed combination {name!r} is listed twice")
+        seen_fixed.add(name)
+        settings = fixed.get("settings") if isinstance(fixed, dict) else None
+        if not isinstance(settings, dict):
+            problems.append(f"fixed combination {name!r}: 'settings' must be an object")
+            continue
+        for key in settings:
+            if not isinstance(key, str) or not key or key.split(".")[0] in _SEARCH_RESERVED:
+                problems.append(f"fixed combination {name!r}: setting {key!r} is reserved")
     if not any(c.get("role", "tuning") == "tuning" for c in cases):
         problems.append("at least one tuning case is required")
     space = study.get("space") or []

@@ -102,6 +102,13 @@ class LatinSampleTest(unittest.TestCase):
         self.assertEqual([c["name"] for c in combos], ["c00", "c01", "c02", "c03"])
         self.assertEqual(len(search_combos(_study(include_preset=False))), 3)
 
+    def test_fixed_combinations_follow_the_sample_and_leave_it_unchanged(self):
+        fixed = [{"name": "ref20", "settings": {"layers.n_layers": 5}, "note": "why"}]
+        combos = search_combos(_study(fixed_combos=fixed))
+        self.assertEqual([c["name"] for c in combos], ["c00", "c01", "c02", "c03", "ref20"])
+        self.assertEqual(combos[:4], search_combos(_study()))
+        self.assertEqual(combos[4], {"name": "ref20", "settings": {"layers.n_layers": 5}})
+
 
 class CheckSearchTest(unittest.TestCase):
     def test_a_valid_study_has_no_problems(self):
@@ -116,6 +123,18 @@ class CheckSearchTest(unittest.TestCase):
                          "reserved", "repeats a value", "needs a 'family'", "unknown benchmark",
                          "role must be"):
             self.assertIn(expected, text)
+
+    def test_checks_fixed_combinations(self):
+        bad = [{"name": "c05", "settings": {}}, {"name": "ok1", "settings": {"case_name": "x"}},
+               {"name": "ok1", "settings": {}}, {"name": "a b", "settings": {}}, {"name": "ok2", "settings": []}]
+        text = " | ".join(check_study(_study(fixed_combos=bad), "search_test"))
+        self.assertIn("fixed combination 'c05': name must be letters and digits, not c<number>", text)
+        self.assertIn("fixed combination 'ok1': setting 'case_name' is reserved", text)
+        self.assertIn("fixed combination 'ok1' is listed twice", text)
+        self.assertIn("fixed combination 'a b': name must be letters and digits, not c<number>", text)
+        self.assertIn("fixed combination 'ok2': 'settings' must be an object", text)
+        self.assertEqual(check_study(_study(fixed_combos=[{"name": "ref20", "settings": {"layers.n_layers": 5}}]),
+                                     "search_test"), [])
 
     def test_a_case_score_option_must_be_lift(self):
         cases = [dict(c) for c in _study()["cases"]]
