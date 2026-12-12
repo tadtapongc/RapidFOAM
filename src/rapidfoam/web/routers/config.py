@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 
 from rapidfoam.config import DEFAULT_CONFIG, effective_config
+from rapidfoam.meshing.domain import DOMAIN_PADDING_FACTORS
 from rapidfoam.meshing.presets import FIDELITY_PRESETS
 from rapidfoam.web.state import PROJECT_ROOT
 
@@ -62,6 +63,12 @@ async def api_config_defaults() -> dict[str, Any]:
                 "slurm": {
                     "time": p.get("slurm_time"),
                     "mem_per_cpu": p.get("slurm_mem_per_cpu"),
+                },
+                "domain": {
+                    "upstream_factor": DOMAIN_PADDING_FACTORS.get(name, DOMAIN_PADDING_FACTORS["standard"])[0],
+                    "downstream_factor": DOMAIN_PADDING_FACTORS.get(name, DOMAIN_PADDING_FACTORS["standard"])[1],
+                    "lateral_factor": DOMAIN_PADDING_FACTORS.get(name, DOMAIN_PADDING_FACTORS["standard"])[2],
+                    "top_factor": DOMAIN_PADDING_FACTORS.get(name, DOMAIN_PADDING_FACTORS["standard"])[3],
                 },
             }
             for name, p in FIDELITY_PRESETS.items()

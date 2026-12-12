@@ -686,6 +686,10 @@ test('updateFidelityCards shows the preset settings, not cell/time estimates', a
     <label class="fidelity-card" data-fidelity="standard">
       <span class="card-cells">stale</span><span class="card-time">stale</span>
     </label>
+    <select id="cfg-study-base-preset">
+      <option value="fast">stale fast</option>
+      <option value="standard">stale std</option>
+    </select>
   `);
   app.fidelityPresets = {
     fast: {
@@ -704,6 +708,14 @@ test('updateFidelityCards shows the preset settings, not cell/time estimates', a
   assert.equal(fast.querySelector('.card-time').textContent, 'y+ ≈ 50 · 800 iterations');
   const std = doc.querySelector('.fidelity-card[data-fidelity="standard"]');
   assert.equal(std.querySelector('.card-cells').textContent, 'Base cell L/37.5 · 20 layers');
+  assert.equal(
+    doc.querySelector('#cfg-study-base-preset option[value="fast"]').textContent,
+    'Fast (y+ ~50, 5 layers, 800 iters)',
+  );
+  assert.equal(
+    doc.querySelector('#cfg-study-base-preset option[value="standard"]').textContent,
+    'Standard (y+ ~1, 20 layers, 2500 iters)',
+  );
   assert.ok(!doc.body.textContent.includes('M cells'));
 });
 
@@ -1446,6 +1458,9 @@ test('override placeholders follow the study base preset in grid mode', async ()
   const app = await makeApp(`
     <div id="fidelity-cards-group"><label class="fidelity-card selected" data-fidelity="standard"></label></div>
     <select id="cfg-study-base-preset"><option value="fast">f</option><option value="standard" selected>s</option><option value="fine">x</option></select>
+    <select id="cfg-domain-box"><option value="auto" selected>auto</option><option value="custom">custom</option></select>
+    <input id="cfg-slurm-time">
+    <input id="cfg-slurm-mem">
     <input id="cfg-override-solver-endtime">
     <input id="cfg-override-layer-nlayers">
     <input id="cfg-override-layer-yplus">
@@ -1457,11 +1472,27 @@ test('override placeholders follow the study base preset in grid mode', async ()
   app.runMode = 'grid';
   app.updateOverridePlaceholders('standard');
   assert.ok(app._window.document.getElementById('cfg-override-solver-endtime').placeholder.includes('2500'));
+  assert.equal(
+    app._window.document.querySelector('#cfg-domain-box option[value="auto"]').textContent,
+    'auto (derive automatically: 4L upstream, 8L wake, 4H ceiling, 4W sides)',
+  );
   app._window.document.getElementById('cfg-study-base-preset').value = 'fast';
   app.updateOverridePlaceholders('standard');
   assert.ok(app._window.document.getElementById('cfg-override-solver-endtime').placeholder.includes('800'));
   assert.ok(app._window.document.getElementById('cfg-override-layer-nlayers').placeholder.includes('5'));
   assert.ok(app._window.document.getElementById('cfg-override-layer-yplus').placeholder.includes('50'));
+  assert.equal(
+    app._window.document.querySelector('#cfg-domain-box option[value="auto"]').textContent,
+    'auto (derive automatically: 3L upstream, 6L wake, 3H ceiling, 3W sides)',
+  );
+  app._window.document.getElementById('cfg-study-base-preset').value = 'fine';
+  app.updateOverridePlaceholders('standard');
+  assert.equal(
+    app._window.document.querySelector('#cfg-domain-box option[value="auto"]').textContent,
+    'auto (derive automatically: 5L upstream, 10L wake, 5H ceiling, 5W sides)',
+  );
+  assert.equal(app._window.document.getElementById('cfg-slurm-time').placeholder, 'Auto / preset (14:00:00)');
+  assert.equal(app._window.document.getElementById('cfg-slurm-mem').placeholder, 'Auto / preset (4G)');
 });
 
 test('grid study warns when variant case names already exist and cancels', async () => {

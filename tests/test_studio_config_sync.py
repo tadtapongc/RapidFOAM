@@ -111,6 +111,7 @@ class StudioPresetSyncTest(unittest.TestCase):
     """
 
     def test_schema_defaults_endpoint_matches_presets(self):
+        from rapidfoam.meshing.domain import DOMAIN_PADDING_FACTORS
         from rapidfoam.web.routers.config import api_config_defaults
 
         payload = asyncio.run(api_config_defaults())
@@ -128,6 +129,16 @@ class StudioPresetSyncTest(unittest.TestCase):
                 )
                 self.assertEqual(exposed["solver"]["end_time"], preset["end_time"])
                 self.assertEqual(exposed["slurm"]["time"], preset["slurm_time"])
+                up, down, lat, top = DOMAIN_PADDING_FACTORS[name]
+                self.assertEqual(
+                    exposed["domain"],
+                    {
+                        "upstream_factor": up,
+                        "downstream_factor": down,
+                        "lateral_factor": lat,
+                        "top_factor": top,
+                    },
+                )
 
     def test_js_fallback_placeholders_match_presets(self):
         js = (REPO_ROOT / "src/rapidfoam/web/static/js/app.js").read_text(encoding="utf-8")

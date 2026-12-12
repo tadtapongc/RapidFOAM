@@ -13,14 +13,23 @@ from rapidfoam.geometry.stl import BBox
 # sizing and the ground-layer clearance guard so they stay consistent.
 GROUND_EMBED = 0.01
 
+# Default auto-domain padding multipliers per fidelity:
+# (upstream_factor, downstream_factor, lateral_factor, top_factor).
+DOMAIN_PADDING_FACTORS: dict[str, tuple[int, int, int, int]] = {
+    "fast": (3, 6, 3, 3),
+    "standard": (4, 8, 4, 4),
+    "fine": (5, 10, 5, 5),
+}
+
 
 def compute_domain_box(cfg: dict[str, Any], combined_bounds: BBox) -> dict[str, list[float]]:
     """Compute domain bounding box from STL bounds.
 
-    Uses generous padding to avoid blockage effects:
-      - Upstream: 4× geometry length
-      - Downstream: 8× geometry length
-      - Lateral/top: 4× geometry height
+    Uses generous padding to avoid blockage effects (standard defaults; scaled by fidelity):
+      - Upstream: 4× geometry length (L)
+      - Downstream: 8× geometry length (L)
+      - Top (and bottom in free air): 4× geometry height (H)
+      - Lateral sides: 4× geometry width (W, or half-width from symmetry plane)
       - Ground at smin[up_idx] (for ground vehicles)
       - Symmetry at lateral=smin[lateral_idx] if symmetry face, else padded
 
@@ -36,12 +45,9 @@ def compute_domain_box(cfg: dict[str, Any], combined_bounds: BBox) -> dict[str, 
 
     # Padding factors (reduced for fast fidelity)
     fidelity = cfg.get("fidelity", "standard")
-    if fidelity == "fast":
-        default_up, default_down, default_lat, default_top = 3, 6, 3, 3
-    elif fidelity == "fine":
-        default_up, default_down, default_lat, default_top = 5, 10, 5, 5
-    else:
-        default_up, default_down, default_lat, default_top = 4, 8, 4, 4
+    default_up, default_down, default_lat, default_top = DOMAIN_PADDING_FACTORS.get(
+        fidelity, DOMAIN_PADDING_FACTORS["standard"]
+    )
 
     upstream = cfg.get("domain", {}).get("upstream_factor", default_up)
     downstream = cfg.get("domain", {}).get("downstream_factor", default_down)
@@ -124,4 +130,4 @@ def compute_domain_box(cfg: dict[str, Any], combined_bounds: BBox) -> dict[str, 
     }
 
 
-__all__ = ["GROUND_EMBED", "compute_domain_box"]
+__all__ = ["DOMAIN_PADDING_FACTORS", "GROUND_EMBED", "compute_domain_box"]

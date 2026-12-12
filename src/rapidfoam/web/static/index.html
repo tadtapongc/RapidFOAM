@@ -99,7 +99,7 @@
                 </div>
               </div>
             </div>
-            <div class="viewer-axes-legend" id="viewer-axes-legend" title="Cartesian Axes: +X (Lateral), +Y (Elevation), +Z (Freestream)">
+            <div class="viewer-axes-legend" id="viewer-axes-legend" title="Cartesian coordinate axes (+X, +Y, +Z)">
               <span class="axis-item axis-x"><span class="axis-dot"></span>+X</span>
               <span class="axis-item axis-y"><span class="axis-dot"></span>+Y</span>
               <span class="axis-item axis-z"><span class="axis-dot"></span>+Z</span>
@@ -307,6 +307,8 @@
                     <option value="+z">+z</option>
                     <option value="+x">+x</option>
                     <option value="-x">-x</option>
+                    <option value="+y">+y</option>
+                    <option value="-y">-y</option>
                   </select>
                 </div>
 
@@ -317,6 +319,8 @@
                     <option value="+y">+y (aircraft lift)</option>
                     <option value="-z">-z</option>
                     <option value="+z">+z</option>
+                    <option value="+x">+x</option>
+                    <option value="-x">-x</option>
                   </select>
                 </div>
 
@@ -330,9 +334,10 @@
                 <div class="form-group col-span-2">
                   <label for="cfg-domain-box">Virtual wind tunnel domain</label>
                   <select id="cfg-domain-box" class="input">
-                    <option value="auto" selected>auto (derive automatically: 4L upstream, 8L wake, 4H ceiling)</option>
+                    <option value="auto" selected>auto (derive automatically: 4L upstream, 8L wake, 4H ceiling, 4W sides)</option>
                     <option value="custom">Custom domain coordinates (explicit min/max bounds)</option>
                   </select>
+                  <span class="field-hint">L = flow length, H = height, W = width (or half-width from symmetry). Scales with fidelity preset.</span>
                 </div>
 
                 <div id="custom-domain-container" class="col-span-2 form-grid" style="display: none;">
@@ -495,11 +500,14 @@
                 <div class="form-group">
                   <label for="cfg-parallel-procs">MPI decomposition cores</label>
                   <select id="cfg-parallel-procs" class="input">
+                    <option value="4">4 Cores</option>
                     <option value="8">8 Cores</option>
                     <option value="16">16 Cores</option>
                     <option value="32" selected>32 Cores</option>
                     <option value="48">48 Cores</option>
                     <option value="64">64 Cores</option>
+                    <option value="96">96 Cores</option>
+                    <option value="128">128 Cores</option>
                   </select>
                 </div>
 
@@ -527,12 +535,12 @@
 
                 <div class="form-group">
                   <label for="cfg-slurm-time">Walltime limit</label>
-                    <input type="text" id="cfg-slurm-time" class="input" placeholder="Auto / preset (fast 04:00 / std 08:00 / fine 14:00)">
+                    <input type="text" id="cfg-slurm-time" class="input" placeholder="Auto / preset (08:00:00)">
                 </div>
 
                 <div class="form-group">
                   <label for="cfg-slurm-mem">Memory per core</label>
-                    <input type="text" id="cfg-slurm-mem" class="input" placeholder="Auto / preset (fast 2G / std 2G / fine 4G)">
+                    <input type="text" id="cfg-slurm-mem" class="input" placeholder="Auto / preset (2G)">
                 </div>
 
                 <div class="form-group">
@@ -804,19 +812,19 @@
                   <div class="form-group">
                     <label for="cfg-override-layer-yplus">y+ target</label>
                     <input type="number" id="cfg-override-layer-yplus" class="input" step="any" min="0.1" max="200" placeholder="Auto / preset (30)">
-                    <span class="field-hint">Preset: fast 50, standard 30 (wall-function-bridged), fine 1 (low-y+, wall-function-bridged). The first layer is capped by maxFaceThicknessRatio x the finest surface cell, so the realised y+ can be lower; enable "Fit y+ to target" to meet it.</span>
+                    <span class="field-hint"><span id="cfg-yplus-preset-hint">Preset: fast 50, standard 30 (wall-function-bridged), fine 1 (low-y+, wall-function-bridged).</span> The first layer is capped by maxFaceThicknessRatio x the finest surface cell, so the realised y+ can be lower; enable "Fit y+ to target" to meet it.</span>
                   </div>
 
                   <div class="form-group">
                     <label for="cfg-override-layer-nlayers">Number of layers (n_layers)</label>
-                    <input type="number" id="cfg-override-layer-nlayers" class="input" min="0" max="20" placeholder="Auto / preset (8)">
+                    <input type="number" id="cfg-override-layer-nlayers" class="input" min="0" max="40" placeholder="Auto / preset (8)">
                     <span class="field-hint">Total prism layers on STL surfaces (0 = disable layer extrusion)</span>
                   </div>
 
                   <div class="form-group">
                     <label for="cfg-override-layer-expansion">Expansion ratio</label>
                     <input type="number" id="cfg-override-layer-expansion" class="input" step="0.01" min="1.0" max="2.0" placeholder="Auto / preset">
-                    <span class="field-hint">Geometric growth ratio between successive layers (fast 1.15, standard/fine 1.10). A shorter stack fits tight regions better and improves coverage (measured on the full car: standard 1.10 lifted full-stack coverage from 44% to 50% at equal quality).</span>
+                    <span class="field-hint">Geometric growth ratio between successive layers (<span id="cfg-expansion-preset-hint">fast 1.15, standard/fine 1.10</span>). A shorter stack fits tight regions better and improves coverage.</span>
                   </div>
 
                   <div class="form-group">

@@ -1401,9 +1401,9 @@ class CFDApp {
       if (base) fidelity = base;
     }
     const fallback = {
-      fast: { base_cell: 'L/20', surf_min: '3', surf_max: '4', edge: '5', nearwake: '2', farwake: '1', featurecells: '3', maxsurflevel: '6', endtime: '800', writeint: '400', n_layers: '5', expansion: '1.15', yplus: '50' },
-      standard: { base_cell: 'L/30', surf_min: '4', surf_max: '5', edge: '6', nearwake: '3', farwake: '1', featurecells: '4', maxsurflevel: '7', endtime: '2500', writeint: '500', n_layers: '8', expansion: '1.10', yplus: '30' },
-      fine: { base_cell: 'L/37.5', surf_min: '4', surf_max: '5', edge: '7', nearwake: '4', farwake: '2', featurecells: '5', maxsurflevel: '8', endtime: '2500', writeint: '500', n_layers: '20', expansion: '1.10', yplus: '1' },
+      fast: { base_cell: 'L/20', surf_min: '3', surf_max: '4', edge: '5', nearwake: '2', farwake: '1', featurecells: '3', maxsurflevel: '6', endtime: '800', writeint: '400', n_layers: '5', expansion: '1.15', yplus: '50', dom_up: 3, dom_down: 6, dom_lat: 3, dom_top: 3, slurm_time: '04:00:00', slurm_mem: '2G' },
+      standard: { base_cell: 'L/30', surf_min: '4', surf_max: '5', edge: '6', nearwake: '3', farwake: '1', featurecells: '4', maxsurflevel: '7', endtime: '2500', writeint: '500', n_layers: '8', expansion: '1.10', yplus: '30', dom_up: 4, dom_down: 8, dom_lat: 4, dom_top: 4, slurm_time: '08:00:00', slurm_mem: '2G' },
+      fine: { base_cell: 'L/37.5', surf_min: '4', surf_max: '5', edge: '7', nearwake: '4', farwake: '2', featurecells: '5', maxsurflevel: '8', endtime: '2500', writeint: '500', n_layers: '20', expansion: '1.10', yplus: '1', dom_up: 5, dom_down: 10, dom_lat: 5, dom_top: 5, slurm_time: '14:00:00', slurm_mem: '4G' },
     };
     const p = { ...(fallback[fidelity] || fallback.standard) };
     const server = this.fidelityPresets?.[fidelity];
@@ -1411,6 +1411,8 @@ class CFDApp {
       const mesh = server.mesh || {};
       const layers = server.layers || {};
       const solver = server.solver || {};
+      const domain = server.domain || {};
+      const slurm = server.slurm || {};
       if (mesh.cells_per_length != null) p.base_cell = `L/${mesh.cells_per_length}`;
       else if (mesh.base_cell_size != null) p.base_cell = String(mesh.base_cell_size);
       if (Array.isArray(mesh.surface_level)) {
@@ -1427,12 +1429,26 @@ class CFDApp {
       if (layers.n_layers != null) p.n_layers = String(layers.n_layers);
       if (layers.expansion_ratio != null) p.expansion = String(layers.expansion_ratio);
       if (layers.y_plus_target != null) p.yplus = String(layers.y_plus_target);
+      if (domain.upstream_factor != null) p.dom_up = domain.upstream_factor;
+      if (domain.downstream_factor != null) p.dom_down = domain.downstream_factor;
+      if (domain.lateral_factor != null) p.dom_lat = domain.lateral_factor;
+      if (domain.top_factor != null) p.dom_top = domain.top_factor;
+      if (slurm.time != null) p.slurm_time = String(slurm.time);
+      if (slurm.mem_per_cpu != null) p.slurm_mem = String(slurm.mem_per_cpu);
     }
 
     const setPlaceholder = (id, text) => {
       const el = document.getElementById(id);
       if (el) el.placeholder = text;
     };
+
+    const autoDomainOpt = document.querySelector('#cfg-domain-box option[value="auto"]');
+    if (autoDomainOpt) {
+      autoDomainOpt.textContent = `auto (derive automatically: ${p.dom_up}L upstream, ${p.dom_down}L wake, ${p.dom_top}H ceiling, ${p.dom_lat}W sides)`;
+    }
+
+    setPlaceholder('cfg-slurm-time', `Auto / preset (${p.slurm_time})`);
+    setPlaceholder('cfg-slurm-mem', `Auto / preset (${p.slurm_mem})`);
 
     setPlaceholder('cfg-override-basecell', `Auto / preset (${p.base_cell})`);
     setPlaceholder('cfg-override-surf-min', `Min (${p.surf_min})`);
@@ -1500,6 +1516,35 @@ class CFDApp {
       if (cellsEl && settings) cellsEl.textContent = settings;
       if (timeEl && solve) timeEl.textContent = solve;
     });
+    const labels = { fast: 'Fast', standard: 'Standard', fine: 'Fine' };
+    Object.entries(labels).forEach(([key, title]) => {
+      const opt = document.querySelector(`#cfg-study-base-preset option[value="${key}"]`);
+      const preset = this.fidelityPresets[key];
+      if (!opt || !preset) return;
+      const layers = preset.layers || {};
+      const solver = preset.solver || {};
+      const parts = [];
+      if (layers.y_plus_target != null) parts.push(`y+ ~${layers.y_plus_target}`);
+      if (layers.n_layers != null) parts.push(`${layers.n_layers} layers`);
+      if (solver.end_time != null) parts.push(`${solver.end_time} iters`);
+      if (parts.length) opt.textContent = `${title} (${parts.join(', ')})`;
+    });
+    const fY = this.fidelityPresets.fast?.layers?.y_plus_target;
+    const sY = this.fidelityPresets.standard?.layers?.y_plus_target;
+    const xY = this.fidelityPresets.fine?.layers?.y_plus_target;
+    const yplusHint = document.getElementById('cfg-yplus-preset-hint');
+    if (yplusHint && fY != null && sY != null && xY != null) {
+      yplusHint.textContent = `Preset: fast ${fY}, standard ${sY} (wall-function-bridged), fine ${xY} (low-y+, wall-function-bridged).`;
+    }
+    const fE = this.fidelityPresets.fast?.layers?.expansion_ratio;
+    const sE = this.fidelityPresets.standard?.layers?.expansion_ratio;
+    const xE = this.fidelityPresets.fine?.layers?.expansion_ratio;
+    const expHint = document.getElementById('cfg-expansion-preset-hint');
+    if (expHint && fE != null && sE != null && xE != null) {
+      expHint.textContent = sE === xE
+        ? `fast ${Number(fE).toFixed(2)}, standard/fine ${Number(sE).toFixed(2)}`
+        : `fast ${Number(fE).toFixed(2)}, standard ${Number(sE).toFixed(2)}, fine ${Number(xE).toFixed(2)}`;
+    }
   }
 
   updateLayerModeUI() {
