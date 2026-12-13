@@ -105,5 +105,21 @@ class LoadAxisConfigReadPathTest(unittest.TestCase):
         self.assertEqual(axis_config_from_dict(cfg), caseconfig.axis_config(cfg).as_tuple())
 
 
+
+class LayerResolutionTest(unittest.TestCase):
+    def test_returns_the_resolved_record_or_nothing(self):
+        cfg = {"layers": {"_resolved": {"y_plus_effective": 17.5, "clamped": True}}}
+        self.assertEqual(caseconfig.layer_resolution(cfg), {"y_plus_effective": 17.5, "clamped": True})
+        for bad in (None, {}, {"layers": []}, {"layers": {"_resolved": "x"}}):
+            self.assertEqual(caseconfig.layer_resolution(bad), {})
+
+    def test_case_reader_keeps_the_record_the_defaults_merge_drops(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "case_config.json").write_text(
+                json.dumps({"layers": {"y_plus_target": 40, "_resolved": {"clamped": True}}}))
+            self.assertNotIn("_resolved", caseconfig.read_case_config(case_dir=tmp)["layers"])
+            self.assertEqual(caseconfig.layer_resolution_from_case(tmp), {"clamped": True})
+            self.assertEqual(caseconfig.layer_resolution_from_case(Path(tmp) / "missing"), {})
+
 if __name__ == "__main__":
     unittest.main()

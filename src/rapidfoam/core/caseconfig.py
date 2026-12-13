@@ -197,6 +197,28 @@ def yplus_target(cfg: dict[str, Any] | None) -> Optional[float]:
     return None
 
 
+def layer_resolution(cfg: dict[str, Any] | None) -> dict[str, Any]:
+    """The generator's record of how the first layer was resolved (``layers._resolved``), or ``{}``.
+
+    Holds the y+ target, the y+ actually built (``y_plus_effective``) and whether the first layer
+    was clamped by ``maxFaceThicknessRatio`` (``clamped``) or fitted (``fit_applied``).
+    """
+    if not isinstance(cfg, dict):
+        return {}
+    layers = cfg.get("layers")
+    resolved = layers.get("_resolved") if isinstance(layers, dict) else None
+    return dict(resolved) if isinstance(resolved, dict) else {}
+
+
+def layer_resolution_from_case(case_dir: str | Path) -> dict[str, Any]:
+    """:func:`layer_resolution` of a generated case's ``case_config.json`` snapshot, or ``{}``.
+
+    Reads the snapshot as written, not through :func:`read_case_config`: the defaults merge drops
+    ``_``-prefixed keys, and ``_resolved`` is the generator's record, not a setting.
+    """
+    return layer_resolution(_read_json_object(Path(case_dir) / "case_config.json"))
+
+
 def yplus_target_from_case(
     config_path: str | Path | None = None,
     case_dir: str | Path | None = None,
@@ -350,6 +372,8 @@ __all__ = [
     "has_symmetry_for_case",
     "yplus_target",
     "yplus_target_from_case",
+    "layer_resolution",
+    "layer_resolution_from_case",
     "solver_end_time",
     "solver_end_time_from_case",
     "stl_files",

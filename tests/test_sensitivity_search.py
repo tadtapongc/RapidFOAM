@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
@@ -17,11 +19,14 @@ from benchmarks.run_benchmark import load_benchmark_spec, merge_config  # noqa: 
 from benchmarks.sensitivity import (  # noqa: E402
     _link_large_stls,
     _search_run_entry,
+    built_y_plus_summary,
     case_score,
     check_study,
     evaluator_provenance,
     latin_sample,
     load_study,
+    print_search_report,
+    read_built_y_plus,
     read_layer_extrusion,
     run_provenance,
     score_search,
@@ -359,6 +364,57 @@ Extruding 91468 out of 190498 faces (48.015202%). Removed extrusion at 30311 fac
 Layer addition iteration 47
 Extruding 227 out of 190498 faces (0.11916136%). Removed extrusion at 2 faces.
 """
+
+
+def _write_resolved(case_dir, **resolved):
+    case_dir.mkdir(parents=True, exist_ok=True)
+    (case_dir / "case_config.json").write_text(json.dumps({"layers": {"_resolved": resolved}}))
+
+
+class BuiltYPlusTest(unittest.TestCase):
+    """notes/search_standard_r1.md deviation 1: report the y+ each case was built with, not only its label."""
+
+    def test_reads_the_target_and_the_clamped_y_plus(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp) / "case"
+            _write_resolved(case, y_plus_target=40, y_plus_effective=15.04, clamped=True, fit_applied=False)
+            self.assertEqual(read_built_y_plus(case),
+                             {"target": 40.0, "built": 15.0, "clamped": True, "fit_applied": False})
+            _write_resolved(case, y_plus_target=None, y_plus_effective=None)
+            self.assertIsNone(read_built_y_plus(case))  # absolute first layer without a resolved y+
+            self.assertIsNone(read_built_y_plus(Path(tmp) / "missing"))
+
+    def test_generated_cases_carry_their_built_y_plus_before_any_run(self):
+        study = _study()
+        with tempfile.TemporaryDirectory() as tmp:
+            _write_resolved(Path(tmp) / "sens_search_test_c00_ahmed_25deg", y_plus_target=30,
+                            y_plus_effective=23.0, clamped=True)
+            entry = _search_run_entry(study, study["cases"][0], {"name": "c00", "settings": {}}, Path(tmp))
+        self.assertFalse(entry["run"])
+        self.assertEqual(entry["y_plus"]["built"], 23.0)
+
+    def test_each_combination_reports_its_built_range_and_clamp_count(self):
+        study = _study(n_samples=1)
+        y_plus = iter([{"target": 30.0, "built": b, "clamped": c, "fit_applied": False}
+                       for b, c in ((30.0, False), (23.0, True), (9.0, True))])
+        rows = _tuning_rows("c00", (4, 4), 4, 4) + _tuning_rows("c01", (5, 5), 5, 5)
+        for row in rows[:3]:
+            row["y_plus"] = next(y_plus)
+        report = score_search(study, rows)
+        combos = {c["name"]: c for c in report["combos"]}
+        self.assertEqual(combos["c00"]["y_plus_built"],
+                         {"target": 30.0, "min": 9.0, "max": 30.0, "clamped": 2, "cases": 3})
+        self.assertIsNone(combos["c01"]["y_plus_built"])
+        self.assertEqual(combos["c00"]["score"], 4.0)  # reported, never scored
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            print_search_report(report)
+        self.assertIn("30: 9-30 (2/3 clamped)", out.getvalue())
+
+    def test_mixed_targets_are_all_listed(self):
+        summary = built_y_plus_summary([{"y_plus": {"target": 20.0, "built": 20.0, "clamped": False}},
+                                        {"y_plus": {"target": 40.0, "built": 16.0, "clamped": True}}, {}])
+        self.assertEqual(summary["target"], [20.0, 40.0])
+        self.assertEqual(summary["cases"], 2)
 
 
 class LayerExtrusionTest(unittest.TestCase):

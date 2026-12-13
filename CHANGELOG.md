@@ -27,6 +27,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Built y⁺ in search reports.** `sensitivity.py evaluate` on a search study now lists, per
+  combination, the y⁺ target and the range of y⁺ the tuning cases were actually generated with,
+  plus how many were clamped by `maxFaceThicknessRatio` (reported, not scored;
+  `benchmarks/sensitivity/notes/search_standard_r1.md`, deviation 1). New
+  `core.caseconfig.layer_resolution_from_case` reads the generator's `layers._resolved` record,
+  which `read_case_config` drops with the other `_`-prefixed keys.
+
 - **Endplate layer study tooling (`benchmarks/sensitivity/notes/endplate_layers.md`).** `layer_map.py` groups one
   patch's first wall-cell heights by distance to another patch and by side, to locate where the Tyrrell endplate
   loses its prism layers. Mesh screens (`kind: "mesh"`) can set `"wall_cells": true` to measure first-cell heights

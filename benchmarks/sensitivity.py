@@ -539,6 +539,55 @@ def read_part_patches(case_dir: Path) -> list[str]:
         return []
 
 
+def read_built_y_plus(case_dir: Path) -> dict[str, Any] | None:
+    """The y+ target and the y+ the case was generated with, from case_config.json, or None.
+
+    ``built`` is the generator's estimate from its u_tau, not a solved y+; ``clamped`` means the
+    first layer was cut to ``maxFaceThicknessRatio`` x the finest surface cell
+    (notes/search_standard_r1.md, deviation 1).
+    """
+    from rapidfoam.core.caseconfig import layer_resolution_from_case
+
+    resolved = layer_resolution_from_case(case_dir)  # {} without a readable case_config: unknown, not a guess
+    built = resolved.get("y_plus_effective")
+    if not isinstance(built, (int, float)) or isinstance(built, bool):
+        return None
+    target = resolved.get("y_plus_target")
+    return {
+        "target": float(target) if isinstance(target, (int, float)) and not isinstance(target, bool) else None,
+        "built": round(float(built), 1),
+        "clamped": bool(resolved.get("clamped")),
+        "fit_applied": bool(resolved.get("fit_applied")),
+    }
+
+
+def built_y_plus_summary(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Range of built y+ over runs (their ``y_plus`` entries) and how many were clamped; None if unknown."""
+    known = [r["y_plus"] for r in rows if isinstance(r.get("y_plus"), dict)]
+    if not known:
+        return None
+    built = [v["built"] for v in known]
+    targets = sorted({v["target"] for v in known if v.get("target") is not None})
+    return {
+        "target": targets[0] if len(targets) == 1 else (targets or None),
+        "min": min(built),
+        "max": max(built),
+        "clamped": sum(1 for v in known if v.get("clamped")),
+        "cases": len(known),
+    }
+
+
+def _fmt_y_plus(summary: dict[str, Any] | None) -> str:
+    """``30: 9-23 (8/10 clamped)``; ``-`` when unknown."""
+    if not summary:
+        return "-"
+    target = summary["target"]
+    head = f"{target:g}" if isinstance(target, float) else ("/".join(f"{t:g}" for t in target) if target else "?")
+    low, high = f"{summary['min']:.0f}", f"{summary['max']:.0f}"
+    span = low if low == high else f"{low}-{high}"
+    return f"{head}: {span} ({summary['clamped']}/{summary['cases']} clamped)"
+
+
 def resolve_patches(row: dict[str, Any], spec: Any) -> list[str]:
     """A threshold's patch list for one row: ``"parts"`` means the row's own STL parts."""
     if spec == PARTS:
@@ -1354,7 +1403,8 @@ def score_search(study: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str,
 
     ``rows`` hold one run each: ``combo``, ``benchmark``, ``family``, ``role``, ``run``,
     ``cd``/``cl`` with ``cd_ref``/``cl_ref``, ``status``, ``usable``, ``mesh_fatal``,
-    ``cells``, ``hours``, ``n_procs`` and ``full_model``.
+    ``cells``, ``hours``, ``n_procs`` and ``full_model``; optionally ``y_plus``
+    (:func:`read_built_y_plus`), summarised per combination but never scored.
     """
     th = study["thresholds"]
     cl_weight = float(th["cl_weight"])
@@ -1382,6 +1432,8 @@ def score_search(study: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str,
             "family_scores": {},
             "core_hours": None,
             "max_cells": max((r["cells"] for r in tuning if isinstance(r.get("cells"), (int, float))), default=None),
+            # Reported, not scored: the y+ each tuning case was built with (the label can be clamped).
+            "y_plus_built": built_y_plus_summary(tuning),
         }
         if not gates and len(done) == len(tuning_cases):
             score, fams = _family_mean(tuning)
@@ -1500,6 +1552,7 @@ def _search_run_entry(study: dict[str, Any], case: dict[str, Any], combo: dict[s
         entry["score_on"] = case["score"]
     if not case_dir.is_dir():
         return entry
+    entry["y_plus"] = read_built_y_plus(case_dir)  # known once generated, before any run
     try:
         res = evaluate_benchmark(case["benchmark"], case_dir)
     except Exception as exc:  # unfinished or broken case: report, do not guess
@@ -1562,18 +1615,22 @@ def print_search_plan(study: dict[str, Any]) -> None:
 def print_search_report(report: dict[str, Any]) -> None:
     print(f"\n{report['study']} (search, preset {report['preset']})")
     print(f"  Question: {report['question']}")
-    print(f"  {'combo':<6} {'score':>7} {'core-h':>8} {'cells':>11} {'held':>6}  budget / status")
+    print(f"  {'combo':<6} {'score':>7} {'core-h':>8} {'cells':>11} {'held':>6}  {'y+ target: built':<26}"
+          "budget / status")
     for c in report["combos"]:
         mark = "*" if c["name"] == report["leader"] else ("~" if c["name"] in report["contenders"] else " ")
         print(
             f" {mark}{c['name']:<6} {_fmt(c['score'], '.2f'):>7} {_fmt(c['core_hours'], '.1f'):>8} "
             f"{_fmt(c['max_cells']):>11} {_fmt(c.get('heldback_score'), '.2f'):>6}  "
+            f"{_fmt_y_plus(c.get('y_plus_built')):<26}"
             f"{c['budget']['verdict']} / {c['status']}" + (" / HELD-BACK FLAG" if c.get("heldback_flag") else "")
         )
     if report["leader"]:
         checked = "" if report["leader_budget_checked"] else " (budget not yet checked)"
         print(f"  Leader: {report['leader']}{checked}; within {report['thresholds']['tie_pts']} pts: "
               + ", ".join(report["contenders"]))
+    print("  y+ built is the generator's estimate from case_config.json (reported, not scored); "
+          "clamped = first layer cut by maxFaceThicknessRatio.")
     print(f"  Decision rule: {report['decision']}")
 
 

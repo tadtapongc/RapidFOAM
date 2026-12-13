@@ -1,7 +1,7 @@
 # Global layer settings screen: do the endplate fixes help on any geometry?
 
-**Status: plan written 2026-12-13; tooling and study files built, and 24 of the 28 cases
-generated the same day (see *Build log*). Nothing is submitted.** The rule below is fixed
+**Status: plan written 2026-12-13; built and submitted the same day (see *Build log* and *Run
+log*).** The rule below is fixed
 before any case is generated. Any later change is written here, with its reason, before the
 affected cases are generated.
 
@@ -148,3 +148,26 @@ so the jobs will run in waves.
   certainly active there.
 - **DrivAer** is generated on the cluster, where its STLs are; they are not stored in git. That
   needs this tooling committed and the cluster checkout updated first.
+
+## Run log
+
+- **24 jobs submitted 2026-12-13, all but DrivAer.** The cases were generated locally from the
+  tree committed as `9af849c` and copied to the cluster. The cluster checkout was fast-forwarded to
+  `9af849c` first. Each study's jobs, in the order `both`, `control`, `medial_angle`,
+  `smooth_thickness`:
+
+  | Study | Jobs |
+  | :--- | :--- |
+  | `global_ahmed_25deg_fast` | 338681–338684 |
+  | `global_tyrrell026_freestream_fast` | 338685–338688 |
+  | `global_tyrrell026_freestream_wr` | 338689–338692 |
+  | `global_tyrrell026_h0112_fast` | 338693–338696 |
+  | `global_zerihan_h0158_fast` | 338697–338700 |
+  | `global_zerihan_h0158_wr` | 338701–338704 |
+- **DrivAer, 4 jobs submitted 2026-12-13.** Generated on the cluster at `9af849c`, half car
+  (`-y` symmetry at y = 0), 32 cores; first layer at the y⁺ 30 target, not clamped. Each
+  candidate's layer settings differ from the control's only in the changed setting or settings.
+
+  | Study | Jobs |
+  | :--- | :--- |
+  | `global_drivaer_notchback_fast` | 338711–338714 |
