@@ -43,14 +43,16 @@ def _column_mesh():
     def ring(lev):
         return [_pid(0, lev, 0), _pid(1, lev, 0), _pid(1, lev, 1), _pid(0, lev, 1)]
 
+    # ring() winds to a -y normal. OpenFOAM orders internal faces owner -> neighbour (+y here)
+    # and boundary faces out of the domain, so only the body face keeps ring()'s order.
     faces, owner, neighbour = [], [], []
     for lev in (1, 2):  # internal faces, owner below
-        faces.append(ring(lev))
+        faces.append(list(reversed(ring(lev))))
         owner.append(lev - 1)
         neighbour.append(lev)
-    faces.append(list(reversed(ring(0))))  # body (wall) at y = 0
+    faces.append(ring(0))  # body (wall) at y = 0, normal -y
     owner.append(0)
-    faces.append(ring(3))  # lid (wall) at y = 0.7
+    faces.append(list(reversed(ring(3))))  # lid (wall) at y = 0.7, normal +y
     owner.append(2)
     for c in range(3):  # four sides per cell
         lo, hi = c, c + 1

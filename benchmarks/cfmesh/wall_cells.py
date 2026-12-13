@@ -203,8 +203,12 @@ def _weighted_quantile(pairs, q):
     return pairs[-1][0]
 
 
-def wall_cell_heights(case_dir):
-    """Return {patch: [(height, area), ...]} for every wall patch of the mesh."""
+def wall_cell_heights(case_dir, geometry=False):
+    """Return {patch: [(height, area), ...]} for every wall patch of the mesh.
+
+    With ``geometry=True`` each row is ``(height, area, centre, unit_normal)``; the normal
+    points out of the fluid, as OpenFOAM's boundary faces do.
+    """
     mesh = os.path.join(case_dir, "constant", "polyMesh")
     pts = read_points(os.path.join(mesh, "points"))
     offsets, labels = read_faces(os.path.join(mesh, "faces"))
@@ -249,7 +253,10 @@ def wall_cell_heights(case_dir):
                 continue
             cc = (s[0] / s[3], s[1] / s[3], s[2] / s[3])
             h = 2.0 * ((c[0] - cc[0]) * av[0] + (c[1] - cc[1]) * av[1] + (c[2] - cc[2]) * av[2]) / area
-            rows.append((abs(h), area))
+            if geometry:
+                rows.append((abs(h), area, c, (av[0] / area, av[1] / area, av[2] / area)))
+            else:
+                rows.append((abs(h), area))
         result[name] = rows
     return result
 

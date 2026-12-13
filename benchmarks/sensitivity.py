@@ -24,7 +24,10 @@ benchmark run is the baseline. The kinds:
   (boundary-layer coverage, mesh verdict, fatal issues, cells), each against an
   unchanged ``control`` variant meshed with the same code (``compare_to``). The
   study's ``common_overrides`` stop the solve after one iteration, so the screen
-  costs only the meshing; force coefficients are not scored.
+  costs only the meshing; force coefficients are not scored. A *focused* screen
+  (``thresholds.focus_patches`` / ``guard_patches``, notes/endplate_layers.md) judges
+  named patches instead: their in-band first-cell share (``"wall_cells": true`` makes
+  each job run ``benchmarks/cfmesh/wall_cells.py``) and snappy's average layer count.
 
 A variant may name a ``base`` (``"<study>/<variant>"``): that variant's overrides
 and core count are applied first, then the study's ``common_overrides``, then the
@@ -142,6 +145,7 @@ def check_study(study: dict[str, Any], name: str | None = None) -> list[str]:
             problems.append("grid positions must be 0..n-1 without gaps, with at least three levels")
         if not isinstance(study.get("refinement_ratio"), (int, float)) or study["refinement_ratio"] <= 1.0:
             problems.append("grid studies need a refinement_ratio > 1")
+    problems += _check_focus(study)
     if "common_overrides" in study and not isinstance(study["common_overrides"], dict):
         problems.append("'common_overrides' must be an object")
     for v in variants:
@@ -167,6 +171,33 @@ def check_study(study: dict[str, Any], name: str | None = None) -> list[str]:
                 problems.append(f"variant {v.get('name')!r} and its control {target!r} must share the same base")
             if not v.get("overrides"):
                 problems.append(f"candidate {v.get('name')!r} changes nothing")
+    return problems
+
+
+_FOCUS_KEYS = ("focus_in_band_gain_pts", "focus_layers_gain")
+_IN_BAND_KEYS = ("focus_in_band_gain_pts", "guard_in_band_drop_pts")
+
+
+def _check_focus(study: dict[str, Any]) -> list[str]:
+    """Problems with a focused mesh screen's patch lists and thresholds."""
+    th = study.get("thresholds") if isinstance(study.get("thresholds"), dict) else {}
+    used = [k for k in _FOCUS_KEYS + ("guard_in_band_drop_pts",) if th.get(k) is not None]
+    if not used:
+        return []
+    problems: list[str] = []
+    if study.get("kind") != "mesh":
+        problems.append(f"{', '.join(used)} only apply to kind 'mesh'")
+    for key, lists in (("focus_patches", _FOCUS_KEYS), ("guard_patches", ("guard_in_band_drop_pts",))):
+        if any(th.get(k) is not None for k in lists):
+            names = th.get(key)
+            if not isinstance(names, list) or not names or not all(isinstance(n, str) and n for n in names):
+                problems.append(f"thresholds.{key} must be a non-empty list of patch names")
+    for key in used:
+        value = th[key]
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or value < 0:
+            problems.append(f"thresholds.{key} must be a nonnegative number")
+    if any(th.get(k) is not None for k in _IN_BAND_KEYS) and study.get("wall_cells") is not True:
+        problems.append("in-band thresholds need \"wall_cells\": true (the job measures first-cell heights)")
     return problems
 
 
@@ -236,6 +267,11 @@ def generate_study(name: str, *, only: str | None = None, dry_run: bool = False,
             config_overrides=variant_override_layers(study, variant),
         )
         if out is not None:
+            if study.get("wall_cells") and not dry_run:
+                # The job measures its first wall-cell heights after renumbering (in-band share).
+                from benchmarks.cfmesh.cfmesh_twin import prepare_control
+
+                prepare_control(Path(out))
             written.append(Path(out))
     return written
 
@@ -420,10 +456,14 @@ def mesh_metrics(mesh: dict[str, Any]) -> dict[str, Any]:
     faces = 0.0
     weighted = 0.0
     patches: dict[str, float] = {}
+    patch_layers: dict[str, dict[str, float]] = {}
     for patch, entry in (mesh.get("layers") or {}).items():
+        count, coverage, achieved = entry.get("faces"), entry.get("coverage"), entry.get("layers")
+        if isinstance(count, (int, float)) and count > 0 and isinstance(achieved, (int, float)):
+            # Every patch, the ground included: a focused screen may name any of them.
+            patch_layers[patch] = {"faces": count, "layers": float(achieved)}
         if is_domain_patch(patch):
             continue
-        count, coverage = entry.get("faces"), entry.get("coverage")
         if isinstance(count, (int, float)) and count > 0 and isinstance(coverage, (int, float)):
             faces += count
             weighted += count * coverage
@@ -436,6 +476,7 @@ def mesh_metrics(mesh: dict[str, Any]) -> dict[str, Any]:
         "stack_fraction": round(weighted / faces, 4) if faces else None,
         "first_layer": body.get("coverage"),
         "layer_patches": patches,
+        "patch_layers": patch_layers,
         "cells": stats.get("cells"),
         "max_non_ortho": stats.get("max_non_ortho"),
         "max_skewness": stats.get("max_skewness"),
@@ -451,10 +492,50 @@ def _mesh_entry(case_dir: Path) -> dict[str, Any]:
     except Exception as exc:  # broken case: report, do not guess
         return {"note": f"not evaluable: {exc}"}
     metrics = mesh_metrics(mesh)
+    metrics["wall_in_band"] = read_wall_in_band(case_dir)
     metrics["run"] = bool(mesh.get("available")) and metrics["stack_fraction"] is not None
     if not metrics["run"]:
         metrics["note"] = "no checkMesh / layer table yet"
     return metrics
+
+
+def read_wall_in_band(case_dir: Path) -> dict[str, dict[str, float]]:
+    """``{patch: {"area": m2, "in_band": fraction}}`` from the case's wall_cells.json, or {}.
+
+    Written in the job by ``benchmarks/cfmesh/wall_cells.py`` when the study sets
+    ``"wall_cells": true``. In-band: the first wall cell within 1.5 x the target either way.
+    """
+    path = case_dir / "meshDiagnostics" / "wall_cells.json"
+    if not path.is_file():
+        return {}
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    out: dict[str, dict[str, float]] = {}
+    for patch, entry in (report.get("patches") or {}).items():
+        area, frac = entry.get("area_m2"), entry.get("in_band_area_fraction")
+        if isinstance(area, (int, float)) and area > 0 and isinstance(frac, (int, float)):
+            out[patch] = {"area": float(area), "in_band": float(frac)}
+    return out
+
+
+def group_in_band(row: dict[str, Any], patches: list[str]) -> float | None:
+    """Area-weighted in-band fraction over ``patches``; None if any of them is missing."""
+    wall = row.get("wall_in_band") or {}
+    if not patches or any(p not in wall for p in patches):
+        return None
+    area = sum(wall[p]["area"] for p in patches)
+    return sum(wall[p]["in_band"] * wall[p]["area"] for p in patches) / area if area > 0 else None
+
+
+def group_layers(row: dict[str, Any], patches: list[str]) -> float | None:
+    """Face-weighted average layers (snappy's table) over ``patches``; None if any is missing."""
+    table = row.get("patch_layers") or {}
+    if not patches or any(p not in table for p in patches):
+        return None
+    faces = sum(table[p]["faces"] for p in patches)
+    return sum(table[p]["layers"] * table[p]["faces"] for p in patches) / faces if faces > 0 else None
 
 
 def _variant_entry(study: dict[str, Any], variant: dict[str, Any], cases_root: Path) -> dict[str, Any]:
@@ -559,7 +640,36 @@ def _judge_mesh_screen(rows: list[dict[str, Any]], th: dict[str, Any]) -> None:
         if cell_limit is not None and row["cells_change_pct"] is not None and row["cells_change_pct"] > cell_limit:
             harms.append(f"cells +{row['cells_change_pct']:.0f}%")
 
-        gains = []
+        # Focused screen: judge named patches (e.g. the endplate) and guard others (e.g. the wing).
+        guard = list(th.get("guard_patches") or [])
+        drop_limit = th.get("guard_in_band_drop_pts")
+        if drop_limit is not None:
+            ours, theirs = group_in_band(row, guard), group_in_band(control, guard)
+            if ours is None or theirs is None:
+                harms.append("guard in-band missing")
+            else:
+                row["guard_in_band_change_pts"] = round((ours - theirs) * 100.0, 2)
+                if (theirs - ours) * 100.0 > float(drop_limit) + 1e-9:
+                    harms.append(f"guard in-band {row['guard_in_band_change_pts']:+.1f} pts")
+
+        focus = list(th.get("focus_patches") or [])
+        focus_gains: list[bool] = []
+        if th.get("focus_in_band_gain_pts") is not None:
+            ours, theirs = group_in_band(row, focus), group_in_band(control, focus)
+            if ours is not None and theirs is not None:
+                row["focus_in_band_gain_pts"] = round((ours - theirs) * 100.0, 2)
+                focus_gains.append((ours - theirs) * 100.0 >= float(th["focus_in_band_gain_pts"]) - 1e-9)
+            else:
+                focus_gains.append(False)  # a missing value is not a gain
+        if th.get("focus_layers_gain") is not None:
+            ours, theirs = group_layers(row, focus), group_layers(control, focus)
+            if ours is not None and theirs is not None:
+                row["focus_layers_gain"] = round(ours - theirs, 3)
+                focus_gains.append(ours - theirs >= float(th["focus_layers_gain"]) - 1e-9)
+            else:
+                focus_gains.append(False)
+
+        gains = list(focus_gains)
         if th.get("stack_fraction_gain_pts") is not None:
             gains.append(stack_gain >= float(th["stack_fraction_gain_pts"]))
         if th.get("first_layer_gain_pts") is not None and first_gain is not None:
@@ -574,6 +684,8 @@ def _judge_mesh_screen(rows: list[dict[str, Any]], th: dict[str, Any]) -> None:
             missing: list[str] = []
         elif skew_limit is not None:
             missing = [f"max skewness {_fmt(row.get('max_skewness'), '.1f')} > {float(skew_limit):g}"]
+        elif focus_gains:
+            missing = ["no gain on " + ", ".join(focus)]
         else:
             missing = ["no layer gain"]
         reasons = harms + missing
@@ -843,6 +955,16 @@ def print_report(report: dict[str, Any]) -> None:
                 f"{_fmt(row.get('cells_change_pct'), '+.0f', '%'):>7} {_fmt(row.get('max_skewness'), '.1f'):>6} "
                 f"{_fmt(row.get('mesh_verdict')):>9}  {row.get('verdict') or row.get('note') or '—'}"
             )
+            th = report.get("thresholds") or {}
+            if th.get("focus_patches") or th.get("guard_patches"):
+                focus, guard = list(th.get("focus_patches") or []), list(th.get("guard_patches") or [])
+                print(
+                    f"  {'':<22} focus {','.join(focus)}: in-band {_fmt(group_in_band(row, focus), '.3f')} "
+                    f"({_fmt(row.get('focus_in_band_gain_pts'), '+.1f')} pts), layers "
+                    f"{_fmt(group_layers(row, focus), '.2f')} ({_fmt(row.get('focus_layers_gain'), '+.2f')}); "
+                    f"guard {','.join(guard)}: in-band {_fmt(group_in_band(row, guard), '.3f')} "
+                    f"({_fmt(row.get('guard_in_band_change_pts'), '+.1f')} pts)"
+                )
     elif any(r.get("compare_to") is not None for r in report["rows"]):
         print(
             f"  {'variant':<22} {'Cd':>8} {'errCd':>7} {'Δpts':>6} {'Cl':>8} {'errCl':>7} {'Δpts':>6} "

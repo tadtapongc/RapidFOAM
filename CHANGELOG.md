@@ -27,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Endplate layer study tooling (`benchmarks/sensitivity/notes/endplate_layers.md`).** `layer_map.py` groups one
+  patch's first wall-cell heights by distance to another patch and by side, to locate where the Tyrrell endplate
+  loses its prism layers. Mesh screens (`kind: "mesh"`) can set `"wall_cells": true` to measure first-cell heights
+  in the job, and judge named patches with `thresholds.focus_patches` (`focus_in_band_gain_pts`,
+  `focus_layers_gain`) while guarding others with `guard_patches` / `guard_in_band_drop_pts`. `wall_cells.py` can
+  also return face centres and normals. Nothing in `src/` changes.
 - **Hybrid mesher experiment (`benchmarks/cfmesh/HYBRID.md`).** `cfmesh_twin.py generate --variant hybrid` writes
   a snappy control and a twin whose volume mesh comes from cfMesh's `cartesianMesh` without `boundaryLayers`, after
   which the control's own `snappyHexMeshDict_layering` adds the layers unchanged. Cases are prefixed `hyb_` so the
