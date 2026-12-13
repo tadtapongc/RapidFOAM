@@ -585,6 +585,15 @@ def _git_state() -> dict[str, Any]:
         return {"commit": None, "dirty": None}
 
 
+def write_lf(path: Path, text: str) -> None:
+    """Write UTF-8 text with LF line ends (job scripts run on Linux).
+
+    ``Path.write_text(newline=...)`` is Python 3.10+; the project supports 3.9.
+    """
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
+
+
 def _write_targets(case: Path, cfg: dict[str, Any]) -> None:
     targets = {patch: spec["first"] for patch, spec in layer_specs(cfg).items()}
     (case / TARGETS_FILE).write_text(json.dumps(targets, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -596,7 +605,7 @@ def prepare_control(case: Path) -> None:
     shutil.copy2(HERE / "wall_cells.py", case / "wall_cells.py")
     _write_targets(case, cfg)
     run_sh = case / "run.sh"
-    run_sh.write_text(add_wall_cells_step(run_sh.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
+    write_lf(run_sh, add_wall_cells_step(run_sh.read_text(encoding="utf-8")))
 
 
 def convert_to_cfmesh(case: Path) -> dict[str, Any]:
@@ -626,9 +635,7 @@ def _convert(case: Path, variant: str) -> dict[str, Any]:
     points, surfaces = build_fluid_surface(parts, box["min"], box["max"], roles, push)
     angle = feature_angle(cfg)
     n_features = write_fms(tri_dir / DOMAIN_FMS, points, surfaces, angle)
-    (case / "system" / "meshDict").write_text(
-        build_mesh_dict(cfg, patch_types, layers=not hybrid), encoding="utf-8", newline="\n"
-    )
+    write_lf(case / "system" / "meshDict", build_mesh_dict(cfg, patch_types, layers=not hybrid))
 
     run_sh = case / "run.sh"
     control_script = run_sh.read_text(encoding="utf-8")
@@ -636,7 +643,7 @@ def _convert(case: Path, variant: str) -> dict[str, Any]:
         script = add_wall_cells_step(hybrid_run_script(control_script, angle))
     else:
         script = twin_run_script(control_script, angle)
-    run_sh.write_text(script, encoding="utf-8", newline="\n")
+    write_lf(run_sh, script)
     shutil.copy2(HERE / "wall_cells.py", case / "wall_cells.py")
     _write_targets(case, cfg)
     # The snappy inputs and local run scripts would mesh a different case: remove them. The

@@ -1507,6 +1507,31 @@ class LauncherDependencyCheckTest(unittest.TestCase):
                 for module in ("uvicorn", "paramiko", "multipart"):
                     self.assertIn(module, check)
 
+    def test_no_path_write_text_newline_keyword(self):
+        # Regression: cfmesh_twin.py called Path.write_text(..., newline="\n"), which is
+        # Python 3.10+. The project supports 3.9, and CI only reached the call once a
+        # test ran prepare_control without manifold3d (the twin tests skip without it).
+        root = Path(__file__).resolve().parents[1]
+        offenders = []
+        for folder in ("src", "benchmarks"):
+            for path in sorted((root / folder).rglob("*.py")):
+                tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+                for node in ast.walk(tree):
+                    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                            and node.func.attr in ("write_text", "read_text")
+                            and any(k.arg == "newline" for k in node.keywords)):
+                        offenders.append(f"{path.relative_to(root).as_posix()}:{node.lineno}")
+        self.assertEqual(offenders, [], "Path.write_text/read_text(newline=...) needs Python 3.10+")
+
+    def test_twin_write_lf_writes_lf_line_ends(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from benchmarks.cfmesh.cfmesh_twin import write_lf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "run.sh"
+            write_lf(path, "a\nb\n")
+            self.assertEqual(path.read_bytes(), b"a\nb\n")
+
 
 if __name__ == "__main__":
     unittest.main()
