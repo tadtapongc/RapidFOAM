@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `core.caseconfig.layer_resolution_from_case` reads the generator's `layers._resolved` record,
   which `read_case_config` drops with the other `_`-prefixed keys.
 
+- **Per-part judging in mesh screens (`benchmarks/sensitivity/notes/global_layer_settings.md`).** A mesh screen's
+  `focus_patches` / `guard_patches` may be `"parts"` (every STL part of the case); `guard_each_patch: true` guards
+  each patch on its own, so a small part's loss cannot hide behind a large part's gain; and
+  `focus_any_patch_gain_pts` counts a gain on any single part. Used by the seven `global_*` layer-settings screens.
+  Nothing in `src/` changes.
 - **Endplate layer study tooling (`benchmarks/sensitivity/notes/endplate_layers.md`).** `layer_map.py` groups one
   patch's first wall-cell heights by distance to another patch and by side, to locate where the Tyrrell endplate
   loses its prism layers. Mesh screens (`kind: "mesh"`) can set `"wall_cells": true` to measure first-cell heights

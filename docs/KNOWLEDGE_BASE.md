@@ -53,7 +53,10 @@ src/rapidfoam/
   postproc/         read-only parsers + verdicts (forces, checkMesh, surfaceCheck, y+, grid study…)
   web/              FastAPI app, routers/, services/, state, ssh_client, static/ (JS front end)
 tests/              unittest suite, golden snapshots, js/ JSDOM tests
-benchmarks/         analytic-STL validation cases (Ahmed body, NACA wings) + runner
+benchmarks/         wind-tunnel validation cases (<name>/config.json + reference.json) + run_benchmark.py
+  sensitivity.py    study tool: presets / variants / grid / mesh screens / preset searches
+  sensitivity/      study files (*.json), notes/ (run logs, plans), results/ (recorded reports)
+  cfmesh/           cfMesh twin and hybrid mesher experiments, wall_cells.py (first-cell heights)
 configs/config.json the documented example config (other configs/ files are git-ignored)
 stl/, cases/        user geometry and generated cases (git-ignored)
 ```
@@ -307,6 +310,15 @@ domain-box request and shares concurrent STL loads.
   `-y` (so up is `+y`), lateral `x`. Everything is derived from
   `flow.direction` and `outputs.downforce_axis` via `core.axes`; never
   hard-code an axis index.
+- **`read_case_config` drops `_`-prefixed keys.** It runs the snapshot
+  through `effective_config`, whose defaults merge strips comment keys at
+  every level, including `layers._resolved` (the generator's record of the
+  y+ target, the built y+ and whether the first layer was clamped). Read that
+  record with `caseconfig.layer_resolution_from_case`.
+- **The first layer can be clamped.** `meshing/layers.py` caps it at
+  `maxFaceThicknessRatio` × the finest layered surface cell, so a y+ target
+  can be silently unreachable (`_resolved.clamped`; the CLI warns). Studies
+  should report the built y+, not the target.
 - **Symmetry.** `has_symmetry` mirrors the generator: an explicit
   `domain_faces` decides (a symmetry face means half model), and
   `symmetry_plane` alone never does (the Studio always writes it). With no
@@ -461,8 +473,17 @@ summarise in `web/services/telemetry.py`, expose in
 sides.
 
 **Add a benchmark** — new `benchmarks/<name>/` with `config.json` and
-`reference.json` (cite sources), an analytic watertight STL generator,
-then `run_benchmark.py generate`, solve on HPC, `evaluate --record`.
+`reference.json` (cite sources; tolerance fixed before the first run), the
+geometry (an analytic STL generator, or a dataset STL kept out of git when its
+licence requires), then `run_benchmark.py generate`, solve on HPC,
+`evaluate --record`, and a row in `benchmarks/README.md`.
+
+**Run a sensitivity study or preset search** — write
+`benchmarks/sensitivity/<study>.json` with its question, decision rule and
+thresholds fixed before any run, then `sensitivity.py plan|generate|evaluate
+<study> [--record]` (generation of large studies on the cluster, with
+`--cases-root`). Keep a dated log in `sensitivity/notes/<study>.md`; the
+rules are in `benchmarks/README.md` §9–10.
 
 **Release** — bump `__version__` in `src/rapidfoam/__init__.py` (hatch reads
 it), move `[Unreleased]` in CHANGELOG to a dated version.
@@ -484,3 +505,6 @@ it), move `[Unreleased]` in CHANGELOG to a dated version.
 | auto-stop | monitor writes `stopAt writeNow` once forces are stable |
 | divergence guard | monitor stops the solve when a force exceeds 50 × its rolling median |
 | grid study | three cases differing only in `cells_per_length` (`--grid-refine`, `--grid`) |
+| in-band | first wall cell within 1.5 × its target height either way (`benchmarks/cfmesh/wall_cells.py`) |
+| built y+ | the y+ the generator actually requested after any clamp (`layers._resolved.y_plus_effective`) |
+| mesh screen | sensitivity study that stops after one solver iteration and judges the mesh only |
