@@ -1,0 +1,133 @@
+{
+  "bins_mm": [
+    2.0,
+    5.0,
+    10.0,
+    20.0,
+    50.0
+  ],
+  "by_distance": [
+    {
+      "area_m2": 0.0009285481273417883,
+      "area_share": 0.01907519659979925,
+      "faces": 1212,
+      "group": "<2 mm",
+      "in_band_area_fraction": 0.0,
+      "near_target_area_fraction": 0.0,
+      "p50_over_target": 21.430840000731994
+    },
+    {
+      "area_m2": 0.0035016142955867817,
+      "area_share": 0.07193378473143945,
+      "faces": 3440,
+      "group": "2-5 mm",
+      "in_band_area_fraction": 0.1542572434402015,
+      "near_target_area_fraction": 0.1542572434402015,
+      "p50_over_target": 16.935741527740465
+    },
+    {
+      "area_m2": 0.007379963181252175,
+      "area_share": 0.1516068413003731,
+      "faces": 4700,
+      "group": "5-10 mm",
+      "in_band_area_fraction": 0.2499663067323535,
+      "near_target_area_fraction": 0.2499663067323535,
+      "p50_over_target": 6.520697911464439
+    },
+    {
+      "area_m2": 0.009088948678952633,
+      "area_share": 0.18671459004805066,
+      "faces": 5950,
+      "group": "10-20 mm",
+      "in_band_area_fraction": 0.10847426777414561,
+      "near_target_area_fraction": 0.10847426777414561,
+      "p50_over_target": 8.136238522693516
+    },
+    {
+      "area_m2": 0.016720025401231554,
+      "area_share": 0.34348006558924626,
+      "faces": 7170,
+      "group": "20-50 mm",
+      "in_band_area_fraction": 0.024817228386500297,
+      "near_target_area_fraction": 0.027187496055200554,
+      "p50_over_target": 7.431470900224846
+    },
+    {
+      "area_m2": 0.011059199513429978,
+      "area_share": 0.22718952173109094,
+      "faces": 10377,
+      "group": ">=50 mm",
+      "in_band_area_fraction": 0.00015073776513367256,
+      "near_target_area_fraction": 0.00015073776513367256,
+      "p50_over_target": 23.265160782489264
+    }
+  ],
+  "by_side": [
+    {
+      "area_m2": 0.02500000000000005,
+      "area_share": 0.5135758728631283,
+      "faces": 12227,
+      "group": "face +x",
+      "in_band_area_fraction": 0.14118320913352697,
+      "near_target_area_fraction": 0.14143506996486377,
+      "p50_over_target": 6.611228278548761
+    },
+    {
+      "area_m2": 0.02087829919779498,
+      "area_share": 0.4289036293762035,
+      "faces": 11997,
+      "group": "face -x",
+      "in_band_area_fraction": 0.00036474819478254776,
+      "near_target_area_fraction": 0.00036474819478254776,
+      "p50_over_target": 12.701423470244304
+    },
+    {
+      "area_m2": 0.000999999999999999,
+      "area_share": 0.020543034914525072,
+      "faces": 2820,
+      "group": "rim +y",
+      "in_band_area_fraction": 0.001121389479984214,
+      "near_target_area_fraction": 0.001121389479984214,
+      "p50_over_target": 23.768876957554653
+    },
+    {
+      "area_m2": 0.0004000000000000003,
+      "area_share": 0.008217213965810042,
+      "faces": 1293,
+      "group": "rim +z",
+      "in_band_area_fraction": 0.0,
+      "near_target_area_fraction": 0.0,
+      "p50_over_target": 38.72930783693033
+    },
+    {
+      "area_m2": 0.0009999999999999987,
+      "area_share": 0.020543034914525065,
+      "faces": 3216,
+      "group": "rim -y",
+      "in_band_area_fraction": 0.24083526234173983,
+      "near_target_area_fraction": 0.2731466976634102,
+      "p50_over_target": 15.764245245562808
+    },
+    {
+      "area_m2": 0.00040000000000000056,
+      "area_share": 0.00821721396581005,
+      "faces": 1296,
+      "group": "rim -z",
+      "in_band_area_fraction": 0.02067021944849604,
+      "near_target_area_fraction": 0.02322766825673553,
+      "p50_over_target": 32.29842036941063
+    }
+  ],
+  "case": "hyb_mesh_tyrrell026_ground_h0112_hybrid_standard",
+  "overall": {
+    "area_m2": 0.04867829919779493,
+    "faces": 32849,
+    "in_band_area_fraction": 0.07780510725102316,
+    "near_target_area_fraction": 0.0786192469453324,
+    "p50_over_target": 10.017636175193303
+  },
+  "plate_axis": "x",
+  "reference": "wing",
+  "subject": "endplate",
+  "target_m": 1.5e-05
+}

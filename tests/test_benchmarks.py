@@ -646,7 +646,10 @@ class SensitivityStudyTest(unittest.TestCase):
                     self.assertEqual(overrides["case_name"], variant_case_name(name, variant["name"]))
                     layers = variant_override_layers(study, variant)
                     self.assertEqual(layers[-1], overrides)
-                    if study["kind"] in ("presets", "mesh"):
+                    # Preset studies, and mesh screens built on a preset base, must start from the
+                    # bare preset. A mesh screen with no base (e.g. endplate_tyrrell026_h0112)
+                    # deliberately keeps the benchmark's own layer block.
+                    if study["kind"] == "presets" or (study["kind"] == "mesh" and variant.get("base") is not None):
                         merged = base_cfg
                         for layer in layers[:1]:  # the preset (or the base preset) alone
                             merged = merge_config(merged, layer)
@@ -840,7 +843,7 @@ class MeshScreenTest(unittest.TestCase):
                     continue
                 with self.subTest(study=name, variant=variant["name"]):
                     control = by_name[variant["compare_to"]]
-                    self.assertEqual(variant["base"], control["base"])
+                    self.assertEqual(variant.get("base"), control.get("base"))
                     changed = {k: v for k, v in variant["overrides"].items() if control["overrides"].get(k) != v}
                     self.assertEqual(len(changed), 1, changed)
 

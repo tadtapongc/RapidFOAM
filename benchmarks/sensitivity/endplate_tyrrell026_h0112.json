@@ -1,0 +1,36 @@
+{
+  "name": "endplate_tyrrell026_h0112",
+  "stage": 2,
+  "kind": "mesh",
+  "benchmark": "tyrrell026_ground_h0112",
+  "question": "Endplate layer study, Stage B (notes/endplate_layers.md): on the wall-resolved Tyrrell 026 mesh at h/c 0.112 (the benchmark's own config, standard), which single snappyHexMesh layer setting gives the endplate a fuller prism stack without harming the wing's layers or the mesh? Candidates, one at a time: minMedialAxisAngle 130, nMedialAxisIter 3, nSmoothThickness 5, featureAngle 80, endplate surface level (5 6) instead of (4 5), and a 20-layer endplate stack instead of 26.",
+  "decision": "Fixed 2026-12-13, after Stage A and before any Stage B case was generated. Each candidate is compared with the control meshed in this study from the same commit. A candidate PASSES if all hold: (1) it meshes, checkMesh is complete, there is no new kind of fatal mesh issue and the refinement cap is not reached; (2) its mesh verdict is no worse than the control's; (3) its cells are at most 1.25 x the control's; (4) the wing's in-band share (first wall cell within 1.5 x the 15 um target either way, area-weighted, from wall_cells.py) is no more than 2 points below the control's; (5) at least one gain on the endplate: in-band share at least 10 points above the control's, or snappy's average layer count at least 4 above the control's (of 26; of 20 for endplate_stack, which is reported separately because it asks for a different stack). A missing value counts as a fail. The best PASS goes on to a full solve against a fresh control (Stage C); none becomes a default without the four-benchmark screen. Force coefficients are not scored here (one solver iteration).",
+  "wall_cells": true,
+  "common_overrides": {
+    "solver": {"end_time": 1, "write_interval": 1},
+    "slurm": {"time": "03:00:00"}
+  },
+  "thresholds": {
+    "focus_patches": ["endplate"],
+    "guard_patches": ["wing"],
+    "focus_in_band_gain_pts": 10.0,
+    "focus_layers_gain": 4.0,
+    "guard_in_band_drop_pts": 2.0,
+    "max_cells_increase_pct": 25.0
+  },
+  "variants": [
+    {"name": "control", "label": "benchmark config, unchanged", "overrides": {}},
+    {"name": "medial_angle", "compare_to": "control", "label": "minMedialAxisAngle 90 -> 130",
+     "overrides": {"layers": {"minMedialAxisAngle": 130}}},
+    {"name": "medial_iter", "compare_to": "control", "label": "nMedialAxisIter 10 -> 3",
+     "overrides": {"layers": {"nMedialAxisIter": 3}}},
+    {"name": "smooth_thickness", "compare_to": "control", "label": "nSmoothThickness 20 -> 5",
+     "overrides": {"layers": {"nSmoothThickness": 5}}},
+    {"name": "feature_angle", "compare_to": "control", "label": "featureAngle 170 -> 80",
+     "overrides": {"layers": {"featureAngle": 80}}},
+    {"name": "endplate_level", "compare_to": "control", "label": "endplate surface level (4 5) -> (5 6)",
+     "overrides": {"mesh_regions": {"endplate": {"surface_level": [5, 6]}}}},
+    {"name": "endplate_stack", "compare_to": "control", "label": "endplate 26 -> 20 layers (1.5 mm stack)",
+     "overrides": {"mesh_regions": {"endplate": {"n_layers": 20}}}}
+  ]
+}

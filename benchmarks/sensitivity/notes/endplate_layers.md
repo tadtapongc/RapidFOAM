@@ -1,7 +1,7 @@
 # Endplate layer study: why snappyHexMesh thins the Tyrrell endplate stack
 
-**Status: plan written 2026-12-13; tooling built and Stage A submitted the same day (see *Run
-log*); Stage B not yet defined.** The Stage B and Stage C
+**Status: plan written 2026-12-13; tooling built, Stage A run, and Stage B fixed and submitted the
+same day (see *Stage A results* and *Run log*).** The Stage B and Stage C
 rules below are fixed before any of their cases is generated. Any later change is written down
 here, with its reason, before the affected cases are generated.
 
@@ -155,6 +155,57 @@ mesh-changing heuristics.
   `endplate_level` job could be up to 1.5 × that.
 - Stage C: two full solves on 16 cores, with the benchmark's 16-hour walltime allowance.
 
+## Stage A results (2026-12-13)
+
+Job 338658, `cpu-x3850x6-01`, `COMPLETED` in 1 min 32 s (peak 0.6 GB). Reports:
+`../results/endplate_stageA_snappy.json` (the control) and `../results/endplate_stageA_hybrid.json`.
+The plate faces along x. "face −x" has its fluid toward the symmetry plane: the **inner side**,
+facing the wing. "face +x" is the outer side. Target 15 µm; in-band means within 1.5 × either way.
+
+| Snappy control, endplate | area | in-band | median first cell / target |
+| :--- | ---: | ---: | ---: |
+| < 2 mm from the wing | 1.9 % | 0.0 % | 18.9 × |
+| 2–5 mm | 8.7 % | 23.6 % | 13.4 × |
+| 5–10 mm | 14.5 % | 17.0 % | 11.1 × |
+| 10–20 mm | 18.3 % | 22.2 % | 7.8 × |
+| 20–50 mm | 34.2 % | 52.5 % | 1.4 × |
+| ≥ 50 mm | 22.5 % | 38.0 % | 3.5 × |
+| *inner side (face −x)* | 42.6 % | 26.7 % | 6.6 × |
+| *outer side (face +x)* | 51.5 % | 45.4 % | 1.9 × |
+| *rim, all four edges* | 5.9 % | 5.0 % | 1.8–47 × |
+| **whole endplate** | 100 % | **35.1 %** | |
+
+What it shows:
+- **Within 20 mm of the wing, the endplate is much worse.** That band is 43 % of the endplate,
+  and its in-band share is 20 %, against 47 % further out. The band is about five stack
+  heights wide, not the two stack heights the plan expected. Within 2 mm nothing is in band.
+- **The loss is not confined to the junction.** Faces 50 mm or more from the wing are only 38 %
+  in band. The outer side, which never faces the wing, reaches only 45 %. The 4 mm rims have
+  almost no layers (5 %), but they are only 6 % of the area.
+- **Every failing face has a first cell that is too thick, not too thin.** Near-target and in-band
+  shares are within 5 points everywhere except the top rim. Wherever layers are lost, the face has
+  few or none, rather than a thin stack.
+- **The hybrid shows the same junction pattern** (16 % in band within 20 mm), but it is near zero
+  everywhere else (1.5 % beyond 20 mm). Its loss is broad, not at the corner.
+
+**Reading against the plan's outcomes.** Neither written outcome fits cleanly:
+- the junction effect is real, but it reaches about 20 mm rather than 8 mm;
+- a broad deficit remains everywhere else, so the loss is not "spread evenly" either.
+
+By the plan's rule, the candidate list is therefore revised, with reasons, before Stage B. The
+list below was **signed off and fixed on 2026-12-13**, before any Stage B case was generated. It
+is in `../endplate_tyrrell026_h0112.json`:
+- **Keep `medial_angle` and `medial_iter`.** They act on the junction band.
+- **Keep `smooth_thickness`.** Spreading from the junction and the rims is the simplest
+  explanation for the broad deficit on the outer side.
+- **Keep `endplate_level` and `endplate_stack`.** Both act on how a 3.7 mm stack wraps the 4 mm
+  rims.
+- **Add `feature_angle`: `featureAngle` 170 → 80.** Today layers try to wrap the rims' two 90°
+  convex edges and the 90° concave junction. At 80° snappy stops extruding at those edges, which
+  may stop them from dragging the faces' stacks down. It is a global setting: it also changes the
+  wing's trailing edge and the ground. The wing in-band guard covers that.
+- **The Stage B rule is unchanged.**
+
 ## Run log
 
 - **Stage A submitted 2026-12-13:** job 338657, from `cases/endplate_stageA/` on the cluster.
@@ -162,3 +213,34 @@ mesh-changing heuristics.
   at the time, so the cluster checkout was not touched. It maps the snappy control
   (`hyb_mesh_tyrrell026_ground_h0112_snappy_standard`) and the hybrid. Outputs:
   `meshDiagnostics/layer_map_endplate.json` in each case.
+- **338657 failed in 1 s without reading any mesh.** Its `cd "$SLURM_SUBMIT_DIR"` landed in the
+  job's scratch folder (`/work/scratch/<user>/<jobid>`) on this cluster, so `layer_map.py` was not
+  found. RapidFOAM's own `run.sh` never changes directory. The job script now changes to the
+  absolute folder `$HOME/Rapidamente/cfd/RapidFOAM/cases/endplate_stageA`, with nothing else
+  changed, and was resubmitted the same day as **338658**.
+- **Stage B fixed and submitted 2026-12-13.** The study file is `../endplate_tyrrell026_h0112.json`
+  (`kind: "mesh"`, no base, so the benchmark's own wall-resolved config is used), with the rule
+  written above. The cases were generated locally from `96a08da`; the study file, this note and
+  two test relaxations were uncommitted, but no generation code differed.
+  - **Control check:** the control's `snappyHexMeshDict`, `snappyHexMeshDict_layering`,
+    `blockMeshDict` and `wall_cell_targets.json` are byte-identical to the hybrid study's control.
+  - **Candidate check:** each candidate's dictionaries differ from the control's only in its own
+    setting. The one exception is `endplate_level`, where RapidFOAM's derived endplate `gapLevel`
+    also moves from (4 4 6) to (4 5 7).
+  - **Cluster sync:** the cluster checkout was fast-forwarded to `96a08da` first.
+  - **Jobs:**
+
+    | Job | Variant |
+    | :--- | :--- |
+    | 338659 | `control` |
+    | 338660 | `medial_angle` |
+    | 338661 | `medial_iter` |
+    | 338662 | `smooth_thickness` |
+    | 338663 | `feature_angle` |
+    | 338664 | `endplate_level` |
+    | 338665 | `endplate_stack` |
+
+  - **Resources:** each job has 16 cores and 3 h, at 2 GB per core. `endplate_level` has 3 GB per
+    core (set on the cluster copy only) for its extra cells. Memory is not part of the rule.
+  - **Evaluation:** `sensitivity.py evaluate endplate_tyrrell026_h0112` on the cluster, once the
+    study file is there.
