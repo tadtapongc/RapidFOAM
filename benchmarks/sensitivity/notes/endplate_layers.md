@@ -1,7 +1,7 @@
 # Endplate layer study: why snappyHexMesh thins the Tyrrell endplate stack
 
-**Status: plan written 2026-12-13; tooling built, Stage A run, and Stage B fixed and submitted the
-same day (see *Stage A results* and *Run log*).** The Stage B and Stage C
+**Status: plan written 2026-12-13; tooling built, and Stages A and B run the same day. Four
+Stage B candidates pass (see *Stage B results*). The Stage C candidate is not yet chosen.** The Stage B and Stage C
 rules below are fixed before any of their cases is generated. Any later change is written down
 here, with its reason, before the affected cases are generated.
 
@@ -205,6 +205,49 @@ is in `../endplate_tyrrell026_h0112.json`:
   may stop them from dragging the faces' stacks down. It is a global setting: it also changes the
   wing's trailing edge and the ground. The wing in-band guard covers that.
 - **The Stage B rule is unchanged.**
+
+## Stage B results (2026-12-13)
+
+Jobs 338659–338665 all `COMPLETED` with exit code 0, in 17–42 minutes each. Scored with
+`sensitivity.py evaluate endplate_tyrrell026_h0112` on the cluster at `e472692`. Report:
+`../results/endplate_tyrrell026_h0112.json`.
+
+**The control reproduces the hybrid study's control exactly.** It has 5,193,600 cells, the
+endplate is 35.1 % in-band with 13.1 layers, and the wing is 88.9 % in-band.
+
+| Variant | Endplate in-band (Δ) | Endplate layers (Δ) | Wing in-band (Δ) | Cells | Max skew | Face-tet errors | Screen |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `control` | 35.1 % | 13.1 of 26 | 88.9 % | 5.19 M | 3.47 | 4,020 | control |
+| `medial_angle` | 51.0 % (+15.9) | 17.2 (+4.1) | 88.5 % (−0.4) | +4 % | 4.27 | 4,176 | **PASS** |
+| `medial_iter` | 8.0 % (−27.1) | 20.8 (+7.7) | 2.4 % (−86.5) | +6 % | 3.06 | 7,162 | FAIL (wing guard) |
+| `smooth_thickness` | 46.9 % (+11.8) | 16.6 (+3.5) | 89.8 % (+0.8) | +4 % | 3.87 | 4,557 | **PASS** |
+| `feature_angle` | 25.6 % (−9.5) | 11.0 (−2.1) | 80.7 % (−8.2) | −9 % | 2.45 | 3,850 | FAIL (wing guard; no gain) |
+| `endplate_level` | 69.3 % (+34.3) | 21.3 (+8.2) | 88.7 % (−0.3) | +8 % | 4.06 | 4,554 | **PASS** |
+| `endplate_stack` | 77.9 % (+42.9) | 16.9 of 20 (+3.8) | 88.9 % (−0.1) | +3 % | 3.31 | 3,931 | **PASS** (separate) |
+
+Every mesh verdict is *bad*, the control's included, so check 2 holds for all. No candidate adds
+a new kind of fatal issue or reaches the refinement cap.
+
+What it shows:
+- **`endplate_level` is the strongest fix that keeps the full stack.** A finer endplate surface
+  (level (5 6)) roughly doubles the in-band share (35 → 69 %) and lifts the endplate to 21.3 of 26
+  layers. The wing is unchanged and cells rise by 8 %. Max skewness rises from 3.47 to 4.06, just
+  past checkMesh's limit of 4. This is reported only; the verdict was already *bad*.
+- **The medial-axis rule and thickness smoothing each explain part of the loss.**
+  `medial_angle` gains 16 points and `smooth_thickness` gains 12. That fits the Stage A picture:
+  a junction effect plus spreading.
+- **`medial_iter` is the case the two-sided measure was built for.** Its layer count rises to
+  20.8, but snappy halves the stack thickness on both the wing (46 % of target) and the endplate,
+  so every first cell is about half the 15 µm target. Snappy's layer table alone would have scored
+  it a gain; the in-band measure and the wing guard reject it.
+- **`featureAngle` 80 makes things worse.** It stops layers at the rims and the junction, as
+  intended, but the wing and endplate both lose layers.
+- **`endplate_stack` gets the highest in-band share (78 %)** by asking for a stack that fits:
+  20 layers, 1.46 mm, built to 95 % of its thickness. It changes the requested mesh rather than
+  how snappy builds the requested one, so, as fixed beforehand, it is reported separately.
+
+**Which pass goes to Stage C is still to be chosen.** The rule says "the best PASS" but does not
+rank the passes, so the choice is recorded here before any Stage C case is generated.
 
 ## Run log
 

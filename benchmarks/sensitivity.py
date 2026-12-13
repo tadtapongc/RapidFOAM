@@ -28,6 +28,9 @@ benchmark run is the baseline. The kinds:
   (``thresholds.focus_patches`` / ``guard_patches``, notes/endplate_layers.md) judges
   named patches instead: their in-band first-cell share (``"wall_cells": true`` makes
   each job run ``benchmarks/cfmesh/wall_cells.py``) and snappy's average layer count.
+  ``"parts"`` as a patch list means every STL part of the case; ``guard_each_patch``
+  guards each patch on its own, and ``focus_any_patch_gain_pts`` gains on any one part
+  (notes/global_layer_settings.md).
 
 A variant may name a ``base`` (``"<study>/<variant>"``): that variant's overrides
 and core count are applied first, then the study's ``common_overrides``, then the
@@ -174,8 +177,9 @@ def check_study(study: dict[str, Any], name: str | None = None) -> list[str]:
     return problems
 
 
-_FOCUS_KEYS = ("focus_in_band_gain_pts", "focus_layers_gain")
-_IN_BAND_KEYS = ("focus_in_band_gain_pts", "guard_in_band_drop_pts")
+_FOCUS_KEYS = ("focus_in_band_gain_pts", "focus_layers_gain", "focus_any_patch_gain_pts")
+_IN_BAND_KEYS = ("focus_in_band_gain_pts", "focus_any_patch_gain_pts", "guard_in_band_drop_pts")
+PARTS = "parts"  # a patch list meaning "every STL part of the case" (its case_config.json)
 
 
 def _check_focus(study: dict[str, Any]) -> list[str]:
@@ -190,8 +194,12 @@ def _check_focus(study: dict[str, Any]) -> list[str]:
     for key, lists in (("focus_patches", _FOCUS_KEYS), ("guard_patches", ("guard_in_band_drop_pts",))):
         if any(th.get(k) is not None for k in lists):
             names = th.get(key)
+            if names == PARTS:
+                continue
             if not isinstance(names, list) or not names or not all(isinstance(n, str) and n for n in names):
-                problems.append(f"thresholds.{key} must be a non-empty list of patch names")
+                problems.append(f"thresholds.{key} must be \"{PARTS}\" or a non-empty list of patch names")
+    if "guard_each_patch" in th and not isinstance(th["guard_each_patch"], bool):
+        problems.append("thresholds.guard_each_patch must be true or false")
     for key in used:
         value = th[key]
         if not isinstance(value, (int, float)) or isinstance(value, bool) or value < 0:
@@ -493,6 +501,7 @@ def _mesh_entry(case_dir: Path) -> dict[str, Any]:
         return {"note": f"not evaluable: {exc}"}
     metrics = mesh_metrics(mesh)
     metrics["wall_in_band"] = read_wall_in_band(case_dir)
+    metrics["parts"] = read_part_patches(case_dir)
     metrics["run"] = bool(mesh.get("available")) and metrics["stack_fraction"] is not None
     if not metrics["run"]:
         metrics["note"] = "no checkMesh / layer table yet"
@@ -518,6 +527,23 @@ def read_wall_in_band(case_dir: Path) -> dict[str, dict[str, float]]:
         if isinstance(area, (int, float)) and area > 0 and isinstance(frac, (int, float)):
             out[patch] = {"area": float(area), "in_band": float(frac)}
     return out
+
+
+def read_part_patches(case_dir: Path) -> list[str]:
+    """Patch names of the case's parts (the STL stems in case_config.json), or [] if unreadable."""
+    from rapidfoam.core.caseconfig import read_case_config, stl_files
+
+    try:
+        return [Path(name).stem for name in stl_files(read_case_config(case_dir=case_dir))]
+    except Exception:  # no or broken case_config: the focused checks then report missing values
+        return []
+
+
+def resolve_patches(row: dict[str, Any], spec: Any) -> list[str]:
+    """A threshold's patch list for one row: ``"parts"`` means the row's own STL parts."""
+    if spec == PARTS:
+        return list(row.get("parts") or [])
+    return list(spec or [])
 
 
 def group_in_band(row: dict[str, Any], patches: list[str]) -> float | None:
@@ -641,9 +667,24 @@ def _judge_mesh_screen(rows: list[dict[str, Any]], th: dict[str, Any]) -> None:
             harms.append(f"cells +{row['cells_change_pct']:.0f}%")
 
         # Focused screen: judge named patches (e.g. the endplate) and guard others (e.g. the wing).
-        guard = list(th.get("guard_patches") or [])
+        # "parts" resolves against the candidate's own case; the control must have the same parts.
+        guard = resolve_patches(row, th.get("guard_patches"))
         drop_limit = th.get("guard_in_band_drop_pts")
-        if drop_limit is not None:
+        if drop_limit is not None and th.get("guard_each_patch"):
+            # Each guarded patch on its own, so a small part cannot hide behind a large one.
+            changes: dict[str, float] = {}
+            missing_guard = [p for p in guard if group_in_band(row, [p]) is None
+                             or group_in_band(control, [p]) is None]
+            if not guard or missing_guard:
+                harms.append("guard in-band missing" + (f" ({', '.join(missing_guard)})" if missing_guard else ""))
+            else:
+                for p in guard:
+                    changes[p] = round((group_in_band(row, [p]) - group_in_band(control, [p])) * 100.0, 2)
+                row["guard_in_band_change_pts"] = changes
+                for p, change in changes.items():
+                    if -change > float(drop_limit) + 1e-9:
+                        harms.append(f"guard in-band {p} {change:+.1f} pts")
+        elif drop_limit is not None:
             ours, theirs = group_in_band(row, guard), group_in_band(control, guard)
             if ours is None or theirs is None:
                 harms.append("guard in-band missing")
@@ -652,8 +693,20 @@ def _judge_mesh_screen(rows: list[dict[str, Any]], th: dict[str, Any]) -> None:
                 if (theirs - ours) * 100.0 > float(drop_limit) + 1e-9:
                     harms.append(f"guard in-band {row['guard_in_band_change_pts']:+.1f} pts")
 
-        focus = list(th.get("focus_patches") or [])
+        focus = resolve_patches(row, th.get("focus_patches"))
         focus_gains: list[bool] = []
+        if th.get("focus_any_patch_gain_pts") is not None:
+            per_patch = {}
+            for p in focus:
+                ours, theirs = group_in_band(row, [p]), group_in_band(control, [p])
+                if ours is not None and theirs is not None:
+                    per_patch[p] = round((ours - theirs) * 100.0, 2)
+            if per_patch:
+                best = max(per_patch, key=per_patch.get)
+                row["focus_best_patch_gain"] = {"patch": best, "pts": per_patch[best]}
+            focus_gains.append(
+                bool(per_patch) and max(per_patch.values()) >= float(th["focus_any_patch_gain_pts"]) - 1e-9
+            )
         if th.get("focus_in_band_gain_pts") is not None:
             ours, theirs = group_in_band(row, focus), group_in_band(control, focus)
             if ours is not None and theirs is not None:
@@ -957,13 +1010,20 @@ def print_report(report: dict[str, Any]) -> None:
             )
             th = report.get("thresholds") or {}
             if th.get("focus_patches") or th.get("guard_patches"):
-                focus, guard = list(th.get("focus_patches") or []), list(th.get("guard_patches") or [])
+                focus = resolve_patches(row, th.get("focus_patches"))
+                guard = resolve_patches(row, th.get("guard_patches"))
+                guard_change = row.get("guard_in_band_change_pts")
+                if isinstance(guard_change, dict):  # guard_each_patch: one change per patch
+                    guard_text = ", ".join(f"{p} {v:+.1f}" for p, v in guard_change.items()) + " pts"
+                else:
+                    guard_text = f"{_fmt(guard_change, '+.1f')} pts"
+                best = row.get("focus_best_patch_gain") or {}
+                best_text = f"; best part {best['patch']} {best['pts']:+.1f} pts" if best else ""
                 print(
                     f"  {'':<22} focus {','.join(focus)}: in-band {_fmt(group_in_band(row, focus), '.3f')} "
-                    f"({_fmt(row.get('focus_in_band_gain_pts'), '+.1f')} pts), layers "
+                    f"({_fmt(row.get('focus_in_band_gain_pts'), '+.1f')} pts{best_text}), layers "
                     f"{_fmt(group_layers(row, focus), '.2f')} ({_fmt(row.get('focus_layers_gain'), '+.2f')}); "
-                    f"guard {','.join(guard)}: in-band {_fmt(group_in_band(row, guard), '.3f')} "
-                    f"({_fmt(row.get('guard_in_band_change_pts'), '+.1f')} pts)"
+                    f"guard {','.join(guard)}: in-band {_fmt(group_in_band(row, guard), '.3f')} ({guard_text})"
                 )
     elif any(r.get("compare_to") is not None for r in report["rows"]):
         print(

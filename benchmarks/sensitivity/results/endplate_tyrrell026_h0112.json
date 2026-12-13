@@ -1,0 +1,449 @@
+{
+  "study": "endplate_tyrrell026_h0112",
+  "stage": 2,
+  "kind": "mesh",
+  "benchmark": "tyrrell026_ground_h0112",
+  "question": "Endplate layer study, Stage B (notes/endplate_layers.md): on the wall-resolved Tyrrell 026 mesh at h/c 0.112 (the benchmark's own config, standard), which single snappyHexMesh layer setting gives the endplate a fuller prism stack without harming the wing's layers or the mesh? Candidates, one at a time: minMedialAxisAngle 130, nMedialAxisIter 3, nSmoothThickness 5, featureAngle 80, endplate surface level (5 6) instead of (4 5), and a 20-layer endplate stack instead of 26.",
+  "decision": "Fixed 2026-12-13, after Stage A and before any Stage B case was generated. Each candidate is compared with the control meshed in this study from the same commit. A candidate PASSES if all hold: (1) it meshes, checkMesh is complete, there is no new kind of fatal mesh issue and the refinement cap is not reached; (2) its mesh verdict is no worse than the control's; (3) its cells are at most 1.25 x the control's; (4) the wing's in-band share (first wall cell within 1.5 x the 15 um target either way, area-weighted, from wall_cells.py) is no more than 2 points below the control's; (5) at least one gain on the endplate: in-band share at least 10 points above the control's, or snappy's average layer count at least 4 above the control's (of 26; of 20 for endplate_stack, which is reported separately because it asks for a different stack). A missing value counts as a fail. The best PASS goes on to a full solve against a fresh control (Stage C); none becomes a default without the four-benchmark screen. Force coefficients are not scored here (one solver iteration).",
+  "thresholds": {
+    "focus_patches": [
+      "endplate"
+    ],
+    "guard_patches": [
+      "wing"
+    ],
+    "focus_in_band_gain_pts": 10.0,
+    "focus_layers_gain": 4.0,
+    "guard_in_band_drop_pts": 2.0,
+    "max_cells_increase_pct": 25.0
+  },
+  "rows": [
+    {
+      "name": "control",
+      "label": "benchmark config, unchanged",
+      "position": null,
+      "case_dir": "cases/sens_endplate_tyrrell026_h0112_control",
+      "run": true,
+      "stack_fraction": 0.7713,
+      "first_layer": 0.9467,
+      "layer_patches": {
+        "wing": 0.9192,
+        "endplate": 0.5038
+      },
+      "patch_layers": {
+        "ground": {
+          "faces": 36394,
+          "layers": 16.5
+        },
+        "wing": {
+          "faces": 74970,
+          "layers": 23.9
+        },
+        "endplate": {
+          "faces": 41476,
+          "layers": 13.1
+        }
+      },
+      "cells": 5193600,
+      "max_non_ortho": 64.933585,
+      "max_skewness": 3.468848,
+      "mesh_verdict": "bad",
+      "mesh_fatal": [],
+      "cap_reached": false,
+      "wall_in_band": {
+        "endplate": {
+          "area": 0.04854263126051807,
+          "in_band": 0.3508145280048544
+        },
+        "ground": {
+          "area": 9.999999999999975,
+          "in_band": 0.04740800735710394
+        },
+        "wing": {
+          "area": 0.2543416212296917,
+          "in_band": 0.889331733646547
+        }
+      },
+      "cd_vs_ref_pct": null,
+      "cd_vs_baseline_pct": null,
+      "cl_vs_ref_pct": null,
+      "cl_vs_baseline_pct": null,
+      "verdict": "control"
+    },
+    {
+      "name": "medial_angle",
+      "label": "minMedialAxisAngle 90 -> 130",
+      "position": null,
+      "case_dir": "cases/sens_endplate_tyrrell026_h0112_medial_angle",
+      "run": true,
+      "compare_to": "control",
+      "stack_fraction": 0.8324,
+      "first_layer": 0.9448,
+      "layer_patches": {
+        "wing": 0.9269,
+        "endplate": 0.6615
+      },
+      "patch_layers": {
+        "ground": {
+          "faces": 36394,
+          "layers": 16.5
+        },
+        "wing": {
+          "faces": 74970,
+          "layers": 24.1
+        },
+        "endplate": {
+          "faces": 41476,
+          "layers": 17.2
+        }
+      },
+      "cells": 5380182,
+      "max_non_ortho": 64.862193,
+      "max_skewness": 4.2715568,
+      "mesh_verdict": "bad",
+      "mesh_fatal": [],
+      "cap_reached": false,
+      "wall_in_band": {
+        "endplate": {
+          "area": 0.048542631260521794,
+          "in_band": 0.5101184234446703
+        },
+        "ground": {
+          "area": 9.999999999999975,
+          "in_band": 0.047408007357103946
+        },
+        "wing": {
+          "area": 0.25434162122969184,
+          "in_band": 0.8853478681587897
+        }
+      },
+      "cd_vs_ref_pct": null,
+      "cd_vs_baseline_pct": null,
+      "cl_vs_ref_pct": null,
+      "cl_vs_baseline_pct": null,
+      "stack_gain_pts": 6.11,
+      "first_layer_gain_pts": -0.19,
+      "cells_change_pct": 3.5925369685767095,
+      "guard_in_band_change_pts": -0.4,
+      "focus_in_band_gain_pts": 15.93,
+      "focus_layers_gain": 4.1,
+      "improved": true,
+      "harmed": false,
+      "verdict": "PASS"
+    },
+    {
+      "name": "medial_iter",
+      "label": "nMedialAxisIter 10 -> 3",
+      "position": null,
+      "case_dir": "cases/sens_endplate_tyrrell026_h0112_medial_iter",
+      "run": true,
+      "compare_to": "control",
+      "stack_fraction": 0.8768,
+      "first_layer": 0.9906,
+      "layer_patches": {
+        "wing": 0.9192,
+        "endplate": 0.8
+      },
+      "patch_layers": {
+        "ground": {
+          "faces": 36394,
+          "layers": 16.5
+        },
+        "wing": {
+          "faces": 74970,
+          "layers": 23.9
+        },
+        "endplate": {
+          "faces": 41476,
+          "layers": 20.8
+        }
+      },
+      "cells": 5514171,
+      "max_non_ortho": 64.897683,
+      "max_skewness": 3.0612659,
+      "mesh_verdict": "bad",
+      "mesh_fatal": [],
+      "cap_reached": false,
+      "wall_in_band": {
+        "endplate": {
+          "area": 0.0485426312605246,
+          "in_band": 0.07991090277583361
+        },
+        "ground": {
+          "area": 9.999999999999975,
+          "in_band": 0.04734784953176972
+        },
+        "wing": {
+          "area": 0.25434162122969184,
+          "in_band": 0.024481904508701753
+        }
+      },
+      "cd_vs_ref_pct": null,
+      "cd_vs_baseline_pct": null,
+      "cl_vs_ref_pct": null,
+      "cl_vs_baseline_pct": null,
+      "stack_gain_pts": 10.55,
+      "first_layer_gain_pts": 4.39,
+      "cells_change_pct": 6.17242375231053,
+      "guard_in_band_change_pts": -86.48,
+      "focus_in_band_gain_pts": -27.09,
+      "focus_layers_gain": 7.7,
+      "improved": true,
+      "harmed": true,
+      "verdict": "FAIL (guard in-band -86.5 pts)"
+    },
+    {
+      "name": "smooth_thickness",
+      "label": "nSmoothThickness 20 -> 5",
+      "position": null,
+      "case_dir": "cases/sens_endplate_tyrrell026_h0112_smooth_thickness",
+      "run": true,
+      "compare_to": "control",
+      "stack_fraction": 0.8291,
+      "first_layer": 0.9484,
+      "layer_patches": {
+        "wing": 0.9346,
+        "endplate": 0.6385
+      },
+      "patch_layers": {
+        "ground": {
+          "faces": 36394,
+          "layers": 16.8
+        },
+        "wing": {
+          "faces": 74970,
+          "layers": 24.3
+        },
+        "endplate": {
+          "faces": 41476,
+          "layers": 16.6
+        }
+      },
+      "cells": 5381243,
+      "max_non_ortho": 64.986282,
+      "max_skewness": 3.8696323,
+      "mesh_verdict": "bad",
+      "mesh_fatal": [],
+      "cap_reached": false,
+      "wall_in_band": {
+        "endplate": {
+          "area": 0.04854263126052158,
+          "in_band": 0.46871343961524814
+        },
+        "ground": {
+          "area": 9.999999999999977,
+          "in_band": 0.04830811044327115
+        },
+        "wing": {
+          "area": 0.25434162122969284,
+          "in_band": 0.897874862586725
+        }
+      },
+      "cd_vs_ref_pct": null,
+      "cd_vs_baseline_pct": null,
+      "cl_vs_ref_pct": null,
+      "cl_vs_baseline_pct": null,
+      "stack_gain_pts": 5.78,
+      "first_layer_gain_pts": 0.17,
+      "cells_change_pct": 3.6129659581022766,
+      "guard_in_band_change_pts": 0.85,
+      "focus_in_band_gain_pts": 11.79,
+      "focus_layers_gain": 3.5,
+      "improved": true,
+      "harmed": false,
+      "verdict": "PASS"
+    },
+    {
+      "name": "feature_angle",
+      "label": "featureAngle 170 -> 80",
+      "position": null,
+      "case_dir": "cases/sens_endplate_tyrrell026_h0112_feature_angle",
+      "run": true,
+      "compare_to": "control",
+      "stack_fraction": 0.6237,
+      "first_layer": 0.9923,
+      "layer_patches": {
+        "wing": 0.7346,
+        "endplate": 0.4231
+      },
+      "patch_layers": {
+        "ground": {
+          "faces": 36394,
+          "layers": 16.5
+        },
+        "wing": {
+          "faces": 74970,
+          "layers": 19.1
+        },
+        "endplate": {
+          "faces": 41476,
+          "layers": 11.0
+        }
+      },
+      "cells": 4749699,
+      "max_non_ortho": 64.978472,
+      "max_skewness": 2.4475085,
+      "mesh_verdict": "bad",
+      "mesh_fatal": [],
+      "cap_reached": false,
+      "wall_in_band": {
+        "endplate": {
+          "area": 0.04854263126051602,
+          "in_band": 0.256031195792345
+        },
+        "ground": {
+          "area": 9.999999999999975,
+          "in_band": 0.047408007357103946
+        },
+        "wing": {
+          "area": 0.2543416212296922,
+          "in_band": 0.8071474661337082
+        }
+      },
+      "cd_vs_ref_pct": null,
+      "cd_vs_baseline_pct": null,
+      "cl_vs_ref_pct": null,
+      "cl_vs_baseline_pct": null,
+      "stack_gain_pts": -14.76,
+      "first_layer_gain_pts": 4.56,
+      "cells_change_pct": -8.547077171903883,
+      "guard_in_band_change_pts": -8.22,
+      "focus_in_band_gain_pts": -9.48,
+      "focus_layers_gain": -2.1,
+      "improved": false,
+      "harmed": true,
+      "verdict": "FAIL (guard in-band -8.2 pts; no gain on endplate)"
+    },
+    {
+      "name": "endplate_level",
+      "label": "endplate surface level (4 5) -> (5 6)",
+      "position": null,
+      "case_dir": "cases/sens_endplate_tyrrell026_h0112_endplate_level",
+      "run": true,
+      "compare_to": "control",
+      "stack_fraction": 0.8801,
+      "first_layer": 0.9943,
+      "layer_patches": {
+        "wing": 0.9154,
+        "endplate": 0.8192
+      },
+      "patch_layers": {
+        "ground": {
+          "faces": 36394,
+          "layers": 16.5
+        },
+        "wing": {
+          "faces": 75629,
+          "layers": 23.8
+        },
+        "endplate": {
+          "faces": 43821,
+          "layers": 21.3
+        }
+      },
+      "cells": 5613509,
+      "max_non_ortho": 64.809249,
+      "max_skewness": 4.0581896,
+      "mesh_verdict": "bad",
+      "mesh_fatal": [],
+      "cap_reached": false,
+      "wall_in_band": {
+        "endplate": {
+          "area": 0.04855344927412059,
+          "in_band": 0.6934983659185275
+        },
+        "ground": {
+          "area": 10.000000000000005,
+          "in_band": 0.04739800899349822
+        },
+        "wing": {
+          "area": 0.2543062617063941,
+          "in_band": 0.8866026379064884
+        }
+      },
+      "cd_vs_ref_pct": null,
+      "cd_vs_baseline_pct": null,
+      "cl_vs_ref_pct": null,
+      "cl_vs_baseline_pct": null,
+      "stack_gain_pts": 10.88,
+      "first_layer_gain_pts": 4.76,
+      "cells_change_pct": 8.085123998767706,
+      "guard_in_band_change_pts": -0.27,
+      "focus_in_band_gain_pts": 34.27,
+      "focus_layers_gain": 8.2,
+      "improved": true,
+      "harmed": false,
+      "verdict": "PASS"
+    },
+    {
+      "name": "endplate_stack",
+      "label": "endplate 26 -> 20 layers (1.5 mm stack)",
+      "position": null,
+      "case_dir": "cases/sens_endplate_tyrrell026_h0112_endplate_stack",
+      "run": true,
+      "compare_to": "control",
+      "stack_fraction": 0.8928,
+      "first_layer": 0.9873,
+      "layer_patches": {
+        "wing": 0.9192,
+        "endplate": 0.845
+      },
+      "patch_layers": {
+        "ground": {
+          "faces": 36394,
+          "layers": 16.5
+        },
+        "wing": {
+          "faces": 74970,
+          "layers": 23.9
+        },
+        "endplate": {
+          "faces": 41476,
+          "layers": 16.9
+        }
+      },
+      "cells": 5348587,
+      "max_non_ortho": 64.922672,
+      "max_skewness": 3.3057859,
+      "mesh_verdict": "bad",
+      "mesh_fatal": [],
+      "cap_reached": false,
+      "wall_in_band": {
+        "endplate": {
+          "area": 0.048542631260519206,
+          "in_band": 0.7793028916640321
+        },
+        "ground": {
+          "area": 9.999999999999975,
+          "in_band": 0.04740800735710394
+        },
+        "wing": {
+          "area": 0.25434162122969267,
+          "in_band": 0.888756184362503
+        }
+      },
+      "cd_vs_ref_pct": null,
+      "cd_vs_baseline_pct": null,
+      "cl_vs_ref_pct": null,
+      "cl_vs_baseline_pct": null,
+      "stack_gain_pts": 12.15,
+      "first_layer_gain_pts": 4.06,
+      "cells_change_pct": 2.984192082563153,
+      "guard_in_band_change_pts": -0.06,
+      "focus_in_band_gain_pts": 42.85,
+      "focus_layers_gain": 3.8,
+      "improved": true,
+      "harmed": false,
+      "verdict": "PASS"
+    }
+  ],
+  "recorded_utc": "2026-12-13T14:55:30Z",
+  "provenance": {
+    "git_commit": "e472692a84a774445a05b6887f62b05ad66218ed",
+    "git_dirty": false,
+    "rapidfoam_version": "1.9.0",
+    "python": "3.10.8",
+    "host": "frontend-01",
+    "cases_root": "/work/home/tadtapongc/Rapidamente/cfd/RapidFOAM/cases"
+  }
+}

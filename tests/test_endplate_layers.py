@@ -30,7 +30,9 @@ from benchmarks.sensitivity import (  # noqa: E402
     group_in_band,
     group_layers,
     mesh_metrics,
+    read_part_patches,
     read_wall_in_band,
+    resolve_patches,
     summarise,
 )
 from tests.test_cfmesh_twin import _write_mesh  # noqa: E402
@@ -238,6 +240,79 @@ class FocusedScreenTests(unittest.TestCase):
             self.assertIn("python3 ./wall_cells.py", (case / "run.sh").read_text())
             cfg = json.loads((case / "case_config.json").read_text())
             self.assertEqual(cfg["layers"]["nSmoothThickness"], 5)
+            self.assertEqual(sorted(read_part_patches(case)), ["endplate", "wing"])
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(read_part_patches(Path(tmp)), [])  # no case_config: nothing, not a guess
+
+
+
+GLOBAL_THRESHOLDS = {
+    "focus_patches": "parts",
+    "guard_patches": "parts",
+    "guard_each_patch": True,
+    "focus_in_band_gain_pts": 5.0,
+    "focus_any_patch_gain_pts": 10.0,
+    "guard_in_band_drop_pts": 2.0,
+    "max_cells_increase_pct": 25.0,
+}
+
+
+def _bluff(name, body, stilts, compare_to="control", **kw):
+    """An Ahmed-like row: a large body and small stilts (1 % of the part area)."""
+    row = {"name": name, "run": True, "compare_to": compare_to, "stack_fraction": 0.9, "first_layer": None,
+           "cells": 1_000_000, "mesh_verdict": "bad", "mesh_fatal": [], "cap_reached": False,
+           "parts": ["body", "stilts"],
+           "wall_in_band": {"body": {"area": 0.99, "in_band": body}, "stilts": {"area": 0.01, "in_band": stilts}},
+           "patch_layers": {}}
+    row.update(kw)
+    return row
+
+
+class GlobalScreenTests(unittest.TestCase):
+    """notes/global_layer_settings.md: every part guarded on its own, gain overall or on any part."""
+
+    def _judge(self, *candidates):
+        study = _study(thresholds=dict(GLOBAL_THRESHOLDS), benchmark="ahmed_25deg")
+        report = summarise(study, {"name": "baseline", "run": False},
+                           [_bluff("control", 0.80, 0.30, compare_to=None), *candidates])
+        return {r["name"]: r for r in report["rows"]}
+
+    def test_study_checks(self):
+        self.assertEqual(check_study(_study(thresholds=dict(GLOBAL_THRESHOLDS))), [])
+        bad = _study(thresholds=dict(GLOBAL_THRESHOLDS, guard_each_patch="yes"))
+        self.assertTrue(any("guard_each_patch" in p for p in check_study(bad)))
+        bad = _study(thresholds=dict(GLOBAL_THRESHOLDS, focus_patches="everything"))
+        self.assertTrue(any("focus_patches" in p for p in check_study(bad)))
+        only_any = {"focus_patches": "parts", "focus_any_patch_gain_pts": 10.0}
+        self.assertTrue(any("wall_cells" in p for p in check_study(_study(thresholds=only_any, wall_cells=False))))
+
+    def test_parts_resolve_per_row(self):
+        row = _bluff("x", 0.8, 0.3)
+        self.assertEqual(resolve_patches(row, "parts"), ["body", "stilts"])
+        self.assertEqual(resolve_patches(row, ["wing"]), ["wing"])
+        self.assertEqual(resolve_patches({}, "parts"), [])
+
+    def test_small_part_cannot_hide_behind_a_large_one(self):
+        rows = self._judge(_bluff("hidden_loss", 0.86, 0.20))  # body +6, stilts -10
+        self.assertEqual(rows["hidden_loss"]["verdict"], "FAIL (guard in-band stilts -10.0 pts)")
+        self.assertEqual(rows["hidden_loss"]["guard_in_band_change_pts"], {"body": 6.0, "stilts": -10.0})
+
+    def test_gain_overall_or_on_any_one_part(self):
+        rows = self._judge(_bluff("overall", 0.86, 0.30), _bluff("one_part", 0.80, 0.42),
+                           _bluff("small", 0.83, 0.38), _bluff("edge", 0.79, 0.30))
+        self.assertEqual(rows["overall"]["verdict"], "PASS")
+        self.assertEqual(rows["one_part"]["verdict"], "PASS")  # stilts +12, overall +0.1
+        self.assertEqual(rows["one_part"]["focus_best_patch_gain"], {"patch": "stilts", "pts": 12.0})
+        self.assertEqual(rows["small"]["verdict"], "FAIL (no gain on body, stilts)")
+        self.assertEqual(rows["edge"]["verdict"], "FAIL (no gain on body, stilts)")  # -1 point: no harm, no gain
+
+    def test_missing_part_values(self):
+        no_stilts = _bluff("no_stilts", 0.90, 0.50)
+        del no_stilts["wall_in_band"]["stilts"]
+        no_parts = _bluff("no_parts", 0.90, 0.50, parts=[])
+        rows = self._judge(no_stilts, no_parts)
+        self.assertTrue(rows["no_stilts"]["verdict"].startswith("FAIL (guard in-band missing (stilts)"))
+        self.assertTrue(rows["no_parts"]["verdict"].startswith("FAIL (guard in-band missing"))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,70 @@
+{
+  "name": "global_zerihan_h0158_wr",
+  "stage": 2,
+  "kind": "mesh",
+  "benchmark": "zerihan_double_datum_h0158",
+  "question": "Global layer settings screen (notes/global_layer_settings.md), zerihan_double_datum_h0158 on the benchmark's own wall-resolved config: does minMedialAxisAngle 130, nSmoothThickness 5, or both, give the parts more in-band first wall cells without costing any part its layers?",
+  "decision": "Fixed 2026-12-13, before any case of this screen was generated (notes/global_layer_settings.md). Seven pairs: the shipped fast preset (c09, benchmark mesh settings removed as in search_fast_r2) on ahmed_25deg, tyrrell026_ground_h0112, tyrrell026_freestream, drivaer_notchback (half car) and zerihan_double_datum_h0158, and the wall-resolved benchmark configs of tyrrell026_freestream and zerihan_double_datum_h0158. Per pair a candidate PASSES if all hold: (1) it meshes, checkMesh is complete, no new kind of fatal mesh issue, refinement cap not reached; (2) mesh verdict no worse than the control's; (3) cells at most 1.25 x the control's; (4) every part's in-band share (first wall cell within 1.5 x its target either way, wall_cells.py) is no more than 2 points below the control's, each part on its own; (5) a gain: the parts' area-weighted in-band share at least 5 points above the control's, or any single part's at least 10 points above. A missing value counts as a fail. Across pairs a candidate goes on only if it does no harm (checks 1-4) on all seven pairs and PASSES on at least half (rounded up) of the pairs whose control has a part below 90 % in-band. Going on means the standard-preset rebuild or a fast confirmation judged on forces, with its own rule written first; it is never a default from this screen alone. Force coefficients are not scored here (one solver iteration).",
+  "wall_cells": true,
+  "common_overrides": {
+    "solver": {
+      "end_time": 1,
+      "write_interval": 1
+    },
+    "slurm": {
+      "time": "08:00:00",
+      "mem_per_cpu": "4G"
+    }
+  },
+  "thresholds": {
+    "focus_patches": "parts",
+    "guard_patches": "parts",
+    "guard_each_patch": true,
+    "focus_in_band_gain_pts": 5.0,
+    "focus_any_patch_gain_pts": 10.0,
+    "guard_in_band_drop_pts": 2.0,
+    "max_cells_increase_pct": 25.0
+  },
+  "variants": [
+    {
+      "name": "control",
+      "label": "wall-resolved, unchanged",
+      "n_procs": 32,
+      "overrides": {}
+    },
+    {
+      "name": "medial_angle",
+      "compare_to": "control",
+      "label": "minMedialAxisAngle 90 -> 130",
+      "n_procs": 32,
+      "overrides": {
+        "layers": {
+          "minMedialAxisAngle": 130
+        }
+      }
+    },
+    {
+      "name": "smooth_thickness",
+      "compare_to": "control",
+      "label": "nSmoothThickness 20 -> 5",
+      "n_procs": 32,
+      "overrides": {
+        "layers": {
+          "nSmoothThickness": 5
+        }
+      }
+    },
+    {
+      "name": "both",
+      "compare_to": "control",
+      "label": "minMedialAxisAngle 130 and nSmoothThickness 5",
+      "n_procs": 32,
+      "overrides": {
+        "layers": {
+          "minMedialAxisAngle": 130,
+          "nSmoothThickness": 5
+        }
+      }
+    }
+  ]
+}
