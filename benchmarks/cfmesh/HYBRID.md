@@ -1,7 +1,8 @@
 # Hybrid experiment: cfMesh volume mesh + snappyHexMesh layers
 
-**Status: built 2026-12-13, not yet run.** `--variant hybrid` is in `cfmesh_twin.py`, with tests in
-`tests/test_cfmesh_twin.py`. No case has been submitted. The rules below are
+**Status: built 2026-12-13; Stage 0 run and passed the same day; Stage 1 run the same day and
+failed on both benchmarks, so Stage 2 is not run (see *Results*).** `--variant hybrid` is in `cfmesh_twin.py`, with tests in `tests/test_cfmesh_twin.py`.
+The rules below are
 fixed now, before any case is generated. As in [README.md](README.md), any later change to them is
 written down here with its reason before the affected cases are generated.
 
@@ -194,4 +195,105 @@ The memory setting is not part of either rule. Peak memory is reported as a cost
 
 ## Results
 
-None yet.
+### Stage 0: Ahmed 25° at `fast`, mesh only (2026-12-13)
+
+Jobs 338637 (control) and 338638 (hybrid), both on `cpu-sr850-01`, 16 cores, both `COMPLETED`
+with exit code 0. Both cases were generated locally from `5387270`. `cfmesh_twin.json` records
+`dirty: true`, but only because of untracked folders; no tracked file differed from the commit.
+Report: `results/hybrid_stage0_ahmed_25deg_fast.json`.
+
+**Check 1, can cfMesh's own layer be turned off: no.** In
+`plugins/cfmesh/.../cartesianMeshGenerator.C` (v2606), the `boundaryLayerGeneration` step calls
+`addLayerForAllPatches()` unconditionally. A `boundaryLayers` dictionary only controls the later
+refinement step. The only way to skip it is `workflowControls { stopAfter edgeExtraction; }`, which
+also skips cfMesh's final mesh optimisation, so it is not used. The forced layer stays:
+`cartesianMesh` added 134,382 layer cells. snappy's layers grow on top of it.
+
+**Check 2, does the layering pass run on a cfMesh mesh: pass.** snappy finished "without any
+errors", wrote `nSurfaceLayers`, and reported layers on both part patches.
+
+| | snappy (control) | hybrid |
+| :--- | ---: | ---: |
+| cells | 1.38 M | 1.46 M (1.06 ×) |
+| mesh verdict | bad | marginal |
+| concave cells (checkMesh) | 24,788 | 3,298 |
+| max non-orthogonality / skewness | 64.6 / 3.33 | 65.0 / 3.95 |
+| average layers, body / stilts (of 8, snappy's table) | 7.54 / 3.22 | 7.73 / 6.20 |
+| in-band first cell, body / stilts | 95.8 % / 32.2 % | 97.8 % / 72.2 % |
+| in-band on the parts, area-weighted | 95.0 % | 97.5 % |
+| mesh time (core-hours) | 119 s (0.53) | 36 s (0.16) |
+| whole job elapsed | 2 min 46 s | 1 min 25 s |
+
+Stage 0 is not scored. The Stage 1 rule, applied to this pair only to show how it reads, gives
+*go*: every check holds, and the gain comes from the core-hours arm (0.30 ×). The in-band gain is
++2.5 points, short of the +5 needed for that arm. This is `fast` on Ahmed, so it says nothing
+about Stage 1 at `standard` or about Tyrrell.
+
+What stands out:
+- The **stilts**, where snappy's layers collapse, get nearly twice the layers (6.2 against 3.2),
+  and their in-band share rises from 32 % to 72 %. The body, already near target, barely changes.
+- **Concave cells fall by 7.5 ×.** snappy's 2:1 refinement steps are the usual source of these
+  (`KNOWLEDGE_BASE.md` §5).
+- **Max skewness is higher** (3.95 against 3.33). Both are below checkMesh's limit of 4.
+
+### Stage 1: Tyrrell h/c 0.112 and Ahmed 25° at `standard`, mesh only (2026-12-13)
+
+Jobs 338642–338645, all on `cpu-sr850-01`, 16 cores, all `COMPLETED` with exit code 0. Reports:
+`results/hybrid_stage1_tyrrell026_ground_h0112.json` and `results/hybrid_stage1_ahmed_25deg.json`,
+both written by `cfmesh_twin.py evaluate` on the cluster.
+
+**Verdict: no go on both benchmarks.** Neither goes to Stage 2.
+
+| Check | Tyrrell | Ahmed |
+| :--- | :---: | :---: |
+| 1. meshes, checkMesh complete, no fatal issue | pass | pass |
+| 2. cells within 0.5–2 × | pass (0.80 ×) | pass (1.06 ×) |
+| 3. verdict no worse | pass (bad / bad) | pass (bad / bad) |
+| 4. in-band at most 2 points below | **fail** (−8.4 points) | **fail** (−7.8 points) |
+| 5. a gain (+5 points in-band, or ≤ 0.5 × core-hours) | **fail** (0.85 ×) | pass (0.16 ×) |
+
+| Tyrrell h/c 0.112 | snappy (control) | hybrid |
+| :--- | ---: | ---: |
+| cells | 5.19 M | 4.16 M |
+| concave cells (checkMesh) | 98,742 | 47,378 |
+| max non-orthogonality / skewness | 64.9 / 3.47 | 65.0 / 3.06 |
+| average layers, endplate / wing / ground (of 26) | 13.1 / 23.9 / 16.5 | 6.8 / 22.6 / 15.9 |
+| in-band first cell, endplate / wing | 35.1 % / 88.9 % | 7.8 % / 84.2 % |
+| in-band on the parts, area-weighted | 80.3 % | 71.9 % |
+| endplate first cell, median / target | 4.1 × | 10.0 × |
+| mesh time (core-hours) | 1,319 s (5.86) | 1,126 s (5.00) |
+
+| Ahmed 25° | snappy (control) | hybrid |
+| :--- | ---: | ---: |
+| cells | 6.14 M | 6.53 M |
+| concave cells (checkMesh) | 98,617 | 17,264 |
+| max non-orthogonality / skewness | 66.7 / 3.17 | 64.9 / 4.85 |
+| average layers, body / stilts (of 8) | 7.10 / 2.19 | 7.17 / 5.93 |
+| in-band first cell, body / stilts | 93.4 % / 54.5 % | 85.9 % / 15.0 % |
+| near-target first cell, body / stilts | 95.9 % / 65.7 % | 97.0 % / 97.6 % |
+| in-band on the parts, area-weighted | 92.9 % | 85.1 % |
+| stilts first cell, median / target | 1.25 × | 0.52 × |
+| mesh time (core-hours) | 2,278 s (10.1) | 376 s (1.67) |
+
+What it shows:
+- **The endplate gets worse, not better.** It was the reason for the experiment. Its average layer
+  count halves (13.1 to 6.8) and its in-band share falls from 35 % to 8 %. A cleaner volume mesh
+  around the wing–endplate corner did not stop snappy's layers collapsing there. By the outcome
+  list under Stage 2, that points at snappy's layer algorithm rather than the volume mesh, though
+  this is Stage 1 evidence only, with no solve behind it.
+- **On Ahmed the hybrid's first cells are too thin, not too thick.** Near-target (one-sided) share
+  rises everywhere, but in-band (two-sided) falls: the stilts' median first cell is half the
+  target, and the body's 10th percentile is 0.32 mm against 0.54 mm. The likely cause is cfMesh's
+  forced one-cell layer (Check 1 above) being left as the wall cell where snappy's layers do not
+  sit on top of it. At `fast` (Stage 0) this did not show.
+- **What the hybrid does do well:** far fewer concave cells (2 × fewer on Tyrrell, 5.7 × on Ahmed)
+  and a 6 × cheaper Ahmed mesh. Skewness on Ahmed rises to 4.85, past checkMesh's limit of 4.
+- Peak memory from `sacct` (batch-step MaxRSS) was 48–94 GB, above what the controls were
+  allocated, so it is not a reliable per-job figure and is not used here.
+
+### Run log
+
+- **Stage 1 submitted 2026-12-13:** jobs 338642 (Ahmed control), 338643 (Ahmed hybrid), 338644
+  (Tyrrell control) and 338645 (Tyrrell hybrid). All four were generated locally from `5387270`.
+  `dirty: true` comes only from the uncommitted Stage 0 notes and report; no code differed. Each
+  job has 16 cores and 3 h walltime; the hybrids have 6 GB per core, the controls 2 GB.

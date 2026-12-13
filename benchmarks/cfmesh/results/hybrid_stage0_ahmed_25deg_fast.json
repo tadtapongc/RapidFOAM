@@ -1,0 +1,115 @@
+{
+  "control": {
+    "case": "hyb_mesh_ahmed_25deg_snappy_fast",
+    "mesher": "snappy",
+    "mesh_available": true,
+    "check_mesh_complete": true,
+    "verdict": "bad",
+    "fatal_issues": [],
+    "cells": 1382507,
+    "max_non_ortho": 64.642963,
+    "max_skewness": 3.3331302,
+    "mesh_wall_s": 119.30000000000001,
+    "mesh_core_h": 0.5302222222222223,
+    "near_target_area_fraction": 0.9518033986958686,
+    "in_band_area_fraction": 0.9499084510496717,
+    "wall_cells": {
+      "near_target_factor": 1.5,
+      "patches": {
+        "ahmed_body": {
+          "area_m2": 0.7590729784253476,
+          "faces": 43197,
+          "h_p10_m": 0.0005752056746480827,
+          "h_p50_m": 0.0005752056747369977,
+          "h_p90_m": 0.0005764061595556227,
+          "in_band_area_fraction": 0.9575480480126005,
+          "near_target_area_fraction": 0.9589245049416196,
+          "p50_over_target": 1.0000000000000187,
+          "target_m": 0.000575205674736987
+        },
+        "ahmed_stilts": {
+          "area_m2": 0.00924267015879314,
+          "faces": 1060,
+          "h_p10_m": 0.00052837390156489,
+          "h_p50_m": 0.0010874390567436841,
+          "h_p90_m": 0.0022339603921401,
+          "in_band_area_fraction": 0.3224911007612693,
+          "near_target_area_fraction": 0.3669681471097203,
+          "p50_over_target": 1.890522128873148,
+          "target_m": 0.000575205674736987
+        },
+        "ground": {
+          "area_m2": 13.19737786263143,
+          "faces": 20253,
+          "h_p10_m": 0.018777777777777803,
+          "h_p50_m": 0.03755555555555534,
+          "h_p90_m": 0.03755555555555573
+        }
+      }
+    },
+    "status": "completed",
+    "usable": true
+  },
+  "twin": {
+    "case": "hyb_mesh_ahmed_25deg_hybrid_fast",
+    "mesher": "hybrid",
+    "mesh_available": true,
+    "check_mesh_complete": true,
+    "verdict": "marginal",
+    "fatal_issues": [],
+    "cells": 1458930,
+    "max_non_ortho": 64.987796,
+    "max_skewness": 3.9526832,
+    "mesh_wall_s": 36.32,
+    "mesh_core_h": 0.16142222222222222,
+    "near_target_area_fraction": 0.9816506014271569,
+    "in_band_area_fraction": 0.9748576104981369,
+    "wall_cells": {
+      "near_target_factor": 1.5,
+      "patches": {
+        "ahmed_body": {
+          "area_m2": 0.7584450994092741,
+          "faces": 44688,
+          "h_p10_m": 0.0005752056177818715,
+          "h_p50_m": 0.0005752056747369977,
+          "h_p90_m": 0.0005762161669148135,
+          "in_band_area_fraction": 0.9779785098330239,
+          "near_target_area_fraction": 0.9827549709405254,
+          "p50_over_target": 1.0000000000000187,
+          "target_m": 0.000575205674736987
+        },
+        "ahmed_stilts": {
+          "area_m2": 0.009350592297719992,
+          "faces": 930,
+          "h_p10_m": 0.00032326014633874615,
+          "h_p50_m": 0.000525640967884509,
+          "h_p90_m": 0.0008880350633576691,
+          "in_band_area_fraction": 0.721715271389636,
+          "near_target_area_fraction": 0.8920729983532159,
+          "p50_over_target": 0.9138313319402814,
+          "target_m": 0.000575205674736987
+        },
+        "ground": {
+          "area_m2": 13.197375657880169,
+          "faces": 25300,
+          "h_p10_m": 0.013290139848069975,
+          "h_p50_m": 0.030738429886523668,
+          "h_p90_m": 0.030848088473461564
+        }
+      }
+    },
+    "status": "completed",
+    "usable": true
+  },
+  "decision": {
+    "rule": "hybrid stage 1 (HYBRID.md)",
+    "checks": {
+      "twin_meshed_without_fatal_issue": true,
+      "cells_within_0.5_to_2x": true,
+      "verdict_no_worse": true,
+      "in_band_at_most_2_points_below": true,
+      "gain_in_band_plus_5_or_half_mesh_core_h": true
+    },
+    "go_to_stage2": true
+  }
+}
