@@ -170,7 +170,10 @@
                 </div>
 
                 <div class="form-group col-span-2" id="fidelity-cards-group">
-                  <label>Run configuration</label>
+                  <div class="field-label-row">
+                    <label>Run configuration</label>
+                    <button type="button" class="btn-link-subtle" id="btn-open-preset-info" aria-haspopup="dialog" title="See how each preset was validated and calibrated against wind-tunnel benchmarks">How presets are calibrated</button>
+                  </div>
                   <div class="fidelity-cards">
                     <label class="fidelity-card" data-fidelity="fast">
                       <input type="radio" name="cfg-fidelity" value="fast">
@@ -1884,6 +1887,28 @@
       <div class="modal-footer">
         <button class="btn btn-outline" id="btn-cancel-ssh">Cancel</button>
         <button class="btn btn-primary" id="btn-connect-ssh-submit">Connect & test</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preset Calibration / Provenance Modal Dialog -->
+  <div class="modal" id="preset-info-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="preset-info-title">
+    <div class="modal-backdrop" id="preset-info-backdrop"></div>
+    <div class="modal-dialog modal-dialog-wide">
+      <div class="modal-header">
+        <h3 id="preset-info-title">How fidelity presets are calibrated</h3>
+        <button type="button" class="btn-close" id="btn-close-preset-info" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body modal-body-scroll">
+        <p class="preset-cal-intro">
+          RapidFOAM presets are rebuilt from wind-tunnel benchmarks (Ahmed body, Tyrrell 026 wing, Zerihan two-element wing, Windsor body with and without wheels, and DrivAer notchback) under fixed half-car cell and wall-time budgets — not hand-tuned to a single case.
+        </p>
+        <div id="preset-calibration-list" class="preset-cal-list">
+          <p class="text-muted small">Loading preset calibration details...</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-done-preset-info">Close</button>
       </div>
     </div>
   </div>

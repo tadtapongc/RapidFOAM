@@ -70,6 +70,7 @@ async def api_config_defaults() -> dict[str, Any]:
                     "lateral_factor": DOMAIN_PADDING_FACTORS.get(name, DOMAIN_PADDING_FACTORS["standard"])[2],
                     "top_factor": DOMAIN_PADDING_FACTORS.get(name, DOMAIN_PADDING_FACTORS["standard"])[3],
                 },
+                "calibration": p.get("calibration") or {},
             }
             for name, p in FIDELITY_PRESETS.items()
         },

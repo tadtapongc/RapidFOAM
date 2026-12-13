@@ -51,6 +51,23 @@ FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
         ],
         "near_wake_level": 2,
         "far_wake_level": 1,
+        "calibration": {
+            "status": "validated",
+            "status_label": "Validated · search_fast_r2 (c09)",
+            "budget": "3–5 M half-car cells · ≤ 1 h on 32 cores",
+            "method": (
+                "Selected from a two-round Latin hypercube search (530 tuning runs across 10 wind-tunnel "
+                "cases: Ahmed 0°/12.5°/25°/35°, Tyrrell 026 wing, Zerihan 2-element wing, Windsor body), "
+                "gated on half-car DrivAer cells, wall time, divergence, and ≥ 50 % prism-layer coverage, "
+                "then verified on 3 held-back cases (Tyrrell h/c 0.224 & 0.448, wheeled Windsor)."
+            ),
+            "evidence": (
+                "Tuning error 12.89 vs old 16.43 (improved all 4 families); held-back 12.93 with zero "
+                "flagged families; DrivAer half-car 2.01 M cells / 53 min on 32 cores / 68.3 % layers "
+                "(4L/8L/4H/4W domain); FSAE EV half-car 1.92 M cells / 91.2 % layers, converged at iter 998."
+            ),
+            "source": "benchmarks/sensitivity/results/search_fast_r2.json",
+        },
     },
     "standard": {
         # Default. Measured (benchmarks/README.md §9, stage 1): 3.5-8.4 M cells and 1.0-2.1 h on 16 cores
@@ -95,6 +112,20 @@ FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
         ],
         "near_wake_level": 3,          # rear wing vortex / diffuser
         "far_wake_level": 1,           # downstream transport (saves cells)
+        "calibration": {
+            "status": "legacy",
+            "status_label": "Legacy · rebuild pending",
+            "budget": "10–15 M half-car cells · ≤ 4 h on 64 cores (target)",
+            "method": (
+                "Pre-rebuild default from Stage 1 validation; not yet searched through the multi-geometry "
+                "Latin hypercube preset rebuild."
+            ),
+            "evidence": (
+                "Stage 1 measured: Ahmed 25° C_D −0.9 %; Tyrrell wing 3.5–8.4 M cells (1–2 h on 16c); "
+                "DrivAer full car 21.8 M cells (14.9 h on 32c, above the rebuild target budget)."
+            ),
+            "source": "benchmarks/README.md §9–§10",
+        },
     },
     "fine": {
         # Wall-resolved low-Re tier. No plain-preset run has finished yet, so there is no measured
@@ -151,6 +182,20 @@ FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
         ],
         "near_wake_level": 4,
         "far_wake_level": 2,
+        "calibration": {
+            "status": "legacy",
+            "status_label": "Legacy · rebuild pending",
+            "budget": "30–40 M half-car cells · ≤ 12 h on 128 cores (target)",
+            "method": (
+                "Low-y+ (y+ ≈ 1, 20 layers, wall-function-bridged via Spalding's law) with relaxed "
+                "layer-pass quality gate for thin prisms; not yet run through the preset rebuild."
+            ),
+            "evidence": (
+                "No plain-preset full-car run recorded yet; wall-resolved wing benchmarks (26 layers, "
+                "y+ 1.5–2.0) validate the relaxed thin-prism layer gate."
+            ),
+            "source": "benchmarks/README.md §9–§10",
+        },
     },
 }
 

@@ -2666,6 +2666,116 @@ body.dark-theme {
 #fidelity-cards-group .fidelity-cards {
   grid-template-columns: repeat(4, 1fr);
 }
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.btn-link-subtle {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--accent-primary);
+  cursor: pointer;
+  text-decoration: none;
+  opacity: 0.9;
+  transition: opacity var(--transition-fast);
+}
+.btn-link-subtle:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+.modal-dialog-wide {
+  width: 660px;
+  max-width: 92vw;
+  max-height: 85vh;
+  overflow: hidden;
+}
+.modal-body-scroll {
+  overflow-y: auto;
+  max-height: calc(85vh - 96px);
+}
+.preset-cal-intro {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.preset-cal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.preset-cal-card {
+  background: var(--bg-surface-raised);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.preset-cal-card.is-active {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary-subtle);
+}
+.preset-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.preset-cal-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.preset-cal-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+}
+.preset-cal-badge.is-validated {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.35);
+  background: rgba(52, 211, 153, 0.1);
+}
+.preset-cal-badge.is-legacy {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
+  background: rgba(251, 191, 36, 0.08);
+}
+.preset-cal-spec {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.preset-cal-row {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.preset-cal-row strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.preset-cal-source {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+}
 #cfg-run-mode-hint {
   display: block;
   margin-top: 8px;

@@ -139,6 +139,9 @@ class StudioPresetSyncTest(unittest.TestCase):
                         "top_factor": top,
                     },
                 )
+                self.assertEqual(exposed["calibration"], preset["calibration"])
+                for cal_key in ("status", "status_label", "budget", "method", "evidence", "source"):
+                    self.assertTrue(exposed["calibration"].get(cal_key), f"{name}.calibration.{cal_key} missing")
 
     def test_js_fallback_placeholders_match_presets(self):
         js = (REPO_ROOT / "src/rapidfoam/web/static/js/app.js").read_text(encoding="utf-8")

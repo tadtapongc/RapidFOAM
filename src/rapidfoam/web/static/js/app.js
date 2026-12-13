@@ -332,6 +332,7 @@ class CFDApp {
     this.bindJsonDrawer();
     this.bindSTLUpload();
     this.bindSSHModal();
+    this.bindPresetInfoModal();
     this.bindTelemetryEvents();
     this.initTelemetryHelp();
     this.applyTelemetry3DPanelState();
@@ -2775,6 +2776,79 @@ class CFDApp {
   closeSSHModal() {
     const modal = document.getElementById('ssh-modal');
     if (modal) modal.style.display = 'none';
+  }
+
+  bindPresetInfoModal() {
+    const openBtn = document.getElementById('btn-open-preset-info');
+    const closeBtn = document.getElementById('btn-close-preset-info');
+    const doneBtn = document.getElementById('btn-done-preset-info');
+    const backdrop = document.getElementById('preset-info-backdrop');
+    openBtn?.addEventListener('click', () => this.openPresetInfoModal());
+    closeBtn?.addEventListener('click', () => this.closePresetInfoModal());
+    doneBtn?.addEventListener('click', () => this.closePresetInfoModal());
+    backdrop?.addEventListener('click', () => this.closePresetInfoModal());
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.closePresetInfoModal();
+    });
+  }
+
+  openPresetInfoModal() {
+    const modal = document.getElementById('preset-info-modal');
+    if (!modal) return;
+    this.renderPresetCalibrationModal();
+    modal.style.display = 'flex';
+  }
+
+  closePresetInfoModal() {
+    const modal = document.getElementById('preset-info-modal');
+    if (modal && modal.style.display !== 'none') modal.style.display = 'none';
+  }
+
+  renderPresetCalibrationModal() {
+    const container = document.getElementById('preset-calibration-list');
+    if (!container) return;
+    const selected = this.runMode === 'grid'
+      ? (this.getVal('cfg-study-base-preset') || 'standard')
+      : (this.activeConfig?.fidelity || 'standard');
+    const presets = this.fidelityPresets || {};
+    const titles = { fast: 'Fast', standard: 'Standard', fine: 'Fine' };
+    const cards = Object.entries(titles).map(([key, title]) => {
+      const p = presets[key] || {};
+      const cal = p.calibration || {};
+      const mesh = p.mesh || {};
+      const layers = p.layers || {};
+      const solver = p.solver || {};
+      const domain = p.domain || {};
+      const specParts = [];
+      if (mesh.cells_per_length != null) specParts.push(`L/${mesh.cells_per_length}`);
+      if (Array.isArray(mesh.surface_level)) specParts.push(`surf [${mesh.surface_level.join(', ')}]`);
+      if (mesh.edge_level != null) specParts.push(`edge ${mesh.edge_level}`);
+      if (layers.n_layers != null) specParts.push(`${layers.n_layers}L`);
+      if (layers.y_plus_target != null) specParts.push(`y+ ${layers.y_plus_target}`);
+      if (layers.expansion_ratio != null) specParts.push(`er ${layers.expansion_ratio}`);
+      if (solver.end_time != null) specParts.push(`${solver.end_time} iters`);
+      if (domain.upstream_factor != null && domain.downstream_factor != null) {
+        specParts.push(`domain ${domain.upstream_factor}L/${domain.downstream_factor}L/${domain.top_factor ?? domain.upstream_factor}H/${domain.lateral_factor ?? domain.upstream_factor}W`);
+      }
+      const statusCls = cal.status === 'validated' ? 'is-validated' : 'is-legacy';
+      const statusLabel = cal.status_label || (cal.status === 'validated' ? 'Validated' : 'Pending rebuild');
+      const activeCls = key === selected ? ' is-active' : '';
+      const activeTag = key === selected ? '<span class="card-tag">selected</span>' : '';
+      return `
+        <div class="preset-cal-card${activeCls}" data-cal-fidelity="${key}">
+          <div class="preset-cal-head">
+            <div class="preset-cal-name">${this.escapeHtml(title)} ${activeTag}</div>
+            <span class="preset-cal-badge ${statusCls}">${this.escapeHtml(statusLabel)}</span>
+          </div>
+          ${specParts.length ? `<div class="preset-cal-spec">${this.escapeHtml(specParts.join(' · '))}</div>` : ''}
+          ${cal.budget ? `<div class="preset-cal-row"><strong>Budget:</strong> ${this.escapeHtml(cal.budget)}</div>` : ''}
+          ${cal.method ? `<div class="preset-cal-row"><strong>How derived:</strong> ${this.escapeHtml(cal.method)}</div>` : ''}
+          ${cal.evidence ? `<div class="preset-cal-row"><strong>Measured:</strong> ${this.escapeHtml(cal.evidence)}</div>` : ''}
+          ${cal.source ? `<div class="preset-cal-source">Source: ${this.escapeHtml(cal.source)}</div>` : ''}
+        </div>
+      `;
+    });
+    container.innerHTML = cards.join('');
   }
 
   async submitSSHConnect() {

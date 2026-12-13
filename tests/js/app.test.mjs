@@ -731,6 +731,52 @@ test('updateFidelityCards is a no-op without presets', async () => {
   );
 });
 
+test('preset calibration modal renders provenance, highlights active fidelity, and escapes HTML', async () => {
+  const app = await makeApp(`
+    <button id="btn-open-preset-info"></button>
+    <div id="preset-info-modal" style="display:none">
+      <div id="preset-info-backdrop"></div>
+      <button id="btn-close-preset-info"></button>
+      <div id="preset-calibration-list"></div>
+      <button id="btn-done-preset-info"></button>
+    </div>
+  `);
+  app.activeConfig = { fidelity: 'fast' };
+  app.fidelityPresets = {
+    fast: {
+      mesh: { cells_per_length: 28, surface_level: [3, 4], edge_level: 4 },
+      layers: { n_layers: 8, y_plus_target: 30, expansion_ratio: 1.15 },
+      solver: { end_time: 1600 },
+      domain: { upstream_factor: 4, downstream_factor: 8, lateral_factor: 4, top_factor: 4 },
+      calibration: {
+        status: 'validated',
+        status_label: 'Validated · search_fast_r2 (c09)',
+        budget: '3–5 M half-car cells · ≤ 1 h on 32 cores',
+        method: 'LHS <script>alert(1)</script>',
+        evidence: 'Tuning 12.89, held-back 12.93',
+        source: 'benchmarks/sensitivity/results/search_fast_r2.json',
+      },
+    },
+    standard: {
+      calibration: { status: 'legacy', status_label: 'Legacy · rebuild pending' },
+    },
+    fine: {
+      calibration: { status: 'legacy', status_label: 'Legacy · rebuild pending' },
+    },
+  };
+  app.bindPresetInfoModal();
+  const doc = app._window.document;
+  doc.getElementById('btn-open-preset-info').click();
+  assert.equal(doc.getElementById('preset-info-modal').style.display, 'flex');
+  const fastCard = doc.querySelector('.preset-cal-card[data-cal-fidelity="fast"]');
+  assert.ok(fastCard.classList.contains('is-active'));
+  assert.ok(fastCard.textContent.includes('Validated · search_fast_r2 (c09)'));
+  assert.ok(fastCard.textContent.includes('domain 4L/8L/4H/4W'));
+  assert.ok(!fastCard.innerHTML.includes('<script>'));
+  doc.getElementById('btn-done-preset-info').click();
+  assert.equal(doc.getElementById('preset-info-modal').style.display, 'none');
+});
+
 // ------------------------------------------------- Studio mesh-quality panel
 
 const MESH_BODY = `
