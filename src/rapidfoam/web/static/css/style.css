@@ -2739,7 +2739,7 @@ body.dark-theme {
   gap: 6px;
 }
 .preset-cal-badge {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 999px;
@@ -2773,7 +2773,7 @@ body.dark-theme {
 }
 .preset-cal-source {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-tertiary);
 }
 #cfg-run-mode-hint {
