@@ -13,15 +13,21 @@ For a benchmark this writes two cases from the same RapidFOAM generation:
 Both cases measure their first wall-cell heights with ``wall_cells.py`` after
 meshing, the one layer metric that means the same for both meshers.
 
-The study plan, the translation table and the decision rule are in README.md next
-to this file. The experiment lives outside ``src/``: nothing in the package
-depends on it or on manifold3d.
+``--variant hybrid`` writes a different twin: ``cartesianMesh`` builds the volume mesh
+without boundary layers, and the control's own ``snappyHexMeshDict_layering`` adds
+them, so the layer settings are the control's by construction (HYBRID.md).
+
+The study plan, the translation table and the decision rules are in README.md and
+HYBRID.md next to this file. The experiment lives outside ``src/``: nothing in the
+package depends on it or on manifold3d.
 
 Usage::
 
-    python benchmarks/cfmesh/cfmesh_twin.py generate ahmed_25deg --stage mesh
+    python benchmarks/cfmesh/cfmesh_twin.py generate ahmed_25deg --stage mesh [--variant hybrid]
     python benchmarks/cfmesh/cfmesh_twin.py evaluate cases/cfm_mesh_ahmed_25deg_snappy_standard \
         cases/cfm_mesh_ahmed_25deg_cfmesh_standard
+    python benchmarks/cfmesh/cfmesh_twin.py decide2 control_eval.json hybrid_eval.json \
+        --primary cl --core-hours 119.1 98.0
 """
 
 from __future__ import annotations
@@ -68,6 +74,16 @@ _UNSUPPORTED = (
 MESH_MARK = "# ======================== MESH ========================"
 SOLVE_MARK = "# ======================== SOLVE ========================"
 RENUMBER_LINE = "renumberMesh -overwrite -noFunctionObjects > log.renumberMesh 2>&1"
+SNAPPY_PASS1_LINE = (
+    "mpirun -np $SLURM_NTASKS snappyHexMesh -overwrite -noFunctionObjects -parallel > log.snappyHexMesh 2>&1"
+)
+LAYERING_DICT = "system/snappyHexMeshDict_layering"
+
+# Twin variants: "cfmesh" (cfMesh does everything, README.md) and "hybrid" (cfMesh volume mesh,
+# snappy layering pass, HYBRID.md). Each has its own case-name prefix so the hybrid's fresh
+# controls never collide with the cfMesh study's controls on the cluster.
+VARIANTS = ("cfmesh", "hybrid")
+_PREFIX = {"cfmesh": "cfm", "hybrid": "hyb"}
 WALL_CELLS_CMD = (
     'echo ">>> Measuring first wall-cell heights (cfMesh experiment)"\n'
     f"python3 ./wall_cells.py . {TARGETS_FILE} > log.wallCells 2>&1 || true\n"
@@ -81,10 +97,10 @@ class TwinError(RuntimeError):
 # --------------------------------------------------------------------------- names
 
 
-def case_names(benchmark: str, stage: str, fidelity: str) -> tuple[str, str]:
+def case_names(benchmark: str, stage: str, fidelity: str, variant: str = "cfmesh") -> tuple[str, str]:
     """Return (control, twin) case names for one benchmark."""
-    stem = f"cfm_{stage}_{benchmark}"
-    return f"{stem}_snappy_{fidelity}", f"{stem}_cfmesh_{fidelity}"
+    stem = f"{_PREFIX[variant]}_{stage}_{benchmark}"
+    return f"{stem}_snappy_{fidelity}", f"{stem}_{variant}_{fidelity}"
 
 
 def _fmt(value: float) -> str:
@@ -164,8 +180,12 @@ def feature_angle(cfg: dict[str, Any]) -> float:
 # --------------------------------------------------------------------------- meshDict
 
 
-def build_mesh_dict(cfg: dict[str, Any], patch_types: dict[str, str]) -> str:
+def build_mesh_dict(cfg: dict[str, Any], patch_types: dict[str, str], *, layers: bool = True) -> str:
     """Translate RapidFOAM's derived mesh plan into a cfMesh meshDict.
+
+    ``layers=False`` (the hybrid) leaves out the ``boundaryLayers`` block: snappy's layering
+    pass adds the layers instead. cfMesh may still add its one default layer; HYBRID.md,
+    Stage 0, checks that.
 
     Mapping (README.md, "Translation"):
       base cell                  -> maxCellSize
@@ -252,29 +272,33 @@ def build_mesh_dict(cfg: dict[str, Any], patch_types: dict[str, str]) -> str:
             f"        lengthZ {_fmt(length[2])};",
             "    }",
         ]
-    lines += ["}", "", "boundaryLayers", "{", "    patchBoundaryLayers", "    {"]
-    for patch, spec in sorted(layer_specs(cfg).items()):
+    lines += ["}", ""]
+    if layers:
+        lines += ["boundaryLayers", "{", "    patchBoundaryLayers", "    {"]
+        for patch, spec in sorted(layer_specs(cfg).items()):
+            lines += [
+                f"        {patch}",
+                "        {",
+                f"            nLayers {int(spec['n'])};",
+                f"            thicknessRatio {_fmt(spec['ratio'])};",
+                f"            maxFirstLayerThickness {_fmt(spec['first'])};",
+                "        }",
+            ]
         lines += [
-            f"        {patch}",
-            "        {",
-            f"            nLayers {int(spec['n'])};",
-            f"            thicknessRatio {_fmt(spec['ratio'])};",
-            f"            maxFirstLayerThickness {_fmt(spec['first'])};",
-            "        }",
+            "    }",
+            "    optimiseLayer 1;",
+            "    optimisationParameters",
+            "    {",
+            "        nSmoothNormals 3;",
+            "        maxNumIterations 5;",
+            "        featureSizeFactor 0.4;",
+            "        reCalculateNormals 1;",
+            "        relThicknessTol 0.1;",
+            "    }",
+            "}",
+            "",
         ]
     lines += [
-        "    }",
-        "    optimiseLayer 1;",
-        "    optimisationParameters",
-        "    {",
-        "        nSmoothNormals 3;",
-        "        maxNumIterations 5;",
-        "        featureSizeFactor 0.4;",
-        "        reCalculateNormals 1;",
-        "        relThicknessTol 0.1;",
-        "    }",
-        "}",
-        "",
         "renameBoundary",
         "{",
         "    defaultName unassigned;",
@@ -504,6 +528,50 @@ def twin_run_script(control_script: str, angle: float) -> str:
     return control_script[:start] + cfmesh_mesh_section(angle) + control_script[stop:]
 
 
+def hybrid_mesh_prelude(angle: float) -> str:
+    """The hybrid's MESH steps up to the snappy layering pass (cfMesh volume mesh, then decompose)."""
+    return f"""{MESH_MARK.replace("MESH ", "MESH (hybrid: cfMesh volume, snappy layers) ")}
+echo ">>> Running surfaceFeatureExtract (edge files for edgeMeshRefinement)"
+surfaceFeatureExtract > log.surfaceFeatureExtract 2>&1
+
+echo ">>> Checking the cfMesh surface (feature angle {_fmt(angle)} deg, written by cfmesh_twin.py)"
+checkSurfaceMesh constant/triSurface/{DOMAIN_FMS} > log.checkSurfaceMesh 2>&1 || true
+
+# cartesianMesh is OpenMP-parallel in one process. The thread count is set for this command
+# only, so the MPI steps after it run with the job's default.
+echo ">>> Running cartesianMesh without boundaryLayers (${{SLURM_NTASKS:-1}} OpenMP threads)"
+OMP_NUM_THREADS=${{SLURM_NTASKS:-1}} cartesianMesh > log.cartesianMesh 2>&1
+
+if [ ! -f {LAYERING_DICT} ]; then
+    echo "ERROR: {LAYERING_DICT} is missing - the hybrid would have no layers. Stopping." >&2
+    exit 1
+fi
+
+echo ">>> Decomposing the cfMesh mesh for the snappy layering pass"
+decomposePar > log.decomposePar 2>&1"""
+
+
+def hybrid_run_script(control_script: str, angle: float) -> str:
+    """Replace the control's MESH steps up to and including snappy pass 1 with the cfMesh prelude.
+
+    Everything after pass 1 is the control's own text, unchanged: the layering pass on
+    ``snappyHexMeshDict_layering``, parallel checkMesh, the nSurfaceLayers copy and
+    layer_summary.py, the invalid-cell guard, reconstructParMesh and renumberMesh.
+    """
+    start = control_script.find(MESH_MARK)
+    stop = control_script.find(SOLVE_MARK)
+    if start < 0 or stop < 0 or stop < start:
+        raise TwinError("run.sh: MESH/SOLVE markers not found")
+    if control_script.count(SNAPPY_PASS1_LINE) != 1:
+        raise TwinError("run.sh: snappyHexMesh pass 1 line not found exactly once")
+    pass1_end = control_script.index(SNAPPY_PASS1_LINE) + len(SNAPPY_PASS1_LINE)
+    if not start < pass1_end < stop:
+        raise TwinError("run.sh: snappyHexMesh pass 1 is not inside the MESH section")
+    if f"-dict {LAYERING_DICT}" not in control_script[pass1_end:stop]:
+        raise TwinError("run.sh: the layering pass does not follow snappyHexMesh pass 1")
+    return control_script[:start] + hybrid_mesh_prelude(angle) + control_script[pass1_end:]
+
+
 # --------------------------------------------------------------------------- generation
 
 
@@ -533,8 +601,20 @@ def prepare_control(case: Path) -> None:
 
 def convert_to_cfmesh(case: Path) -> dict[str, Any]:
     """Turn a RapidFOAM-generated case into its cfMesh twin, in place."""
+    return _convert(case, "cfmesh")
+
+
+def convert_to_hybrid(case: Path) -> dict[str, Any]:
+    """Turn a RapidFOAM-generated case into its hybrid twin (cfMesh volume, snappy layers), in place."""
+    return _convert(case, "hybrid")
+
+
+def _convert(case: Path, variant: str) -> dict[str, Any]:
+    hybrid = variant == "hybrid"
     cfg = json.loads((case / "case_config.json").read_text(encoding="utf-8"))
     check_supported(cfg)
+    if hybrid and not (case / LAYERING_DICT).is_file():
+        raise TwinError(f"hybrid needs the control's {LAYERING_DICT} (layers.two_pass on, layers requested)")
     tri_dir = case / "constant" / "triSurface"
     parts = {stem: tri_dir / f"{stem}.stl" for stem in cfg["stl_names"]}
     box = cfg["domain_box"]
@@ -546,17 +626,28 @@ def convert_to_cfmesh(case: Path) -> dict[str, Any]:
     points, surfaces = build_fluid_surface(parts, box["min"], box["max"], roles, push)
     angle = feature_angle(cfg)
     n_features = write_fms(tri_dir / DOMAIN_FMS, points, surfaces, angle)
-    (case / "system" / "meshDict").write_text(build_mesh_dict(cfg, patch_types), encoding="utf-8", newline="\n")
+    (case / "system" / "meshDict").write_text(
+        build_mesh_dict(cfg, patch_types, layers=not hybrid), encoding="utf-8", newline="\n"
+    )
 
     run_sh = case / "run.sh"
-    run_sh.write_text(twin_run_script(run_sh.read_text(encoding="utf-8"), angle), encoding="utf-8", newline="\n")
+    control_script = run_sh.read_text(encoding="utf-8")
+    if hybrid:
+        script = add_wall_cells_step(hybrid_run_script(control_script, angle))
+    else:
+        script = twin_run_script(control_script, angle)
+    run_sh.write_text(script, encoding="utf-8", newline="\n")
     shutil.copy2(HERE / "wall_cells.py", case / "wall_cells.py")
     _write_targets(case, cfg)
-    # The snappy inputs and local run scripts would mesh a different case: remove them.
-    for name in ("system/snappyHexMeshDict", "system/snappyHexMeshDict_layering", "system/blockMeshDict",
-                 "Allrun", "Allrun.parallel"):
+    # The snappy inputs and local run scripts would mesh a different case: remove them. The
+    # hybrid keeps the layering dict (and the part STLs it names) for its layer pass.
+    remove = ["system/snappyHexMeshDict", "system/blockMeshDict", "Allrun", "Allrun.parallel"]
+    if not hybrid:
+        remove.append(LAYERING_DICT)
+    for name in remove:
         (case / name).unlink(missing_ok=True)
     return {
+        "variant": variant,
         "patches": {name: len(tris) for name, tris in sorted(surfaces.items())},
         "feature_angle_deg": angle,
         "feature_edges": n_features,
@@ -564,9 +655,13 @@ def convert_to_cfmesh(case: Path) -> dict[str, Any]:
     }
 
 
-def generate(benchmark: str, *, stage: str, fidelity: str, cases_dir: Path) -> tuple[Path, Path]:
-    """Generate the snappy control and the cfMesh twin for one benchmark."""
-    control_name, twin_name = case_names(benchmark, stage, fidelity)
+def generate(
+    benchmark: str, *, stage: str, fidelity: str, cases_dir: Path, variant: str = "cfmesh"
+) -> tuple[Path, Path]:
+    """Generate the snappy control and the cfMesh (or hybrid) twin for one benchmark."""
+    if variant not in VARIANTS:
+        raise TwinError(f"unknown variant {variant!r}")
+    control_name, twin_name = case_names(benchmark, stage, fidelity, variant)
     made = []
     for name in (control_name, twin_name):
         case = cases_dir / name
@@ -581,7 +676,7 @@ def generate(benchmark: str, *, stage: str, fidelity: str, cases_dir: Path) -> t
         made.append(case)
     control, twin = made
     prepare_control(control)
-    info = convert_to_cfmesh(twin)
+    info = _convert(twin, variant)
     provenance = {
         "benchmark": benchmark,
         "stage": stage,
@@ -603,7 +698,16 @@ _MESH_LOGS = {
     "snappy": ("log.surfaceFeatureExtract", "log.blockMesh", "log.decomposePar", "log.snappyHexMesh",
                "log.snappyHexMesh.layering", "log.reconstructParMesh"),
     "cfmesh": ("log.surfaceFeatureExtract", "log.cartesianMesh"),
+    "hybrid": ("log.surfaceFeatureExtract", "log.cartesianMesh", "log.decomposePar", "log.snappyHexMesh.layering",
+               "log.reconstructParMesh"),
 }
+
+
+def mesher_of(case: Path) -> str:
+    """Which mesh step a case ran: snappy (control), cfmesh (twin) or hybrid."""
+    if not (case / "system" / "meshDict").is_file():
+        return "snappy"
+    return "hybrid" if (case / LAYERING_DICT).is_file() else "cfmesh"
 
 
 def _log_seconds(log: Path) -> float | None:
@@ -662,7 +766,7 @@ def _ntasks(case: Path) -> int | None:
 def evaluate_one(case: Path) -> dict[str, Any]:
     from rapidfoam.postproc.summary import evaluate_case
 
-    mesher = "cfmesh" if (case / "system" / "meshDict").is_file() else "snappy"
+    mesher = mesher_of(case)
     summary = evaluate_case(case)
     mesh = summary.get("mesh") or {}
     times = [_log_seconds(case / name) for name in _MESH_LOGS[mesher]]
@@ -714,6 +818,88 @@ def stage1_decision(control: dict[str, Any], twin: dict[str, Any]) -> dict[str, 
     return {"checks": checks, "go_to_stage2": go}
 
 
+# Best first; mirrors rapidfoam.postproc.checkmesh._VERDICT_ORDER (a test keeps them equal).
+VERDICT_ORDER = ("good", "usable", "marginal", "bad")
+_EPS = 1e-9
+
+
+def _any_of(*arms: bool | None) -> bool | None:
+    """OR over rule arms: True if any arm holds, else None if any is missing, else False."""
+    if any(a is True for a in arms):
+        return True
+    return None if any(a is None for a in arms) else False
+
+
+def hybrid_stage1_decision(control: dict[str, Any], twin: dict[str, Any]) -> dict[str, Any]:
+    """Apply the hybrid's Stage 1 rule (HYBRID.md, fixed 2026-12-13) to one control/hybrid pair."""
+    base = stage1_decision(control, twin)["checks"]
+    checks: dict[str, bool | None] = {
+        "twin_meshed_without_fatal_issue": base["twin_meshed_without_fatal_issue"],
+        "cells_within_0.5_to_2x": base["cells_within_0.5_to_2x"],
+    }
+    c_v, t_v = control.get("verdict"), twin.get("verdict")
+    if c_v in VERDICT_ORDER and t_v in VERDICT_ORDER:
+        checks["verdict_no_worse"] = VERDICT_ORDER.index(t_v) <= VERDICT_ORDER.index(c_v)
+    else:
+        checks["verdict_no_worse"] = None
+    c_in, t_in = control.get("in_band_area_fraction"), twin.get("in_band_area_fraction")
+    have_in = c_in is not None and t_in is not None
+    checks["in_band_at_most_2_points_below"] = (t_in >= c_in - 0.02 - _EPS) if have_in else None
+    c_h, t_h = control.get("mesh_core_h"), twin.get("mesh_core_h")
+    checks["gain_in_band_plus_5_or_half_mesh_core_h"] = _any_of(
+        (t_in >= c_in + 0.05 - _EPS) if have_in else None,
+        (t_h <= 0.5 * c_h + _EPS) if c_h and t_h is not None else None,
+    )
+    go = all(v is True for v in checks.values())
+    return {"rule": "hybrid stage 1 (HYBRID.md)", "checks": checks, "go_to_stage2": go}
+
+
+def _scored_errors(report: dict[str, Any]) -> dict[str, float | None]:
+    """{quantity: |error %|} for every quantity the benchmark scores (it has a tolerance)."""
+    out: dict[str, float | None] = {}
+    for q in ("cd", "cl"):
+        if report.get(f"{q}_tolerance_pct") is not None:
+            err = report.get(f"{q}_error_pct")
+            out[q] = abs(float(err)) if err is not None else None
+    return out
+
+
+def hybrid_stage2_decision(
+    control: dict[str, Any],
+    twin: dict[str, Any],
+    *,
+    primary: str,
+    control_core_h: float | None,
+    twin_core_h: float | None,
+) -> dict[str, Any]:
+    """Apply the hybrid's Stage 2 rule (HYBRID.md) to two ``run_benchmark.py evaluate --json`` reports.
+
+    Core-hours are the whole job (Elapsed x AllocCPUS from sacct); the reports do not carry them.
+    """
+    c_err, t_err = _scored_errors(control), _scored_errors(twin)
+    if primary not in c_err:
+        raise TwinError(f"primary quantity {primary!r} is not scored by this benchmark ({sorted(c_err)})")
+    usable = twin.get("usable")
+    checks: dict[str, bool | None] = {"twin_usable": usable if isinstance(usable, bool) else None}
+    for q, c in c_err.items():
+        t = t_err.get(q)
+        checks[f"{q}_error_at_most_1_point_above"] = None if c is None or t is None else t <= c + 1.0 + _EPS
+    c_p, t_p = c_err[primary], t_err.get(primary)
+    checks[f"gain_{primary}_error_1_point_lower_or_0.8x_core_h"] = _any_of(
+        None if c_p is None or t_p is None else t_p <= c_p - 1.0 + _EPS,
+        (twin_core_h <= 0.8 * control_core_h + _EPS) if control_core_h and twin_core_h is not None else None,
+    )
+    better = all(v is True for v in checks.values())
+    return {
+        "rule": "hybrid stage 2 (HYBRID.md)",
+        "primary": primary,
+        "errors_pct": {"control": c_err, "twin": t_err},
+        "core_hours": {"control": control_core_h, "twin": twin_core_h},
+        "checks": checks,
+        "better": better,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -722,20 +908,47 @@ def main(argv: list[str] | None = None) -> int:
     gen.add_argument("--stage", choices=sorted(STAGE_OVERRIDES), default="mesh")
     gen.add_argument("--fidelity", choices=["fast", "standard", "fine"], default="standard")
     gen.add_argument("--cases-dir", type=Path, default=REPO_ROOT / "cases")
-    ev = sub.add_parser("evaluate", help="compare a control and its twin")
+    gen.add_argument("--variant", choices=VARIANTS, default="cfmesh",
+                     help="cfmesh: cfMesh does everything (README.md); "
+                          "hybrid: cfMesh volume + snappy layers (HYBRID.md)")
+    ev = sub.add_parser("evaluate", help="compare a control and its twin (Stage 1 rule chosen by the twin's mesher)")
     ev.add_argument("control", type=Path)
     ev.add_argument("twin", type=Path)
     ev.add_argument("--out", type=Path, default=None, help="also write the report as JSON here")
+    d2 = sub.add_parser("decide2", help="hybrid Stage 2 rule on two `run_benchmark.py evaluate --json` reports")
+    d2.add_argument("control", type=Path)
+    d2.add_argument("twin", type=Path)
+    d2.add_argument("--primary", choices=["cd", "cl"], required=True, help="primary scored quantity (Tyrrell: cl)")
+    d2.add_argument("--core-hours", type=float, nargs=2, metavar=("CONTROL", "TWIN"), default=(None, None),
+                    help="whole-job core-hours from sacct (Elapsed x AllocCPUS); missing counts as a fail")
+    d2.add_argument("--out", type=Path, default=None, help="also write the report as JSON here")
     args = parser.parse_args(argv)
 
     if args.cmd == "generate":
         for bench in args.benchmarks:
-            control, twin = generate(bench, stage=args.stage, fidelity=args.fidelity, cases_dir=args.cases_dir)
+            control, twin = generate(bench, stage=args.stage, fidelity=args.fidelity, cases_dir=args.cases_dir,
+                                     variant=args.variant)
             print(f"{bench}: {control}\n{' ' * len(bench)}  {twin}")
         return 0
 
+    if args.cmd == "decide2":
+        report = hybrid_stage2_decision(
+            json.loads(args.control.read_text(encoding="utf-8")),
+            json.loads(args.twin.read_text(encoding="utf-8")),
+            primary=args.primary,
+            control_core_h=args.core_hours[0],
+            twin_core_h=args.core_hours[1],
+        )
+        text = json.dumps(report, indent=2)
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(text + "\n", encoding="utf-8")
+        print(text)
+        return 0
+
     pair = {"control": evaluate_one(args.control), "twin": evaluate_one(args.twin)}
-    pair["decision"] = stage1_decision(pair["control"], pair["twin"])
+    decide = hybrid_stage1_decision if pair["twin"]["mesher"] == "hybrid" else stage1_decision
+    pair["decision"] = decide(pair["control"], pair["twin"])
     text = json.dumps(pair, indent=2, default=str)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)

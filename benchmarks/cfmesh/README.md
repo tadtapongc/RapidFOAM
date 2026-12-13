@@ -21,6 +21,8 @@ less converged solve. Details are under *Results*.
 This is an experiment, not a feature. It lives outside `src/`; nothing in the package
 depends on it, and no default changes. Plan and rule written 2026-12-09, before any run.
 
+**Follow-up:** [HYBRID.md](HYBRID.md) tests cfMesh's volume mesh with snappyHexMesh's layering pass on top.
+
 ## Method
 
 `cfmesh_twin.py generate <benchmark>` writes two cases from one RapidFOAM generation:

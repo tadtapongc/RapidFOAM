@@ -27,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Hybrid mesher experiment (`benchmarks/cfmesh/HYBRID.md`).** `cfmesh_twin.py generate --variant hybrid` writes
+  a snappy control and a twin whose volume mesh comes from cfMesh's `cartesianMesh` without `boundaryLayers`, after
+  which the control's own `snappyHexMeshDict_layering` adds the layers unchanged. Cases are prefixed `hyb_` so the
+  fresh controls never collide with the cfMesh study's. `evaluate` applies the hybrid Stage 1 rule when the twin is a
+  hybrid, and the new `decide2` subcommand applies the Stage 2 rule to two `run_benchmark.py evaluate --json`
+  reports plus whole-job core-hours. Rules fixed 2026-12-13, before any run; nothing in `src/` changes.
 - **Two optional budget gates for preset searches.** A `search` study may set
   `thresholds.budget_layer_coverage_min` (a fraction): a budget run whose snappyHexMesh kept prism layers on fewer
   wall faces than that (last `Extruding N out of M faces` line of the layer log) is out, and a run whose coverage

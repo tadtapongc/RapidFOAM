@@ -237,6 +237,23 @@ class MeshDictTests(unittest.TestCase):
     def test_feature_angle(self):
         self.assertEqual(twin.feature_angle(_cfg()), 30.0)
 
+    def test_hybrid_mesh_dict_has_no_layers(self):
+        full = twin.build_mesh_dict(_cfg(), PATCH_TYPES)
+        bare = twin.build_mesh_dict(_cfg(), PATCH_TYPES, layers=False)
+        self.assertNotIn("boundaryLayers", bare)
+        self.assertNotIn("maxFirstLayerThickness", bare)
+        # Everything else is the same translation: refinement and patch renaming unchanged.
+        cut = full.index("boundaryLayers")
+        self.assertEqual(bare[:cut], full[:cut])
+        self.assertEqual(bare[bare.index("renameBoundary"):], full[full.index("renameBoundary"):])
+
+    def test_case_names_per_variant(self):
+        self.assertEqual(twin.case_names("ahmed_25deg", "mesh", "standard"),
+                         ("cfm_mesh_ahmed_25deg_snappy_standard", "cfm_mesh_ahmed_25deg_cfmesh_standard"))
+        # The hybrid's fresh controls must not reuse the cfMesh study's control names.
+        self.assertEqual(twin.case_names("ahmed_25deg", "mesh", "standard", "hybrid"),
+                         ("hyb_mesh_ahmed_25deg_snappy_standard", "hyb_mesh_ahmed_25deg_hybrid_standard"))
+
 
 class RunScriptTests(unittest.TestCase):
     @classmethod
@@ -263,6 +280,32 @@ class RunScriptTests(unittest.TestCase):
         self.assertTrue(out.endswith(solve))
         head = self.script[:self.script.index(twin.MESH_MARK)]
         self.assertTrue(out.startswith(head))
+
+    def test_hybrid_replaces_only_the_volume_mesh_steps(self):
+        out = twin.hybrid_run_script(self.script, 30.0)
+        mesh = out[out.index("# ======================== MESH (hybrid"):out.index(twin.SOLVE_MARK)]
+        self.assertNotIn("blockMesh", mesh)
+        self.assertNotIn(twin.SNAPPY_PASS1_LINE, mesh)  # no castellate/snap pass
+        self.assertIn("OMP_NUM_THREADS=${SLURM_NTASKS:-1} cartesianMesh > log.cartesianMesh", mesh)
+        self.assertNotIn("export OMP_NUM_THREADS", out)  # threads scoped to cartesianMesh only
+        self.assertEqual(mesh.count(f"-dict {twin.LAYERING_DICT}"), 1)
+        self.assertLess(mesh.index("cartesianMesh >"), mesh.index("decomposePar >"))
+        self.assertLess(mesh.index("decomposePar >"), mesh.index(f"-dict {twin.LAYERING_DICT}"))
+        # The control's text after pass 1 is kept byte for byte, through to the end of the script.
+        tail = self.script[self.script.index(twin.SNAPPY_PASS1_LINE) + len(twin.SNAPPY_PASS1_LINE):]
+        self.assertTrue(out.endswith(tail))
+        self.assertIn("layer_summary.py", tail)
+        self.assertIn("Zero or negative cell volume", tail)
+        self.assertIn("reconstructParMesh", tail)
+        head = self.script[:self.script.index(twin.MESH_MARK)]
+        self.assertTrue(out.startswith(head))
+
+    def test_hybrid_refuses_a_script_without_the_layering_pass(self):
+        broken = self.script.replace(f"-dict {twin.LAYERING_DICT}", "-dict system/other")
+        with self.assertRaises(twin.TwinError):
+            twin.hybrid_run_script(broken, 30.0)
+        with self.assertRaises(twin.TwinError):
+            twin.hybrid_run_script(self.script.replace(twin.SNAPPY_PASS1_LINE, "true"), 30.0)
 
     def test_control_gets_wall_cells_after_renumber(self):
         out = twin.add_wall_cells_step(self.script)
@@ -298,6 +341,98 @@ class DecisionTests(unittest.TestCase):
         d = twin.stage1_decision(self._row(), self._row(check_mesh_complete=False))
         self.assertIsNone(d["checks"]["twin_meshed_without_fatal_issue"])
         self.assertFalse(d["go_to_stage2"])
+
+
+class HybridStage1Tests(unittest.TestCase):
+    def _row(self, **kw):
+        base = {"mesh_available": True, "check_mesh_complete": True, "fatal_issues": [], "cells": 1_000_000,
+                "near_target_area_fraction": 0.9, "verdict": "marginal", "in_band_area_fraction": 0.80,
+                "mesh_core_h": 10.0}
+        return {**base, **kw}
+
+    def test_verdict_order_matches_checkmesh(self):
+        from rapidfoam.postproc import checkmesh
+
+        self.assertEqual(list(twin.VERDICT_ORDER), list(checkmesh._VERDICT_ORDER))
+
+    def test_go_on_layer_gain(self):
+        d = twin.hybrid_stage1_decision(self._row(), self._row(in_band_area_fraction=0.85, mesh_core_h=9.0))
+        self.assertTrue(d["go_to_stage2"], d)
+
+    def test_go_on_mesh_time_with_layers_held(self):
+        d = twin.hybrid_stage1_decision(self._row(), self._row(in_band_area_fraction=0.78, mesh_core_h=5.0))
+        self.assertTrue(d["go_to_stage2"], d)  # 2 points below is allowed, half the core-hours is a gain
+
+    def test_no_gain_is_no_go(self):
+        d = twin.hybrid_stage1_decision(self._row(), self._row(in_band_area_fraction=0.84, mesh_core_h=6.0))
+        self.assertFalse(d["checks"]["gain_in_band_plus_5_or_half_mesh_core_h"])
+        self.assertFalse(d["go_to_stage2"])
+
+    def test_each_rule_can_stop(self):
+        gain = {"in_band_area_fraction": 0.9}
+        for kw in ({"fatal_issues": ["x"]}, {"cells": 2_500_000}, {"verdict": "bad"},
+                   {"in_band_area_fraction": 0.77, "mesh_core_h": 1.0}, {"check_mesh_complete": False}):
+            self.assertFalse(twin.hybrid_stage1_decision(self._row(), self._row(**{**gain, **kw}))["go_to_stage2"],
+                             kw)
+
+    def test_better_verdict_passes(self):
+        d = twin.hybrid_stage1_decision(self._row(), self._row(verdict="good", in_band_area_fraction=0.9))
+        self.assertTrue(d["checks"]["verdict_no_worse"])
+
+    def test_missing_values(self):
+        d = twin.hybrid_stage1_decision(self._row(in_band_area_fraction=None), self._row())
+        self.assertIsNone(d["checks"]["in_band_at_most_2_points_below"])
+        self.assertFalse(d["go_to_stage2"])
+        d = twin.hybrid_stage1_decision(self._row(verdict=None), self._row(in_band_area_fraction=0.9))
+        self.assertIsNone(d["checks"]["verdict_no_worse"])
+        self.assertFalse(d["go_to_stage2"])
+        # One gain arm holding is enough even when the other is missing.
+        d = twin.hybrid_stage1_decision(self._row(mesh_core_h=None), self._row(in_band_area_fraction=0.9))
+        self.assertTrue(d["checks"]["gain_in_band_plus_5_or_half_mesh_core_h"])
+        d = twin.hybrid_stage1_decision(self._row(mesh_core_h=None), self._row(in_band_area_fraction=0.8))
+        self.assertIsNone(d["checks"]["gain_in_band_plus_5_or_half_mesh_core_h"])
+
+
+class HybridStage2Tests(unittest.TestCase):
+    TYRRELL = {"usable": True, "cl_error_pct": 10.81, "cl_tolerance_pct": 10.0,
+               "cd_error_pct": 3.64, "cd_tolerance_pct": 20.0}
+
+    def _decide(self, twin_kw, core=(100.0, 100.0), primary="cl"):
+        return twin.hybrid_stage2_decision(self.TYRRELL, {**self.TYRRELL, **twin_kw}, primary=primary,
+                                           control_core_h=core[0], twin_core_h=core[1])
+
+    def test_better_on_primary_error(self):
+        d = self._decide({"cl_error_pct": 9.5, "cd_error_pct": 4.5})
+        self.assertTrue(d["better"], d)
+
+    def test_better_on_cost(self):
+        self.assertTrue(self._decide({}, core=(100.0, 80.0))["better"])
+        self.assertFalse(self._decide({}, core=(100.0, 81.0))["better"])
+
+    def test_each_rule_can_stop(self):
+        for kw in ({"usable": False, "cl_error_pct": 5.0}, {"cl_error_pct": 5.0, "cd_error_pct": 4.7}):
+            self.assertFalse(self._decide(kw)["better"], kw)
+
+    def test_signed_errors_compared_by_size(self):
+        d = self._decide({"cl_error_pct": -9.5})
+        self.assertTrue(d["checks"]["gain_cl_error_1_point_lower_or_0.8x_core_h"])
+
+    def test_unscored_quantity_ignored_and_primary_checked(self):
+        ahmed = {"usable": True, "cd_error_pct": 0.88, "cd_tolerance_pct": 15.0,
+                 "cl_error_pct": None, "cl_tolerance_pct": None}
+        d = twin.hybrid_stage2_decision(ahmed, {**ahmed, "cd_error_pct": 1.5}, primary="cd",
+                                        control_core_h=119.1, twin_core_h=90.0)
+        self.assertNotIn("cl_error_at_most_1_point_above", d["checks"])
+        self.assertTrue(d["better"])
+        with self.assertRaises(twin.TwinError):
+            twin.hybrid_stage2_decision(ahmed, ahmed, primary="cl", control_core_h=1.0, twin_core_h=1.0)
+
+    def test_missing_values_are_not_better(self):
+        self.assertFalse(self._decide({"cd_error_pct": None, "cl_error_pct": 5.0})["better"])
+        self.assertFalse(self._decide({"usable": None, "cl_error_pct": 5.0})["better"])
+        d = self._decide({}, core=(None, None))
+        self.assertIsNone(d["checks"]["gain_cl_error_1_point_lower_or_0.8x_core_h"])
+        self.assertFalse(d["better"])
 
 
 class EvaluationHelperTests(unittest.TestCase):
@@ -443,6 +578,27 @@ class GenerateTests(unittest.TestCase):
             self.assertEqual(prov["patches"]["inlet"], 2)
             with self.assertRaises(twin.TwinError):  # never overwrites a case
                 twin.generate("ahmed_25deg", stage="mesh", fidelity="standard", cases_dir=Path(tmp))
+
+    def test_ahmed_hybrid_pair(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with contextlib.redirect_stdout(io.StringIO()):
+                control, hyb = twin.generate("ahmed_25deg", stage="mesh", fidelity="fast", cases_dir=Path(tmp),
+                                             variant="hybrid")
+            self.assertEqual(control.name, "hyb_mesh_ahmed_25deg_snappy_fast")
+            self.assertEqual(hyb.name, "hyb_mesh_ahmed_25deg_hybrid_fast")
+            # The hybrid runs the control's own layering dict, byte for byte.
+            self.assertEqual((hyb / twin.LAYERING_DICT).read_bytes(), (control / twin.LAYERING_DICT).read_bytes())
+            self.assertFalse((hyb / "system" / "snappyHexMeshDict").exists())
+            self.assertFalse((hyb / "system" / "blockMeshDict").exists())
+            self.assertTrue((hyb / "constant" / "triSurface" / "ahmed_body.stl").is_file())
+            self.assertNotIn("boundaryLayers", (hyb / "system" / "meshDict").read_text())
+            script = (hyb / "run.sh").read_text()
+            self.assertIn("cartesianMesh", script)
+            self.assertEqual(script.count("python3 ./wall_cells.py"), 1)
+            self.assertEqual(twin.mesher_of(hyb), "hybrid")
+            self.assertEqual(twin.mesher_of(control), "snappy")
+            prov = json.loads((hyb / twin.PROVENANCE_FILE).read_text())
+            self.assertEqual(prov["variant"], "hybrid")
 
 
 if __name__ == "__main__":
