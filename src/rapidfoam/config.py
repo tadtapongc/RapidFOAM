@@ -260,11 +260,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # much higher boundary-layer coverage on complex geometry. On by default
         # (it costs ~30-80% more meshing time); set false for a single pass.
         "two_pass": True,
-        # Opt-in target-matching tool: when true and the requested y+ target
-        # cannot be built at the current surface resolution, raise
-        # maxFaceThicknessRatio ('ratio') or also coarsen the finest surface
-        # level ('full') so the target is met instead of being clamped. Off by
-        # default (it is a coverage/target trade-off, not a coverage lever).
+        # Opt-in target-matching tool (bool): when true and the requested y+
+        # target cannot be built at the current surface resolution, raise
+        # maxFaceThicknessRatio (up to 0.8, surface levels untouched) so the
+        # target is met instead of being clamped; if even 0.8 cannot build it,
+        # the plain clamp + warning applies. Off by default (it is a
+        # coverage/target trade-off, not a coverage lever).
         "y_plus_fit": False,
     },
 

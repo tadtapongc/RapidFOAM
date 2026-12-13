@@ -5056,7 +5056,7 @@ class CFDApp {
 
     // The mesh-resolution axis is cells per length. A refinement level encodes
     // it in its name (cpl20 -> 20); a fidelity preset carries it in the
-    // schema-defaults table (fast 20, standard 30, fine 37.5). The level name is
+    // schema-defaults table (e.g. fast 28, standard 30, fine 37.5). The level name is
     // kept as a muted suffix so each row stays identifiable.
     const cellsPerLength = (level) => {
       const match = /^cpl(\d+(?:\.\d+)?)$/i.exec(level);

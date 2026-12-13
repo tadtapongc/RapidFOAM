@@ -51,10 +51,11 @@ def compute_mesh_params(
           2. farWakeBox: Low-cost downstream transport to outlet without numerical
              diffusion, avoiding millions of wasted cells far downstream.
 
-    Fidelity levels:
-        "fast"     — iterative design, quick turnaround (~2-4M cells)
-        "standard" — balanced accuracy/speed for FSAE (~6-9M cells)
-        "fine"     — final report quality (~12-16M cells)
+    Fidelity levels (``meshing.presets.FIDELITY_PRESETS`` holds the measured
+    cell counts and run times):
+        "fast"     — quick iterative design turnaround
+        "standard" — balanced accuracy/speed for FSAE (default)
+        "fine"     — wall-resolved tier (y+ ~ 1)
 
     Returns dict with:
         base_cell_size, surface_level, edge_level, distance_levels,

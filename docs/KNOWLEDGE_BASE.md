@@ -205,7 +205,8 @@ into `meshDiagnostics/` and summarise them into `meshDiagnostics/first_layer.jso
 | `quality.py` | `QUALITY_LIMITS` (main gate), `RELAXED_LIMITS`, `LAYERING_LIMITS` — **single tuning source** for snappy `meshQualityControls` |
 | `plan.py` | `MeshPlan` / `LayerSpec` seam between derivation and emission |
 | `context.py` | `MeshContext`: names/patches/axes the writers need, so writers don't index raw `cfg` |
-| `writers/` | `block_mesh.py`, `snappy.py` (also writes the layering dict), `feature_extract.py` |
+| `writers/` | `block_mesh.py`, `snappy.py` (also writes the layering dict), `feature_extract.py`, `split_ground.py` (`topoSetDict`/`createPatchDict` for `flow.belt` / `flow.ground_no_slip_start`; writes nothing when neither is set) |
+| `pipeline.py` | `emit_mesh_files` — the single entry point that runs all mesh writers |
 
 Known transitional state: `compute_mesh_params` and `resolve_layers` still
 mutate the `cfg` they receive; `build_mesh_plan` protects callers by running

@@ -10,7 +10,7 @@
     "_stl_files": "ASCII STL geometry files located in the fixed stl/ directory (project root)",
     "stl_files": ["geometry.stl"],
 
-    "_fidelity": "Presets: 'fast' (~3-5M cells, ~10-20 min, y+~50), 'standard' (~9-13M cells, ~1-2 hrs, y+~30, RECOMMENDED for general aerodynamics), 'fine' (~20-28M cells, ~4-6 hrs, y+~1). Each preset carries a near-wall y+ target converted to an absolute first-layer thickness from the flow velocity and fluid properties; targets sit near the achievable value for an auto-refined surface (the clamp + CLI warning report when features force finer wall cells). All presets use Spalding-bridging wall functions, so 'fine' is wall-function-bridged at low y+ (not classical wall-resolved).",
+    "_fidelity": "Presets: 'fast' (quick design turnaround, 0.5-1.9 M cells and 6-50 min measured, y+~30), 'standard' (default, balanced accuracy and speed, 3.5-22 M cells and 1-15 h measured, y+~30), 'fine' (wall-resolved tier, y+~1, 20 layers; not measured yet). Each preset carries a near-wall y+ target converted to an absolute first-layer thickness from the flow velocity and fluid properties; the clamp + CLI warning report when the surface resolution cannot build that layer. All presets use Spalding-bridging wall functions, so 'fine' is wall-function-bridged at low y+ (not classical wall-resolved).",
     "fidelity": "standard",
 
     "_section_flow": "--- 2. Flow & Operating Conditions ---",
@@ -171,7 +171,7 @@
             "_CofR": [0.0, 0.0, 0.0]
         },
         "mesh_params": {
-            "_cells_per_length": "Auto base cell = longest STL extent / this number (fast 20, standard 30, fine 37.5)",
+            "_cells_per_length": "Auto base cell = longest STL extent / this number (fast 28, standard 30, fine 37.5)",
             "_base_cell_size": "Explicit metres; use 'auto' to derive from cells_per_length",
             "_auto_size": "false (default) = use the preset levels unchanged. true = feature-based auto-sizing: raise surface/edge refinement so the smallest geometry feature (robust low-percentile STL edge) is resolved. Never coarsens the preset.",
             "_auto_gap": "true (default). Automatically emits snappyHexMesh gapLevel (4 cells across narrow gaps, mode outside, capped at min(levelMax+1, max_surface_level)) on all surfaces without per-part mesh_regions; set false to disable.",
