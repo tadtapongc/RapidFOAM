@@ -1,0 +1,72 @@
+{
+  "name": "search_standard_r1",
+  "kind": "search",
+  "preset": "standard",
+  "status": "APPROVED 2026-12-13 by the user, before any run; frozen from here (changes go in 'corrections' with a date and reason). end_time is fixed, not searched: 2500 for every case, 4500 for Ahmed 35 deg. auto_size and ground_layers have one value (false).",
+  "question": "Preset rebuild, standard round 1 (README section 10): which standard-preset settings give the lowest family-mean error on the ten tuning cases while keeping prism layers on a car and staying inside the standard budget (10-15 M half-car cells, 4 h on 64 cores)? Searched from zero, as fast was; the current standard preset runs as c00.",
+  "decision": "Fixed before running. Gates, scoring, tie band and held-back check as search_fast_r2, with the changes marked CHANGED: every tuning run must pass the gates (no fatal mesh issue, not diverged, forces present, cell cap not reached); case score in points of the reference, wings 2/3 |C_L error| + 1/3 |C_D error|, bodies |C_D error|, the free-air Tyrrell case on |C_L error| alone (its drag reported, not scored; reason in search_fast_r2's decision); combination score the mean over families (ahmed, tyrrell, zerihan, windsor) of each family's case mean; lowest leads, combinations within 1.0 point of the lowest are decided by tuning core-hours. CHANGED (iterations): solver.end_time is not searched. Every tuning, budget and held-back run uses end time 2500 (the benchmark configs' own value) with the normal convergence stop, and Ahmed 35 deg uses 4500, so slant-type flows can settle before they are read (search_fast_r2 notes, deviations 4-6: c09's Ahmed 25 deg was still drifting at 1600 and settled near 2400). The shipped preset's end time is chosen after the round from where the leader's runs settled, and reported with its evidence. Budget case: DrivAer notchback as a half model (-y symmetry at y = 0), generated with --role budget for the ten best-scoring combinations and the preset, on 64 cores (CHANGED from 32). A combination is out if its budget run has over 15 M cells (CHANGED from 5 M), over 4 h wall on 64 cores (CHANGED from 1 h on 32), a reached cell cap, diverges, or keeps prism layers on less than 50 % of the car's wall faces (snappyHexMesh's final 'Extruding N out of M faces' line). DrivAer forces are reported, not gated (STL defect, skewness above 6). The final candidates (the leader and the combinations within its tie band) run the held-back cases: Tyrrell h/c 0.224 and 0.448 and the Windsor body with stationary wheels (windsor_squareback_ww); each held-back family is compared with the same family's tuning score, and a family more than 5 points above it is flagged. The Zerihan family is free-transition data scored with a fully turbulent model (flagged). Fixed, not searched: mesh_params.auto_size off (search_fast_r2: auto_size with max_surface_level 4 caused 4 of 4 skewness failures, and turning it on by default is the user's decision); layers.ground_layers off (README section 10 wing study: ground layers helped nowhere). Cases are generated in the escience project space (--cases-root), not in the home directory.",
+  "thresholds": {
+    "cl_weight": 0.6667,
+    "tie_pts": 1.0,
+    "heldback_flag_pts": 5.0,
+    "budget_cells_max": 15000000,
+    "budget_wall_hours": 4.0,
+    "budget_cores": 64,
+    "budget_layer_coverage_min": 0.5,
+    "budget_gate_diverged": true,
+    "heldback_compare": "family"
+  },
+  "seed": 20261213,
+  "n_samples": 20,
+  "include_preset": true,
+  "common_overrides": {
+    "mesh_params": {
+      "base_cell_size": null,
+      "surface_level": null,
+      "edge_level": null
+    },
+    "layers": null,
+    "mesh_quality": null,
+    "mesh_regions": null,
+    "solver": {
+      "end_time": 2500,
+      "write_interval": 500
+    },
+    "slurm": {
+      "time": "24:00:00",
+      "mem_per_cpu": "2G"
+    }
+  },
+  "cases": [
+    {"benchmark": "ahmed_0deg", "family": "ahmed", "n_procs": 32},
+    {"benchmark": "ahmed_12_5deg", "family": "ahmed", "n_procs": 32},
+    {"benchmark": "ahmed_25deg", "family": "ahmed", "n_procs": 32},
+    {"benchmark": "ahmed_35deg", "family": "ahmed", "n_procs": 32,
+     "overrides": {"solver": {"end_time": 4500, "write_interval": 1500}}},
+    {"benchmark": "tyrrell026_ground_h0112", "family": "tyrrell", "n_procs": 16},
+    {"benchmark": "tyrrell026_freestream", "family": "tyrrell", "n_procs": 32, "score": "lift"},
+    {"benchmark": "zerihan_double_datum_h0158", "family": "zerihan", "n_procs": 32},
+    {"benchmark": "zerihan_double_datum_h0395", "family": "zerihan", "n_procs": 32},
+    {"benchmark": "zerihan_double_low_h0395", "family": "zerihan", "n_procs": 32},
+    {"benchmark": "windsor_squareback_nw", "family": "windsor", "n_procs": 64},
+    {"benchmark": "tyrrell026_ground_h0224", "family": "tyrrell", "role": "heldback", "n_procs": 16},
+    {"benchmark": "tyrrell026_ground_h0448", "family": "tyrrell", "role": "heldback", "n_procs": 16},
+    {"benchmark": "windsor_squareback_ww", "family": "windsor", "role": "heldback", "n_procs": 64},
+    {"benchmark": "drivaer_notchback", "role": "budget", "full_model": false, "n_procs": 64,
+     "overrides": {"domain_faces": {"-y": "symmetry"}, "symmetry_plane": 0.0}}
+  ],
+  "space": [
+    {"key": "mesh_params.cells_per_length", "values": [24, 28, 32, 36]},
+    {"key": "mesh_params.surface_level", "values": [[3, 5], [4, 5], [4, 6]]},
+    {"key": "mesh_params.edge_level", "values": [5, 6, 7]},
+    {"key": "mesh_params.near_wake_level", "values": [2, 3]},
+    {"key": "mesh_params.auto_size", "values": [false]},
+    {"key": "layers.n_layers", "values": [5, 8, 10]},
+    {"key": "layers.y_plus_target", "values": [20, 30, 40]},
+    {"key": "layers.expansion_ratio", "values": [1.1, 1.15, 1.2]},
+    {"key": "layers.ground_layers", "values": [false]},
+    {"key": "schemes.div_U", "values": ["bounded Gauss limitedLinear 1", "bounded Gauss linearUpwind grad(U)"]}
+  ],
+  "fixed_combos": [],
+  "corrections": []
+}
