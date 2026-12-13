@@ -10,19 +10,20 @@ from typing import Any, Callable
 
 FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
     "fast": {
-        # Quick look. Measured (benchmarks/README.md §9, stage 1): 0.34-0.61 M cells and 3-16 min on
-        # 16 cores for the ~1 m Tyrrell wing and Ahmed body; 2.36 M cells and 47 min on 32 cores for DrivAer.
+        # Quick look. Rebuilt in search_fast_r2 (c09, benchmarks/README.md §10): tuning 12.89 vs old 16.43,
+        # held-back 12.93 (zero flagged families); DrivAer half-car 1.66 M cells and 0.74 h on 32 cores
+        # (69.3 % layers); FSAE EV half-car 1.92 M cells, 91.2 % layers, converged at iter 998.
         "desc": "Quick iterative design turnaround",
-        "cell_estimate": "0.3-2.4 M cells measured",
-        "runtime_estimate": "3-50 min measured",
-        "cells_per_length": 20,        # base cell = longest STL extent / 20
-        "surface_level": [3, 4],       # 18.75mm - 9.38mm surface cells at ~3m model
-        "edge_level": 5,               # 4.69mm at edges
-        "n_layers": 5,
+        "cell_estimate": "0.5-1.9 M cells measured",
+        "runtime_estimate": "6-50 min measured",
+        "cells_per_length": 28,        # base cell = longest STL extent / 28
+        "surface_level": [3, 4],       # 13.4mm - 6.7mm surface cells at ~3m model
+        "edge_level": 4,               # 6.7mm at edges
+        "n_layers": 8,
         "expansion_ratio": 1.15,
-        "y_plus_target": 50,
+        "y_plus_target": 30,
         "ground_layers": False,
-        "end_time": 800,
+        "end_time": 1600,
         "write_interval": 400,
         "maxGlobalCells": 10_000_000,
         "nCellsBetweenLevels": 3,       # 3 buffer cells: smooth level transitions

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Unified auto-domain padding (`4L / 8L / 4H / 4W`) across all fidelities.** Set `DOMAIN_PADDING_FACTORS` in
+  `src/rapidfoam/meshing/domain.py` to `(4, 8, 4, 4)` for `fast`, `standard`, and `fine` (previously `3/6/3/3` on
+  `fast` and `5/10/5/5` on `fine`), so switching presets solves the same virtual wind tunnel without blockage drift
+  (still overridable via `domain.*_factor`). Verified A/B on `c09` (`cpu-sr850-01`): Ahmed 25° C<sub>D</sub> error
+  fell from +8.48 % to **+5.57 %** (1.17 M → 1.38 M cells, 54 min on 16c); DrivAer half-car C<sub>D</sub> error
+  fell from +17.27 % to **+12.72 %** (1.66 M → 2.01 M cells, 50 min → **53 min** on 32c, 68.3 % layers).
+- **Rebuilt `fast` fidelity preset (`search_fast_r2` winner `c09`).** Updated `FIDELITY_PRESETS["fast"]` in
+  `src/rapidfoam/meshing/presets.py` from `cells_per_length` 20 / `edge_level` 5 / 5 layers / y+ 50 / 800 iters to
+  **`cells_per_length` 28 / `edge_level` 4 / 8 layers / y+ 30 / 1600 iters** (keeping `surface_level` [3, 4],
+  `near_wake_level` 2, `expansion_ratio` 1.15, `ground_layers` false, `auto_size` false, `limitedLinear 1`).
+  Recorded in `benchmarks/sensitivity/results/search_fast_r2.json`: cuts tuning error from 16.43 (`c00`) to
+  **12.89** across all four geometry families, passes every half-car DrivAer budget gate (1.66 M cells, 0.74 h on
+  32 cores, 69.3 % prism-layer coverage, no divergence), and passes all three held-back cases (12.93 overall, zero
+  flagged families). Also converged cleanly out of the box on a real FSAE EV half-car STL (1.92 M cells, 91.2 %
+  layers, converged at iteration 998).
+
 ### Added
 
 - **Two optional budget gates for preset searches.** A `search` study may set
@@ -23,7 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   held-back family with the same family's tuning score and flags the families more than `heldback_flag_pts`
   above it (`heldback_family_scores`, `heldback_flagged_families`). The default, `"overall"`, keeps the
   round-1 comparison of the held-back mean with the overall score.
-- **Preset search round 2 fixed** (`benchmarks/sensitivity/search_fast_r2.json`, 2026-12-11, not yet run).
+- **Preset search round 2 completed and recorded** (`benchmarks/sensitivity/results/search_fast_r2.json`,
+  `benchmarks/sensitivity/notes/search_fast_r2.md`).
 - **Windsor body with wheels benchmark** (`windsor_squareback_ww`): the Loughborough Windsor square-back with
   stationary wheels, C<sub>D</sub> 0.389 ±10 % on body, pins and wheels, in the same tunnel set-up as the
   no-wheels case. Its prepare script splits the dataset's assembly into the body and the two +y wheels.

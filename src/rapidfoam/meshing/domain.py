@@ -15,17 +15,20 @@ GROUND_EMBED = 0.01
 
 # Default auto-domain padding multipliers per fidelity:
 # (upstream_factor, downstream_factor, lateral_factor, top_factor).
+# Unified across all fidelities so fast/standard/fine solve the same virtual
+# wind tunnel without introducing blockage drift between presets.
 DOMAIN_PADDING_FACTORS: dict[str, tuple[int, int, int, int]] = {
-    "fast": (3, 6, 3, 3),
+    "fast": (4, 8, 4, 4),
     "standard": (4, 8, 4, 4),
-    "fine": (5, 10, 5, 5),
+    "fine": (4, 8, 4, 4),
 }
 
 
 def compute_domain_box(cfg: dict[str, Any], combined_bounds: BBox) -> dict[str, list[float]]:
     """Compute domain bounding box from STL bounds.
 
-    Uses generous padding to avoid blockage effects (standard defaults; scaled by fidelity):
+    Uses generous padding to avoid blockage effects (unified across fidelities;
+    overridable via ``domain.*_factor``):
       - Upstream: 4× geometry length (L)
       - Downstream: 8× geometry length (L)
       - Top (and bottom in free air): 4× geometry height (H)
@@ -43,7 +46,7 @@ def compute_domain_box(cfg: dict[str, Any], combined_bounds: BBox) -> dict[str, 
     up_idx = up_axis_index(cfg)
     lateral_idx = next(i for i in range(3) if i != flow_idx and i != up_idx)
 
-    # Padding factors (reduced for fast fidelity)
+    # Padding factors (unified 4/8/4/4 across fidelities; override via domain.*_factor)
     fidelity = cfg.get("fidelity", "standard")
     default_up, default_down, default_lat, default_top = DOMAIN_PADDING_FACTORS.get(
         fidelity, DOMAIN_PADDING_FACTORS["standard"]

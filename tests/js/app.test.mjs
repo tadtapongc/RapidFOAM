@@ -1478,18 +1478,18 @@ test('override placeholders follow the study base preset in grid mode', async ()
   );
   app._window.document.getElementById('cfg-study-base-preset').value = 'fast';
   app.updateOverridePlaceholders('standard');
-  assert.ok(app._window.document.getElementById('cfg-override-solver-endtime').placeholder.includes('800'));
-  assert.ok(app._window.document.getElementById('cfg-override-layer-nlayers').placeholder.includes('5'));
-  assert.ok(app._window.document.getElementById('cfg-override-layer-yplus').placeholder.includes('50'));
+  assert.ok(app._window.document.getElementById('cfg-override-solver-endtime').placeholder.includes('1600'));
+  assert.ok(app._window.document.getElementById('cfg-override-layer-nlayers').placeholder.includes('8'));
+  assert.ok(app._window.document.getElementById('cfg-override-layer-yplus').placeholder.includes('30'));
   assert.equal(
     app._window.document.querySelector('#cfg-domain-box option[value="auto"]').textContent,
-    'auto (derive automatically: 3L upstream, 6L wake, 3H ceiling, 3W sides)',
+    'auto (derive automatically: 4L upstream, 8L wake, 4H ceiling, 4W sides)',
   );
   app._window.document.getElementById('cfg-study-base-preset').value = 'fine';
   app.updateOverridePlaceholders('standard');
   assert.equal(
     app._window.document.querySelector('#cfg-domain-box option[value="auto"]').textContent,
-    'auto (derive automatically: 5L upstream, 10L wake, 5H ceiling, 5W sides)',
+    'auto (derive automatically: 4L upstream, 8L wake, 4H ceiling, 4W sides)',
   );
   assert.equal(app._window.document.getElementById('cfg-slurm-time').placeholder, 'Auto / preset (14:00:00)');
   assert.equal(app._window.document.getElementById('cfg-slurm-mem').placeholder, 'Auto / preset (4G)');

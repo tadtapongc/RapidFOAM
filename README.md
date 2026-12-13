@@ -418,12 +418,12 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `mesh_params.near_wake_length` / `far_wake_length` | float | wake box lengths, m (or `*_factor` × the model's length along the flow) | max(0.4 m, 1.2 × flow length) / max(1.0 m, 3.5 × flow length) |
 | `mesh_params.extra_refinement_regions` | list | extra `searchableBox` regions (optional gap level) | `[]` |
 | `mesh_regions.<stem>` | object | per-part `surface_level`, `edge_level`, `n_layers` (0 = none), `gap_level`, `gap_mode` | — |
-| `mesh_params.cells_per_length` | float | base cell = longest STL extent / this (5–100) | preset (20 / 30 / 37.5) |
+| `mesh_params.cells_per_length` | float | base cell = longest STL extent / this (5–100) | preset (28 / 30 / 37.5) |
 | `mesh_params.base_cell_size` | float | background cell size, m (wins over `cells_per_length`) | from `cells_per_length` |
 | `mesh_params.surface_level` / `edge_level` | list / int | refinement levels on surfaces `[min, max]` / on feature edges | preset |
 | `mesh_params.nCellsBetweenLevels` | int | buffer cells between refinement levels | `3` |
 | `layers.n_layers` / `expansion_ratio` | int / float | prism layers per wall / growth ratio | preset |
-| `layers.y_plus_target` | float / null | near-wall y+ target (0.1–200); sets the first layer from a flat-plate estimate; the preset value is skipped if you set `first_layer_thickness` | preset (50 / 30 / 1) |
+| `layers.y_plus_target` | float / null | near-wall y+ target (0.1–200); sets the first layer from a flat-plate estimate; the preset value is skipped if you set `first_layer_thickness` | preset (30 / 30 / 1) |
 | `layers.relativeSizes` / `first_layer_thickness` / `min_thickness` | bool / float | thickness units (fraction of cell or metres) / first layer / minimum (used when no y+ target) | `true` / `0.3` / `0.05` |
 | `layers.ground_layers` / `ground_n_layers` | bool / int | prism layers on the moving ground / how many | `false` / `2` |
 | `layers.two_pass` | bool | snap first, then add layers with a separate gate | `true` |
@@ -443,7 +443,7 @@ there only as commented-out blocks; all are still validated.
 
 | Preset | Base cell* | Surface levels | Edge level | Layers | y+ target | Max iterations | Measured cells** | Measured wall time** |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `fast` | L / 20 | 3–4 | 5 | 5 | ~50 | 800 | 0.34–0.61 M (≈1 m models); 2.36 M (DrivAer) | 3–16 min on 16 cores; 47 min on 32 cores |
+| `fast` | L / 28 | 3–4 | 4 | 8 | ~30 | 1600 | 0.5–1.2 M (≈1 m models); 1.66 M (DrivAer half-car) | 6–20 min on 16 cores; 45 min on 32 cores (DrivAer half-car) |
 | `standard` | L / 30 | 4–5 | 6 | 8 | ~30 | 2500 | 3.5–8.4 M (Tyrrell wing); 21.8 M (DrivAer) | 1.0–2.1 h on 16 cores; 14.9 h on 32 cores |
 | `fine` | L / 37.5 | 4–5 | 7 | 20 | ~1 | 2500 | not measured yet | not measured yet |
 
@@ -467,7 +467,7 @@ absolute first-cell height, `Δ₁ = 2 · y+ · ν / u_τ`.
 
 | Preset | Regime | y+ target | Layers | Growth |
 | :--- | :--- | :--- | :--- | :--- |
-| `fast` | wall function | ~50 | 5 | 1.15 |
+| `fast` | wall function | ~30 | 8 | 1.15 |
 | `standard` | wall function | ~30 | 8 | 1.1 |
 | `fine` | low y+ | ~1 | 20 | 1.1 |
 

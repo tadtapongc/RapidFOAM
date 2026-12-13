@@ -1401,9 +1401,9 @@ class CFDApp {
       if (base) fidelity = base;
     }
     const fallback = {
-      fast: { base_cell: 'L/20', surf_min: '3', surf_max: '4', edge: '5', nearwake: '2', farwake: '1', featurecells: '3', maxsurflevel: '6', endtime: '800', writeint: '400', n_layers: '5', expansion: '1.15', yplus: '50', dom_up: 3, dom_down: 6, dom_lat: 3, dom_top: 3, slurm_time: '04:00:00', slurm_mem: '2G' },
+      fast: { base_cell: 'L/28', surf_min: '3', surf_max: '4', edge: '4', nearwake: '2', farwake: '1', featurecells: '3', maxsurflevel: '6', endtime: '1600', writeint: '400', n_layers: '8', expansion: '1.15', yplus: '30', dom_up: 4, dom_down: 8, dom_lat: 4, dom_top: 4, slurm_time: '04:00:00', slurm_mem: '2G' },
       standard: { base_cell: 'L/30', surf_min: '4', surf_max: '5', edge: '6', nearwake: '3', farwake: '1', featurecells: '4', maxsurflevel: '7', endtime: '2500', writeint: '500', n_layers: '8', expansion: '1.10', yplus: '30', dom_up: 4, dom_down: 8, dom_lat: 4, dom_top: 4, slurm_time: '08:00:00', slurm_mem: '2G' },
-      fine: { base_cell: 'L/37.5', surf_min: '4', surf_max: '5', edge: '7', nearwake: '4', farwake: '2', featurecells: '5', maxsurflevel: '8', endtime: '2500', writeint: '500', n_layers: '20', expansion: '1.10', yplus: '1', dom_up: 5, dom_down: 10, dom_lat: 5, dom_top: 5, slurm_time: '14:00:00', slurm_mem: '4G' },
+      fine: { base_cell: 'L/37.5', surf_min: '4', surf_max: '5', edge: '7', nearwake: '4', farwake: '2', featurecells: '5', maxsurflevel: '8', endtime: '2500', writeint: '500', n_layers: '20', expansion: '1.10', yplus: '1', dom_up: 4, dom_down: 8, dom_lat: 4, dom_top: 4, slurm_time: '14:00:00', slurm_mem: '4G' },
     };
     const p = { ...(fallback[fidelity] || fallback.standard) };
     const server = this.fidelityPresets?.[fidelity];

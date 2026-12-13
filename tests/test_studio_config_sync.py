@@ -164,7 +164,12 @@ class StudioPresetSyncTest(unittest.TestCase):
         self.assertIn("maxNonOrtho 65", gate_hint)
         self.assertIn("maxInternalSkewness 5", gate_hint)
         # `fine` is a low-y+ wall-function-bridged mesh, not classical wall-resolved.
-        yplus_hint = next(line for line in html.splitlines() if "Preset: fast 50" in line)
+        fast_yp = FIDELITY_PRESETS["fast"]["y_plus_target"]
+        std_yp = FIDELITY_PRESETS["standard"]["y_plus_target"]
+        fine_yp = FIDELITY_PRESETS["fine"]["y_plus_target"]
+        yplus_hint = next(line for line in html.splitlines() if f"Preset: fast {fast_yp}" in line)
+        self.assertIn(f"standard {std_yp}", yplus_hint)
+        self.assertIn(f"fine {fine_yp}", yplus_hint)
         self.assertIn("low-y+", yplus_hint)
         self.assertNotIn("wall-resolved", yplus_hint)
 

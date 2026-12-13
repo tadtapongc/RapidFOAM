@@ -433,8 +433,8 @@ class RefinementStudyConfigTest(unittest.TestCase):
             p, out_dir=self.root, preset=FIDELITY_PRESETS["fast"])
         for v in variants:
             cfg = json.loads(Path(v["config_path"]).read_text())
-            self.assertEqual(cfg["overrides"]["layers"]["n_layers"], 5)
-            self.assertEqual(cfg["overrides"]["solver"]["end_time"], 800)
+            self.assertEqual(cfg["overrides"]["layers"]["n_layers"], FIDELITY_PRESETS["fast"]["n_layers"])
+            self.assertEqual(cfg["overrides"]["solver"]["end_time"], FIDELITY_PRESETS["fast"]["end_time"])
 
     def test_explicit_override_beats_preset(self):
         # A user's explicit layers/solver must win over the fidelity preset.

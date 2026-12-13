@@ -1371,9 +1371,9 @@ class TestWebAPI(unittest.TestCase):
             {"body": [3.0, 1.0, 5.0], "bracket": [0.3, 0.1, 0.4]},
             ["body", "bracket"],
         )
-        # Fast preset is [3, 4]/edge 5, not standard's [4, 5]/edge 6.
+        # Fast preset is [3, 4]/edge 4, not standard's [4, 5]/edge 6.
         self.assertEqual(out["body"]["surface_level"], [3, 4])
-        self.assertEqual(out["body"]["edge_level"], 5)
+        self.assertEqual(out["body"]["edge_level"], 4)
         self.assertGreater(out["bracket"]["surface_level"][1], out["body"]["surface_level"][1])
 
     def test_geometry_domain_box_layer_preview_explicit_absolute(self):

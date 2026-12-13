@@ -201,12 +201,11 @@ class TestPresetSchema(unittest.TestCase):
                 self.assertIn("slurm_mem_per_cpu", p)
 
     def test_y_plus_tiers_are_ordered(self):
-        # Targets approximate the y+ an auto-sized surface can actually deliver:
-        # the coarser the preset, the higher the target. fine stays the low-y+ tier.
+        # Wall-function tiers (fast, standard) stay at or above 30; fine stays the low-y+ tier.
         fast = FIDELITY_PRESETS["fast"]["y_plus_target"]
         std = FIDELITY_PRESETS["standard"]["y_plus_target"]
         fine = FIDELITY_PRESETS["fine"]["y_plus_target"]
-        self.assertGreater(fast, std)
+        self.assertGreaterEqual(fast, std)
         self.assertGreater(std, fine)
         self.assertLessEqual(fine, 5)
         for name, preset in FIDELITY_PRESETS.items():
