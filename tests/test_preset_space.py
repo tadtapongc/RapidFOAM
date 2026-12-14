@@ -57,7 +57,7 @@ class DecodeTest(unittest.TestCase):
     def test_bounds_of_each_dimension(self):
         low = unit_to_point([0.0] * 10, SPEC)
         high = unit_to_point([1.0] * 10, SPEC)
-        self.assertAlmostEqual(low["surface_size"], 0.0007)
+        self.assertAlmostEqual(low["surface_size"], 0.0014)
         self.assertAlmostEqual(high["surface_size"], 0.0035, places=6)
         self.assertEqual((low["depth"], high["depth"]), (3, 6))
         self.assertEqual((low["ground_gap"], high["ground_gap"]), ("off", -1))

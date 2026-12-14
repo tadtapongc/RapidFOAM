@@ -2,8 +2,8 @@
   "name": "preset_from_zero",
   "status": "DRAFT (2026-12-14). Ranges are provisional (plan preset_from_zero.md §3.4) and are frozen with the Phase 2 rules; the y+ upper bound is set in Phase 0 (plan §12, decision 3) and the shell distances with the Phase 1 rules.",
   "dims": [
-    {"name": "surface_size", "type": "log", "low": 0.0007, "high": 0.0035,
-     "_note": "finest surface cell / L; the shipped fast and standard presets sit at about 0.0022 and 0.0010"},
+    {"name": "surface_size", "type": "log", "low": 0.0014, "high": 0.0035,
+     "_note": "finest surface cell / L; the shipped fast and standard presets sit at about 0.0022 and 0.0010. Low end 0.0014 (was 0.0007) by decision A, 2026-12-14: y+ >= 30 cannot be built on the small wings below it (plan section 3.4, trial pool)"},
     {"name": "depth", "type": "int", "low": 3, "high": 6},
     {"name": "edge_offset", "type": "int", "low": -1, "high": 2},
     {"name": "wake_offset", "type": "int", "low": -2, "high": 0},

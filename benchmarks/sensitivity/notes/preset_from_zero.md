@@ -205,6 +205,33 @@ and y⁺ cannot be built. Such combinations are rejected before they are run and
 silently clamped (the failure behind `search_standard_r1` deviation 1). The rejection uses the
 generator's own record (`layers._resolved.clamped`).
 
+**Trial pool and the wing limit (2026-12-14; decision by the user, same day).** A trial pool was
+drawn on the cluster with the draft ranges and a trial seed (20261214, not the frozen Phase 2
+seed): 3,041 of 16,384 scrambled Sobol points (18.6 %) build their y⁺ on all ten tuning cases and
+the DrivAer budget case. The binding cases are the small wings (Tyrrell and Zerihan, 30 m/s,
+0.25–0.4 m chord): with the first layer at most half the finest surface cell, the largest buildable
+y⁺ on them is 24 at a finest surface cell of 0.0010 L (about the shipped `standard` preset), 33 at
+0.0014 L, 47 at 0.0020 L and 66 at 0.0028 L (L the longest model extent); Ahmed at 25° allows 27,
+38, 54 and 76, and DrivAer 106, 148, 212 and 297. No point finer than 0.0010 L is feasible, and
+0.6 % of those between 0.0010 and 0.0014 L. **Decision A:** keep y⁺ ≥ 30 on every case, so the
+searched finest surface cell starts at about 0.0014 L (draft range 0.0014–0.0035 L). The
+`standard` preset can therefore gain accuracy only from wake, edge and level-depth refinement,
+not from finer surface cells; whether that reaches the `standard` budget window on DrivAer is a
+Phase 0 check (gap table, §6), and if it cannot, that is reported as a finding about wall-function meshes on
+these cases. Alternatives considered and not taken: searching y⁺ as a fraction of the largest
+buildable value (fine surfaces allowed, but the wings' first cell falls into the buffer layer on
+them), and a near-wall-resolved set-up for the wings only (presets would depend on geometry).
+Re-drawn with the narrowed range (same trial seed): 5,314 of 16,384 points (32.4 %) are
+feasible; by y⁺ band, 80 % of points with y⁺ 30–47.5, 40 % at 47.5–65, 10 % at 65–82.5 and none
+above 82.5, so the draft upper bound of 100 is unreachable on the wings; this informs the y⁺ upper
+bound still to be set in Phase 0 (§12, item 3).
+
+**Initial-design spread (finding, trial pool).** The greedy maximin pick of 64 points from the
+trial pool favours the ends of each range: level depth 3/4/5/6 got 25/13/5/21 points, layer counts
+3, 11 and 12 got 13, 11 and 14 while 6 got 1. One-dimensional balance matters for the per-setting
+effects of RQ2; a criterion that also spreads each projection, such as MaxPro (Joseph, Gul & Ba
+2015), is the candidate replacement, to be settled with the Phase 2 rules (§12).
+
 ### 3.5 No effect on the converged result (not part of the study)
 
 Write interval and purge, field reconstruction, extra output fields (wall shear stress, y⁺,
@@ -327,6 +354,7 @@ study tooling):
 | DrivAer mesh per point | snappyHexMesh only (no solve) on the DrivAer half car for every evaluated point, for its realised cell count | small (adds cost, §10) |
 | Optimiser container | Apptainer image with Python, PyTorch (CPU) and BoTorch at pinned versions, built from a definition file kept in the repository; the optimiser step runs as a short SLURM job inside it | small–medium |
 | GCI per Celik et al. (2008) | `postproc/gridstudy.py` uses one ratio from background cells; needs h from realised cell counts, unequal ratios, oscillatory convergence | small–medium |
+| `standard` window reachable at y⁺ ≥ 30 | decision A (§3.4) bounds the finest surface cell at about 0.0014 L; mesh-only DrivAer runs at that bound with the finest wake, edge and depth settings in range show whether the `standard` window (10–15 M cells target, ≤ 4 h on 64 cores) contains feasible points | small (cluster, mesh only) |
 | Realised y⁺ distribution per run | area-weighted distribution and fraction of 5 < y⁺ < 30 | small |
 | Fields kept on an early stop | a clean early stop with `reconstruct: none` deletes fields (forces survive) | small |
 
@@ -592,7 +620,9 @@ A firm estimate replaces this table after Phase 0 (Varney feasibility, repeatabi
 5. The reference node type for the budget windows (proposed: the slower CPU node type, §6).
 6. Initial design size: 64 points (about 6 per setting) or 96 (about 10 per setting, the usual
    rule of thumb; roughly 32 more combinations on every tuning case, §10).
-7. Shipping: if the chosen presets use the ground-gap box (or the study's shell rule or y⁺
+7. The initial-design selection rule: greedy maximin (as written in Phase 2) or a criterion that
+   also spreads each setting's values, such as MaxPro (trial-pool finding, §3.4).
+8. Shipping: if the chosen presets use the ground-gap box (or the study's shell rule or y⁺
    branch), whether the shipped presets turn those options on. Project rule: mesh-changing
    features stay off by default unless the user decides otherwise.
 
@@ -618,6 +648,7 @@ Every later phase still needs its own go-ahead after its rules are written.
 - Daulton, S., Balandat, M., & Bakshy, E. (2021). Parallel Bayesian optimization of multiple noisy objectives with expected hypervolume improvement. *NeurIPS 2021*.
 - Knowles, J. (2006). ParEGO: a hybrid algorithm with on-line landscape approximation for expensive multiobjective optimization problems. *IEEE Trans. Evol. Comput.* 10(1), 50–66.
 - Ament, S., Daulton, S., Eriksson, D., Balandat, M., & Bakshy, E. (2023). Unexpected improvements to expected improvement for Bayesian optimization. *NeurIPS 2023*.
+- Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for computer experiments. *Biometrika* 102(2), 371–380.
 - Loeppky, Sacks & Welch (2009) — as cited in `preset_bayes_search.md`. Snoek et al. (2012) and Ginsbourger et al. (2010) were considered in earlier drafts and are no longer used.
 - Ruhrmann & Zhang (2003); Senior (2002) — as cited in `preset_bayes_search.md`.
 - Varney, M., Passmore, M., Wittmeier, F., & Kuthada, T. (2020). DrivAer experimental aerodynamic dataset, Loughborough University, CC BY-NC 4.0. <https://figshare.com/articles/dataset/DrivAer_Experimental_Aerodynamic_Dataset/12881213>
