@@ -12,6 +12,11 @@ end time (2500 iterations, 4500 for Ahmed 35°) in place of a searched one, beca
 `search_fast_r2`'s Ahmed 25° runs were read before the flow had settled (deviations 4–6
 of that log).
 
+**Stopped by the user on 2026-12-14 at 9 of 210 runs, all in `c00`–`c02`; no result is recorded and
+the study is not resubmitted.** The preset rebuild continues under a new plan,
+[`preset_from_zero.md`](preset_from_zero.md), which does not use these runs. The cases stay in the
+project space.
+
 ## Timeline
 
 | Date (UTC+07) | Event |
@@ -21,6 +26,7 @@ of that log).
 | 2026-12-13 | 210 tuning cases (c00–c20 × 10 benchmarks) generated on the cluster at commit `debd7b6` plus the study file copied in by scp (not yet committed; md5 `14eaf377c6b4f3324ae2c451528db4e6`), with `--role tuning --cases-root /work/project/escience/tadtapongc/RapidFOAM-cases/search_standard_r1`. No errors in the log. Checked: every `run.sh` has 24 h walltime and the planned core count (Tyrrell h0112 16, Windsor 64, the rest 32); `endTime` 2500, Ahmed 35° 4500; each combo's layer count and `div(phi,U)` match the plan on Ahmed 25°. |
 | 2026-12-13 | All 210 case folders symlinked into the cluster checkout's `cases/` so the Web Studio lists them (its listing finds all 210, status Generated; the full listing of 458 cases took 19 s). Deleting a case from the Studio removes only the link. No jobs submitted yet. |
 | 2026-12-13 13:28 | User approved submission. Throttled submitter `~/search_submit.sh` started (pid 13544, at most 20 of this study's jobs queued, combos c00–c20 in order; job IDs in `~/search_submit_search_standard_r1.log`), first job 338611. At 13:30, 3 jobs were running (80 cores) and the rest were waiting with reason Priority/Resources: the cluster was busy. |
+| 2026-12-14 08:35 | Stopped at the user's request. Submitter (pid 13544, `frontend-03`) killed; 20 queued or running jobs cancelled with `scancel`, two of them running (`c00` Zerihan datum h0158 and h0395). `sacct`: 9 completed, 20 cancelled; the rest were never submitted. No data deleted. The user then replaced the round 3 plan with a from-zero study (`preset_from_zero.md`), approved the same day. |
 
 ## Deviations and things a reader must know
 
@@ -82,6 +88,7 @@ its u_τ, not a solved y⁺):
 
 **Actions.**
 - The round 1 results report gives each combination's built y⁺ next to its target.
-- Round 2 is designed knowing this. Before it is drafted, decide whether it searches the y⁺
+- Round 2 is designed knowing this. *(2026-12-14: superseded. The from-zero plan searches the y⁺ the
+  generator can build and rejects infeasible combinations instead of clamping them.)* Before it is drafted, decide whether it searches the y⁺
   actually built: either `y_plus_fit` on, or `maxFaceThicknessRatio` in the search space, so
   y⁺ 30–40 can be built on the finer surface levels.

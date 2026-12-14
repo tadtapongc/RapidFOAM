@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Preset rebuild plan replaced (docs only).** `benchmarks/sensitivity/notes/preset_from_zero.md`
+  (approved 2026-12-14, three independent audits) replaces the round 3 plan (`preset_bayes_search.md`,
+  marked superseded, never run): best-practice settings fixed, ten mesh and numerics settings searched from
+  zero by one multi-objective Bayesian search with wall-time budgets, V&V 20 validation and pre-registration,
+  for publication. `search_standard_r1` was stopped at 9 of 210 runs and records no result. No code changes yet.
+
 - **Unified auto-domain padding (`4L / 8L / 4H / 4W`) across all fidelities.** Set `DOMAIN_PADDING_FACTORS` in
   `src/rapidfoam/meshing/domain.py` to `(4, 8, 4, 4)` for `fast`, `standard`, and `fine` (previously `3/6/3/3` on
   `fast` and `5/10/5/5` on `fine`), so switching presets solves the same virtual wind tunnel without blockage drift

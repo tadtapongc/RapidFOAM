@@ -1,5 +1,8 @@
 # Preset rebuild, round 3: screen everything, then tune what matters (plan)
 
+> **Superseded on 2026-12-14** by [`preset_from_zero.md`](preset_from_zero.md), approved by the user
+> the same day. Nothing in this plan was built or run. The text below is kept as written.
+
 **Status: plan approved in principle by the user on 2026-12-13, with every recommendation taken
 (see *Decisions*). Nothing is built, generated or run.** Cluster runs start only after
 `search_standard_r1` and the global layer settings screen are recorded. This round covers `fast`

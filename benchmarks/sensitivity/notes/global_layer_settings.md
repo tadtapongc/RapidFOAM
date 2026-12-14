@@ -40,7 +40,8 @@ snappy's medial-axis rule deliberately thins them to about 1.1–1.3 mm
 that rule, so a harm on the flap would show here first.
 
 **Configs.** The `fast` preset is the shipped `c09`, which is what the team runs. The `standard`
-preset is still being rebuilt by `search_standard_r1`, so it is not screened now; see *After the
+preset was being rebuilt by `search_standard_r1` (stopped 2026-12-14; the rebuild now follows
+[`preset_from_zero.md`](preset_from_zero.md)), so it is not screened now; see *After the
 screen*. Tyrrell h/c 0.112 in its own wall-resolved config is already measured in Stage B, so it
 is not re-run.
 
@@ -113,7 +114,8 @@ so the jobs will run in waves.
 
 - **A candidate that clears the screen** goes into the rebuild of the `standard` preset as a fixed
   setting: the next `search_standard` round, or a confirmation run against the shipped `fast`
-  (`c09`). It is then judged on forces against the wind tunnel, the way the presets are judged.
+  (`c09`). *(2026-12-14: the preset rebuild now follows `preset_from_zero.md`, which does not take
+  settings from earlier studies, so a passing candidate would only feed a confirmation against `c09`.)* It is then judged on forces against the wind tunnel, the way the presets are judged.
   The full-solve rule is written before those runs.
 - **If neither clears it:** both settings stay at their defaults. The endplate fix stays a per-case
   choice, as `mesh_regions.endplate`, and the "refine thin parts" rule becomes the next question.
@@ -171,3 +173,5 @@ so the jobs will run in waves.
   | Study | Jobs |
   | :--- | :--- |
   | `global_drivaer_notchback_fast` | 338711–338714 |
+- **2026-12-14 08:31:** 26 of 28 jobs done; DrivAer 338713 and 338714 still pending. Results not yet
+  evaluated against the rule.
