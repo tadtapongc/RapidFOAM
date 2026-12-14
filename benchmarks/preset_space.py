@@ -99,6 +99,9 @@ def check_spec(spec: Mapping[str, Any]) -> list[str]:
     far = fixed.get("far_wake_length_factor")
     if not isinstance(far, (int, float)) or isinstance(far, bool) or far <= 0:
         problems.append("fixed.far_wake_length_factor must be a positive number")
+    far_offset = fixed.get("far_wake_offset")
+    if not isinstance(far_offset, int) or isinstance(far_offset, bool) or far_offset > 0:
+        problems.append("fixed.far_wake_offset must be an integer level offset from l0, at most 0")
     return problems
 
 
@@ -152,6 +155,7 @@ def point_to_settings(point: Mapping[str, Any], spec: Mapping[str, Any]) -> dict
         "mesh_params.near_wake_level": l0 + int(point["wake_offset"]),
         "mesh_params.near_wake_length_factor": float(point["wake_length"]),
         "mesh_params.far_wake_length_factor": float(fixed["far_wake_length_factor"]),
+        "mesh_params.far_wake_level": l0 + int(fixed["far_wake_offset"]),
         "mesh_params.distance_shells": shells,
         "mesh_params.ground_gap.enabled": point["ground_gap"] != "off",
         "layers.y_plus_target": float(point["y_plus"]),
@@ -166,8 +170,11 @@ def point_to_settings(point: Mapping[str, Any], spec: Mapping[str, Any]) -> dict
     return settings
 
 
-def point_problems(point: Mapping[str, Any]) -> list[str]:
-    """Reasons a point cannot be generated on any geometry (empty when it can)."""
+def point_problems(point: Mapping[str, Any], spec: Mapping[str, Any] | None = None) -> list[str]:
+    """Reasons a point cannot be generated on any geometry (empty when it can).
+
+    With ``spec``, the fixed far-wake and shell levels (offsets from l0) are checked too.
+    """
     problems: list[str] = []
     cpl = cells_per_length(point)
     lo, hi = CELLS_PER_LENGTH_RANGE
@@ -178,6 +185,11 @@ def point_problems(point: Mapping[str, Any]) -> list[str]:
         problems.append("near-wake level below 0")
     if point["ground_gap"] != "off" and d - 1 + int(point["ground_gap"]) < 0:
         problems.append("ground-gap level below 0")
+    if spec is not None:
+        fixed = spec["fixed"]
+        offsets = [int(fixed["far_wake_offset"])] + [int(o) for _c, o in fixed["shells"]]
+        if d - 1 + min(offsets) < 0:
+            problems.append("far-wake or shell level below 0")
     return problems
 
 
@@ -253,7 +265,7 @@ def build_pool(
     for u in unit_points:
         total += 1
         point = unit_to_point(u, spec)
-        reasons = point_problems(point)
+        reasons = point_problems(point, spec)
         if not reasons:
             for bench in sorted(facts):
                 if not y_plus_check(point, facts[bench])["feasible"]:
@@ -291,6 +303,59 @@ def maximin_select(unit_points: Sequence[Sequence[float]], k: int, seed: int) ->
     return chosen
 
 
+def window_case_name(point_name: str, benchmark: str) -> str:
+    return f"window_{point_name}_{benchmark}"
+
+
+def window_cases(
+    study_path: Path,
+    points_path: Path,
+    benchmark: str,
+    *,
+    cases_root: Path,
+    n_procs: int,
+    dry_run: bool = False,
+) -> list[Path]:
+    """Mesh-only cases of named points on one benchmark, set up exactly as the study's case.
+
+    For the budget-window checks (plan §6, Phase 0): each point's settings are layered
+    on the study's ``common_overrides`` and the benchmark's case ``overrides``, then the
+    solve is cut to one iteration so the run reports the mesh (cells, snappyHexMesh time)
+    and stops. Every point must be feasible on the benchmark.
+    """
+    from benchmarks.run_benchmark import generate_benchmark_case
+    from benchmarks.sensitivity import merged_search_config, search_case_layers, settings_not_applied
+
+    study = json.loads(Path(study_path).read_text(encoding="utf-8"))
+    study.setdefault("name", Path(study_path).stem)
+    cases = [c for c in study["cases"] if c["benchmark"] == benchmark]
+    if not cases:
+        raise ValueError(f"benchmark {benchmark!r} is not a case of {study_path}")
+    case = dict(cases[0], n_procs=n_procs)
+    doc = json.loads(Path(points_path).read_text(encoding="utf-8"))
+    spec = load_spec(Path(points_path).parent / doc["spec"])
+    facts = benchmark_facts(benchmark)
+    written: list[Path] = []
+    for name, point in doc["points"].items():
+        problems = point_problems(point, spec)
+        y_plus = y_plus_check(point, facts)
+        if problems or not y_plus["feasible"]:
+            raise ValueError(f"point {name!r} is not feasible on {benchmark}: {problems or y_plus}")
+        combo = {"name": name, "settings": point_to_settings(point, spec)}
+        wrong = settings_not_applied(merged_search_config(study, case, combo), combo["settings"])
+        if wrong:
+            raise RuntimeError(f"point {name!r}: settings not applied: " + "; ".join(wrong))
+        layers = search_case_layers(study, case, combo)
+        layers.append({"case_name": window_case_name(name, benchmark),
+                       "solver": {"end_time": 1, "write_interval": 1},
+                       "slurm": {"time": doc.get("slurm_time", "04:00:00")}})
+        out = generate_benchmark_case(benchmark, case_dir=Path(cases_root) / window_case_name(name, benchmark),
+                                      dry_run=dry_run, config_overrides=layers)
+        if out is not None:
+            written.append(Path(out))
+    return written
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """``facts`` caches each benchmark's geometry facts; ``pool`` draws the feasible pool and the design."""
     import argparse
@@ -307,7 +372,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--seed", type=int, required=True)
     p.add_argument("--design", type=int, default=64, help="initial design size")
     p.add_argument("--out", type=Path, required=True)
+    w = sub.add_parser("window", help="mesh-only cases of named points on one benchmark (budget-window check)")
+    w.add_argument("--study", type=Path, required=True, help="study whose case set-up the cases copy")
+    w.add_argument("--points", type=Path, required=True, help="named points JSON (its 'spec' is relative to it)")
+    w.add_argument("--benchmark", required=True)
+    w.add_argument("--cores", type=int, required=True)
+    w.add_argument("--cases-root", type=Path, default=REPO_ROOT / "cases")
+    w.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
+
+    if args.cmd == "window":
+        out = window_cases(args.study, args.points, args.benchmark, cases_root=args.cases_root,
+                           n_procs=args.cores, dry_run=args.dry_run)
+        print(f"{len(out)} case(s) written" if not args.dry_run else "dry run complete")
+        return 0
 
     if args.cmd == "facts":
         store = json.loads(args.out.read_text(encoding="utf-8")) if args.out.is_file() else {}
@@ -349,6 +427,7 @@ __all__ = [
     "point_to_settings",
     "sobol_unit",
     "unit_to_point",
+    "window_cases",
     "y_plus_check",
 ]
 

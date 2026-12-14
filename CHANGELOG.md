@@ -68,6 +68,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `space`; its points become the combinations, numbered from `c01`. Draft from-zero study in
   `benchmarks/sensitivity/drafts/preset_from_zero.json`: the ten tuning cases and the DrivAer budget case,
   ground-gap body parts per case, benchmark mesh settings removed. Not runnable until its design is drawn.
+- **Budget-window check (`preset_space.py window`).** Mesh-only cases of named points on one benchmark,
+  set up as a study's case (its overrides, then the point, then a one-iteration solve). Points for the
+  `standard` window check on DrivAer in `benchmarks/sensitivity/spaces/standard_window_check.json`. The
+  study space now sets the far-wake level relative to the surface levels (`fixed.far_wake_offset`), and
+  the draft study's DrivAer case is a half model as in earlier rounds.
 
 - **Built y⁺ in search reports.** `sensitivity.py evaluate` on a search study now lists, per
   combination, the y⁺ target and the range of y⁺ the tuning cases were actually generated with,

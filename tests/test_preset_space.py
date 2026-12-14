@@ -6,6 +6,7 @@ import random
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
@@ -49,7 +50,7 @@ class SpecTest(unittest.TestCase):
         bad = {"dims": [{"name": "depth", "type": "int", "low": 3.5, "high": 2}], "fixed": {"shells": [[0, 1]]}}
         text = " | ".join(check_spec(bad))
         for expected in ("dims must be, in order", "needs numeric low < high", "fixed.shells",
-                         "fixed.far_wake_length_factor"):
+                         "fixed.far_wake_length_factor", "fixed.far_wake_offset"):
             self.assertIn(expected, text)
 
 
@@ -81,6 +82,7 @@ class DecodeTest(unittest.TestCase):
         self.assertTrue(s["mesh_params.ground_gap.enabled"])
         # Shells: 4 and 12 bulk-surface cells (base / 2**3) at l0 - 1 and l0 - 2.
         self.assertEqual(s["mesh_params.distance_shells"], [[0.5, 2], [1.5, 1]])
+        self.assertEqual(s["mesh_params.far_wake_level"], 1)  # l0 - 2, like the outer shell
         self.assertEqual(s["layers.y_plus_correlation"], "turbulent")
         self.assertEqual(s["layers.y_plus_infeasible"], "error")
 
@@ -95,6 +97,12 @@ class DecodeTest(unittest.TestCase):
         self.assertEqual(point_problems(_point(surface_size=0.0007, depth=3)), ["cells_per_length outside 5-100"])
         self.assertIn("near-wake level below 0", point_problems(_point(surface_size=0.06, depth=1,
                                                                         wake_offset=-2)))
+
+
+    def test_fixed_levels_below_zero_are_reported_with_the_spec(self):
+        point = _point(surface_size=0.03, depth=1, wake_offset=0, ground_gap="off")  # l0 = 0
+        self.assertEqual(point_problems(point), [])
+        self.assertIn("far-wake or shell level below 0", point_problems(point, SPEC))
 
 
 class YPlusCheckTest(unittest.TestCase):
@@ -173,6 +181,39 @@ class MaximinTest(unittest.TestCase):
     def test_refuses_more_than_the_pool(self):
         with self.assertRaises(ValueError):
             maximin_select([[0.1], [0.2]], 3, seed=0)
+
+
+class WindowCasesTest(unittest.TestCase):
+    """Mesh-only cases built with the draft study's set-up (on Ahmed: its geometry is analytic)."""
+
+    def test_window_cases_copy_the_study_set_up_and_stop_after_meshing(self):
+        import tempfile
+
+        from benchmarks.preset_space import window_cases
+        from rapidfoam.core.caseconfig import read_case_config
+
+        study = REPO_ROOT / "benchmarks" / "sensitivity" / "drafts" / "preset_from_zero.json"
+        points = REPO_ROOT / "benchmarks" / "sensitivity" / "spaces" / "standard_window_check.json"
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("sys.stdout"):
+            out = window_cases(study, points, "ahmed_25deg", cases_root=Path(tmp), n_procs=8)
+            self.assertEqual([p.name for p in out], [f"window_{n}_ahmed_25deg" for n in
+                                                     ("finest_d3", "finest_d6", "middle", "coarsest")])
+            cfg = read_case_config(case_dir=out[1])
+            self.assertEqual(cfg["solver"]["end_time"], 1)
+            self.assertEqual(cfg["parallel"]["n_procs"], 8)
+            self.assertEqual(cfg["mesh_params"]["surface_level"], [5, 6])
+            self.assertEqual(cfg["mesh_params"]["edge_level"], 8)
+            self.assertEqual(cfg["layers"]["n_layers"], 12)
+            self.assertEqual(cfg["mesh_params"]["ground_gap"]["parts"], ["ahmed_body"])
+            self.assertIn(3, [r["level"] for r in cfg["mesh_params"]["refinement_regions"]])  # far wake l0 - 2
+
+    def test_refuses_a_benchmark_the_study_does_not_list(self):
+        from benchmarks.preset_space import window_cases
+
+        study = REPO_ROOT / "benchmarks" / "sensitivity" / "drafts" / "preset_from_zero.json"
+        points = REPO_ROOT / "benchmarks" / "sensitivity" / "spaces" / "standard_window_check.json"
+        with self.assertRaises(ValueError):
+            window_cases(study, points, "naca0012_wing_a8", cases_root=Path("."), n_procs=8, dry_run=True)
 
 
 class FactsTest(unittest.TestCase):
