@@ -4,11 +4,18 @@ The geometry is NOT stored in this repository: the dataset is licensed CC BY-NC 
 (Varney, Pavia, Passmore & Crickmore, Loughborough University,
 doi:10.17028/rd.lboro.13161284). This script reads the dataset's binary STL of the
 square-back model without wheels (``Windsor_Square_nW_Simplified_Assembly.stl``, in
-millimetres), checks its SHA-256, and writes it as one ASCII STL in metres next to
+millimetres), checks its SHA-256, and writes it as two ASCII STLs in metres next to
 this script (``*.stl`` is git-ignored):
 
-* ``windsor_nw.stl`` - the body and its four mounting pins (the pins carry the
-  model to the balance under the floor, so they are part of the measured force)
+* ``windsor_nw_body.stl`` - the body (every shell of the assembly except the pins)
+* ``windsor_nw_pins.stl`` - the four mounting pins, which carry the model to the
+  balance under the floor, so they are part of the measured force
+
+The assembly is a set of separate closed shells. A pin is a shell whose lowest point
+is below the body's underside (the lowest point of the largest shell): the pins run
+from inside the body through the floor. Keeping them in their own STL lets a mesh
+refinement under the body (``mesh_params.ground_gap``) leave them out; the scored
+force is the total of both patches, as before.
 
 Coordinates keep the dataset's frame (SAE J1594): origin mid-track, mid-wheelbase on
 the tunnel floor, x rearward (= flow direction), y to the right, z up.
@@ -34,7 +41,11 @@ HERE = Path(__file__).resolve().parent
 SOURCE_NAME = "Windsor_Square_nW_Simplified_Assembly.stl"
 SHA256 = "e8e9f92b6ce59478430c5179b14c3abc225ed8dc0c7124cf95a8dfa8d5389b81"
 OUT_NAME = "windsor_nw"
+BODY_NAME = "windsor_nw_body"
+PINS_NAME = "windsor_nw_pins"
+EXPECTED_PINS = 4
 MM_TO_M = 0.001
+WELD_DIGITS = 4  # vertices closer than 1e-4 mm are one vertex when finding shells
 
 
 def read_source(source: Path) -> bytes:
@@ -58,6 +69,86 @@ def binary_triangles(data: bytes):
     for i in range(count):
         v = struct.unpack_from("<12f", data, 84 + 50 * i)
         yield v[0:3], v[3:6], v[6:9], v[9:12]
+
+
+def shells(triangles: list) -> list[list[int]]:
+    """Group triangle indices into connected shells (triangles sharing a vertex)."""
+    parent: list[int] = []
+    index: dict[tuple, int] = {}
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    first_vertex: list[int] = []
+    for tri in triangles:
+        ids = []
+        for vert in tri[1:]:
+            key = tuple(round(c, WELD_DIGITS) for c in vert)
+            if key not in index:
+                index[key] = len(parent)
+                parent.append(len(parent))
+            ids.append(index[key])
+        root = find(ids[0])
+        for other in ids[1:]:
+            other = find(other)
+            if other != root:
+                parent[other] = root
+        first_vertex.append(ids[0])
+    groups: dict[int, list[int]] = {}
+    for t, v in enumerate(first_vertex):
+        groups.setdefault(find(v), []).append(t)
+    return sorted(groups.values(), key=len, reverse=True)
+
+
+def split_pins(triangles: list, up: int = 2) -> tuple[list, list]:
+    """``(body, pins)`` triangles: pins are shells reaching below the largest shell's lowest point."""
+    groups = shells(triangles)
+    if not groups:
+        return [], []
+
+    def lowest(group: list[int]) -> float:
+        return min(v[up] for t in group for v in triangles[t][1:])
+
+    body_floor = lowest(groups[0])
+    body, pins = [], []
+    for group in groups:
+        target = pins if lowest(group) < body_floor - 1e-6 else body
+        target.extend(triangles[t] for t in group)
+    return body, pins
+
+
+def write_ascii(triangles: list, out_path: Path, name: str, scale: float = MM_TO_M) -> dict:
+    """Write *triangles* (normal, v1, v2, v3) as an ASCII STL scaled by *scale*; return facet count and bbox."""
+    lo, hi = [1e30] * 3, [-1e30] * 3
+    with out_path.open("w", encoding="ascii", newline="\n") as fh:
+        fh.write(f"solid {name}\n")
+        for normal, *verts in triangles:
+            fh.write("  facet normal {:.6e} {:.6e} {:.6e}\n    outer loop\n".format(*normal))
+            for vert in verts:
+                xyz = [c * scale for c in vert]
+                lo = [min(a, b) for a, b in zip(lo, xyz)]
+                hi = [max(a, b) for a, b in zip(hi, xyz)]
+                fh.write("      vertex {:.9e} {:.9e} {:.9e}\n".format(*xyz))
+            fh.write("    endloop\n  endfacet\n")
+        fh.write(f"endsolid {name}\n")
+    return {"facets": len(triangles), "min": lo, "max": hi}
+
+
+def convert_split(data: bytes, out_dir: Path, expected_pins: int | None = EXPECTED_PINS) -> dict:
+    """Write the body and the pins of *data* (binary STL, mm) as two ASCII STLs in metres."""
+    triangles = list(binary_triangles(data))
+    body, pins = split_pins(triangles)
+    n_pins = sum(1 for _ in shells(pins)) if pins else 0
+    if expected_pins is not None and n_pins != expected_pins:
+        raise ValueError(f"found {n_pins} pin shells, expected {expected_pins}")
+    return {
+        BODY_NAME: write_ascii(body, out_dir / f"{BODY_NAME}.stl", BODY_NAME),
+        PINS_NAME: write_ascii(pins, out_dir / f"{PINS_NAME}.stl", PINS_NAME),
+        "pin_shells": n_pins,
+    }
 
 
 def convert(data: bytes, out_path: Path, name: str = OUT_NAME, scale: float = MM_TO_M) -> dict:
@@ -91,10 +182,17 @@ def main(argv=None) -> int:
     if digest != SHA256 and not args.skip_checksum:
         print(f"SHA-256 mismatch for {SOURCE_NAME}: {digest} (expected {SHA256})", file=sys.stderr)
         return 1
-    stats = convert(data, args.out_dir / f"{OUT_NAME}.stl")
-    print(f"{OUT_NAME}: {stats['facets']} facets")
-    print("bbox min " + " ".join(f"{v:.4f}" for v in stats["min"])
-          + "  max " + " ".join(f"{v:.4f}" for v in stats["max"]))
+    try:
+        stats = convert_split(data, args.out_dir)
+    except ValueError as exc:
+        print(f"{SOURCE_NAME}: {exc}", file=sys.stderr)
+        return 1
+    for name in (BODY_NAME, PINS_NAME):
+        part = stats[name]
+        print(f"{name}: {part['facets']} facets, bbox min "
+              + " ".join(f"{v:.4f}" for v in part["min"])
+              + "  max " + " ".join(f"{v:.4f}" for v in part["max"]))
+    print(f"pin shells: {stats['pin_shells']}")
     return 0
 
 

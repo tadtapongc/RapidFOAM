@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Windsor benchmark: pins in their own STL.** `windsor_squareback_nw/prepare_geometry.py` now writes
+  `windsor_nw_body.stl` and `windsor_nw_pins.stl` (the four shells reaching below the body's underside,
+  checked: 4 pins, 5,760 of 2,498,748 facets) instead of one `windsor_nw.stl`, so a refinement under the
+  body can leave the pins out. Same geometry; the scored force is still the total of both. Prepared
+  geometry on the cluster must be regenerated with the script.
 - **Preset rebuild plan replaced (docs only).** `benchmarks/sensitivity/notes/preset_from_zero.md`
   (approved 2026-12-14, three independent audits) replaces the round 3 plan (`preset_bayes_search.md`,
   marked superseded, never run): best-practice settings fixed, ten mesh and numerics settings searched from
@@ -46,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   target `maxFaceThicknessRatio` cannot build, instead of clamping it; a dry run refuses too, so a study
   can filter infeasible combinations before meshing. The snapshot's `layers._resolved` gains
   `y_plus_infeasible` and `y_plus_correlation`.
+- **Search studies can require their own mesh settings (`strip_benchmark_mesh`).** With it set,
+  `sensitivity.py check` lists every benchmark setting in `mesh_params`, `layers`, `mesh_regions` or
+  `mesh_quality` the study neither deletes nor searches, and generation stops when a case's
+  `case_config.json` does not hold a searched value. Off for the existing studies.
 
 - **Built y⁺ in search reports.** `sensitivity.py evaluate` on a search study now lists, per
   combination, the y⁺ target and the range of y⁺ the tuning cases were actually generated with,

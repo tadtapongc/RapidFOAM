@@ -1,6 +1,6 @@
 {
   "case_name": "bench_windsor_squareback_nw",
-  "stl_files": ["windsor_nw.stl"],
+  "stl_files": ["windsor_nw_body.stl", "windsor_nw_pins.stl"],
   "fidelity": "standard",
   "flow": {
     "velocity": 39.67,

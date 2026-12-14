@@ -1217,6 +1217,33 @@ class WindsorBenchmarkTest(unittest.TestCase):
         self.assertAlmostEqual(stats["min"][0], -0.5608, places=6)
         self.assertAlmostEqual(stats["max"][2], 0.339, places=6)
 
+    def test_prepare_splits_the_pins_from_the_body(self):
+        body = _box_triangles(-560.8, 483.2, -194.5, 194.5, 50.0, 339.0)
+        insert = _box_triangles(234.2, 403.2, 118.9, 194.5, 50.0, 169.5)  # inside the body, not a pin
+        pins = [_box_triangles(x - 4, x + 4, y - 4, y + 4, -25.0, 150.0)
+                for x in (-143.0, 143.0) for y in (-167.0, 167.0)]
+        tris = body + insert + [t for p in pins for t in p]
+        data = self._binary_stl([v for tri in tris for v in [tuple(c for vert in tri[1:] for c in vert)]])
+        with tempfile.TemporaryDirectory() as tmp:
+            stats = windsor_prep.convert_split(data, Path(tmp))
+            body_text = (Path(tmp) / "windsor_nw_body.stl").read_text(encoding="ascii")
+            pins_text = (Path(tmp) / "windsor_nw_pins.stl").read_text(encoding="ascii")
+        self.assertEqual(stats["pin_shells"], 4)
+        self.assertEqual(stats["windsor_nw_body"]["facets"], len(body) + len(insert))
+        self.assertEqual(stats["windsor_nw_pins"]["facets"], 4 * 12)
+        self.assertAlmostEqual(stats["windsor_nw_pins"]["min"][2], -0.025, places=6)
+        self.assertAlmostEqual(stats["windsor_nw_body"]["min"][2], 0.05, places=6)
+        self.assertTrue(body_text.startswith("solid windsor_nw_body\n"))
+        self.assertTrue(pins_text.startswith("solid windsor_nw_pins\n"))
+
+    def test_prepare_refuses_an_unexpected_pin_count(self):
+        body = _box_triangles(-560.8, 483.2, -194.5, 194.5, 50.0, 339.0)
+        pin = _box_triangles(139.0, 147.0, 163.0, 171.0, 0.0, 150.0)
+        data = self._binary_stl([tuple(c for vert in tri[1:] for c in vert) for tri in body + pin])
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "found 1 pin shells, expected 4"):
+                windsor_prep.convert_split(data, Path(tmp))
+
     def test_prepare_rejects_a_file_that_is_not_binary_stl(self):
         with self.assertRaisesRegex(ValueError, "not a binary STL"):
             list(windsor_prep.binary_triangles(b"solid ascii\n" + b" " * 100))
@@ -1226,7 +1253,7 @@ class WindsorBenchmarkTest(unittest.TestCase):
         self.assertEqual(ref["reference"]["cd"], 0.307)
         self.assertEqual(ref["reference"]["cd_tolerance_pct"], 10.0)
         self.assertIsNone(ref["reference"]["cl"])
-        # One STL is the whole model (body + pins): the total force is the measured basis.
+        # Body and pins (two STLs) together are the model: the total force is the measured basis.
         self.assertFalse(ref["reference"]["force_parts"])
         self.assertEqual(cfg["flow"]["velocity"], ref["conditions"]["velocity_m_s"])
         self.assertEqual(cfg["force_refs"]["Aref"], ref["conditions"]["aref_full_m2"])
@@ -1240,8 +1267,10 @@ class WindsorBenchmarkTest(unittest.TestCase):
             root = tmp_root / "benchmarks"
             shutil.copytree(bench_dir, root / "windsor_squareback_nw",
                             ignore=shutil.ignore_patterns("*.stl", "__pycache__"))
-            write_stl(root / "windsor_squareback_nw" / "windsor_nw.stl", "windsor_nw",
+            write_stl(root / "windsor_squareback_nw" / "windsor_nw_body.stl", "windsor_nw_body",
                       _box_triangles(-0.5608, 0.4832, -0.1945, 0.1945, 0.05, 0.339))
+            write_stl(root / "windsor_squareback_nw" / "windsor_nw_pins.stl", "windsor_nw_pins",
+                      _box_triangles(0.139, 0.147, 0.163, 0.171, -0.025, 0.15))
             case_dir = generate_benchmark_case(
                 "windsor_squareback_nw", root=root, project_dir=tmp_root,
                 case_dir=tmp_root / "windsor", fidelity="fast", reporter=lambda _: None,

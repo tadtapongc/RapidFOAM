@@ -74,7 +74,10 @@ from benchmarks.run_benchmark import (  # noqa: E402
     discover_benchmarks,
     evaluate_benchmark,
     generate_benchmark_case,
+    load_benchmark_spec,
+    merge_config,
 )
+from rapidfoam.core.caseconfig import read_case_config  # noqa: E402
 from rapidfoam.postproc.checkmesh import mesh_quality_report  # noqa: E402
 from rapidfoam.postproc.gridstudy import _gci_pct, _richardson_p  # noqa: E402
 from rapidfoam.postproc.patchsets import is_domain_patch  # noqa: E402
@@ -1206,6 +1209,70 @@ def search_case_layers(study: dict[str, Any], case: dict[str, Any], combo: dict[
     return layers
 
 
+# Config sections a ``strip_benchmark_mesh`` study must set itself: a benchmark's
+# own values here (tuned wake factors, cell sizes, layer stacks) would otherwise
+# override the searched preset. Set-up keys elsewhere (snap.multiRegionFeatureSnap,
+# wheels) stay with the benchmark.
+STUDY_MESH_SECTIONS = ("mesh_params", "layers", "mesh_regions", "mesh_quality")
+
+
+def unstripped_benchmark_keys(study: dict[str, Any], case: dict[str, Any]) -> list[str]:
+    """``section.key`` mesh settings the benchmark's config still carries into the study.
+
+    A key counts as stripped when the study's ``common_overrides`` or the case's own
+    ``overrides`` delete it (``null``) or set it, or when the search space sets it.
+    """
+    _ref, cfg, _dir = load_benchmark_spec(case["benchmark"])
+    merged = cfg
+    for layer in (study.get("common_overrides"), case.get("overrides")):
+        if isinstance(layer, dict) and layer:
+            merged = merge_config(merged, layer)
+    searched = {str(p.get("key")) for p in study.get("space") or [] if isinstance(p, dict)}
+    left: list[str] = []
+    for section in STUDY_MESH_SECTIONS:
+        own = cfg.get(section)
+        after = merged.get(section)
+        if not isinstance(own, dict):
+            if own is not None and after == own and section not in searched:
+                left.append(section)
+            continue
+        for key, value in own.items():
+            dotted = f"{section}.{key}"
+            if dotted in searched or any(s.startswith(dotted + ".") for s in searched):
+                continue
+            if isinstance(after, dict) and key in after and after[key] == value:
+                left.append(dotted)
+    return left
+
+
+def _same_value(want: Any, got: Any) -> bool:
+    if isinstance(want, bool) or isinstance(got, bool):
+        return want is got
+    if isinstance(want, (int, float)) and isinstance(got, (int, float)):
+        # base_cell_size is written rounded to 0.1 mm, so allow 5e-5 absolute.
+        return abs(float(want) - float(got)) <= max(5e-5, 1e-6 * abs(float(want)))
+    if isinstance(want, (list, tuple)) and isinstance(got, (list, tuple)):
+        return len(want) == len(got) and all(_same_value(a, b) for a, b in zip(want, got))
+    return want == got
+
+
+def settings_not_applied(case_dir: Path, settings: dict[str, Any]) -> list[str]:
+    """Searched settings whose value in the generated ``case_config.json`` differs.
+
+    Empty when every ``section.key`` the combination set is what the case was built
+    with. Read through :func:`rapidfoam.core.caseconfig.read_case_config`.
+    """
+    cfg = read_case_config(case_dir=case_dir)
+    problems: list[str] = []
+    for dotted, want in settings.items():
+        node: Any = cfg
+        for part in dotted.split("."):
+            node = node.get(part) if isinstance(node, dict) else None
+        if not _same_value(want, node):
+            problems.append(f"{dotted}: asked {want!r}, case has {node!r}")
+    return problems
+
+
 def check_search(study: dict[str, Any]) -> list[str]:
     """Problems with a ``search`` study (empty when valid)."""
     problems: list[str] = []
@@ -1232,6 +1299,8 @@ def check_search(study: dict[str, Any]) -> list[str]:
             problems.append(f"held-back family {fam!r} has no tuning case to compare with")
     if "common_overrides" in study and not isinstance(study["common_overrides"], dict):
         problems.append("'common_overrides' must be an object")
+    if "strip_benchmark_mesh" in study and not isinstance(study["strip_benchmark_mesh"], bool):
+        problems.append("strip_benchmark_mesh must be true or false")
     known = discover_benchmarks()
     cases = study.get("cases") or []
     if not cases:
@@ -1252,6 +1321,10 @@ def check_search(study: dict[str, Any]) -> list[str]:
             problems.append(f"case {bench!r}: 'overrides' must be an object")
         if "score" in case and case["score"] != "lift":
             problems.append(f"case {bench!r}: 'score' must be \"lift\" when given")
+        if study.get("strip_benchmark_mesh") and bench in known:
+            left = unstripped_benchmark_keys(study, case)
+            if left:
+                problems.append(f"case {bench!r}: benchmark mesh settings not removed or searched: {', '.join(left)}")
     seen_fixed: set[str] = set()
     for fixed in study.get("fixed_combos") or []:
         name = fixed.get("name") if isinstance(fixed, dict) else None
@@ -1320,6 +1393,10 @@ def generate_search(name: str, *, combo: str | None = None, roles: tuple[str, ..
             )
             if out is None:
                 continue
+            if study.get("strip_benchmark_mesh"):
+                wrong = settings_not_applied(Path(out), c["settings"])
+                if wrong:
+                    raise RuntimeError(f"{Path(out).name}: searched settings not applied: " + "; ".join(wrong))
             written.append(Path(out))
             if link_stls_over_mb is not None and os.name == "posix":
                 _link_large_stls(Path(out), root / f"_shared_{name}" / case["benchmark"], link_stls_over_mb)

@@ -6,9 +6,10 @@
     "external": true,
     "prepare": "benchmarks/windsor_squareback_nw/prepare_geometry.py",
     "files": [
-      "windsor_nw.stl"
+      "windsor_nw_body.stl",
+      "windsor_nw_pins.stl"
     ],
-    "note": "Not stored in git (dataset licence CC BY-NC 4.0). Download Geometry.zip from doi:10.17028/rd.lboro.13161284 and run the prepare script on it; it checks the SHA-256 of the assembly STL and writes windsor_nw.stl (ASCII, metres) into this folder."
+    "note": "Not stored in git (dataset licence CC BY-NC 4.0). Download Geometry.zip from doi:10.17028/rd.lboro.13161284 and run the prepare script on it; it checks the SHA-256 of the assembly STL and writes windsor_nw_body.stl and windsor_nw_pins.stl (ASCII, metres) into this folder. Until 2026-12-14 it wrote one windsor_nw.stl holding both; the pins were split out so a refinement under the body can leave them out (preset_from_zero.md, Phase 0). The geometry is unchanged."
   },
   "conditions": {
     "velocity_m_s": 39.67,
@@ -29,7 +30,7 @@
     "cl": null,
     "cl_tolerance_pct": null,
     "force_parts": [],
-    "force_parts_note": "Scored on the whole model's total force: body plus its four mounting pins, which are one STL (windsor_nw), the only model part. The pins carry the model to the balance under the floor, so their force is part of the measurement (assumed from the dataset's description of the set-up; the dataset does not say so explicitly). Until 2026-12-08 this listed force_parts [\"windsor_nw\"], meaning the same basis, but a single-STL case writes no per-part force object, so the first run (baseline fast) could not be scored; changed to the total, the same basis, before any score was recorded.",
+    "force_parts_note": "Scored on the whole model's total force: body plus its four mounting pins (since 2026-12-14 two STLs, windsor_nw_body and windsor_nw_pins; before that one STL, windsor_nw, with the same geometry and basis). The pins carry the model to the balance under the floor, so their force is part of the measurement (assumed from the dataset's description of the set-up; the dataset does not say so explicitly). Until 2026-12-08 this listed force_parts [\"windsor_nw\"], meaning the same basis, but a single-STL case writes no per-part force object, so the first run (baseline fast) could not be scored; changed to the total, the same basis, before any score was recorded.",
     "lift_note": "Lift is reported, not scored: the measured value is close to zero (Cl -0.0296, lift positive upward), so a percentage band is meaningless. RapidFOAM's downforce axis is -z, so the experiment corresponds to cl_sim = +0.0296. Absolute error is reported."
   },
   "sources": [

@@ -32,6 +32,8 @@ from benchmarks.sensitivity import (  # noqa: E402
     score_search,
     search_case_layers,
     search_combos,
+    settings_not_applied,
+    unstripped_benchmark_keys,
 )
 
 SPACE = [
@@ -173,6 +175,60 @@ class CheckSearchTest(unittest.TestCase):
         held = {c["benchmark"] for c in study["cases"] if c.get("role") == "heldback"}
         self.assertEqual(held, {"tyrrell026_ground_h0224", "tyrrell026_ground_h0448"})
         self.assertEqual(len(search_combos(study)), 31)
+
+
+class StripBenchmarkMeshTest(unittest.TestCase):
+    """strip_benchmark_mesh: a study must remove or search every benchmark mesh setting."""
+
+    TYRRELL = {"benchmark": "tyrrell026_ground_h0112", "family": "tyrrell", "n_procs": 16}
+
+    def test_left_over_benchmark_settings_are_listed(self):
+        left = unstripped_benchmark_keys(_study(), self.TYRRELL)
+        for key in ("mesh_params.base_cell_size", "mesh_params.near_wake_length_factor",
+                    "layers.expansion_ratio", "mesh_quality.layering_relaxed"):
+            self.assertIn(key, left)
+        self.assertNotIn("snap.multiRegionFeatureSnap", left)  # set-up, not mesh sizing
+        self.assertNotIn("layers.n_layers", left)  # searched, so the study value wins
+
+    def test_deleted_or_searched_settings_count_as_stripped(self):
+        case = dict(self.TYRRELL, overrides={"mesh_params": None, "layers": None, "mesh_quality": None})
+        self.assertEqual(unstripped_benchmark_keys(_study(), case), [])
+        study = _study(common_overrides={"mesh_params": {"base_cell_size": None, "surface_level": None,
+                                                          "edge_level": None, "far_wake_length_factor": None},
+                                         "layers": None, "mesh_quality": None},
+                       space=SPACE + [{"key": "mesh_params.near_wake_length_factor", "values": [1.0, 2.0]}])
+        self.assertEqual(unstripped_benchmark_keys(study, self.TYRRELL), [])
+
+    def test_check_reports_only_when_the_study_opts_in(self):
+        self.assertEqual(check_study(_study(), "search_test"), [])
+        problems = " | ".join(check_study(_study(strip_benchmark_mesh=True), "search_test"))
+        self.assertIn("case 'ahmed_25deg': benchmark mesh settings not removed or searched: "
+                      "mesh_params.near_wake_length_factor, mesh_params.far_wake_length_factor", problems)
+        self.assertIn("strip_benchmark_mesh must be true or false",
+                      " | ".join(check_study(_study(strip_benchmark_mesh="yes"), "search_test")))
+
+
+class SettingsAppliedTest(unittest.TestCase):
+    def _case(self, cfg):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        case = Path(tmp.name)
+        (case / "case_config.json").write_text(json.dumps(cfg), encoding="utf-8")
+        return case
+
+    def test_matching_case_has_no_problems(self):
+        case = self._case({"mesh_params": {"base_cell_size": 0.0251, "surface_level": [4, 5]},
+                           "layers": {"n_layers": 8}, "schemes": {"div_U": "bounded Gauss limitedLinear 1"}})
+        settings = {"mesh_params.base_cell_size": 0.02512, "mesh_params.surface_level": [4, 5],
+                    "layers.n_layers": 8, "schemes.div_U": "bounded Gauss limitedLinear 1"}
+        self.assertEqual(settings_not_applied(case, settings), [])
+
+    def test_overridden_or_missing_values_are_reported(self):
+        case = self._case({"mesh_params": {"near_wake_length_factor": 3.0}, "layers": {"n_layers": 8}})
+        problems = settings_not_applied(case, {"mesh_params.near_wake_length_factor": 1.5,
+                                               "layers.n_layers": 8, "layers.y_plus_target": 40})
+        self.assertEqual(len(problems), 2)
+        self.assertIn("mesh_params.near_wake_length_factor: asked 1.5, case has 3.0", problems)
 
 
 class SearchLayersTest(unittest.TestCase):

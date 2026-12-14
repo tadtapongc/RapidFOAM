@@ -170,8 +170,8 @@ Ten settings: six integer, ordinal or categorical, four continuous.
 The generator knows only the combined bounding box, whose lowest point is the ground on cases
 with stilts, pins, wheels or plinths, so the box is defined from named parts:
 - **Body parts:** each benchmark names its body parts in its set-up (§3.1); supports (Ahmed
-  stilts, Windsor pins), wheels and plinths are excluded. Ahmed and Windsor need their supports
-  split into a separate STL in Phase 0; the Windsor force still includes the pins.
+  stilts, Windsor pins), wheels and plinths are excluded. Ahmed's stilts are already their own STL;
+  Windsor's pins were split out in Phase 0, and its force still includes them.
 - **Applied when** the smallest body-to-ground gap divided by L<sub>f</sub> is below 0.5. This
   switches it on for Tyrrell h/c 0.112, Zerihan, Ahmed, Windsor, the diffuser body and the cars,
   and off for the Tyrrell freestream case (0.75 m above a moving ground, about 3 L<sub>f</sub>),
@@ -313,9 +313,9 @@ study tooling):
 | Need | Gap | Size |
 | :--- | :--- | :--- |
 | Non-dimensional surface size | search draws (surface size / L, level depth) and sets `base_cell_size` | small |
-| Ground-gap box | `mesh_params.ground_gap` (done, off by default), defined from named body parts as in §3.4; still to do: split Ahmed stilts and Windsor pins into their own STLs | medium |
+| Ground-gap box | `mesh_params.ground_gap` (done, off by default), defined from named body parts as in §3.4. Ahmed's stilts were already their own STL (`ahmed_stilts`); Windsor's four pins now are too (`windsor_nw_pins`, split by the prepare script, done) | medium |
 | Relative levels and wake length | search sets `edge_level` from l1 and `near_wake_level` and the ground-gap level from l0 (l0 = l1 − 1), and the wake length through the existing `mesh_params.near_wake_length_factor` (`meshing/params.py:192`) | small |
-| Benchmark mesh keys | strip per-benchmark mesh settings (Ahmed wake factors 1.5 / 4.0; wing `base_cell_size`, `surface_level`, `edge_level`, wake factors 2.5–3.0 / 6.0–7.0) so the study's values apply; the generated-dictionary check asserts the study value won | small |
+| Benchmark mesh keys | strip per-benchmark mesh settings (Ahmed wake factors 1.5 / 4.0; wing `base_cell_size`, `surface_level`, `edge_level`, wake factors 2.5–3.0 / 6.0–7.0) so the study's values apply. Done: a study with `strip_benchmark_mesh: true` fails its check while any benchmark setting in `mesh_params`, `layers`, `mesh_regions` or `mesh_quality` is neither deleted nor searched, and generation stops if a case's `case_config.json` differs from a searched value | small |
 | Distance shells and y⁺ branch | shell rule in bulk-surface cells and level offsets, written by the search tooling as metre-valued `distance_levels` (it sets the base cell, so no generator change); turbulent-branch y⁺ option `layers.y_plus_correlation` (done) | small |
 | Budget-run protocol | below | small |
 | Reject infeasible y⁺ | `layers.y_plus_infeasible: "error"` refuses the case, also in a dry run (done) | small |
