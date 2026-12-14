@@ -237,6 +237,81 @@ class SettingsAppliedTest(unittest.TestCase):
         self.assertEqual(settings_not_applied(cfg, combo["settings"]), [])
 
 
+def _design_study(points, **changes):
+    """A study whose combinations come from a design file written to a temporary folder."""
+    tmp = Path(tempfile.mkdtemp())
+    path = tmp / "design.json"
+    path.write_text(json.dumps({"design": [{"settings": p} for p in points]}), encoding="utf-8")
+    study = _study(design=str(path), include_preset=False, **changes)
+    for key in ("space", "n_samples", "seed"):
+        study.pop(key)
+    return study
+
+
+POINT_A = {"mesh_params.cells_per_length": 20.0, "mesh_params.surface_level": [4, 5],
+           "mesh_params.ground_gap.enabled": True, "mesh_params.ground_gap.level": 3, "layers.n_layers": 6}
+POINT_B = dict(POINT_A, **{"mesh_params.ground_gap.enabled": False, "layers.n_layers": 9})
+del POINT_B["mesh_params.ground_gap.level"]
+
+
+class DesignStudyTest(unittest.TestCase):
+    def test_design_points_become_combinations_from_c01(self):
+        study = _design_study([POINT_A, POINT_B])
+        self.assertEqual(check_study(study), [])
+        combos = search_combos(study)
+        self.assertEqual([c["name"] for c in combos], ["c01", "c02"])
+        self.assertEqual(combos[1]["settings"], POINT_B)
+
+    def test_nested_dotted_settings_reach_the_config(self):
+        study = _design_study([POINT_A])
+        case = study["cases"][0]
+        combo = search_combos(study)[0]
+        cfg = merged_search_config(study, case, combo)
+        self.assertEqual(cfg["mesh_params"]["ground_gap"]["level"], 3)
+        self.assertTrue(cfg["mesh_params"]["ground_gap"]["enabled"])
+        self.assertEqual(settings_not_applied(cfg, combo["settings"]), [])
+
+    def test_design_settings_count_as_searched_for_the_strip_check(self):
+        # Ahmed's own wake factors are left only when the design does not set them.
+        study = _design_study([POINT_A], strip_benchmark_mesh=True)
+        study["cases"] = [{"benchmark": "ahmed_25deg", "family": "ahmed"}]
+        self.assertEqual(unstripped_benchmark_keys(study, study["cases"][0]),
+                         ["mesh_params.near_wake_length_factor", "mesh_params.far_wake_length_factor"])
+        point = dict(POINT_A, **{"mesh_params.near_wake_length_factor": 1.0,
+                                 "mesh_params.far_wake_length_factor": 4.0})
+        study = _design_study([point], strip_benchmark_mesh=True)
+        study["cases"] = [{"benchmark": "ahmed_25deg", "family": "ahmed"}]
+        self.assertEqual(unstripped_benchmark_keys(study, study["cases"][0]), [])
+
+    def test_bad_designs_are_reported(self):
+        both = _design_study([POINT_A])
+        both["n_samples"] = 3
+        self.assertIn("'n_samples' cannot be combined with 'design'", check_study(both))
+        missing = _design_study([POINT_A])
+        missing["design"] = "no/such/design.json"
+        self.assertTrue(any("cannot be read" in p for p in check_study(missing)))
+        repeated = _design_study([POINT_A, dict(POINT_A)])
+        self.assertIn("design point 1 repeats an earlier point", check_study(repeated))
+        reserved = _design_study([{"case_name": "x"}])
+        self.assertIn("design point 0: setting 'case_name' is reserved", check_study(reserved))
+
+    def test_draft_from_zero_study_loads_with_a_design(self):
+        from benchmarks.preset_space import load_spec, point_to_settings, unit_to_point
+
+        draft = json.loads((REPO_ROOT / "benchmarks" / "sensitivity" / "drafts" / "preset_from_zero.json")
+                           .read_text(encoding="utf-8"))
+        spec = load_spec(REPO_ROOT / "benchmarks" / "sensitivity" / "spaces" / "preset_from_zero.json")
+        points = [point_to_settings(unit_to_point([x] * 10, spec), spec) for x in (0.3, 0.6)]
+        tmp = Path(tempfile.mkdtemp()) / "design.json"
+        tmp.write_text(json.dumps({"design": [{"settings": p} for p in points]}), encoding="utf-8")
+        draft["design"] = str(tmp)
+        self.assertEqual(check_study(draft, "preset_from_zero"), [])
+        for case in draft["cases"]:
+            for combo in search_combos(draft):
+                self.assertEqual(settings_not_applied(merged_search_config(draft, case, combo), combo["settings"]),
+                                 [], case["benchmark"])
+
+
 class SearchLayersTest(unittest.TestCase):
     def test_benchmark_mesh_settings_are_removed_before_the_combination_applies(self):
         study = load_study("search_fast_r1")

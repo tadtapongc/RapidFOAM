@@ -63,6 +63,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `resolve_layers`); draws the scrambled Sobol pool (scipy, imported only there) and picks the initial
   design by a seeded maximin rule (`pool` command). Draft ranges in
   `benchmarks/sensitivity/spaces/preset_from_zero.json`.
+- **Search studies from a design file.** A `search` study may name a `design` (written by
+  `preset_space.py pool`, which now records the spec and benchmark facts it was drawn from) instead of a
+  `space`; its points become the combinations, numbered from `c01`. Draft from-zero study in
+  `benchmarks/sensitivity/drafts/preset_from_zero.json`: the ten tuning cases and the DrivAer budget case,
+  ground-gap body parts per case, benchmark mesh settings removed. Not runnable until its design is drawn.
 
 - **Built y⁺ in search reports.** `sensitivity.py evaluate` on a search study now lists, per
   combination, the y⁺ target and the range of y⁺ the tuning cases were actually generated with,

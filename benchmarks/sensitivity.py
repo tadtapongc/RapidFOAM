@@ -1163,15 +1163,41 @@ def latin_sample(space: list[dict[str, Any]], n: int, seed: int) -> list[dict[st
     raise ValueError("could not draw distinct combinations; widen the space or lower n_samples")
 
 
+def load_design(study: dict[str, Any], root: Path = STUDIES_DIR) -> dict[str, Any]:
+    """The design file a study's ``design`` names (a path relative to the study folder).
+
+    Written by ``benchmarks/preset_space.py pool``: its ``design`` list holds one entry per
+    point, each with the ``settings`` (dotted config keys) the point is generated with.
+    """
+    path = root / str(study["design"])
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def searched_keys(study: dict[str, Any]) -> set[str]:
+    """Dotted keys the study's combinations set: its ``space`` keys or every key of its design."""
+    if study.get("design"):
+        return {key for entry in load_design(study)["design"] for key in entry["settings"]}
+    return {str(p.get("key")) for p in study.get("space") or [] if isinstance(p, dict)}
+
+
 def search_combos(study: dict[str, Any]) -> list[dict[str, Any]]:
     """The study's combinations: ``c00`` (the preset as shipped, if asked), the sample, then
     any ``fixed_combos`` (named reference combinations chosen before the round, run and scored
-    like the rest; they do not change the sample)."""
+    like the rest; they do not change the sample).
+
+    The sample is a Latin hypercube over the ``space`` lists, or, when the study names a
+    ``design`` file, that design's points in their order.
+    """
     combos: list[dict[str, Any]] = []
     if study.get("include_preset", True):
         combos.append({"name": "c00", "settings": {}})
     first = len(combos)
-    sample = latin_sample(study["space"], int(study["n_samples"]), int(study["seed"]))
+    if study.get("design"):
+        # Design points are numbered from c01 even without the preset: c00 has always meant the preset.
+        first = 1
+        sample = [dict(entry["settings"]) for entry in load_design(study)["design"]]
+    else:
+        sample = latin_sample(study["space"], int(study["n_samples"]), int(study["seed"]))
     for i, settings in enumerate(sample):
         combos.append({"name": f"c{first + i:02d}", "settings": settings})
     for fixed in study.get("fixed_combos") or []:
@@ -1226,7 +1252,7 @@ def unstripped_benchmark_keys(study: dict[str, Any], case: dict[str, Any]) -> li
     for layer in (study.get("common_overrides"), case.get("overrides")):
         if isinstance(layer, dict) and layer:
             merged = merge_config(merged, layer)
-    searched = {str(p.get("key")) for p in study.get("space") or [] if isinstance(p, dict)}
+    searched = searched_keys(study)
     left: list[str] = []
     for section in STUDY_MESH_SECTIONS:
         own = cfg.get(section)
@@ -1352,6 +1378,8 @@ def check_search(study: dict[str, Any]) -> list[str]:
                 problems.append(f"fixed combination {name!r}: setting {key!r} is reserved")
     if not any(c.get("role", "tuning") == "tuning" for c in cases):
         problems.append("at least one tuning case is required")
+    if "design" in study:
+        return problems + _check_design(study)
     space = study.get("space") or []
     if not space:
         problems.append("'space' needs at least one setting")
@@ -1374,6 +1402,34 @@ def check_search(study: dict[str, Any]) -> list[str]:
         problems.append(f"n_samples {n} exceeds the {_space_size(space)} combinations in the space")
     if not isinstance(study.get("seed"), int) or isinstance(study.get("seed"), bool):
         problems.append("seed must be an integer (fixed before running)")
+    return problems
+
+
+def _check_design(study: dict[str, Any]) -> list[str]:
+    """Problems with a study's ``design`` file (a design replaces ``space``, ``n_samples`` and ``seed``)."""
+    problems = [f"'{key}' cannot be combined with 'design'" for key in ("space", "n_samples", "seed") if key in study]
+    if not isinstance(study["design"], str) or not study["design"]:
+        return problems + ["'design' must be a path relative to the study folder"]
+    try:
+        design = load_design(study)
+    except (OSError, ValueError) as exc:
+        return problems + [f"design {study['design']!r} cannot be read: {exc}"]
+    entries = design.get("design") if isinstance(design, dict) else None
+    if not isinstance(entries, list) or not entries:
+        return problems + [f"design {study['design']!r} has no 'design' points"]
+    seen: set[str] = set()
+    for i, entry in enumerate(entries):
+        settings = entry.get("settings") if isinstance(entry, dict) else None
+        if not isinstance(settings, dict) or not settings:
+            problems.append(f"design point {i}: 'settings' must be a non-empty object")
+            continue
+        for key in settings:
+            if not isinstance(key, str) or not key or key.split(".")[0] in _SEARCH_RESERVED:
+                problems.append(f"design point {i}: setting {key!r} is reserved")
+        text = json.dumps(settings, sort_keys=True)
+        if text in seen:
+            problems.append(f"design point {i} repeats an earlier point")
+        seen.add(text)
     return problems
 
 

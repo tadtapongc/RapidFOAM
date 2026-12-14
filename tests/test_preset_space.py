@@ -91,7 +91,8 @@ class DecodeTest(unittest.TestCase):
 
     def test_point_problems(self):
         self.assertEqual(point_problems(_point(surface_size=0.002, depth=4)), [])
-        self.assertIn("outside", point_problems(_point(surface_size=0.0007, depth=3))[0])  # cpl 178
+        # cpl 178; the reason carries no value, so rejections of one kind are counted together.
+        self.assertEqual(point_problems(_point(surface_size=0.0007, depth=3)), ["cells_per_length outside 5-100"])
         self.assertIn("near-wake level below 0", point_problems(_point(surface_size=0.06, depth=1,
                                                                         wake_offset=-2)))
 

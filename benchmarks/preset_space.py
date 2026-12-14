@@ -172,7 +172,7 @@ def point_problems(point: Mapping[str, Any]) -> list[str]:
     cpl = cells_per_length(point)
     lo, hi = CELLS_PER_LENGTH_RANGE
     if not lo <= round(cpl, 4) <= hi:
-        problems.append(f"cells_per_length {cpl:.3g} outside {lo:g}-{hi:g}")
+        problems.append(f"cells_per_length outside {lo:g}-{hi:g}")
     d = int(point["depth"])
     if d - 1 + int(point["wake_offset"]) < 0:
         problems.append("near-wake level below 0")
@@ -325,7 +325,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     facts = json.loads(args.facts.read_text(encoding="utf-8"))
     pool = build_pool(sobol_unit(args.log2, len(DIM_NAMES), args.seed), spec, facts)
     picks = maximin_select([e["unit"] for e in pool["feasible"]], args.design, args.seed)
-    out = {"spec": str(args.spec), "seed": args.seed, "log2": args.log2, "benchmarks": sorted(facts),
+    # The spec and facts are copied in, so the design records exactly what it was drawn from.
+    out = {"spec": str(args.spec), "spec_content": spec, "facts": facts,
+           "seed": args.seed, "log2": args.log2, "benchmarks": sorted(facts),
            "total": pool["total"], "feasible": len(pool["feasible"]), "rejected": pool["rejected"],
            "design": [dict(pool["feasible"][i], pool_index=i) for i in picks]}
     args.out.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")

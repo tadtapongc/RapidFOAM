@@ -1,0 +1,56 @@
+{
+  "name": "preset_from_zero",
+  "kind": "search",
+  "preset": "standard",
+  "status": "DRAFT (2026-12-14), not approved. Wiring for Phase 2 of notes/preset_from_zero.md: the cases, ground-gap body parts and removal of benchmark mesh settings. Not runnable until the design file is drawn (benchmarks/preset_space.py pool, on the cluster where scipy is available). Still to settle before approval: the fixed best-practice values of plan section 3.2 (Phase 1; here the 'standard' preset supplies every setting the design does not set), the scoring of plan section 5 (thresholds below are round 2's, only so the study loads), the Varney DrivAer tuning family (pending feasibility) and the core counts.",
+  "question": "From-zero preset study (notes/preset_from_zero.md): the error-versus-cost Pareto front of the ten searched settings on the tuning cases, from which the fast and standard presets are chosen inside their wall-time windows.",
+  "decision": "NOT YET FIXED. Gates, scoring, budget windows and selection follow notes/preset_from_zero.md sections 5 and 6 once their rules are frozen (before Phase 2); nothing is run from this draft before then.",
+  "design": "spaces/preset_from_zero_design.json",
+  "include_preset": false,
+  "strip_benchmark_mesh": true,
+  "thresholds": {
+    "cl_weight": 0.6667,
+    "tie_pts": 1.0
+  },
+  "common_overrides": {
+    "mesh_params": {
+      "base_cell_size": null
+    },
+    "layers": null,
+    "mesh_quality": null,
+    "mesh_regions": null,
+    "solver": {
+      "end_time": null,
+      "write_interval": null
+    },
+    "slurm": {
+      "time": "04:00:00",
+      "mem_per_cpu": "2G"
+    }
+  },
+  "_ground_gap_parts": "Body parts for the ground-gap box (plan section 3.4): supports, wheels, plinths and endplates excluded. The endplates are left out so the box follows the wing elements' underside; the box is applied only where the smallest gap is below half the flow length, so it is off on the free-air Tyrrell case.",
+  "cases": [
+    {"benchmark": "ahmed_0deg", "family": "ahmed", "n_procs": 16,
+     "overrides": {"mesh_params": {"ground_gap": {"parts": ["ahmed_body"]}}}},
+    {"benchmark": "ahmed_12_5deg", "family": "ahmed", "n_procs": 16,
+     "overrides": {"mesh_params": {"ground_gap": {"parts": ["ahmed_body"]}}}},
+    {"benchmark": "ahmed_25deg", "family": "ahmed", "n_procs": 16,
+     "overrides": {"mesh_params": {"ground_gap": {"parts": ["ahmed_body"]}}}},
+    {"benchmark": "ahmed_35deg", "family": "ahmed", "n_procs": 16,
+     "overrides": {"mesh_params": {"ground_gap": {"parts": ["ahmed_body"]}}}},
+    {"benchmark": "tyrrell026_freestream", "family": "tyrrell", "n_procs": 16, "score": "lift",
+     "overrides": {"mesh_params": {"ground_gap": {"parts": ["wing"]}}}},
+    {"benchmark": "tyrrell026_ground_h0112", "family": "tyrrell", "n_procs": 16,
+     "overrides": {"mesh_params": {"ground_gap": {"parts": ["wing"]}}}},
+    {"benchmark": "zerihan_double_datum_h0158", "family": "zerihan", "n_procs": 16,
+     "overrides": {"mesh_params": {"ground_gap": {"parts": ["wing", "flap"]}}}},
+    {"benchmark": "zerihan_double_datum_h0395", "family": "zerihan", "n_procs": 16,
+     "overrides": {"mesh_params": {"ground_gap": {"parts": ["wing", "flap"]}}}},
+    {"benchmark": "zerihan_double_low_h0395", "family": "zerihan", "n_procs": 16,
+     "overrides": {"mesh_params": {"ground_gap": {"parts": ["wing", "flap"]}}}},
+    {"benchmark": "windsor_squareback_nw", "family": "windsor", "n_procs": 16,
+     "overrides": {"mesh_params": {"ground_gap": {"parts": ["windsor_nw_body"]}}}},
+    {"benchmark": "drivaer_notchback", "role": "budget", "n_procs": 32,
+     "overrides": {"mesh_params": {"ground_gap": {"parts": ["drivaer_body"]}}}}
+  ]
+}
