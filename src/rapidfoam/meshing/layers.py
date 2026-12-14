@@ -115,19 +115,26 @@ def _fit_y_plus_clamp(
     return new_ratio, level_fine
 
 
-def estimate_friction_velocity(U: float, nu: float, length: float) -> float:
+Y_PLUS_CORRELATIONS = ("auto", "turbulent")
+
+
+def estimate_friction_velocity(U: float, nu: float, length: float, correlation: str = "auto") -> float:
     """Flat-plate friction velocity estimate for external aero.
 
-    Uses the turbulent Prandtl-Schlichting correlation above Re=5e5 and the
-    Blasius laminar correlation below. Expect roughly ±30-40% versus the
-    local u_tau on a real vehicle, so treat the result as a design target
-    and verify against the yPlus function object after solving.
+    ``correlation="auto"`` (default) uses the turbulent 1/7-power-law skin
+    friction Cf = 0.026 Re^(-1/7) above Re=5e5 and the Blasius laminar mean
+    Cf below. ``"turbulent"`` uses the turbulent law at every Re, so a fully
+    turbulent run gets the same meaning of "y+ target" on small and large
+    models (the laminar branch gives a Cf about 2x lower near the switch).
+    Expect roughly ±30-40% versus the local u_tau on a real vehicle, so treat
+    the result as a design target and verify against the yPlus function
+    object after solving.
     """
     if U <= 0 or nu <= 0:
         return 0.0
     length = max(float(length), 1e-3)
     Re = U * length / nu
-    if Re > 5.0e5:
+    if Re > 5.0e5 or correlation == "turbulent":
         Cf = 0.026 * Re ** (-1.0 / 7.0)
     else:
         Cf = 1.328 / math.sqrt(Re)
@@ -232,7 +239,8 @@ def resolve_layers(
     U = float(cfg.get("flow", {}).get("velocity", 0.0) or 0.0)
     flow_idx, _ = flow_axis_index_sign(cfg)
     extent = float(combined_bounds[1][flow_idx]) - float(combined_bounds[0][flow_idx])
-    u_tau = estimate_friction_velocity(U, nu, extent)
+    correlation = str(layers.get("y_plus_correlation") or "auto")
+    u_tau = estimate_friction_velocity(U, nu, extent, correlation)
 
     target = layers.get("y_plus_target")
     first = layers.get("first_layer_thickness")
@@ -258,6 +266,7 @@ def resolve_layers(
 
     resolved: dict[str, Any] = {
         "u_tau": u_tau,
+        "y_plus_correlation": correlation,
         "y_plus_target": target,
         "y_plus_effective": None,
         "first_layer_thickness": None,
@@ -274,6 +283,9 @@ def resolve_layers(
         "fit_applied": False,
         "fit_ratio": None,
         "fit_level": None,
+        # True when maxFaceThicknessRatio (after any y+ fit) could not build the
+        # requested first layer, so the y+ target is not what gets built.
+        "y_plus_infeasible": False,
     }
     layers["_resolved"] = resolved
 
@@ -327,6 +339,7 @@ def resolve_layers(
                     if thickness > thickness_max and not resolved["fit_applied"]:
                         thickness = thickness_max
                         resolved["clamped"] = True
+                        resolved["y_plus_infeasible"] = True
 
             # Optional gap-safe total prism stack cap (prevents multi-element
             # boundary layers from colliding inside tight slot gaps).
@@ -380,6 +393,7 @@ __all__ = [
     "estimate_friction_velocity",
     "first_layer_height",
     "resolve_layers",
+    "Y_PLUS_CORRELATIONS",
     "Y_PLUS_FIT_RATIO_CAP",
     "_apply_ground_layer_policy",
 ]

@@ -99,6 +99,7 @@ def build_mesh_plan(
     per_surface_extents: dict[str, list[float]] | None = None,
     base_surface_level: list[int] | None = None,
     base_edge_level: int | None = None,
+    ground_gap_parts: Any = None,
 ) -> MeshPlan:
     """Derive a :class:`MeshPlan` without mutating ``cfg``.
 
@@ -128,6 +129,7 @@ def build_mesh_plan(
         feature_stats=feature_stats,
         angle_stats=angle_stats,
         explicit_feature_angle=explicit_feature_angle,
+        ground_gap_parts=ground_gap_parts,
     )
     work["mesh_params"] = mesh_params
 

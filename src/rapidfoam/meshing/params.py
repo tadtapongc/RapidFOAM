@@ -7,13 +7,15 @@ derived feature angle sharpens detection; callers that need purity go through
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Mapping, Sequence
 
 from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index
 from rapidfoam.core.faces import face_assignments, face_role
-from rapidfoam.geometry.stl import BBox, EdgeStats, FeatureAngleStats
+from rapidfoam.geometry.stl import BBox, EdgeStats, FeatureAngleStats, Triangle
 from rapidfoam.meshing.domain import GROUND_EMBED, compute_domain_box
 from rapidfoam.meshing.grading import compute_block_grading
+from rapidfoam.meshing.ground_gap import REGION_NAME as GROUND_GAP_REGION
+from rapidfoam.meshing.ground_gap import ground_gap_region, ground_gap_settings
 from rapidfoam.meshing.presets import FIDELITY_PRESETS
 from rapidfoam.meshing.sizing import _resolve_feature_angle, _resolve_feature_sizing
 
@@ -25,6 +27,7 @@ def compute_mesh_params(
     angle_stats: FeatureAngleStats | None = None,
     *,
     explicit_feature_angle: bool = False,
+    ground_gap_parts: Mapping[str, Sequence[Triangle]] | None = None,
 ) -> dict[str, Any]:
     """Derive all mesh parameters from geometry bounds.
 
@@ -267,6 +270,30 @@ def compute_mesh_params(
     ]
 
     refinement_regions = list(user_mesh.get("refinement_regions", default_regions))
+
+    # Opt-in ground-gap box (meshing/ground_gap.py): needs the named parts'
+    # triangles, which the case builder reads only when the option is enabled.
+    ground_gap_info: dict[str, Any] | None = None
+    gg = ground_gap_settings(user_mesh)
+    if gg["enabled"]:
+        if not is_ground:
+            ground_gap_info = {"applied": False, "reason": "no ground in this case"}
+        elif not ground_gap_parts:
+            ground_gap_info = {"applied": False, "reason": "no part triangles supplied"}
+        else:
+            assert ground_z is not None
+            region, ground_gap_info = ground_gap_region(
+                gg, ground_gap_parts,
+                flow_idx=flow_idx, lat_idx=lateral_idx, up_idx=up_idx,
+                ground_plane=ground_z + GROUND_EMBED, box_bottom=ground_z,
+                symmetry_coord=sym_x if is_symmetry else None,
+                default_level=int(surface_level[0]),
+            )
+            if region is not None:
+                # A re-derivation from a saved config already carries the box.
+                refinement_regions = [r for r in refinement_regions
+                                      if not (isinstance(r, dict) and r.get("name") == GROUND_GAP_REGION)]
+                refinement_regions.append(region)
     extra_regions = user_mesh.get("extra_refinement_regions")
     if isinstance(extra_regions, list):
         for r in extra_regions:
@@ -302,6 +329,9 @@ def compute_mesh_params(
             result["max_surface_level"] = int(preset.get("max_surface_level", 7))
     if feature_angle_info is not None:
         result["feature_angle"] = feature_angle_info
+    if ground_gap_info is not None:
+        result["ground_gap"] = gg
+        result["ground_gap_info"] = ground_gap_info
     for key in ("location_in_mesh", "locationInMesh", "maxLoadUnbalance"):
         if key in user_mesh:
             result[key] = user_mesh[key]

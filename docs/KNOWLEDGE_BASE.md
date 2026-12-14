@@ -204,6 +204,7 @@ into `meshDiagnostics/` and summarise them into `meshDiagnostics/first_layer.jso
 | `params.py` | `compute_mesh_params`: base cell = longest extent / `cells_per_length`, distance shells, wake boxes, gap refinement, grading |
 | `sizing.py` | opt-in feature-based auto-size, feature-angle derivation, per-surface levels, `apply_mesh_regions` |
 | `grading.py` | opt-in `blockMesh` `simpleGrading` toward ground/symmetry |
+| `ground_gap.py` | opt-in `groundGapBox` (`mesh_params.ground_gap`): ground to the named parts' underside, found by vertical rays over a footprint grid; skipped when the gap / flow length ≥ `max_gap_ratio` |
 | `layers.py` | y+ target → absolute first-layer height (flat-plate `u_tau`), clamp to `maxFaceThicknessRatio × finest layered cell`, optional `y_plus_fit`, optional `max_stack_m` stack cap, ground-layer policy |
 | `quality.py` | `QUALITY_LIMITS` (main gate), `RELAXED_LIMITS`, `LAYERING_LIMITS` — **single tuning source** for snappy `meshQualityControls` |
 | `plan.py` | `MeshPlan` / `LayerSpec` seam between derivation and emission |

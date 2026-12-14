@@ -837,3 +837,44 @@ class OptimizationHooksTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class YPlusInfeasibleBuildTest(unittest.TestCase):
+    """layers.y_plus_infeasible = 'error' refuses a case whose y+ target cannot be built."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.stl = self.root / "ext" / "body.stl"
+        write_stl(self.stl, "body", _tri(0, 0.5, 0, 0.5, 0.2, 0.6))
+
+    def _raw(self, target, mode):
+        return {
+            "case_name": "yplus_reject",
+            "fidelity": "standard",
+            "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "slip"},
+            "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+            "mesh_params": {"base_cell_size": 0.16, "surface_level": [3, 4]},
+            "layers": {"y_plus_target": target, "y_plus_infeasible": mode},
+        }
+
+    def test_error_mode_refuses_infeasible_target(self):
+        with self.assertRaises(CaseGenerationError) as ctx:
+            build_case_from_dict(self._raw(200.0, "error"), self.root,
+                                 stl_paths={"body": self.stl}, dry_run=True, reporter=lambda _: None)
+        self.assertIn("y_plus_infeasible", str(ctx.exception))
+
+    def test_clamp_mode_still_generates(self):
+        build_case_from_dict(self._raw(200.0, "clamp"), self.root,
+                             stl_paths={"body": self.stl}, dry_run=True, reporter=lambda _: None)
+
+    def test_error_mode_accepts_buildable_target(self):
+        build_case_from_dict(self._raw(1.0, "error"), self.root,
+                             stl_paths={"body": self.stl}, dry_run=True, reporter=lambda _: None)
+
+    def test_invalid_values_are_validation_errors(self):
+        cfg = effective_config({"layers": {"y_plus_infeasible": "skip", "y_plus_correlation": "laminar"}})
+        errors, _ = validate(cfg, self.root)
+        self.assertTrue(any("y_plus_infeasible" in e for e in errors))
+        self.assertTrue(any("y_plus_correlation" in e for e in errors))

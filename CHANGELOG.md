@@ -33,6 +33,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Ground-gap refinement box (`mesh_params.ground_gap`, off by default).** Refines the gap between a
+  body's underside and the ground, which `auto_gap` cannot see (the ground is not a refinement surface)
+  and the near-wake box covers only from 0.6 of the flow length. Built from named parts (supports and
+  wheels left out), from the ground to the highest underside point over the footprint (capped), and only
+  when the smallest gap is below `max_gap_ratio` of the flow length. The case snapshot records the
+  decision in `mesh_params.ground_gap_info`. Phase 0 of `benchmarks/sensitivity/notes/preset_from_zero.md`.
+- **`layers.y_plus_correlation`** (`"auto"` default, or `"turbulent"`): the y⁺ estimate otherwise switches to
+  the laminar Blasius mean C<sub>f</sub> below Re 5×10⁵, so small models (the Tyrrell wing, Re ≈ 4.9×10⁵)
+  got a first layer about 1.4× thicker than fully turbulent runs of larger ones for the same target.
+- **`layers.y_plus_infeasible`** (`"clamp"` default, or `"error"`): refuse to generate a case whose y⁺
+  target `maxFaceThicknessRatio` cannot build, instead of clamping it; a dry run refuses too, so a study
+  can filter infeasible combinations before meshing. The snapshot's `layers._resolved` gains
+  `y_plus_infeasible` and `y_plus_correlation`.
+
 - **Built y⁺ in search reports.** `sensitivity.py evaluate` on a search study now lists, per
   combination, the y⁺ target and the range of y⁺ the tuning cases were actually generated with,
   plus how many were clamped by `maxFaceThicknessRatio` (reported, not scored;

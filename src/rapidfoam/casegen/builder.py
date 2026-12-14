@@ -77,8 +77,8 @@ def build_case(
         ground_upstream_patch,
     )
     from rapidfoam.core.fields import turbulence_values, velocity_vector
-    from rapidfoam.core.wheels import include_wheels_in_forces, wheel_motion, wheel_parts
-    from rapidfoam.geometry.stl import EdgeStats, FeatureAngleStats, copy_stl, stl_analyze_full
+    from rapidfoam.core.wheels import include_wheels_in_forces, wheel_motion, wheel_parts, wheel_stems
+    from rapidfoam.geometry.stl import EdgeStats, FeatureAngleStats, copy_stl, read_stl, stl_analyze_full
     from rapidfoam.meshing.context import build_mesh_context
     from rapidfoam.meshing.domain import compute_domain_box
     from rapidfoam.meshing.pipeline import emit_mesh_files
@@ -245,6 +245,25 @@ def build_case(
         stem: [bbox[1][i] - bbox[0][i] for i in range(3)]
         for stem, (_solid, _n, bbox) in stl_info_map.items()
     }
+    # Opt-in ground-gap box: read the named body parts' triangles (wheels are
+    # left out by default; supports are left out by not listing them).
+    ground_gap_parts = None
+    gg_raw = cfg.get("mesh_params", {}).get("ground_gap")
+    if isinstance(gg_raw, dict) and gg_raw.get("enabled"):
+        stl_by_stem = dict(stl_pairs)
+        wanted = gg_raw.get("parts")
+        if wanted is None:
+            skip = set(wheel_stems(cfg))
+            wanted = [stem for stem in stl_names if stem not in skip]
+        missing = [p for p in wanted if p not in stl_by_stem]
+        if missing:
+            raise CaseGenerationError(
+                f"ERROR: mesh_params.ground_gap.parts not found among the STLs: {', '.join(missing)}")
+        try:
+            ground_gap_parts = {stem: read_stl(stl_by_stem[stem])[1] for stem in wanted}
+        except (OSError, ValueError) as exc:
+            raise CaseGenerationError(f"ERROR: {exc}") from exc
+
     plan = build_mesh_plan(
         cfg,
         combined_bounds,
@@ -258,6 +277,7 @@ def build_case(
         per_surface_extents=extents_by_stem,
         base_surface_level=base_surface_level,
         base_edge_level=base_edge_level,
+        ground_gap_parts=ground_gap_parts,
     )
     apply_plan_to_cfg(cfg, plan)
 
@@ -278,6 +298,16 @@ def build_case(
             cfg["contact_plinths"] = plinth_summary(plinths)
             plan = dataclasses.replace(plan, mesh_params=copy.deepcopy(cfg["mesh_params"]))
     layer_resolution = dict(plan.layer_spec.resolved)
+    if (layer_resolution.get("y_plus_infeasible")
+            and cfg.get("layers", {}).get("y_plus_infeasible") == "error"):
+        level = layer_resolution.get("clamp_level")
+        cell_mm = float(layer_resolution.get("clamp_cell_m") or 0.0) * 1000.0
+        raise CaseGenerationError(
+            f"ERROR: y+ target {layer_resolution.get('y_plus_target')} cannot be built: "
+            f"maxFaceThicknessRatio x the level-{level} surface cell ({cell_mm:.3f} mm) "
+            f"caps the first layer at y+ {float(layer_resolution.get('y_plus_effective') or 0.0):.1f} "
+            f"(layers.y_plus_infeasible = 'error')."
+        )
     if layer_resolution.get("y_plus_target") is not None and _is_set("layers", "first_layer_thickness"):
         report("  ⚠  layers.first_layer_thickness overrides layers.y_plus_target")
 
@@ -336,6 +366,15 @@ def build_case(
 
     if mesh.get("auto_gap"):
         report("    Auto-gap:       on (4 cells across narrow gaps, mode outside)")
+
+    gg_info = mesh.get("ground_gap_info")
+    if isinstance(gg_info, dict):
+        if gg_info.get("applied"):
+            report(f"    Ground gap:     level {gg_info['level']} box, ground to "
+                   f"{gg_info['top']:.4g} (min gap {gg_info['min_gap'] * 1000:.1f} mm"
+                   + (", height capped" if gg_info.get("capped") else "") + ")")
+        else:
+            report(f"    Ground gap:     not applied ({gg_info.get('reason', 'n/a')})")
 
     per_surface = mesh.get("surface_levels")
     if per_surface:

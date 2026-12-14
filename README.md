@@ -417,6 +417,7 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `mesh_params.grading` / `grading_ratio` | string, list / float | background grading `"off"`, `"auto"` or `[gx,gy,gz]` / far-near ratio | `"off"` / `3.0` |
 | `mesh_params.near_wake_length` / `far_wake_length` | float | wake box lengths, m (or `*_factor` × the model's length along the flow) | max(0.4 m, 1.2 × flow length) / max(1.0 m, 3.5 × flow length) |
 | `mesh_params.extra_refinement_regions` | list | extra `searchableBox` regions (optional gap level) | `[]` |
+| `mesh_params.ground_gap` | object | opt-in box refining the gap between the body's underside and the ground: `enabled`, `level` (null: `surface_level[0]`), `parts` (null: every STL except wheels; leave supports such as stilts out), `max_gap_ratio` (applied only when the smallest gap / flow length is below this), `height_cap_ratio` (box top ≤ lowest underside + this × parts height), `grid` (underside sample columns) | `enabled: false`, `0.5`, `0.3`, `[64, 32]` |
 | `mesh_regions.<stem>` | object | per-part `surface_level`, `edge_level`, `n_layers` (0 = none), `gap_level`, `gap_mode` | — |
 | `mesh_params.cells_per_length` | float | base cell = longest STL extent / this (5–100) | preset (28 / 30 / 37.5) |
 | `mesh_params.base_cell_size` | float | background cell size, m (wins over `cells_per_length`) | from `cells_per_length` |
@@ -430,6 +431,8 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `layers.min_thickness_ratio` | float | fraction of first layer kept as `minThickness` (allows partial stacks) | `0.35` |
 | `layers.maxFaceThicknessRatio` | float | max layer thickness relative to the local face | `0.5` |
 | `layers.y_plus_fit` | bool | raise `maxFaceThicknessRatio` (≤ 0.8) to reach the y+ target | `false` |
+| `layers.y_plus_correlation` | string | skin-friction law for the y+ estimate: `"auto"` (laminar Blasius below Re 5×10⁵ on the model's flow length, turbulent above) or `"turbulent"` (turbulent at every Re, for fully turbulent runs of small models) | `"auto"` |
+| `layers.y_plus_infeasible` | string | when the y+ target's first layer cannot be built: `"clamp"` builds the thinner layer and reports it, `"error"` refuses to generate the case | `"clamp"` |
 | `layers.max_stack_m` | float | cap on total layer-stack thickness, m (stops layers colliding in slot gaps) | unset |
 | `mesh_quality.layering_relaxed` | object | quality gate for the layer pass | `maxNonOrtho 65`, `maxInternalSkewness 5`; `fine` also sets `minDeterminant 1e-6`, `minVol 1e-20`, `minTetQuality -1e30` |
 | `mesh_quality.verdict_bands` | object | good/caution thresholds for the verdict | see `config.py`; `fine` sets `max_aspect_ratio` good 500, caution 1000 unless you set any band |

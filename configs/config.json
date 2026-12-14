@@ -174,6 +174,7 @@
             "_cells_per_length": "Auto base cell = longest STL extent / this number (fast 28, standard 30, fine 37.5)",
             "_base_cell_size": "Explicit metres; use 'auto' to derive from cells_per_length",
             "_auto_size": "false (default) = use the preset levels unchanged. true = feature-based auto-sizing: raise surface/edge refinement so the smallest geometry feature (robust low-percentile STL edge) is resolved. Never coarsens the preset.",
+            "_ground_gap": "Off by default. {\"enabled\": true} adds groundGapBox from the ground to the body's underside (highest point over its footprint, capped at the lowest point + height_cap_ratio 0.3 x parts height), front to rear, width + 15 % each side. level (null = surface_level[0]); parts (null = every STL except wheels; list the body only, leaving stilts/pins out); applied only when min gap / flow length < max_gap_ratio (0.5); grid [64, 32] underside samples.",
             "_auto_gap": "true (default). Automatically emits snappyHexMesh gapLevel (4 cells across narrow gaps, mode outside, capped at min(levelMax+1, max_surface_level)) on all surfaces without per-part mesh_regions; set false to disable.",
             "_feature_cells": "Target cells across the smallest feature (fast 3, standard 4, fine 5). Higher only affects the fine local refinement.",
             "_max_surface_level": "Hard cap on auto-sizing refinement level (fast 6, standard 7, fine 8) to bound the cell budget. Auto-sizing reports a warning when it clamps here.",
@@ -220,6 +221,8 @@
             "_ground_layers": "Off by default. Opt-in prism layers on the ground patch (moving or fixed); requires at least max(2 mm, 2x first layer) clearance and is capped by ground_n_layers.",
             "_two_pass": "true (default). Pass 1 castellates + snaps, pass 2 adds layers with the relaxed gate (system/snappyHexMeshDict_layering) for higher boundary-layer coverage. Costs ~30-80% more meshing time; set false for a single pass.",
             "_y_plus_fit": "false (default). If the y+ target is unreachable because snappy caps a layer at maxFaceThicknessRatio x the local face, true raises maxFaceThicknessRatio (up to 0.8, surface_level untouched) so the target is met. Falls back to the plain clamp+warning when still unreachable.",
+            "_y_plus_correlation": "auto (default) uses the laminar Blasius Cf below Re 5e5 (model flow length) and the turbulent 1/7-power law above; turbulent uses the turbulent law at every Re, which matches fully turbulent runs of small models.",
+            "_y_plus_infeasible": "clamp (default) builds the thinner, buildable first layer when the y+ target cannot be built and reports it; error refuses to generate the case.",
             "_ground_n_layers": "Maximum ground layer count (default 2, never more than n_layers)"
         },
         "fluid": {

@@ -177,7 +177,7 @@ with stilts, pins, wheels or plinths, so the box is defined from named parts:
   and off for the Tyrrell freestream case (0.75 m above a moving ground, about 3 L<sub>f</sub>),
   where it would add millions of cells for no physical reason. Never applied on the isolated wheel.
 - **Extent:** in the flow direction, the body parts' front to rear; laterally, their width plus
-  the near-wake lateral pad, clipped at the symmetry plane; vertically, from the ground (the
+  15 % of it each side (no metre floor, unlike the wake boxes), clipped at the symmetry plane; vertically, from the ground (the
   wake boxes' existing `ground_z`) to the **highest point of the body's underside over its
   footprint**, so rakes, cambered wings and diffuser ramps stay inside, capped at the lowest
   underside point plus 30 % of the body height. The underside is sampled on a grid over the
@@ -313,12 +313,12 @@ study tooling):
 | Need | Gap | Size |
 | :--- | :--- | :--- |
 | Non-dimensional surface size | search draws (surface size / L, level depth) and sets `base_cell_size` | small |
-| Ground-gap box | new generator option (off by default, with validation, test and docs as for any new option), defined from named body parts as in §3.4; Ahmed stilts and Windsor pins split into their own STLs | medium |
+| Ground-gap box | `mesh_params.ground_gap` (done, off by default), defined from named body parts as in §3.4; still to do: split Ahmed stilts and Windsor pins into their own STLs | medium |
 | Relative levels and wake length | search sets `edge_level` from l1 and `near_wake_level` and the ground-gap level from l0 (l0 = l1 − 1), and the wake length through the existing `mesh_params.near_wake_length_factor` (`meshing/params.py:192`) | small |
 | Benchmark mesh keys | strip per-benchmark mesh settings (Ahmed wake factors 1.5 / 4.0; wing `base_cell_size`, `surface_level`, `edge_level`, wake factors 2.5–3.0 / 6.0–7.0) so the study's values apply; the generated-dictionary check asserts the study value won | small |
-| Distance shells and y⁺ branch | shell rule in bulk-surface cells and level offsets; turbulent-branch y⁺ option (both study options, off by default) | small |
+| Distance shells and y⁺ branch | shell rule in bulk-surface cells and level offsets, written by the search tooling as metre-valued `distance_levels` (it sets the base cell, so no generator change); turbulent-branch y⁺ option `layers.y_plus_correlation` (done) | small |
 | Budget-run protocol | below | small |
-| Reject infeasible y⁺ | generator clamps and records it (`layers._resolved.clamped`) but does not refuse | small |
+| Reject infeasible y⁺ | `layers.y_plus_infeasible: "error"` refuses the case, also in a dry run (done) | small |
 | §3.2 values not overridden | set explicitly; assert in generated dictionaries (`meshing/presets.py:243–254`) | small |
 | Domain sized by blockage | padding factors exist (`domain.*_factor`); nothing computes them from frontal area | small–medium |
 | Wake-box padding floors in metres | make relative, or record where floors apply | small |

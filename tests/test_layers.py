@@ -527,3 +527,74 @@ class TestPerSurfaceLevelEmission(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestYPlusCorrelation(unittest.TestCase):
+    """layers.y_plus_correlation: 'auto' switches to Blasius below Re 5e5, 'turbulent' never does."""
+
+    def test_auto_uses_laminar_branch_below_switch(self):
+        # Tyrrell-like: 30 m/s on a 0.25 m flow length is Re ~4.9e5, just below the switch.
+        lam = estimate_friction_velocity(30.0, NU, 0.25)
+        turb = estimate_friction_velocity(30.0, NU, 0.25, "turbulent")
+        re = 30.0 * 0.25 / NU
+        self.assertLess(re, 5.0e5)
+        self.assertAlmostEqual(lam, 30.0 * math.sqrt(0.5 * 1.328 / math.sqrt(re)), places=9)
+        self.assertAlmostEqual(turb, 30.0 * math.sqrt(0.5 * 0.026 * re ** (-1.0 / 7.0)), places=9)
+        # The laminar mean Cf is about half the turbulent local Cf here.
+        self.assertGreater(turb / lam, 1.35)
+
+    def test_branches_agree_above_switch(self):
+        self.assertEqual(estimate_friction_velocity(U, NU, 3.0),
+                         estimate_friction_velocity(U, NU, 3.0, "turbulent"))
+
+    def test_resolve_layers_records_and_applies_correlation(self):
+        small = ((-0.1, 0.0, -0.25), (0.1, 0.1, 0.0))  # 0.25 m flow length
+        cfg_auto = full_cfg("standard")
+        cfg_auto["flow"]["velocity"] = 30.0
+        cfg_turb = full_cfg("standard")
+        cfg_turb["flow"]["velocity"] = 30.0
+        cfg_turb["layers"]["y_plus_correlation"] = "turbulent"
+        res_auto = resolve_layers(cfg_auto, small)
+        res_turb = resolve_layers(cfg_turb, small)
+        self.assertEqual(res_auto["y_plus_correlation"], "auto")
+        self.assertEqual(res_turb["y_plus_correlation"], "turbulent")
+        self.assertGreater(res_turb["u_tau"], res_auto["u_tau"])
+        self.assertLess(res_turb["requested_thickness"], res_auto["requested_thickness"])
+
+    def test_default_is_auto(self):
+        self.assertEqual(DEFAULT_CONFIG["layers"]["y_plus_correlation"], "auto")
+
+
+class TestYPlusInfeasibleFlag(unittest.TestCase):
+    """resolved['y_plus_infeasible'] marks a maxFaceThicknessRatio clamp, not a stack-cap clamp."""
+
+    def _cfg(self, target):
+        cfg = base_cfg("standard")
+        cfg["layers"]["y_plus_target"] = target
+        return cfg
+
+    def test_ratio_clamp_sets_flag(self):
+        res = resolve_layers(self._cfg(40), BOUNDS)
+        self.assertTrue(res["clamped"])
+        self.assertTrue(res["y_plus_infeasible"])
+
+    def test_buildable_target_leaves_flag_false(self):
+        res = resolve_layers(self._cfg(5), BOUNDS)
+        self.assertFalse(res["y_plus_infeasible"])
+
+    def test_successful_fit_leaves_flag_false(self):
+        cfg = self._cfg(40)
+        cfg["layers"]["y_plus_fit"] = True
+        res = resolve_layers(cfg, BOUNDS)
+        self.assertTrue(res["fit_applied"])
+        self.assertFalse(res["y_plus_infeasible"])
+
+    def test_stack_cap_alone_does_not_set_flag(self):
+        cfg = self._cfg(5)
+        cfg["layers"]["max_stack_m"] = 1e-6
+        res = resolve_layers(cfg, BOUNDS)
+        self.assertTrue(res.get("gap_clamped"))
+        self.assertFalse(res["y_plus_infeasible"])
+
+    def test_default_is_clamp(self):
+        self.assertEqual(DEFAULT_CONFIG["layers"]["y_plus_infeasible"], "clamp")

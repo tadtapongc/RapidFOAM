@@ -267,6 +267,16 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # the plain clamp + warning applies. Off by default (it is a
         # coverage/target trade-off, not a coverage lever).
         "y_plus_fit": False,
+        # Skin-friction law behind the y+ -> first-layer estimate: "auto" uses the
+        # laminar Blasius mean Cf below Re 5e5 (on the model's flow length) and the
+        # turbulent 1/7-power law above; "turbulent" uses the turbulent law at
+        # every Re, which matches fully turbulent runs of small models.
+        "y_plus_correlation": "auto",
+        # What to do when maxFaceThicknessRatio cannot build the y+ target's first
+        # layer: "clamp" builds the thinner, buildable layer and reports it;
+        # "error" refuses to generate the case (for studies that must build the
+        # y+ they ask for).
+        "y_plus_infeasible": "clamp",
     },
 
     # Feature extraction (140° captures real aero edges without cosmetic CAD seams)
@@ -796,6 +806,35 @@ def validate(
     auto_size = cfg.get("mesh_params", {}).get("auto_size")
     if auto_size is not None and not isinstance(auto_size, bool):
         errors.append("mesh_params.auto_size must be true or false")
+    ground_gap = cfg.get("mesh_params", {}).get("ground_gap")
+    if ground_gap is not None:
+        if not isinstance(ground_gap, dict):
+            errors.append("mesh_params.ground_gap must be an object")
+        else:
+            known = {"enabled", "level", "parts", "max_gap_ratio", "height_cap_ratio", "grid"}
+            unknown = sorted(k for k in ground_gap if k not in known and not str(k).startswith("_"))
+            if unknown:
+                errors.append(f"mesh_params.ground_gap has unknown keys: {', '.join(unknown)}")
+            if "enabled" in ground_gap and not isinstance(ground_gap["enabled"], bool):
+                errors.append("mesh_params.ground_gap.enabled must be true or false")
+            gg_level = ground_gap.get("level")
+            if gg_level is not None and (
+                    not isinstance(gg_level, int) or isinstance(gg_level, bool) or not (0 <= gg_level <= 12)):
+                errors.append("mesh_params.ground_gap.level must be an integer from 0 to 12 (or null)")
+            gg_parts = ground_gap.get("parts")
+            if gg_parts is not None and (
+                    not isinstance(gg_parts, list) or not gg_parts
+                    or not all(isinstance(p, str) and p for p in gg_parts)):
+                errors.append("mesh_params.ground_gap.parts must be a non-empty list of STL names (or null)")
+            for key, lo, hi in (("max_gap_ratio", 0.0, 10.0), ("height_cap_ratio", 0.0, 1.0)):
+                val = ground_gap.get(key)
+                if val is not None and (not finite(val) or not (lo < val <= hi)):
+                    errors.append(f"mesh_params.ground_gap.{key} must be a number in ({lo:g}, {hi:g}]")
+            gg_grid = ground_gap.get("grid")
+            if gg_grid is not None and (
+                    not isinstance(gg_grid, list) or len(gg_grid) != 2
+                    or not all(isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 1024 for n in gg_grid)):
+                errors.append("mesh_params.ground_gap.grid must be two integers from 1 to 1024")
     auto_gap = cfg.get("mesh_params", {}).get("auto_gap")
     if auto_gap is not None and not isinstance(auto_gap, bool):
         errors.append("mesh_params.auto_gap must be true or false")
@@ -855,6 +894,12 @@ def validate(
     y_plus_fit = cfg.get("layers", {}).get("y_plus_fit")
     if y_plus_fit is not None and not isinstance(y_plus_fit, bool):
         errors.append("layers.y_plus_fit must be true or false")
+    y_plus_correlation = cfg.get("layers", {}).get("y_plus_correlation")
+    if y_plus_correlation is not None and y_plus_correlation not in ("auto", "turbulent"):
+        errors.append("layers.y_plus_correlation must be 'auto' or 'turbulent'")
+    y_plus_infeasible = cfg.get("layers", {}).get("y_plus_infeasible")
+    if y_plus_infeasible is not None and y_plus_infeasible not in ("clamp", "error"):
+        errors.append("layers.y_plus_infeasible must be 'clamp' or 'error'")
     max_stack_m = cfg.get("layers", {}).get("max_stack_m")
     if max_stack_m is not None:
         if not finite(max_stack_m) or max_stack_m <= 0:
