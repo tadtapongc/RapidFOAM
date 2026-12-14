@@ -312,9 +312,9 @@ study tooling):
 
 | Need | Gap | Size |
 | :--- | :--- | :--- |
-| Non-dimensional surface size | search draws (surface size / L, level depth) and sets `base_cell_size` | small |
+| Non-dimensional surface size | search draws (surface size / L, level depth) and sets `mesh_params.cells_per_length` = 1 / (surface size × 2<sup>depth</sup>), which is relative to each model, so one point gives the same settings on every benchmark (done, `benchmarks/preset_space.py`) | small |
 | Ground-gap box | `mesh_params.ground_gap` (done, off by default), defined from named body parts as in §3.4. Ahmed's stilts were already their own STL (`ahmed_stilts`); Windsor's four pins now are too (`windsor_nw_pins`, split by the prepare script, done) | medium |
-| Relative levels and wake length | search sets `edge_level` from l1 and `near_wake_level` and the ground-gap level from l0 (l0 = l1 − 1), and the wake length through the existing `mesh_params.near_wake_length_factor` (`meshing/params.py:192`) | small |
+| Relative levels and wake length | search sets `edge_level` from l1 and `near_wake_level` and the ground-gap level from l0 (l0 = l1 − 1), and the wake length through the existing `mesh_params.near_wake_length_factor` (`meshing/params.py:192`) (done, `preset_space.py`; draft ranges in `sensitivity/spaces/preset_from_zero.json`) | small |
 | Benchmark mesh keys | strip per-benchmark mesh settings (Ahmed wake factors 1.5 / 4.0; wing `base_cell_size`, `surface_level`, `edge_level`, wake factors 2.5–3.0 / 6.0–7.0) so the study's values apply. Done: a study with `strip_benchmark_mesh: true` fails its check while any benchmark setting in `mesh_params`, `layers`, `mesh_regions` or `mesh_quality` is neither deleted nor searched, and generation stops if a case's `case_config.json` differs from a searched value | small |
 | Distance shells and y⁺ branch | shell rule in bulk-surface cells and level offsets, written by the search tooling as metre-valued `distance_levels` (it sets the base cell, so no generator change); turbulent-branch y⁺ option `layers.y_plus_correlation` (done) | small |
 | Budget-run protocol | below | small |
@@ -323,7 +323,7 @@ study tooling):
 | Domain sized by blockage | padding factors exist (`domain.*_factor`); nothing computes them from frontal area | small–medium |
 | Wake-box padding floors in metres | make relative, or record where floors apply | small |
 | Mixed-variable search, Sobol, Bayesian optimisation | search tool samples lists with a Latin hypercube | medium |
-| Feasible candidate pool | a dry run of the generator (no meshing) on every tuning case and the budget case for each of about 2<sup>14</sup> Sobol points, keeping those that build their y⁺ everywhere | small–medium |
+| Feasible candidate pool | about 2<sup>14</sup> scrambled Sobol points, keeping those that build their y⁺ on every tuning case and the budget case. A generator dry run takes about a minute on the large STLs, so the pool is filtered by the generator's own y⁺ functions on each benchmark's cached geometry facts (`preset_space.py facts`), tested to agree with `resolve_layers`; the chosen design points are then dry-run for real, which also refuses any infeasible y⁺ (`layers.y_plus_infeasible: "error"`). Pool and seeded maximin selection done; drawing the pool needs scipy | small–medium |
 | DrivAer mesh per point | snappyHexMesh only (no solve) on the DrivAer half car for every evaluated point, for its realised cell count | small (adds cost, §10) |
 | Optimiser container | Apptainer image with Python, PyTorch (CPU) and BoTorch at pinned versions, built from a definition file kept in the repository; the optimiser step runs as a short SLURM job inside it | small–medium |
 | GCI per Celik et al. (2008) | `postproc/gridstudy.py` uses one ratio from background cells; needs h from realised cell counts, unequal ratios, oscillatory convergence | small–medium |

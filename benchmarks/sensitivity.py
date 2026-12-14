@@ -77,7 +77,6 @@ from benchmarks.run_benchmark import (  # noqa: E402
     load_benchmark_spec,
     merge_config,
 )
-from rapidfoam.core.caseconfig import read_case_config  # noqa: E402
 from rapidfoam.postproc.checkmesh import mesh_quality_report  # noqa: E402
 from rapidfoam.postproc.gridstudy import _gci_pct, _richardson_p  # noqa: E402
 from rapidfoam.postproc.patchsets import is_domain_patch  # noqa: E402
@@ -1256,13 +1255,24 @@ def _same_value(want: Any, got: Any) -> bool:
     return want == got
 
 
-def settings_not_applied(case_dir: Path, settings: dict[str, Any]) -> list[str]:
-    """Searched settings whose value in the generated ``case_config.json`` differs.
+def merged_search_config(study: dict[str, Any], case: dict[str, Any], combo: dict[str, Any]) -> dict[str, Any]:
+    """The config one search case is generated from: the benchmark's, with every override layer merged."""
+    _ref, cfg, _dir = load_benchmark_spec(case["benchmark"])
+    for layer in search_case_layers(study, case, combo):
+        if layer:
+            cfg = merge_config(cfg, layer)
+    return cfg
 
-    Empty when every ``section.key`` the combination set is what the case was built
-    with. Read through :func:`rapidfoam.core.caseconfig.read_case_config`.
+
+def settings_not_applied(cfg: dict[str, Any], settings: dict[str, Any]) -> list[str]:
+    """Searched settings whose value in the case's merged input config differs.
+
+    Empty when every ``section.key`` the combination set survives the merge with the
+    benchmark's config and the study's overrides. Checked on the input, not on the
+    generated ``case_config.json``: the snapshot keeps derived values only (for example
+    ``base_cell_size`` instead of ``cells_per_length``, the wake level inside
+    ``refinement_regions``), while which value wins is settled by the merge.
     """
-    cfg = read_case_config(case_dir=case_dir)
     problems: list[str] = []
     for dotted, want in settings.items():
         node: Any = cfg
@@ -1386,6 +1396,10 @@ def generate_search(name: str, *, combo: str | None = None, roles: tuple[str, ..
             if case.get("role", "tuning") not in roles:
                 continue
             case_dir = root / search_case_name(name, c["name"], case["benchmark"])
+            if study.get("strip_benchmark_mesh"):
+                wrong = settings_not_applied(merged_search_config(study, case, c), c["settings"])
+                if wrong:
+                    raise RuntimeError(f"{case_dir.name}: searched settings not applied: " + "; ".join(wrong))
             print(f"\n=== {name}: {c['name']} {case['benchmark']} -> {case_dir}")
             out = generate_benchmark_case(
                 case["benchmark"], case_dir=case_dir, dry_run=dry_run,
@@ -1393,10 +1407,6 @@ def generate_search(name: str, *, combo: str | None = None, roles: tuple[str, ..
             )
             if out is None:
                 continue
-            if study.get("strip_benchmark_mesh"):
-                wrong = settings_not_applied(Path(out), c["settings"])
-                if wrong:
-                    raise RuntimeError(f"{Path(out).name}: searched settings not applied: " + "; ".join(wrong))
             written.append(Path(out))
             if link_stls_over_mb is not None and os.name == "posix":
                 _link_large_stls(Path(out), root / f"_shared_{name}" / case["benchmark"], link_stls_over_mb)

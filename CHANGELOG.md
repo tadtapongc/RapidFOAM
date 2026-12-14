@@ -54,7 +54,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Search studies can require their own mesh settings (`strip_benchmark_mesh`).** With it set,
   `sensitivity.py check` lists every benchmark setting in `mesh_params`, `layers`, `mesh_regions` or
   `mesh_quality` the study neither deletes nor searches, and generation stops when a case's
-  `case_config.json` does not hold a searched value. Off for the existing studies.
+  merged input config does not hold a searched value (checked before generating: the generated
+  `case_config.json` keeps only derived values). Off for the existing studies.
+- **Search space of the from-zero study (`benchmarks/preset_space.py`).** Decodes a unit-cube point into
+  the ten searched settings and the config keys every case is generated with (relative sizes and levels,
+  shells in bulk-surface cells, turbulent y⁺ law, infeasible y⁺ refused); checks y⁺ feasibility with the
+  generator's own functions on cached geometry facts (`facts` command; tested to agree with
+  `resolve_layers`); draws the scrambled Sobol pool (scipy, imported only there) and picks the initial
+  design by a seeded maximin rule (`pool` command). Draft ranges in
+  `benchmarks/sensitivity/spaces/preset_from_zero.json`.
 
 - **Built y⁺ in search reports.** `sensitivity.py evaluate` on a search study now lists, per
   combination, the y⁺ target and the range of y⁺ the tuning cases were actually generated with,

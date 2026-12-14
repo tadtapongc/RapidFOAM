@@ -25,6 +25,7 @@ from benchmarks.sensitivity import (  # noqa: E402
     evaluator_provenance,
     latin_sample,
     load_study,
+    merged_search_config,
     print_search_report,
     read_built_y_plus,
     read_layer_extrusion,
@@ -209,26 +210,31 @@ class StripBenchmarkMeshTest(unittest.TestCase):
 
 
 class SettingsAppliedTest(unittest.TestCase):
-    def _case(self, cfg):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        case = Path(tmp.name)
-        (case / "case_config.json").write_text(json.dumps(cfg), encoding="utf-8")
-        return case
-
-    def test_matching_case_has_no_problems(self):
-        case = self._case({"mesh_params": {"base_cell_size": 0.0251, "surface_level": [4, 5]},
-                           "layers": {"n_layers": 8}, "schemes": {"div_U": "bounded Gauss limitedLinear 1"}})
+    def test_matching_config_has_no_problems(self):
+        cfg = {"mesh_params": {"base_cell_size": 0.0251, "surface_level": [4, 5]},
+               "layers": {"n_layers": 8}, "schemes": {"div_U": "bounded Gauss limitedLinear 1"}}
         settings = {"mesh_params.base_cell_size": 0.02512, "mesh_params.surface_level": [4, 5],
                     "layers.n_layers": 8, "schemes.div_U": "bounded Gauss limitedLinear 1"}
-        self.assertEqual(settings_not_applied(case, settings), [])
+        self.assertEqual(settings_not_applied(cfg, settings), [])
 
     def test_overridden_or_missing_values_are_reported(self):
-        case = self._case({"mesh_params": {"near_wake_length_factor": 3.0}, "layers": {"n_layers": 8}})
-        problems = settings_not_applied(case, {"mesh_params.near_wake_length_factor": 1.5,
-                                               "layers.n_layers": 8, "layers.y_plus_target": 40})
+        cfg = {"mesh_params": {"near_wake_length_factor": 3.0}, "layers": {"n_layers": 8}}
+        problems = settings_not_applied(cfg, {"mesh_params.near_wake_length_factor": 1.5,
+                                              "layers.n_layers": 8, "layers.y_plus_target": 40})
         self.assertEqual(len(problems), 2)
         self.assertIn("mesh_params.near_wake_length_factor: asked 1.5, case has 3.0", problems)
+
+    def test_derived_settings_pass_on_the_merged_input(self):
+        # Regression: the first version read the generated case_config.json, which keeps only
+        # derived values (no cells_per_length, near_wake_level or wake factors), so it rejected
+        # every case that searched them.
+        study = _study(strip_benchmark_mesh=True)
+        case = {"benchmark": "ahmed_25deg", "family": "ahmed", "n_procs": 16}
+        combo = {"name": "c01", "settings": {"mesh_params.cells_per_length": 31.25,
+                                             "mesh_params.near_wake_level": 3,
+                                             "mesh_params.near_wake_length_factor": 0.8}}
+        cfg = merged_search_config(study, case, combo)
+        self.assertEqual(settings_not_applied(cfg, combo["settings"]), [])
 
 
 class SearchLayersTest(unittest.TestCase):

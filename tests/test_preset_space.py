@@ -1,0 +1,186 @@
+"""Tests for the from-zero study's search space (benchmarks/preset_space.py)."""
+
+from __future__ import annotations
+
+import random
+import sys
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks.preset_space import (  # noqa: E402
+    DIM_NAMES,
+    benchmark_facts,
+    build_pool,
+    cells_per_length,
+    check_spec,
+    load_spec,
+    maximin_select,
+    point_problems,
+    point_to_settings,
+    unit_to_point,
+    y_plus_check,
+)
+from rapidfoam.config import DEFAULT_CONFIG, deep_merge  # noqa: E402
+from rapidfoam.meshing.layers import resolve_layers  # noqa: E402
+from rapidfoam.meshing.params import compute_mesh_params  # noqa: E402
+
+SPEC = load_spec(REPO_ROOT / "benchmarks" / "sensitivity" / "spaces" / "preset_from_zero.json")
+
+# Tyrrell-like wing (0.25 m flow length, 0.55 m span) and an Ahmed-like body.
+WING = {"longest_extent": 0.55, "flow_length": 0.25, "velocity": 30.0, "nu": 1.516e-5}
+BODY = {"longest_extent": 1.044, "flow_length": 1.044, "velocity": 40.0, "nu": 1.516e-5}
+
+
+def _point(**changes):
+    point = unit_to_point([0.5] * len(DIM_NAMES), SPEC)
+    point.update(changes)
+    return point
+
+
+class SpecTest(unittest.TestCase):
+    def test_draft_spec_is_valid(self):
+        self.assertEqual(check_spec(SPEC), [])
+
+    def test_reports_bad_specs(self):
+        bad = {"dims": [{"name": "depth", "type": "int", "low": 3.5, "high": 2}], "fixed": {"shells": [[0, 1]]}}
+        text = " | ".join(check_spec(bad))
+        for expected in ("dims must be, in order", "needs numeric low < high", "fixed.shells",
+                         "fixed.far_wake_length_factor"):
+            self.assertIn(expected, text)
+
+
+class DecodeTest(unittest.TestCase):
+    def test_bounds_of_each_dimension(self):
+        low = unit_to_point([0.0] * 10, SPEC)
+        high = unit_to_point([1.0] * 10, SPEC)
+        self.assertAlmostEqual(low["surface_size"], 0.0007)
+        self.assertAlmostEqual(high["surface_size"], 0.0035, places=6)
+        self.assertEqual((low["depth"], high["depth"]), (3, 6))
+        self.assertEqual((low["ground_gap"], high["ground_gap"]), ("off", -1))
+        self.assertEqual(high["u_scheme"], "bounded Gauss limitedLinear 1")
+
+    def test_integers_are_binned_evenly(self):
+        counts = {}
+        for i in range(400):
+            d = unit_to_point([0.5, (i + 0.5) / 400] + [0.5] * 8, SPEC)["depth"]
+            counts[d] = counts.get(d, 0) + 1
+        self.assertEqual(counts, {3: 100, 4: 100, 5: 100, 6: 100})
+
+    def test_settings_are_relative_to_the_surface_levels(self):
+        p = _point(surface_size=0.002, depth=4, edge_offset=1, wake_offset=-2, ground_gap=-1)
+        s = point_to_settings(p, SPEC)
+        self.assertAlmostEqual(s["mesh_params.cells_per_length"], 1 / (0.002 * 16), places=4)
+        self.assertEqual(s["mesh_params.surface_level"], [3, 4])
+        self.assertEqual(s["mesh_params.edge_level"], 5)
+        self.assertEqual(s["mesh_params.near_wake_level"], 1)
+        self.assertEqual(s["mesh_params.ground_gap.level"], 2)
+        self.assertTrue(s["mesh_params.ground_gap.enabled"])
+        # Shells: 4 and 12 bulk-surface cells (base / 2**3) at l0 - 1 and l0 - 2.
+        self.assertEqual(s["mesh_params.distance_shells"], [[0.5, 2], [1.5, 1]])
+        self.assertEqual(s["layers.y_plus_correlation"], "turbulent")
+        self.assertEqual(s["layers.y_plus_infeasible"], "error")
+
+    def test_ground_gap_off_sets_no_level(self):
+        s = point_to_settings(_point(ground_gap="off"), SPEC)
+        self.assertFalse(s["mesh_params.ground_gap.enabled"])
+        self.assertNotIn("mesh_params.ground_gap.level", s)
+
+    def test_point_problems(self):
+        self.assertEqual(point_problems(_point(surface_size=0.002, depth=4)), [])
+        self.assertIn("outside", point_problems(_point(surface_size=0.0007, depth=3))[0])  # cpl 178
+        self.assertIn("near-wake level below 0", point_problems(_point(surface_size=0.06, depth=1,
+                                                                        wake_offset=-2)))
+
+
+class YPlusCheckTest(unittest.TestCase):
+    """The fast check must agree with the generator's resolve_layers."""
+
+    @staticmethod
+    def _generator_infeasible(point, facts):
+        flow, lat = facts["flow_length"], facts["longest_extent"]
+        bounds = ((0.0, 0.05, -flow), (lat, 0.3, 0.0))
+        settings = point_to_settings(point, SPEC)
+        cfg = deep_merge(DEFAULT_CONFIG, {
+            "fidelity": "standard",
+            "flow": {"velocity": facts["velocity"], "direction": "-z", "ground_mode": "moving"},
+            "fluid": {"nu": facts["nu"]},
+            "domain_box": {"min": [-5.0, 0.0, -10.0], "max": [5.0, 5.0, 5.0]},
+            "mesh_params": {"cells_per_length": settings["mesh_params.cells_per_length"],
+                            "surface_level": settings["mesh_params.surface_level"]},
+            "layers": {"y_plus_target": point["y_plus"], "n_layers": point["n_layers"],
+                       "expansion_ratio": point["expansion"], "y_plus_correlation": "turbulent"},
+        })
+        cfg["mesh_params"] = compute_mesh_params(cfg, bounds)
+        return resolve_layers(cfg, bounds)["y_plus_infeasible"]
+
+    def test_agrees_with_the_generator_on_random_points(self):
+        rng = random.Random(5)
+        checked = feasible = 0
+        for _ in range(300):
+            point = unit_to_point([rng.random() for _ in DIM_NAMES], SPEC)
+            if point_problems(point):
+                continue
+            for facts in (WING, BODY):
+                fast = y_plus_check(point, facts)["feasible"]
+                self.assertEqual(fast, not self._generator_infeasible(point, facts), (point, facts))
+                checked += 1
+                feasible += fast
+        self.assertGreater(checked, 100)
+        self.assertTrue(0 < feasible < checked)  # both outcomes were exercised
+
+    def test_built_y_plus_is_reported_when_clamped(self):
+        point = _point(surface_size=0.0008, depth=6, y_plus=100.0)
+        res = y_plus_check(point, WING)
+        self.assertFalse(res["feasible"])
+        self.assertLess(res["built_y_plus"], 100.0)
+
+
+class PoolTest(unittest.TestCase):
+    def test_pool_keeps_points_feasible_everywhere(self):
+        rng = random.Random(1)
+        units = [[rng.random() for _ in DIM_NAMES] for _ in range(200)]
+        pool = build_pool(units, SPEC, {"wing": WING, "body": BODY})
+        self.assertEqual(pool["total"], 200)
+        rejected = sum(pool["rejected"].values())
+        self.assertGreater(len(pool["feasible"]), 0)
+        self.assertGreaterEqual(len(pool["feasible"]) + rejected, 200)
+        for entry in pool["feasible"]:
+            self.assertEqual(point_problems(entry["point"]), [])
+            self.assertTrue(y_plus_check(entry["point"], WING)["feasible"])
+            self.assertTrue(y_plus_check(entry["point"], BODY)["feasible"])
+            self.assertAlmostEqual(entry["settings"]["mesh_params.cells_per_length"],
+                                   round(cells_per_length(entry["point"]), 4))
+
+
+class MaximinTest(unittest.TestCase):
+    def test_deterministic_and_spread(self):
+        rng = random.Random(3)
+        pts = [[rng.random(), rng.random()] for _ in range(500)]
+        a = maximin_select(pts, 10, seed=11)
+        self.assertEqual(a, maximin_select(pts, 10, seed=11))
+        self.assertEqual(len(set(a)), 10)
+        # Spread: the chosen points are farther apart than the first 10 points of the pool.
+        def min_gap(idx):
+            return min(((pts[i][0] - pts[j][0]) ** 2 + (pts[i][1] - pts[j][1]) ** 2) ** 0.5
+                       for n, i in enumerate(idx) for j in idx[n + 1:])
+        self.assertGreater(min_gap(a), min_gap(list(range(10))))
+
+    def test_refuses_more_than_the_pool(self):
+        with self.assertRaises(ValueError):
+            maximin_select([[0.1], [0.2]], 3, seed=0)
+
+
+class FactsTest(unittest.TestCase):
+    def test_facts_of_an_analytic_benchmark(self):
+        facts = benchmark_facts("ahmed_25deg")
+        self.assertAlmostEqual(facts["flow_length"], 1.044, places=3)
+        self.assertAlmostEqual(facts["longest_extent"], 1.044, places=3)
+        self.assertEqual(facts["velocity"], 40.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
