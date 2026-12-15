@@ -10,7 +10,11 @@ dependency-free and annotation-free so it runs on the cluster's Python (3.6+).
 
 Checks force.dat every INTERVAL seconds. When both drag and downforce variation
 drop below THRESHOLD over the last WINDOW iterations, modifies controlDict to set
-stopAt=writeNow for a clean exit. Independently, it watches for divergence: when
+stopAt=writeNow for a clean exit. With RULE "blocks" the test is instead the
+iterative uncertainty: half the range of the last N_BLOCKS averages of
+BLOCK_ITERS iterations each, as a percentage of the force, must be below
+THRESHOLD; a lift that keeps oscillating around a settled average then passes.
+Independently, it watches for divergence: when
 a force outruns the median of its trailing BLOWUP_WINDOW samples by
 BLOWUP_FACTOR, the solver is stopped gracefully (writeNow) so the run does not
 waste walltime and lose every result to a floating-point exception.
@@ -32,6 +36,10 @@ THRESHOLD = 0.5     # percent
 WINDOW = 200        # iterations to average
 MIN_ITERS = 300     # minimum before checking
 INTERVAL = 10       # seconds between checks
+RULE = "window"     # "window" (scatter and drift over WINDOW) or "blocks" (block averages)
+BLOCK_ITERS = 100   # iterations per block ("blocks" rule)
+N_BLOCKS = 5        # blocks compared ("blocks" rule)
+RULES = ("window", "blocks")
 BLOWUP_FACTOR = 50.0    # stop when |force| exceeds this multiple of its rolling median
 BLOWUP_WINDOW = 50      # rolling reference window (iterations)
 STATUS_FILE = "monitor_status.json"
@@ -236,6 +244,45 @@ def check_convergence(drags, downforces, window=WINDOW, threshold=THRESHOLD):
     return (d_pct < threshold and f_pct < threshold), d_pct, f_pct, d_avg, f_avg
 
 
+def check_blocks(drags, downforces, block=BLOCK_ITERS, n_blocks=N_BLOCKS, threshold=THRESHOLD):
+    """The "blocks" rule: iterative uncertainty from block averages.
+
+    The last ``n_blocks`` blocks of ``block`` iterations are averaged one by one; the
+    uncertainty is half the range of those averages, as a percentage of the mean over
+    all of them (downforce floored at 25 % of |drag|, as in :func:`check_convergence`).
+    Returns ``(converged, drag_pct, downforce_pct, drag_mean, downforce_mean)``: the
+    means are the reported forces. Converged when both percentages are below
+    ``threshold``; never before ``block * n_blocks`` samples exist.
+    """
+    if block < 1 or n_blocks < 2 or threshold <= 0 or not math.isfinite(threshold):
+        raise ValueError("block must be >= 1, n_blocks >= 2 and threshold finite and > 0")
+    if len(drags) != len(downforces):
+        raise ValueError("drags and downforces must have the same length")
+    span = block * n_blocks
+    if len(drags) < span:
+        if drags and all(math.isfinite(v) for v in drags + downforces):
+            return False, 100.0, 100.0, statistics.mean(drags), statistics.mean(downforces)
+        return False, 100.0, 100.0, 0.0, 0.0
+    d_win = drags[-span:]
+    f_win = downforces[-span:]
+    if not all(math.isfinite(v) for v in d_win + f_win):
+        return False, 100.0, 100.0, 0.0, 0.0
+    d_avg = statistics.mean(d_win)
+    f_avg = statistics.mean(f_win)
+    d_ref = abs(d_avg)
+    f_ref = max(abs(f_avg), 0.25 * d_ref)
+
+    def half_range_pct(values, ref):
+        if ref <= 0:
+            return 100.0
+        means = [statistics.mean(values[i * block:(i + 1) * block]) for i in range(n_blocks)]
+        return (max(means) - min(means)) / 2.0 / ref * 100.0
+
+    d_pct = half_range_pct(d_win, d_ref)
+    f_pct = half_range_pct(f_win, f_ref)
+    return (d_pct < threshold and f_pct < threshold), d_pct, f_pct, d_avg, f_avg
+
+
 def trigger_stop(case_dir=None):
     """Modify <case>/system/controlDict to stop the solver cleanly."""
     base = Path(case_dir) if case_dir else Path(".")
@@ -291,7 +338,8 @@ def detect_blowup(drags, downforces, factor=BLOWUP_FACTOR, window=BLOWUP_WINDOW)
 def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THRESHOLD,
             window=WINDOW, blowup_factor=BLOWUP_FACTOR, blowup_window=BLOWUP_WINDOW,
             drag_idx=2, drag_sign=-1.0, df_idx=1, df_sign=-1.0,
-            drag_axis=None, df_axis=None, symmetry_factor=None):
+            drag_axis=None, df_axis=None, symmetry_factor=None,
+            rule=RULE, block_iters=BLOCK_ITERS, n_blocks=N_BLOCKS):
     """Poll forces until convergence, divergence, or Ctrl-C.
 
     Returns True on convergence and False when the divergence guard fired.
@@ -299,6 +347,8 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
     convention (drag -z, downforce -y); the generated case script and the
     postproc CLI both pass explicit values. ``drag_axis``/``df_axis`` are only
     used for the banner. A ``blowup_factor`` <= 0 disables the divergence guard.
+    ``rule`` "blocks" replaces the window test by :func:`check_blocks` (``threshold``
+    then bounds the block-average uncertainty; ``window`` is unused).
 
     Forces are reported (log lines and ``monitor_status.json``) for the full
     model: the half-model force.dat values times ``symmetry_factor``, which is
@@ -314,6 +364,10 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
         raise ValueError("blowup_factor must be finite")
     if blowup_window < 2:
         raise ValueError("blowup_window must be >= 2")
+    if rule not in RULES:
+        raise ValueError("rule must be one of %s" % (RULES,))
+    if rule == "blocks" and (block_iters < 1 or n_blocks < 2):
+        raise ValueError("block_iters must be >= 1 and n_blocks >= 2")
     if symmetry_factor is None:
         symmetry_factor = detect_symmetry_factor(base)
     symmetry_factor = float(symmetry_factor)
@@ -327,8 +381,12 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
         pass
 
     print("  Convergence monitor started")
-    print("    Threshold: +/-%s%% | Window: %s iters | Min: %s iters"
-          % (threshold, window, min_iters))
+    if rule == "blocks":
+        print("    Rule: block averages | Threshold: +/-%s%% over %s blocks of %s iters | Min: %s iters"
+              % (threshold, n_blocks, block_iters, min_iters))
+    else:
+        print("    Threshold: +/-%s%% | Window: %s iters | Min: %s iters"
+              % (threshold, window, min_iters))
     print("    Check interval: %ss" % interval)
     if drag_axis and df_axis:
         print("    Drag axis: %s | Downforce axis: %s" % (drag_axis, df_axis))
@@ -379,9 +437,14 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
         if len(times) < min_iters:
             continue
 
-        converged, d_pct, f_pct, d_avg, f_avg = check_convergence(
-            drags, downforces, window=window, threshold=threshold
-        )
+        if rule == "blocks":
+            converged, d_pct, f_pct, d_avg, f_avg = check_blocks(
+                drags, downforces, block=block_iters, n_blocks=n_blocks, threshold=threshold
+            )
+        else:
+            converged, d_pct, f_pct, d_avg, f_avg = check_convergence(
+                drags, downforces, window=window, threshold=threshold
+            )
 
         n = len(times)
         # Full-model values for reporting only; the decision above used raw data.
@@ -402,7 +465,7 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
             print()
             print("  -> Triggering solver stop (writeNow)...")
             sys.stdout.flush()
-            _write_status(base, {
+            payload = {
                 "status": "converged",
                 "iteration": n,
                 "drag_N": _json_num(d_avg),
@@ -412,7 +475,10 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
                 "downforce_pct": _json_num(f_pct),
                 "threshold": _json_num(threshold),
                 "window": int(window),
-            })
+            }
+            if rule == "blocks":
+                payload.update({"rule": "blocks", "block_iters": int(block_iters), "n_blocks": int(n_blocks)})
+            _write_status(base, payload)
             trigger_stop(base)
             print("  -> Done. Solver will write current state and exit.")
             sys.stdout.flush()
@@ -428,6 +494,9 @@ def main():
         window=g.get("CFG_WINDOW", WINDOW),
         blowup_factor=g.get("CFG_BLOWUP_FACTOR", BLOWUP_FACTOR),
         blowup_window=g.get("CFG_BLOWUP_WINDOW", BLOWUP_WINDOW),
+        rule=g.get("CFG_RULE", RULE),
+        block_iters=g.get("CFG_BLOCK_ITERS", BLOCK_ITERS),
+        n_blocks=g.get("CFG_N_BLOCKS", N_BLOCKS),
         drag_idx=DRAG_IDX,      # noqa: F821  (injected by the generator)
         drag_sign=DRAG_SIGN,    # noqa: F821
         df_idx=DF_IDX,          # noqa: F821

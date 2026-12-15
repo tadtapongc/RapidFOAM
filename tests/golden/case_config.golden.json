@@ -70,7 +70,10 @@
     "interval": 10,
     "blowup_factor": 50.0,
     "blowup_window": 50,
-    "fail_on_divergence": true
+    "fail_on_divergence": true,
+    "rule": "window",
+    "block_iters": 100,
+    "n_blocks": 5
   },
   "schemes": {
     "div_U": "bounded Gauss limitedLinear 1",

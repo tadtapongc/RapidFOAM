@@ -147,6 +147,13 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "blowup_factor": 50.0,        # divergence guard multiplier (<= 0 disables)
         "blowup_window": 50,          # rolling reference window for divergence guard
         "fail_on_divergence": True,   # exit 2 from Allrun/run.sh when divergence guard fires
+        # Stop rule: "window" tests scatter and drift over `window`; "blocks" (opt-in)
+        # stops when half the range of the last n_blocks averages of block_iters
+        # iterations is below `threshold` %, so a lift that keeps oscillating around a
+        # settled average still stops.
+        "rule": "window",
+        "block_iters": 100,
+        "n_blocks": 5,
     },
 
     # Numerical schemes — stable second-order bounded across U, k, and omega
@@ -746,6 +753,12 @@ def validate(
             errors.append("monitor.blowup_window must be an integer >= 2")
         if "fail_on_divergence" in monitor_cfg and not isinstance(monitor_cfg["fail_on_divergence"], bool):
             errors.append("monitor.fail_on_divergence must be true or false")
+        if monitor_cfg.get("rule", "window") not in ("window", "blocks"):
+            errors.append('monitor.rule must be "window" or "blocks"')
+        for key, low in (("block_iters", 1), ("n_blocks", 2)):
+            value = monitor_cfg.get(key)
+            if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < low):
+                errors.append(f"monitor.{key} must be an integer >= {low}")
 
     end_time = cfg.get("solver", {}).get("end_time")
     write_interval = cfg.get("solver", {}).get("write_interval")

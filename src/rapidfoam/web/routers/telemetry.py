@@ -419,7 +419,7 @@ async def api_telemetry_forces(
     case_cfg = _case_config(case_name, remote_bundle)
     mon_window, mon_threshold = caseconfig.monitor_settings(case_cfg)
     converged, d_pct, f_pct, d_avg, f_avg = check_convergence(
-        drags, downforces, window=mon_window, threshold=mon_threshold
+        drags, downforces, window=mon_window, threshold=mon_threshold, **caseconfig.monitor_rule(case_cfg)
     )
     # Run outcome by the rule of evaluate_case (and the trust card): a run that
     # reached endTime without converging is "completed", not still solving.

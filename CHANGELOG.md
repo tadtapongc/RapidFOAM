@@ -81,6 +81,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   last prism layer is thinner than this fraction of the finest surface cell on any case, where snappyHexMesh
   drops the layers (the DrivAer window check). The draft space uses a provisional 0.1 until Phase 1 measures
   it; `window` prints each point's ratio without applying the rule.
+- **Block-average stop rule (`monitor.rule: "blocks"`, opt-in).** The convergence monitor can stop a run when
+  half the range of the last `monitor.n_blocks` averages of `monitor.block_iters` iterations (default 5 × 100)
+  is below `monitor.threshold` %, for drag and downforce. Bluff bodies whose lift keeps oscillating around a
+  settled average now stop; the default `"window"` rule is unchanged. Also `rapidfoam-monitor --rule blocks`.
 - **Fixed study values (`fixed_overrides`, `fixed_expect`).** A search study can hold settings fixed across
   every case (merged after the case's own overrides, before the searched settings) and list the dictionary
   entries they must produce; `generate_search` and `preset_space.py window` stop when one is missing or

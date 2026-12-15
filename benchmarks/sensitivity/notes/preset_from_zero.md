@@ -100,7 +100,7 @@ are recorded per benchmark in `benchmarks/<case>/reference.json`.
 | Gradient | `cellLimited Gauss linear 1` for U, k and ω | Tutorial limits `grad(U)` only; RapidFOAM also limits k and ω for robustness | D (U), P (k, ω) |
 | Laplacian / snGrad | `Gauss linear limited corrected 0.5` / `limited corrected 0.5` | Tutorial uses `corrected`; the limiter is kept for meshes near 65° non-orthogonality | P |
 | Linear solvers, SIMPLEC, relaxation, non-orthogonal correctors | current values: p GAMG (DICGaussSeidel, tol 1e-7, relTol 0.01); U PBiCGStab (DILU, tol 1e-8, relTol 0.01); SIMPLEC (`consistent` on); relaxation p 0.7, U 0.7, k 0.5, ω 0.5; 2 non-orthogonal correctors; `wallDist` meshWave; potentialFoam initialisation | Change run time and robustness, not the converged answer, if iterative convergence is shown (Celik et al. 2008 require it before any error estimate) | P (convergence requirement S) |
-| Iterative convergence | run until forces stop changing (criterion in §6, frozen before Phase 2) | Celik et al. 2008; JFE policy | S |
+| Iterative convergence | block-average rule (§6, decided 2026-12-15; numbers frozen before Phase 2) | Celik et al. 2008; JFE policy | S |
 | Mesh quality gate, main pass | ESI `etc/caseDicts/meshQualityDict`: maxNonOrtho 65, maxBoundarySkewness 20, maxInternalSkewness 4, maxConcave 80, minVol 1e-13, minTetQuality 1e-15, minDeterminant 0.001, minFaceWeight 0.02 (tutorial override), minVolRatio 0.01, minTwist 0.02; nSmoothScale 4, errorReduction 0.75 (tutorial) | ESI defaults and tutorial | D |
 | snappyHexMesh snapping | nSmoothPatch 3, tolerance 2.0, nSolveIter 30, nRelaxIter 5, nFeatureSnapIter 10, explicitFeatureSnap true, implicitFeatureSnap false, multiRegionFeatureSnap false | Tutorial | D |
 | snappyHexMesh refinement | nCellsBetweenLevels 3, resolveFeatureAngle 30, feature-edge includedAngle 150, minRefinementCells 10 | Tutorial | D |
@@ -386,11 +386,11 @@ also reported separately.
 **Gates:** no fatal mesh issue, not diverged, forces present, iteratively converged (§6), cell
 cap not reached, budget met on the DrivAer half car (§6, Phase 3).
 
-**Non-converged runs.** A run that reaches its iteration cap without meeting the convergence
-criterion fails the gate, except on benchmarks frozen in advance as known to oscillate (in earlier
-Ahmed 35° runs drag settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6):
-there the force is averaged over a fixed window and the oscillation enters the iterative
-uncertainty.
+**Non-converged runs.** A run that reaches its iteration cap passes only if its iterative
+uncertainty is within the looser cap limit τ<sub>cap</sub> of the convergence rule (§6); that
+uncertainty then enters its result. Otherwise it fails the gate. One rule covers every case, so
+no benchmark needs to be listed in advance as known to oscillate (in earlier Ahmed 35° runs drag
+settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
 
 ## 6. Design
 
@@ -469,6 +469,33 @@ node type. On the slower node, `fast` would fit only below about 2–2.5 M cells
 (reference) node more, which the speed factor quantifies. `c09` and the legacy baselines are
 compared on reference-node time. Phase 0 checks that each window contains
 feasible points.
+
+**Per-run convergence rule (decided 2026-12-15, user; numbers frozen with the Phase 2 rules).**
+For drag and lift, the last K blocks of B iterations are averaged block by block; the
+**iterative uncertainty** u<sub>it</sub> is half the range of those K block averages, as a
+percentage of the force (lift's reference floored at a quarter of drag, as in the current
+monitor). The run stops when u<sub>it</sub> ≤ τ for both forces, and the reported force is the
+mean of the last K blocks. A run that reaches its iteration cap passes if u<sub>it</sub> ≤
+τ<sub>cap</sub> (> τ), with u<sub>it</sub> carried into its result, and otherwise fails the gate
+(§5). B, K, τ, τ<sub>cap</sub> and the cap are set from the Phase 0 repeatability runs, which
+run to a long fixed cap with no early stop: each candidate rule is replayed on those histories,
+and the chosen one is the cheapest whose stopped value stays within τ of the long-run mean in
+every repeat.
+
+The evidence behind the rule (force histories of 114 earlier runs, 28 of them ≥ 800
+iterations; RapidFOAM settings, not §3.2):
+- The current monitor rule (scatter and drift each < 0.5 % over 200 iterations) was met in 1 of
+  the 28 long runs: lift on bluff bodies keeps oscillating after its average has settled.
+- A drift-only rule (the two halves of the window agree within 0.5 %) stops falsely: on Ahmed
+  35° it stopped at iteration 720 with lift far from its final value.
+- Five 100-iteration block averages within 1 %: where met, the stopped value was within 0.72 %
+  of the run's final value; median stop about 1,300 iterations. These runs cannot set the
+  numbers: the long ones are exactly those that did not settle under the old rule, they used
+  RapidFOAM's mesh values, and they mix many meshes.
+
+At about 1,300 iterations instead of the 800 assumed in §10, solve cost rises by roughly 60 %;
+the firm Phase 0 estimate includes it. In RapidFOAM the rule is an opt-in monitor rule
+(`monitor.rule: "blocks"`); the default rule is unchanged.
 
 **Budget-run protocol (Phase 0, frozen with the Phase 2 rules).** Wall time counts
 snappyHexMesh (both passes), `decomposePar`, `potentialFoam` and `simpleFoam`, from job start to

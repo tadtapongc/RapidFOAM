@@ -21,13 +21,14 @@ from pathlib import Path
 
 from rapidfoam.core import caseconfig
 from rapidfoam.postproc.forces import is_symmetry_case
+from rapidfoam.runtime.convergence_monitor import check_blocks as check_blocks
 from rapidfoam.runtime.convergence_monitor import check_convergence as check_convergence
 from rapidfoam.runtime.convergence_monitor import detect_blowup as detect_blowup
 from rapidfoam.runtime.convergence_monitor import find_force_files as find_force_files
 from rapidfoam.runtime.convergence_monitor import monitor as _kernel_monitor
 from rapidfoam.runtime.convergence_monitor import read_forces as read_forces
 
-__all__ = ["check_convergence", "detect_blowup", "find_force_files", "main", "monitor", "read_forces"]
+__all__ = ["check_blocks", "check_convergence", "detect_blowup", "find_force_files", "main", "monitor", "read_forces"]
 
 
 def monitor(
@@ -38,6 +39,9 @@ def monitor(
     threshold: float = 0.5,
     window: int = 200,
     blowup_factor: float = 50.0,
+    rule: str = "window",
+    block_iters: int = 100,
+    n_blocks: int = 5,
 ) -> bool:
     """Monitor forces and stop solver when converged (or blown up).
 
@@ -50,6 +54,9 @@ def monitor(
         window: Number of iterations to average over
         blowup_factor: Stop when a force exceeds this multiple of its rolling
             median (divergence guard); <= 0 disables the guard
+        rule: "window" (scatter and drift over ``window``) or "blocks" (half the
+            range of ``n_blocks`` averages of ``block_iters`` iterations below
+            ``threshold``)
 
     Returns:
         True if convergence was detected and stop triggered; False when the
@@ -66,6 +73,9 @@ def monitor(
         threshold=threshold,
         window=window,
         blowup_factor=blowup_factor,
+        rule=rule,
+        block_iters=block_iters,
+        n_blocks=n_blocks,
         drag_idx=axes.drag_index,
         drag_sign=axes.drag_sign,
         df_idx=axes.downforce_index,
@@ -96,6 +106,12 @@ def main() -> None:
     parser.add_argument("--blowup-factor", type=float, default=50.0,
                         help="Divergence guard: stop when |force| exceeds this multiple "
                              "of its rolling median (default: 50; 0 disables)")
+    parser.add_argument("--rule", choices=("window", "blocks"), default="window",
+                        help="Stop rule: window (scatter and drift) or blocks (block averages)")
+    parser.add_argument("--block-iters", type=int, default=100,
+                        help="Iterations per block for --rule blocks (default: 100)")
+    parser.add_argument("--n-blocks", type=int, default=5,
+                        help="Blocks compared for --rule blocks (default: 5)")
     args = parser.parse_args()
 
     try:
@@ -106,6 +122,9 @@ def main() -> None:
             threshold=args.threshold,
             window=args.window,
             blowup_factor=args.blowup_factor,
+            rule=args.rule,
+            block_iters=args.block_iters,
+            n_blocks=args.n_blocks,
         )
     except KeyboardInterrupt:
         print("\n  Monitor stopped by user.")

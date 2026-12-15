@@ -890,6 +890,74 @@ class SymmetryCutTest(unittest.TestCase):
         self.assertIsNone(symmetry_cut({}, 0))
 
 
+class BlockStopRuleTest(unittest.TestCase):
+    """From-zero plan §6 (2026-12-15): the window rule never stopped bluff bodies whose
+    lift keeps oscillating around a settled average (1 of 28 long earlier runs); the
+    opt-in "blocks" rule judges the half range of block averages instead."""
+
+    @staticmethod
+    def oscillating(n, period=50, amp=0.10):
+        import math as _m
+        drag = [100.0 + 0.05 * _m.sin(i / 7.0) for i in range(n)]
+        lift = [20.0 * (1 + amp * _m.sin(2 * _m.pi * i / period)) for i in range(n)]
+        return drag, lift
+
+    def test_settled_oscillation_stops_by_blocks_not_by_window(self):
+        from rapidfoam.runtime.convergence_monitor import check_blocks
+        from rapidfoam.runtime.convergence_monitor import check_convergence as kernel_check
+
+        drag, lift = self.oscillating(600)
+        self.assertFalse(kernel_check(drag, lift)[0])  # lift scatter ~7 % of the force
+        ok, d_pct, f_pct, d_avg, f_avg = check_blocks(drag, lift, block=100, n_blocks=5, threshold=1.0)
+        self.assertTrue(ok)
+        self.assertLess(f_pct, 1.0)
+        self.assertAlmostEqual(f_avg, 20.0, delta=0.2)
+
+    def test_drift_and_short_history_do_not_stop(self):
+        from rapidfoam.runtime.convergence_monitor import check_blocks
+
+        drag = [100.0 + 0.02 * i for i in range(500)]  # 10 % drift over the span
+        self.assertFalse(check_blocks(drag, [20.0] * 500, block=100, n_blocks=5, threshold=1.0)[0])
+        self.assertFalse(check_blocks([100.0] * 499, [20.0] * 499, block=100, n_blocks=5, threshold=1.0)[0])
+        self.assertTrue(check_blocks([100.0] * 500, [20.0] * 500, block=100, n_blocks=5, threshold=1.0)[0])
+        with self.assertRaises(ValueError):
+            check_blocks([1.0] * 10, [1.0] * 10, block=5, n_blocks=1)
+
+    def test_config_reaches_the_case_script_and_validation(self):
+        from rapidfoam.config import DEFAULT_CONFIG, effective_config
+
+        self.assertEqual(DEFAULT_CONFIG["monitor"]["rule"], "window")
+        cfg = effective_config({"case_name": "b", "stl_files": ["w.stl"],
+                                "monitor": {"rule": "blocks", "block_iters": 50, "n_blocks": 4}})
+        script = _convergence_monitor_script(cfg)
+        self.assertIn('CFG_RULE = "blocks"', script)
+        self.assertIn("CFG_BLOCK_ITERS = 50", script)
+        self.assertIn("CFG_N_BLOCKS = 4", script)
+        default_script = _convergence_monitor_script(effective_config({"case_name": "b", "stl_files": ["w.stl"]}))
+        self.assertNotIn("CFG_RULE", default_script.split("# Generated", 1)[1].split("\n\n", 1)[0])
+        namespace = {"__name__": "standalone_blocks_test"}
+        exec(script, namespace)
+        self.assertEqual(namespace["check_blocks"].__code__.co_code,
+                         convergence_monitor.check_blocks.__code__.co_code)
+        bad = effective_config({"case_name": "b", "stl_files": ["w.stl"],
+                                "monitor": {"rule": "median", "block_iters": 0, "n_blocks": 1}})
+        errors = validate(bad, Path("."))[0]
+        self.assertIn('monitor.rule must be "window" or "blocks"', errors)
+        self.assertIn("monitor.block_iters must be an integer >= 1", errors)
+        self.assertIn("monitor.n_blocks must be an integer >= 2", errors)
+
+    def test_post_run_checks_follow_the_case_rule(self):
+        from rapidfoam.core.caseconfig import monitor_rule, monitor_settings
+
+        cfg = {"monitor": {"rule": "blocks", "block_iters": 100, "n_blocks": 5, "threshold": 1.0}}
+        self.assertEqual(monitor_settings(cfg), (500, 1.0))
+        self.assertEqual(monitor_settings({"monitor": {"window": 300}}), (300, 0.5))
+        drag, lift = self.oscillating(600)
+        window, threshold = monitor_settings(cfg)
+        self.assertTrue(check_convergence(drag, lift, window=window, threshold=threshold, **monitor_rule(cfg))[0])
+        self.assertFalse(check_convergence(drag, lift, window=window, threshold=threshold)[0])
+
+
 class MonitorStopIsAtomicTest(unittest.TestCase):
     """trigger_stop rewrote controlDict in place while the solver re-reads it (runTimeModifiable)."""
 

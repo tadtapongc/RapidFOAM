@@ -408,6 +408,7 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `monitor.threshold` / `window` / `min_iters` | float / int | auto-stop band (%), window, minimum iterations | `0.5` / `200` / `300` |
 | `monitor.interval` / `blowup_factor` / `blowup_window` | int / float / int | polling period (s) / divergence multiplier over the rolling median (≤ 0 disables) / median window | `10` / `50` / `50` |
 | `monitor.fail_on_divergence` | bool | exit code 2 when the divergence guard fires | `true` |
+| `monitor.rule` / `block_iters` / `n_blocks` | str / int / int | stop rule: `"window"` (scatter and drift over `window`) or `"blocks"` (half the range of the last `n_blocks` averages of `block_iters` iterations below `threshold` %; stops runs whose lift oscillates around a settled average) | `"window"` / `100` / `5` |
 | `surface_check.enabled` / `enforce` | bool | run `surfaceCheck` / abort on a defect | `true` / `false` |
 | `surface_check.check_self_intersection` / `allow_open` | bool | self-intersection test / allow an open surface without symmetry | `true` / `false` |
 | `mesh_check.stop_on_invalid_cells` | bool | stop before the solver when checkMesh finds zero- or negative-volume cells (no valid result is possible on such a mesh); `false` runs the solve anyway, for inspection | `true` |

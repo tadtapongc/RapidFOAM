@@ -99,6 +99,7 @@ def _convergence_monitor_script(cfg: dict[str, Any]) -> str:
     interval = float(mon.get("interval", 10))
     blowup_factor = float(mon.get("blowup_factor", 50.0))
     blowup_window = int(mon.get("blowup_window", 50))
+    rule = str(mon.get("rule", "window"))
 
     source_path = Path(__file__).resolve().parents[1] / "runtime" / "convergence_monitor.py"
     source = source_path.read_text(encoding="utf-8")
@@ -113,8 +114,15 @@ def _convergence_monitor_script(cfg: dict[str, Any]) -> str:
         f"CFG_MIN_ITERS = {min_iters}\n"
         f"CFG_INTERVAL = {interval:g}\n"
         f"CFG_BLOWUP_FACTOR = {blowup_factor:g}\n"
-        f"CFG_BLOWUP_WINDOW = {blowup_window}\n\n"
+        f"CFG_BLOWUP_WINDOW = {blowup_window}\n"
     )
+    if rule == "blocks":
+        header += (
+            'CFG_RULE = "blocks"\n'
+            f"CFG_BLOCK_ITERS = {int(mon.get('block_iters', 100))}\n"
+            f"CFG_N_BLOCKS = {int(mon.get('n_blocks', 5))}\n"
+        )
+    header += "\n"
     return header + source
 
 

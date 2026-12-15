@@ -163,7 +163,11 @@
             "_interval": 10,
             "_blowup_factor": 50.0,
             "_blowup_window": 50,
-            "_fail_on_divergence": true
+            "_fail_on_divergence": true,
+            "_rule": "window",
+            "_rule_note": "\"blocks\" stops when half the range of the last n_blocks averages of block_iters iterations is below threshold (%): use it when lift keeps oscillating around a settled average",
+            "_block_iters": 100,
+            "_n_blocks": 5
         },
         "force_refs": {
             "_Aref": 1.0,

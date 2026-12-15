@@ -120,11 +120,13 @@ def _scan_local_cases() -> dict[str, dict[str, Any]]:
                     downforces = [dfv * 2.0 for dfv in downforces]
                 if times:
                     latest_iter = int(times[-1])
-                    window, threshold = caseconfig.monitor_settings(caseconfig.read_case_config(
+                    case_cfg = caseconfig.read_case_config(
                         config_path=str(cfg_file) if cfg_file.is_file() else None, case_dir=d,
-                    ))
+                    )
+                    window, threshold = caseconfig.monitor_settings(case_cfg)
                     c_conv, _, _, d_avg, f_avg = check_convergence(
-                        drags, downforces, window=window, threshold=threshold
+                        drags, downforces, window=window, threshold=threshold,
+                        **caseconfig.monitor_rule(case_cfg)
                     )
                     converged = c_conv
                     downforce_val = round(f_avg, 2)

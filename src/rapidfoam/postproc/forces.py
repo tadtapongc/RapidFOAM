@@ -438,14 +438,23 @@ def check_convergence(
     downforces: list[float],
     window: int = 200,
     threshold: float = 0.5,
+    rule: str = "window",
+    block_iters: int = 100,
+    n_blocks: int = 5,
 ) -> tuple[bool, float, float, float, float]:
     """Check force convergence.
 
     Returns:
         (converged, drag_pct, df_pct, drag_avg, df_avg)
 
-    Threshold is 0.5% over 200 iterations — reliable for external aero.
+    Threshold is 0.5% over 200 iterations — reliable for external aero. With
+    ``rule="blocks"`` the case monitor's block-average rule decides instead
+    (``rapidfoam.runtime.convergence_monitor.check_blocks``); ``window`` is unused.
     """
+    if rule == "blocks":
+        from rapidfoam.runtime.convergence_monitor import check_blocks
+
+        return check_blocks(drags, downforces, block=block_iters, n_blocks=n_blocks, threshold=threshold)
     if window < 2 or threshold <= 0 or not math.isfinite(threshold):
         raise ValueError("window must be >= 2 and threshold must be finite and > 0")
     if len(drags) != len(downforces):

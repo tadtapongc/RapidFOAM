@@ -213,6 +213,7 @@ def evaluate_case(
     sym_factor = 2.0 if sym else 1.0
 
     mon_window, mon_threshold = caseconfig.monitor_settings(cfg)
+    mon_rule = caseconfig.monitor_rule(cfg)
 
     monitor_status = read_monitor_status(base)
 
@@ -241,7 +242,7 @@ def evaluate_case(
 
     if times:
         converged, d_pct, f_pct, d_avg, f_avg = check_convergence(
-            drags, downforces, window=mon_window, threshold=mon_threshold
+            drags, downforces, window=mon_window, threshold=mon_threshold, **mon_rule
         )
         full_drag = d_avg * sym_factor
         full_df = f_avg * sym_factor
@@ -255,7 +256,7 @@ def evaluate_case(
             if not ptimes:
                 continue
             _pc, pd_pct, pf_pct, pd_avg, pf_avg = check_convergence(
-                pdrags, pdfs, window=mon_window, threshold=mon_threshold
+                pdrags, pdfs, window=mon_window, threshold=mon_threshold, **mon_rule
             )
             parts[part_name] = {
                 "drag_N": _clean_float(pd_avg * sym_factor),

@@ -238,8 +238,31 @@ def solver_end_time(cfg: dict[str, Any] | None) -> Optional[float]:
     return None
 
 
+def monitor_rule(cfg: dict[str, Any] | None) -> dict[str, Any]:
+    """The monitor's stop rule as keyword arguments: ``rule``, ``block_iters``, ``n_blocks``.
+
+    Defaults ``"window"``, 100, 5. Pass them to ``postproc.forces.check_convergence`` so a
+    post-run check judges a case by the rule its monitor used.
+    """
+    out: dict[str, Any] = {"rule": "window", "block_iters": 100, "n_blocks": 5}
+    mon = cfg.get("monitor") if isinstance(cfg, dict) else None
+    if isinstance(mon, dict):
+        if mon.get("rule") in ("window", "blocks"):
+            out["rule"] = mon["rule"]
+        for key in ("block_iters", "n_blocks"):
+            try:
+                out[key] = int(mon.get(key, out[key]))
+            except (TypeError, ValueError):
+                pass
+    return out
+
+
 def monitor_settings(cfg: dict[str, Any] | None) -> tuple[int, float]:
-    """Convergence-monitor ``(window, threshold %)`` from a case config (defaults 200, 0.5)."""
+    """Convergence-monitor ``(window, threshold %)`` from a case config (defaults 200, 0.5).
+
+    ``window`` is the averaging window of the active rule: with ``monitor.rule`` "blocks"
+    it is ``block_iters * n_blocks``, the span the reported forces are averaged over.
+    """
     window, threshold = 200, 0.5
     mon = cfg.get("monitor") if isinstance(cfg, dict) else None
     if isinstance(mon, dict):
@@ -251,6 +274,9 @@ def monitor_settings(cfg: dict[str, Any] | None) -> tuple[int, float]:
             threshold = float(mon.get("threshold", threshold))
         except (TypeError, ValueError):
             pass
+    rule = monitor_rule(cfg)
+    if rule["rule"] == "blocks":
+        window = rule["block_iters"] * rule["n_blocks"]
     return window, threshold
 
 
