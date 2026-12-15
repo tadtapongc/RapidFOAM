@@ -245,8 +245,8 @@ Findings:
   Where the 4 h limit falls in cells needs solve timings (the cost model, §6); a one-iteration run
   does not give them.
 - **No prism layers at the coarsest corner** (0 of 77,287 car faces; 3 layers, expansion 1.3, first
-  layer 0.65 mm on 16 mm surface cells). Cause not yet diagnosed; points near this corner would fail
-  a layer-coverage gate, which matters for the low end of the `fast` window. To check in Phase 1.
+  layer 0.65 mm on 16 mm surface cells). Cause: the prism stack is too thin for the surface cell
+  (diagnosis and rule below).
 - **Shell-refinement iteration limit.** Both finest meshes ran snappyHexMesh's 100 shell-refinement
   iterations, still adding 2–10 cells per iteration at the end; the cell counts are effectively
   final, but the tail costs minutes per run.
@@ -254,6 +254,30 @@ Findings:
   high skewness). The coarse background at level depth 6 gives a maximum skewness of 17.5. Mesh
   quality limits are fixed by best practice (§3.2); whether such cases pass the study's gates is
   settled with the Phase 1 rules.
+
+**Thin prism stacks (diagnosis, 2026-12-15; rule decided by the user, same day).** At the coarsest
+point the last prism layer is 1.10 mm on a 16.2 mm surface cell (0.07 of the cell; the whole stack
+2.6 mm, 0.16 of it). The face between the last layer and the first ordinary cell then lies close
+to one cell centre and far from the other, and fails snappyHexMesh's interpolation-weight check
+(`minFaceWeight` 0.05, a fixed quality limit, §3.2): 10,308 faces failed it in the first layering
+pass and 21,493 in the second, more than the 18,974 faces still extruded. Each pass removes the
+extrusion around failed faces, so coverage fell from 64 % to 25, 9, 4, 1.6 % and to zero within
+about ten passes. The other checks (non-orthogonality, determinant, tetrahedral quality) fail at
+similar rates in the cases that kept their layers, so the weight check decides it. In the working
+DrivAer cases the last layer is 0.17 of the surface cell (69–70 % coverage) and 0.23 (74 %).
+
+The problem is specific to the car: among 4,000 random points feasible for y⁺, the last layer is
+below 0.15 of the surface cell on DrivAer in 29 % of them, below 0.10 in 6 % and below 0.07 in
+1 %, and never on Ahmed, Tyrrell or Windsor, whose lower Reynolds numbers give thicker first layers
+for the same y⁺. The presets are built for cars, so this cannot be left to the budget case alone.
+
+**Rule.** As for y⁺ (feasibility, not clamping), a point is rejected before it runs, and counted,
+when on any tuning or budget case its last prism layer (first layer × expansion<sup>n−1</sup>) is
+thinner than a fixed fraction r of the finest surface cell. The fraction lies between 0.07 (failed)
+and 0.17 (worked); it is measured in Phase 1 with mesh-only DrivAer runs at ratios across that
+interval, holding the other settings of a working point, and frozen with the Phase 1 rules as the
+smallest ratio at which layer coverage stays near the working cases'. Loosening `minFaceWeight`
+instead was not taken: mesh-quality limits are fixed by best practice (§3.2).
 
 **Initial-design spread (finding, trial pool).** The greedy maximin pick of 64 points from the
 trial pool favours the ends of each range: level depth 3/4/5/6 got 25/13/5/21 points, layer counts
@@ -383,6 +407,7 @@ study tooling):
 | DrivAer mesh per point | snappyHexMesh only (no solve) on the DrivAer half car for every evaluated point, for its realised cell count | small (adds cost, §10) |
 | Optimiser container | Apptainer image with Python, PyTorch (CPU) and BoTorch at pinned versions, built from a definition file kept in the repository; the optimiser step runs as a short SLURM job inside it | small–medium |
 | GCI per Celik et al. (2008) | `postproc/gridstudy.py` uses one ratio from background cells; needs h from realised cell counts, unequal ratios, oscillatory convergence | small–medium |
+| Thin-stack feasibility rule | reject points whose last prism layer is thinner than r × the finest surface cell on any case (§3.4); computed in the pool check next to y⁺; r measured in Phase 1 | small |
 | `standard` window reachable at y⁺ ≥ 30 | decision A (§3.4) bounds the finest surface cell at about 0.0014 L; mesh-only DrivAer runs at that bound with the finest wake, edge and depth settings in range show whether the `standard` window (10–15 M cells target, ≤ 4 h on 64 cores) contains feasible points. **Done 2026-12-15:** 1.3–23.9 M cells across the four points, so the target lies inside the space (§3.4, `standard` window check); layer failure at the coarsest corner to diagnose in Phase 1. Set-up: four named points (finest corner at level depth 3 and 6, middle, coarsest) in `sensitivity/spaces/standard_window_check.json`, built by `preset_space.py window` with the draft study's DrivAer set-up (half model, ground-gap body parts) and a one-iteration solve; the far-wake level now follows l0 (l0 − 2, as the outer shell), where the presets set an absolute level. Runs need a go-ahead | small (cluster, mesh only) |
 | Realised y⁺ distribution per run | area-weighted distribution and fraction of 5 < y⁺ < 30 | small |
 | Fields kept on an early stop | a clean early stop with `reconstruct: none` deletes fields (forces survive) | small |
@@ -391,7 +416,7 @@ study tooling):
 Zenodo version 1. Later phases' rules are added as further versions before their runs.
 
 **Phase 1: check the best-practice values (mesh only).** §3.2; tuning, budget and team-car
-geometries only. Minutes per case.
+geometries only. Minutes per case. Also measures the thin-stack fraction r (§3.4) on DrivAer.
 
 **One multi-objective search (decided 2026-12-14, §10).** A single search covers the range
 between the two budget windows, with two objectives: the search error (§5) and log cost. Its
