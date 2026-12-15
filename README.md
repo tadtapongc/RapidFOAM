@@ -7,7 +7,7 @@
 
 **Turn a CAD model into a validated OpenFOAM® aerodynamics simulation — and know whether to trust the answer.**
 
-RapidFOAM takes ASCII STL geometry and a short JSON config and generates a complete, runnable
+RapidFOAM takes STL geometry (ASCII or binary) and a short JSON config and generates a complete, runnable
 OpenFOAM case for external vehicle aerodynamics: wind-tunnel domain, `snappyHexMesh` mesh with
 boundary layers, a conservative `simpleFoam` (SIMPLEC, k-ω SST) setup, and run scripts for a
 workstation or a SLURM cluster. After the run it **measures** the result — forces and
@@ -221,7 +221,8 @@ Being honest about these is part of trusting the results:
   are not resolved; see the bluff-body results above.
 - **OpenFOAM v2606 (ESI/OpenCFD) only.** Other versions and the OpenFOAM Foundation builds are
   untested and may need dictionary edits.
-- **ASCII STL in metres only.** Binary STL is rejected; convert in CAD.
+- **STL in metres only.** ASCII and binary are both accepted; a binary file holds one part and takes its
+  file name as its patch name.
 - **y+ sizing is an estimate.** The flat-plate friction-velocity correlation is typically 30–40 %
   off on a real car; always check the realised values with `read_forces.py --yplus`.
 - **Thirteen of the fourteen recorded benchmark meshes are rated *Bad* for real, local defects** (see
@@ -293,7 +294,7 @@ Console scripts:
 rapidfoam-studio        # or: python -m rapidfoam.web.app   (--port, --no-browser, --restart)
 ```
 
-1. **Upload geometry**: drop ASCII STL files into the 3D viewer. Multiple parts (chassis, wings…)
+1. **Upload geometry**: drop STL files (ASCII or binary) into the 3D viewer. Multiple parts (chassis, wings…)
    are shown together.
 2. **Configure**: set velocity, fidelity, ground clearance and symmetry. The yellow domain box
    updates live. The domain choice under Domain & ground is **Auto** (walls at multiples of the body's
@@ -317,8 +318,9 @@ rapidfoam-studio        # or: python -m rapidfoam.web.app   (--port, --no-browse
 **1. (Optional) create a starter workspace:** `python setup_case.py --init` creates `stl/`,
 `cases/` and `configs/config.json`.
 
-**2. Add geometry:** export **ASCII STL in metres** to `stl/`, e.g. `stl/my_wing.stl`. The file
-name (without extension) becomes the patch name.
+**2. Add geometry:** export **STL in metres** to `stl/`, e.g. `stl/my_wing.stl`. ASCII or binary both
+work; binary is about 5× smaller and several times faster to read. The file name (without extension)
+becomes the patch name.
 
 **3. Configure:** only a few keys are needed; everything else has a tested default.
 
@@ -611,7 +613,8 @@ also write `forces_<part>`, shown as the per-component build-up table in the Stu
 
 ## Conventions
 
-- **Units and format:** ASCII STL in metres. To scale a millimetre export:
+- **Units and format:** STL in metres, ASCII or binary (one part per binary file; the case copy in
+  `constant/triSurface` is always ASCII). To scale a millimetre export:
   `surfaceTransformPoints -scale '(0.001 0.001 0.001)' in.stl out.stl`.
 - **Axes (FSAE default):** flow `-z`, height `+y` (downforce `-y`), lateral `x`, symmetry at `x = 0`.
   Other orientations work by setting `flow.direction`, `outputs.drag_axis` and
@@ -636,7 +639,7 @@ RapidFOAM/
 │   ├── config.py      # defaults, merging, validation
 │   ├── cli.py         # command-line entry points
 │   ├── core/          # axes, boundary faces, field maths, case-config reader
-│   ├── geometry/      # streaming ASCII STL I/O and statistics
+│   ├── geometry/      # streaming STL I/O (ASCII and binary) and statistics
 │   ├── meshing/       # presets, domain, sizing, layers, quality limits, mesh writers
 │   ├── casegen/       # case assembly: solver dicts, fields, run scripts
 │   ├── runtime/       # scripts copied into cases / run on the cluster

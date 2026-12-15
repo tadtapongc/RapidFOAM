@@ -1168,14 +1168,17 @@ class StlInfoFastPathTest(unittest.TestCase):
 
         (self.tmp / "empty.stl").write_text("solid body\nendsolid body\n")
         (self.tmp / "junk.stl").write_text("hello\n")
-        (self.tmp / "binary.stl").write_bytes(b"\0" * 80 + struct.pack("<I", 1) + b"\0" * 50)
-        for name, error in (("empty.stl", ValueError), ("junk.stl", ValueError), ("binary.stl", ValueError),
+        (self.tmp / "binary_empty.stl").write_bytes(b"\0" * 80 + struct.pack("<I", 0))
+        for name, error in (("empty.stl", ValueError), ("junk.stl", ValueError), ("binary_empty.stl", ValueError),
                             ("missing.stl", FileNotFoundError)):
             with self.subTest(name):
                 with self.assertRaises(error):
                     stl_analyze(self.tmp / name)
                 with self.assertRaises(error):
                     stl_info(self.tmp / name)
+        # Binary STL is accepted since stage 1 of binary support (2026-12-15): both readers agree on it.
+        (self.tmp / "binary.stl").write_bytes(b"\0" * 80 + struct.pack("<I", 1) + b"\0" * 50)
+        self.assertEqual(stl_info(self.tmp / "binary.stl"), stl_analyze(self.tmp / "binary.stl")[:3])
 
 
 class PreviewKnownBoundsTest(unittest.TestCase):
@@ -1213,9 +1216,9 @@ class PreviewKnownBoundsTest(unittest.TestCase):
             _, info = stl_router._display_preview(self.src)
             self.assertEqual(spy.call_args.kwargs["bounds"], stl_info(self.src)[2])
             self.assertEqual(info["triangles_in"], 200)
-            # A binary STL has no stl_info: the preview finds its own bounds.
+            # A binary STL now has stl_info too, so its cached bounds are passed as well.
             _, info = stl_router._display_preview(binary)
-            self.assertIsNone(spy.call_args.kwargs["bounds"])
+            self.assertEqual(spy.call_args.kwargs["bounds"], stl_info(binary)[2])
             self.assertEqual(info["bounds"], {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 0.0]})
 
 

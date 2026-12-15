@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 
 from rapidfoam.config import find_stl
 from rapidfoam.geometry.preview import write_preview_stl
-from rapidfoam.geometry.stl import stl_info
+from rapidfoam.geometry.stl import is_binary_stl, stl_info
 from rapidfoam.web.state import CASE_NAME_REGEX, PROJECT_ROOT, ssh_client
 
 router = APIRouter()
@@ -105,7 +105,7 @@ def _display_preview(src: Path) -> tuple[Path, dict]:
             except (OSError, ValueError):
                 pass  # unreadable sidecar: rebuild both
         # The library listing has usually cached the bounds already (in memory or on disk): reuse them
-        # instead of reading the whole file a second time. Binary STLs have no stl_info; they take both passes.
+        # instead of reading the whole file a second time.
         try:
             bounds = _stl_info_cached(src)[2]
         except (OSError, ValueError):
@@ -187,7 +187,7 @@ def _stl_entry(p: Path) -> dict[str, Any]:
     return {
         "filename": p.name,
         "size_bytes": size,
-        "format": "ASCII STL",
+        "format": "binary STL" if is_binary_stl(p) else "ASCII STL",
         "solid_name": solid_name,
         "triangles": n_facets,
         "bounds": {"min": [xmin, ymin, zmin], "max": [xmax, ymax, zmax]},

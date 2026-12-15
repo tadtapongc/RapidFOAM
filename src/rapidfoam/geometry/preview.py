@@ -14,7 +14,7 @@ import struct
 from pathlib import Path
 from typing import Iterator
 
-from rapidfoam.geometry.stl import is_binary_stl
+from rapidfoam.geometry.stl import _iter_binary_facets, is_binary_stl
 
 Vertex = tuple[float, float, float]
 
@@ -27,16 +27,9 @@ def iter_triangles(path: Path) -> Iterator[tuple[Vertex, Vertex, Vertex]]:
     """Yield the vertices of every triangle, streaming, for ASCII or binary STL."""
     path = Path(path)
     if is_binary_stl(path):
-        unpack = struct.Struct("<12x9f2x").unpack_from
-        with open(path, "rb") as f:
-            f.seek(84)
-            while True:
-                chunk = f.read(50 * 4096)
-                if not chunk:
-                    return
-                for off in range(0, len(chunk) - 49, 50):
-                    a = unpack(chunk, off)
-                    yield (a[0], a[1], a[2]), (a[3], a[4], a[5]), (a[6], a[7], a[8])
+        for _normal, a, b, c in _iter_binary_facets(path):
+            yield a, b, c
+        return
     verts: list[Vertex] = []
     with open(path, "rb") as f:
         for line in f:

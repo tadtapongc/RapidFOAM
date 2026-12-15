@@ -10,7 +10,7 @@ line numbers and counts that go stale — read the code for exact values.
 
 ## 1. What it is
 
-RapidFOAM turns **ASCII STL geometry (metres) + a small JSON config** into a
+RapidFOAM turns **STL geometry (metres, ASCII or binary) + a small JSON config** into a
 complete, runnable **OpenFOAM v2606 (ESI/OpenCFD)** external-aero case —
 `blockMesh` + `snappyHexMesh` mesh, `simpleFoam` (SIMPLEC, k-ω SST) solver
 setup, run scripts for local MPI and SLURM — and then **measures** the result:
@@ -46,7 +46,7 @@ src/rapidfoam/
   cli.py            argparse front ends (thin; delegates to casegen / postproc)
   core/             leaf primitives — axes, faces, fields, foam header, caseconfig reader,
                     SLURM host-list expansion (hostlist.py)
-  geometry/stl.py   streaming ASCII STL I/O + edge-length / dihedral-angle statistics
+  geometry/stl.py   streaming STL I/O (ASCII + binary) + edge-length / dihedral-angle statistics
   meshing/          presets, domain, sizing, grading, layers, quality tiers, MeshPlan, writers/
   casegen/          builder (the generation pipeline) + constants/fields/solver/scripts writers
   runtime/          files copied verbatim into cases or uploaded to the cluster
@@ -423,7 +423,12 @@ target / Custom coordinates (`updateDomainModeUI`; option labels from the factor
 - **"Free memory" on a node** in the Studio means memory SLURM has not
   allocated (`RealMemory − AllocMem`), not the OS's free memory. A node can
   have idle cores and still not fit a job's memory request.
-- **STL** must be ASCII and in metres; binary STLs are rejected.
+- **STL** must be in metres. ASCII and binary are both read (`_iter_binary_facets` in `geometry/stl.py`
+  is the one binary reader; `iter_triangles` in `preview.py` uses it). A binary file has no solid name:
+  its name is the file stem, so one binary file is one part. `copy_stl` always writes the case copy as
+  ASCII (nine significant digits: every float32 reads back exactly), so a case built from a binary export matches the ASCII one
+  except for number formatting in `constant/triSurface` (`tests/test_binary_stl.py`). Writing the case
+  copy as binary is a possible stage 2: it needs a cluster check of snappyHexMesh's patch naming.
 - **OpenFOAM version** is hard-coded as v2606 in `core/foam.py` headers and
   the default `slurm.openfoam_source`.
 

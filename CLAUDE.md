@@ -17,7 +17,7 @@ npm ci && npm test                                              # JSDOM front-en
 ```
 
 - 32 tests skip on Windows, mostly shell scripts ("Requires Linux bash") — CI runs them on Ubuntu.
-  Expect 1,043 Python tests and 162 JS tests (2026-12-15).
+  Expect 1,050 Python tests and 162 JS tests (2026-12-15).
 - OpenFOAM is not installed locally; nothing here can run a real mesh/solve. Verify
   generation with tests, dry runs and goldens; real runs happen on the SLURM cluster.
 
@@ -50,7 +50,8 @@ npm ci && npm test                                              # JSDOM front-en
 
 - Default frame: flow `-z`, downforce `-y` (up `+y`), symmetry at `x = 0`. Derive axes via
   `core.axes`; never hard-code indices.
-- STL must be ASCII, in metres; the STL stem is the OpenFOAM patch name.
+- STL in metres, ASCII or binary; the STL stem is the OpenFOAM patch name. Binary input is read through
+  `geometry.stl` (one part per file, name = stem) and generation always writes the case copy as ASCII.
 - Auto domain: built-in factors are 4 L upstream / 8 L downstream / 4 W / 4 H
   (`meshing/domain.py`). They move to 5 L / 10 L only together with the rebuilt presets;
   until then `configs/config.json` sets 5 / 10 itself. Blockage sizing stays opt-in.

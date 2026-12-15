@@ -1,8 +1,8 @@
-"""STL file utilities — ASCII STL reader/writer for OpenFOAM.
+"""STL file utilities for OpenFOAM.
 
 Supports:
-  - Reading ASCII STL files
-  - Writing ASCII STL (required by snappyHexMesh)
+  - Reading ASCII and binary STL files (a binary file holds one part; its name is the file stem)
+  - Writing ASCII STL (the case copy is always ASCII, named for OpenFOAM patch matching)
   - Solid name rewriting for OpenFOAM patch matching
   - Bounding box computation
 """
@@ -14,7 +14,7 @@ import shutil
 import struct
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Sequence
+from typing import Iterator, Sequence
 
 Triangle = tuple[
     tuple[float, float, float],  # normal
@@ -197,6 +197,28 @@ def is_binary_stl(filepath: Path) -> bool:
     return size == expected_size
 
 
+# One binary facet: normal, three vertices (little-endian float32), then a 2-byte attribute.
+_BINARY_FACET = struct.Struct("<12f2x")
+_BINARY_CHUNK = _BINARY_FACET.size * 4096
+
+
+def _iter_binary_facets(filepath: Path) -> Iterator[Triangle]:
+    """Stream ``(normal, v1, v2, v3)`` from a binary STL with O(1) memory."""
+    with open(filepath, "rb") as f:
+        f.seek(84)
+        while True:
+            chunk = f.read(_BINARY_CHUNK)
+            if not chunk:
+                return
+            whole = len(chunk) - len(chunk) % _BINARY_FACET.size
+            for r in _BINARY_FACET.iter_unpack(chunk[:whole]):
+                yield (r[0], r[1], r[2]), (r[3], r[4], r[5]), (r[6], r[7], r[8]), (r[9], r[10], r[11])
+
+
+def _not_an_stl(filepath: Path) -> ValueError:
+    return ValueError(f"Not a valid STL (neither ASCII nor binary): {filepath}")
+
+
 def stl_analyze(filepath: str | Path) -> tuple[str, int, BBox, EdgeStats]:
     """Inspect an ASCII STL in a single streaming pass with O(1) memory.
 
@@ -208,7 +230,7 @@ def stl_analyze(filepath: str | Path) -> tuple[str, int, BBox, EdgeStats]:
 
     Raises:
         FileNotFoundError: If file doesn't exist.
-        ValueError: If file is binary or malformed.
+        ValueError: If file is malformed.
     """
     name, n_triangles, bbox, stats, _ = _analyze(filepath)
     return name, n_triangles, bbox, stats
@@ -227,12 +249,6 @@ def _analyze(
     filepath = Path(filepath)
     if not filepath.exists():
         raise FileNotFoundError(f"STL file not found: {filepath}")
-
-    if is_binary_stl(filepath):
-        raise ValueError(
-            f"Binary STL not supported: {filepath}\n"
-            f"  Convert to ASCII in your CAD tool (SolidWorks: Save As → STL → ASCII)."
-        )
 
     name: str | None = None
     min_x = min_y = min_z = float("inf")
@@ -264,6 +280,25 @@ def _analyze(
                 pending_edges[key] = curr_normal
             else:
                 angles.add(_dihedral_angle_deg(first, curr_normal))
+
+    if is_binary_stl(filepath):
+        # Same accounting as the ASCII branch below, with the file's own normals.
+        name = filepath.stem
+        for normal, a, b, c in _iter_binary_facets(filepath):
+            curr_normal = normal  # read by _flush
+            for x, y, z in (a, b, c):
+                min_x = min(min_x, x)
+                max_x = max(max_x, x)
+                min_y = min(min_y, y)
+                max_y = max(max_y, y)
+                min_z = min(min_z, z)
+                max_z = max(max_z, z)
+            n_triangles += 1
+            stats.add_triangle(a, b, c)
+            _flush([a, b, c])
+        if n_triangles < 1:
+            raise ValueError(f"No triangles found in {filepath}")
+        return name, n_triangles, ((min_x, min_y, min_z), (max_x, max_y, max_z)), stats, angles
 
     with open(filepath, "r", encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -304,7 +339,7 @@ def _analyze(
                 triangle_vertices = []
 
     if name is None:
-        raise ValueError(f"Not a valid ASCII STL: {filepath}")
+        raise _not_an_stl(filepath)
     if n_triangles < 1:
         raise ValueError(f"No triangles found in {filepath}")
 
@@ -313,24 +348,36 @@ def _analyze(
 
 
 def stl_info(filepath: str | Path) -> tuple[str, int, BBox]:
-    """Inspect an ASCII STL file in a single streaming pass with O(1) memory.
+    """Inspect an ASCII or binary STL file in a single streaming pass with O(1) memory.
+
+    A binary STL has no solid name: its name is the file stem (the patch name RapidFOAM uses anyway).
 
     Returns:
         (solid_name, triangle_count, ((xmin, ymin, zmin), (xmax, ymax, zmax)))
 
     Raises:
         FileNotFoundError: If file doesn't exist.
-        ValueError: If file is binary or malformed.
+        ValueError: If file is malformed.
     """
     filepath = Path(filepath)
     if not filepath.exists():
         raise FileNotFoundError(f"STL file not found: {filepath}")
 
     if is_binary_stl(filepath):
-        raise ValueError(
-            f"Binary STL not supported: {filepath}\n"
-            f"  Convert to ASCII in your CAD tool (SolidWorks: Save As → STL → ASCII)."
-        )
+        lo = [float("inf")] * 3
+        hi = [float("-inf")] * 3
+        n = 0
+        for _normal, a, b, c in _iter_binary_facets(filepath):
+            n += 1
+            for v in (a, b, c):
+                for i in range(3):
+                    if v[i] < lo[i]:
+                        lo[i] = v[i]
+                    if v[i] > hi[i]:
+                        hi[i] = v[i]
+        if n < 1:
+            raise ValueError(f"No triangles found in {filepath}")
+        return filepath.stem, n, ((lo[0], lo[1], lo[2]), (hi[0], hi[1], hi[2]))
 
     # Same rules as _analyze (which also builds edge and angle statistics this
     # does not need, at five times the cost): bytes, and only the vertex lines
@@ -374,32 +421,33 @@ def stl_info(filepath: str | Path) -> tuple[str, int, BBox]:
                 name = line[5:].decode("utf-8", errors="replace").strip() or filepath.stem
 
     if name is None:
-        raise ValueError(f"Not a valid ASCII STL: {filepath}")
+        raise _not_an_stl(filepath)
     if n_triangles < 1:
         raise ValueError(f"No triangles found in {filepath}")
     return name, n_triangles, ((min_x, min_y, min_z), (max_x, max_y, max_z))
 
 
 def read_stl(filepath: str | Path) -> tuple[str, list[Triangle]]:
-    """Read an ASCII STL file into triangle tuples.
+    """Read an ASCII or binary STL file into triangle tuples.
 
     Returns:
         (solid_name, list_of_triangles)
-        Each triangle is (normal, v1, v2, v3) where each is a 3-tuple of floats.
+        Each triangle is (normal, v1, v2, v3) where each is a 3-tuple of floats. A binary STL's name is
+        the file stem.
 
     Raises:
         FileNotFoundError: If file doesn't exist.
-        ValueError: If file is binary or malformed.
+        ValueError: If file is malformed.
     """
     filepath = Path(filepath)
     if not filepath.exists():
         raise FileNotFoundError(f"STL file not found: {filepath}")
 
     if is_binary_stl(filepath):
-        raise ValueError(
-            f"Binary STL not supported: {filepath}\n"
-            f"  Convert to ASCII in your CAD tool (SolidWorks: Save As → STL → ASCII)."
-        )
+        binary = list(_iter_binary_facets(filepath))
+        if not binary:
+            raise ValueError(f"No triangles found in {filepath}")
+        return filepath.stem, binary
 
     name: str | None = None
     triangles: list[Triangle] = []
@@ -434,7 +482,7 @@ def read_stl(filepath: str | Path) -> tuple[str, list[Triangle]]:
                 curr_vertices = []
 
     if name is None:
-        raise ValueError(f"Not a valid ASCII STL: {filepath}")
+        raise _not_an_stl(filepath)
     if not triangles:
         raise ValueError(f"No triangles found in {filepath}")
 
@@ -478,6 +526,10 @@ def copy_stl(
 ) -> int:
     """Copy STL to destination, optionally rewriting solid name.
 
+    A binary source is always written out as ASCII (named ``name``, or the file stem), so the case
+    copy snappyHexMesh reads is the same format whichever the user exported. Each float32 value is
+    written with nine significant digits, which always reads back as the same float32.
+
     Uses a zero-memory fast OS copy only when no rename is requested; otherwise
     streams header/footer substitution with verbatim coordinate preservation so
     that every ``solid``/``endsolid`` line is rewritten. The fast path must not
@@ -495,6 +547,20 @@ def copy_stl(
     if info is None:
         info = stl_info(src)
     _, n_triangles, _ = info
+
+    if is_binary_stl(src):
+        solid = name or src.stem
+        with open(dst, "w", encoding="utf-8", newline="\n") as fout:
+            fout.write(f"solid {solid}\n")
+            facet = (
+                "  facet normal %.9g %.9g %.9g\n    outer loop\n"
+                "      vertex %.9g %.9g %.9g\n      vertex %.9g %.9g %.9g\n      vertex %.9g %.9g %.9g\n"
+                "    endloop\n  endfacet\n"
+            )
+            for n, a, b, c in _iter_binary_facets(src):
+                fout.write(facet % (*n, *a, *b, *c))
+            fout.write(f"endsolid {solid}\n")
+        return n_triangles
 
     if name is None:
         shutil.copy2(src, dst)

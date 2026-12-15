@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Binary STL input.** Every STL reader (case generation, frontal area, ground gap, the Studio's library,
+  upload, domain preview and display copy) now accepts binary STL as well as ASCII; it used to be rejected
+  with "Convert to ASCII". Binary is what most CAD tools export by default, about 5× smaller, and 3–6×
+  faster to read (223 MB ASCII car body: 41 MB binary; bounds 1.9 s → 0.7 s, display copy 6.9 s → 2.2 s).
+  A binary file has no solid name, so it holds one part and its patch name is the file name, as for ASCII.
+  The case copy in `constant/triSurface` is still written as ASCII, so cases from ASCII input are
+  byte-for-byte unchanged and a case from a binary export differs only in the number formatting there.
+
 ### Changed
 
 - **Web Studio: the domain preview no longer reads the whole STL unless it needs to.** Every new geometry
