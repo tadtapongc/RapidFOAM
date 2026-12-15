@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Web Studio: removing the last STL resets the 3D view.** The camera, zoom-out limit, flow arrow, origin
+  axes (scaled up to the domain) and ground grid (moved to the domain floor) used to stay as the removed
+  geometry left them; they now go back to the page-load view. The same happens when a config with no STLs
+  replaces one that showed a model. It runs when the geometry is removed, not when its domain reply comes
+  back, so removing an STL before a slow domain arrives still resets; moving the camera around the empty
+  scene afterwards is left alone.
 - **Web Studio: the domain preview no longer reads the whole STL unless it needs to.** Every new geometry
   used to wait for a full pass over each STL (8 s for a 223 MB file) to collect edge-length and crease-angle
   statistics, which only `mesh_params.auto_size` and `auto_feature_angle` read. With both off (the default)

@@ -780,6 +780,33 @@ class STLViewer {
     }
   }
 
+  /**
+   * Back to the page-load view once the last model is gone. The model, domain and refinement boxes are
+   * cleared by their own calls; this undoes what they left sized, moved or aimed for the old geometry:
+   * the case frame (and the grid's rotation), the grid's height, the origin axes' size, the flow arrow,
+   * the camera and its view limits.
+   */
+  resetToEmpty() {
+    this.currentFocusTarget = 'domain';
+    this.setFrame('-z', '+y');
+    if (this.groundGrid) this.groundGrid.position.set(0, 0, 0);
+    if (this.originAxesGroup) this.originAxesGroup.scale.set(1, 1, 1);
+    this.updateFlowArrow(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1.2, 8.0), 3.0);
+    const warnEl = typeof document !== 'undefined' ? document.getElementById('scale-warning') : null;
+    if (warnEl) warnEl.style.display = 'none';
+    if (!this.camera) return;
+    this.camera.far = 2000;
+    this.camera.updateProjectionMatrix();
+    this.camera.up.set(...this.frame.up);
+    this.camera.position.set(15, 12, 28);
+    this.camera.lookAt(0, 0, 0);
+    if (this.controls) {
+      this.controls.maxDistance = 1500;
+      this.controls.target.set(0, 0, 0);
+      this.controls.update();
+    }
+  }
+
   resetCamera(target = null) {
     this.fitView(target || this.currentFocusTarget || (this.domainMin ? 'domain' : 'model'));
   }

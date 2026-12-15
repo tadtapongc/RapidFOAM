@@ -17,7 +17,7 @@ npm ci && npm test                                              # JSDOM front-en
 ```
 
 - 32 tests skip on Windows, mostly shell scripts ("Requires Linux bash") — CI runs them on Ubuntu.
-  Expect 1,050 Python tests and 162 JS tests (2026-12-15).
+  Expect 1,050 Python tests and 166 JS tests (2026-12-15).
 - OpenFOAM is not installed locally; nothing here can run a real mesh/solve. Verify
   generation with tests, dry runs and goldens; real runs happen on the SLURM cluster.
 

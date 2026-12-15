@@ -99,6 +99,45 @@ test('updateDomainBox(null, null) clears stale domain state', () => {
   assert.equal(viewer.symPlaneCoord, null);
 });
 
+test('resetToEmpty puts the camera, view limits and flow arrow back to the page-load state', () => {
+  const viewer = makeViewer();
+  const point = () => ({ v: null, set(...a) { this.v = a; return this; } });
+  // Left by a domain with +x flow and z up: a rotated grid at the domain floor, axes scaled to the domain.
+  viewer.frame = viewer._window.STLViewer.frameVectors('+x', '+z');
+  viewer.groundGrid = { position: point().set(0, 0, -0.3), rotation: point().set(Math.PI / 2, 0, 0) };
+  viewer.originAxesGroup = { scale: point().set(3, 3, 3) };
+  viewer._makeControls = () => {}; // setFrame rebuilds the controls when the frame changes
+  viewer.camera = {
+    far: 90000, position: point(), up: point(), looked: null, updated: 0,
+    lookAt(...a) { this.looked = a; }, updateProjectionMatrix() { this.updated += 1; },
+  };
+  viewer.controls = { maxDistance: 45000, target: point(), updates: 0, update() { this.updates += 1; } };
+  viewer.currentFocusTarget = 'model';
+  viewer.updateFlowArrow(vec(viewer, 1, 0, 0), vec(viewer, 40, 1, 0), 0.4); // left at the old inlet
+  const oldArrow = viewer.flowArrow;
+  const warn = viewer._window.document.getElementById('scale-warning');
+  warn.style.display = 'block';
+
+  viewer.resetToEmpty();
+
+  assert.deepEqual(viewer.frame, viewer._window.STLViewer.frameVectors('-z', '+y'));
+  assert.deepEqual(viewer.groundGrid.rotation.v, [0, 0, 0]);
+  assert.deepEqual(viewer.groundGrid.position.v, [0, 0, 0]);
+  assert.deepEqual(viewer.originAxesGroup.scale.v, [1, 1, 1]);
+  assert.equal(viewer.camera.far, 2000);
+  assert.equal(viewer.camera.updated, 1);
+  assert.deepEqual(viewer.camera.position.v, [15, 12, 28]);
+  assert.deepEqual(viewer.camera.up.v, [0, 1, 0]);
+  assert.deepEqual(viewer.camera.looked, [0, 0, 0]);
+  assert.equal(viewer.controls.maxDistance, 1500);
+  assert.deepEqual(viewer.controls.target.v, [0, 0, 0]);
+  assert.equal(viewer.controls.updates, 1);
+  assert.equal(viewer.currentFocusTarget, 'domain');
+  assert.notEqual(viewer.flowArrow, oldArrow);
+  assert.ok(!viewer.scene.children.includes(oldArrow));
+  assert.equal(warn.style.display, 'none');
+});
+
 // ---------------------------------------------------------------- Bug #2
 
 test('recomputeOverallBoundingBox scales far plane and maxDistance for large models', () => {

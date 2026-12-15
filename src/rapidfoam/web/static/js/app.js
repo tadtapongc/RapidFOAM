@@ -2292,9 +2292,21 @@ class CFDApp {
     return load.promise;
   }
 
+  /**
+   * Empty the 3D viewer. When a model was shown, also put the view back as it was on page load: the camera,
+   * zoom limit and flow arrow were aimed and sized for it. This runs when the geometry goes, not when its
+   * domain reply arrives, so removing an STL before its domain is drawn still resets the view.
+   */
+  _emptyViewer(alwaysReset = false) {
+    if (!this.viewer) return;
+    const hadModel = (this.viewer.stlMeshes?.size || 0) > 0;
+    this.viewer.clearSTLs();
+    if (hadModel || alwaysReset) this.viewer.resetToEmpty?.();
+  }
+
   async _loadSTLsIntoViewer(stlsToLoad, load) {
     if (stlsToLoad.length === 0) {
-      this.viewer.clearSTLs();
+      this._emptyViewer();
       this.currentSTLBounds = null;
       await this.updateDomainBoxVisualization(true);
       return;
@@ -2482,7 +2494,10 @@ class CFDApp {
         e.stopPropagation();
         this.activeConfig.stl_files = this.activeConfig.stl_files.filter((f) => f !== filename);
         if (this.viewer) {
-          this.viewer.removeSTL(filename);
+          // The last one: always reset, even if its model is still loading (the camera may already be
+          // fitted to a domain drawn first).
+          if (this.activeConfig.stl_files.length === 0) this._emptyViewer(true);
+          else this.viewer.removeSTL(filename);
           this.currentSTLBounds = this.viewer.getCombinedBoundingBox();
         }
         this.renderActiveSTLChips(this.activeConfig.stl_files);
@@ -2554,7 +2569,7 @@ class CFDApp {
         this.renderActiveSTLChips(this.activeConfig.stl_files);
         await this.loadAllActiveSTLsFromServer(true);
       } else {
-        if (this.viewer) this.viewer.clearSTLs();
+        this._emptyViewer();
         this.currentSTLBounds = null;
         await this.updateDomainBoxVisualization(true);
       }

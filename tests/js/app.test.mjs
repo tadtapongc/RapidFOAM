@@ -2976,6 +2976,63 @@ test('with no STL selected the domain preview is cleared, not drawn around a sta
   assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), [[-2, 0, -9], [2, 5, 40]], 'explicit coordinates are still drawn');
 });
 
+function resetViewerStub(meshes) {
+  const v = {
+    stlMeshes: new Map(meshes.map((m) => [m, {}])),
+    resets: 0,
+    domainMin: null,
+    removeSTL(f) { this.stlMeshes.delete(f); },
+    clearSTLs() { this.stlMeshes.clear(); },
+    resetToEmpty() { this.resets += 1; },
+    getCombinedBoundingBox() { return this.stlMeshes.size ? { min: [0, 0, 0], max: [1, 1, 1] } : null; },
+    updateDomainBox(min) { this.domainMin = min; },
+    updateRefinementRegions() {},
+    fitView() {},
+  };
+  return v;
+}
+
+test('removing the last STL chip resets the 3D view, even before its domain is drawn', async () => {
+  const app = await makeApp('<div id="stl-chip-list"></div><span id="active-stl-count"></span>');
+  app.syncConfigToJsonDrawer = () => {};
+  app.showToast = () => {};
+  app.updateDomainBoxVisualization = async () => {}; // the domain reply has not come back (slow server)
+  app.viewer = resetViewerStub(['car.stl', 'wing.stl']);
+  app.activeConfig = { stl_files: ['car.stl', 'wing.stl'] };
+  app.renderActiveSTLChips(app.activeConfig.stl_files);
+  const remove = (name) => [...app._window.document.querySelectorAll('#stl-chip-list .btn-remove')]
+    .find((b) => b.closest('[data-filename], .stl-chip, div')?.textContent.includes(name)).click();
+
+  remove('wing.stl');
+  assert.equal(app.viewer.resets, 0, 'a model is still shown: the camera stays');
+  assert.deepEqual([...app.viewer.stlMeshes.keys()], ['car.stl']);
+  remove('car.stl');
+  assert.equal(app.viewer.resets, 1, 'the last model is gone: back to the start view');
+  assert.equal(app.viewer.stlMeshes.size, 0);
+  assert.equal(app.currentSTLBounds, null);
+});
+
+test('loading a config with no STLs resets the view only if a model was shown', async () => {
+  const app = await makeApp();
+  app.updateDomainBoxVisualization = async () => {};
+  app.viewer = resetViewerStub(['car.stl']);
+  await app._loadSTLsIntoViewer([], {});
+  assert.equal(app.viewer.resets, 1);
+  await app._loadSTLsIntoViewer([], {});
+  assert.equal(app.viewer.resets, 1, 'already empty: the camera is left where the user put it');
+});
+
+test('a domain reply with nothing loaded clears the box without moving the camera', async () => {
+  const app = await makeApp();
+  app.viewer = resetViewerStub([]);
+  app.viewer.domainMin = [-10, 0, -20];
+  app._window.fetch = async () => ({ ok: true, json: async () => ({ domain_box: { min: [-2, 0, -9], max: [2, 5, 40] } }) });
+  app.activeConfig = { case_name: 'c', stl_files: [] };
+  await app.updateDomainBoxVisualization(false);
+  assert.equal(app.viewer.domainMin, null);
+  assert.equal(app.viewer.resets, 0, 'the reset belongs to removing the geometry, not to this reply');
+});
+
 test('a large upload asks for the domain before its display copy arrives, without stale bounds', async () => {
   const app = await makeApp();
   app.activeConfig = { stl_files: ['old_wing.stl'] };
