@@ -23,11 +23,13 @@ from benchmarks.sensitivity import (  # noqa: E402
     case_score,
     check_study,
     evaluator_provenance,
+    fixed_values_not_written,
     latin_sample,
     load_study,
     merged_search_config,
     print_search_report,
     read_built_y_plus,
+    read_foam_dict,
     read_layer_extrusion,
     run_provenance,
     score_search,
@@ -329,6 +331,99 @@ class SearchLayersTest(unittest.TestCase):
         self.assertEqual(cfg["mesh_params"]["far_wake_length_factor"], 7.0)  # geometry-specific, kept
         self.assertNotIn("mesh_regions", cfg)
         self.assertEqual(cfg["parallel"]["n_procs"], 16)
+
+
+class FixedValuesTest(unittest.TestCase):
+    """Plan §3.2: fixed values are set by the study and checked in the generated dictionaries."""
+
+    DICT = """FoamFile { version 2.0; object x; }
+// comment
+#include "something"
+snapControls
+{
+    nSolveIter          30;   /* block */
+    implicitFeatureSnap false;
+}
+solvers { "(U|k|omega)" { solver PBiCGStab; tolerance 1e-08; } }
+boundaryField
+{
+    body   { type nutUSpaldingWallFunction; value uniform 0; }
+    ground { type nutUSpaldingWallFunction; }
+    inlet  { type calculated; }
+}
+features ( a b ( c d ) );
+"""
+
+    def setUp(self):
+        self.case = Path(tempfile.mkdtemp())
+        (self.case / "system").mkdir()
+        (self.case / "system" / "d").write_text(self.DICT, encoding="utf-8")
+
+    def test_reads_nested_entries(self):
+        doc = read_foam_dict(self.case / "system" / "d")
+        self.assertEqual(doc["snapControls"]["nSolveIter"], "30")
+        self.assertEqual(doc["solvers"]["(U|k|omega)"]["tolerance"], "1e-08")
+        self.assertEqual(doc["boundaryField"]["body"]["value"], "uniform 0")
+        self.assertEqual(doc["features"], "( a b ( c d ) )")
+
+    def test_matching_values_pass(self):
+        expect = {"system/d": {"snapControls/nSolveIter": 30, "snapControls/implicitFeatureSnap": False,
+                               "solvers/(U|k|omega)/tolerance": 1e-8,
+                               "boundaryField/*/type": "nutUSpaldingWallFunction"}}
+        self.assertEqual(fixed_values_not_written(self.case, expect), [])
+        self.assertEqual(fixed_values_not_written(self.case, None), [])
+
+    def test_wrong_missing_and_unwritten_values_are_named(self):
+        expect = {"system/d": {"snapControls/nSolveIter": 200, "snapControls/nRelaxIter": 5,
+                               "boundaryField/*/type": "nutkWallFunction"},
+                  "system/fvSchemes": {"x": 1}}
+        problems = fixed_values_not_written(self.case, expect)
+        self.assertEqual(len(problems), 4)
+        self.assertIn("system/d: snapControls/nSolveIter is '30', expected 200", problems)
+        self.assertIn("system/d: snapControls/nRelaxIter missing (expected 5)", problems)
+        self.assertIn("system/fvSchemes: file not written", problems)
+
+    def test_one_wall_with_another_wall_function_fails(self):
+        path = self.case / "system" / "d"
+        path.write_text(self.DICT.replace("ground { type nutUSpaldingWallFunction; }",
+                                          "ground { type nutkWallFunction; }"), encoding="utf-8")
+        expect = {"system/d": {"boundaryField/*/type": "nutUSpaldingWallFunction"}}
+        self.assertEqual(len(fixed_values_not_written(self.case, expect)), 1)
+
+    def test_fixed_overrides_beat_the_case_and_lose_to_the_searched_settings(self):
+        study = _study(fixed_overrides={"snap": {"nSolveIter": 30}, "layers": {"n_layers": 5}})
+        case = dict(study["cases"][0], overrides={"snap": {"nSolveIter": 200}})
+        combo = {"name": "c01", "settings": {"layers.n_layers": 8}}
+        cfg = {}
+        for layer in search_case_layers(study, case, combo):
+            cfg = merge_config(cfg, layer)
+        self.assertEqual(cfg["snap"]["nSolveIter"], 30)
+        self.assertEqual(cfg["layers"]["n_layers"], 8)
+
+    def test_study_checks_the_keys(self):
+        problems = check_study(_study(fixed_overrides=[1], fixed_expect={"system/d": 3}))
+        self.assertIn("'fixed_overrides' must be an object", problems)
+        self.assertTrue(any(p.startswith("'fixed_expect' must map") for p in problems))
+
+    def test_the_draft_study_writes_every_fixed_value(self):
+        # Generates one real case (Ahmed geometry is built in code) from the from-zero draft.
+        from benchmarks.preset_space import load_spec, point_to_settings
+        from benchmarks.run_benchmark import generate_benchmark_case
+
+        drafts = REPO_ROOT / "benchmarks" / "sensitivity"
+        study = json.loads((drafts / "drafts" / "preset_from_zero.json").read_text(encoding="utf-8"))
+        study["name"] = "preset_from_zero"
+        spec = load_spec(drafts / "spaces" / "preset_from_zero.json")
+        points = json.loads((drafts / "spaces" / "standard_window_check.json").read_text(encoding="utf-8"))
+        combo = {"name": "c01", "settings": point_to_settings(points["points"]["middle"], spec)}
+        case = next(c for c in study["cases"] if c["benchmark"] == "ahmed_25deg")
+        out = generate_benchmark_case("ahmed_25deg", case_dir=self.case / "ahmed",
+                                      config_overrides=search_case_layers(study, case, combo),
+                                      reporter=lambda *a, **k: None)
+        self.assertEqual(fixed_values_not_written(Path(out), study["fixed_expect"]), [])
+        # The layer pass keeps its own gate: the main gate's 3.2 minFaceWeight does not reach it.
+        layering = read_foam_dict(Path(out) / "system" / "snappyHexMeshDict_layering")
+        self.assertEqual(layering["meshQualityControls"]["minFaceWeight"], "0.05")
 
 
 class ScoreSearchTest(unittest.TestCase):

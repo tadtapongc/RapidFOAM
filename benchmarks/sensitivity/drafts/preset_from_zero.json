@@ -2,7 +2,7 @@
   "name": "preset_from_zero",
   "kind": "search",
   "preset": "standard",
-  "status": "DRAFT (2026-12-14), not approved. Wiring for Phase 2 of notes/preset_from_zero.md: the cases, ground-gap body parts and removal of benchmark mesh settings. Not runnable until the design file is drawn (benchmarks/preset_space.py pool, on the cluster where scipy is available). Still to settle before approval: the fixed best-practice values of plan section 3.2 (Phase 1; here the 'standard' preset supplies every setting the design does not set), the scoring of plan section 5 (thresholds below are round 2's, only so the study loads), the Varney DrivAer tuning family (pending feasibility) and the core counts.",
+  "status": "DRAFT (2026-12-14), not approved. Wiring for Phase 2 of notes/preset_from_zero.md: the cases, ground-gap body parts and removal of benchmark mesh settings. Not runnable until the design file is drawn (benchmarks/preset_space.py pool, on the cluster where scipy is available). Still to settle before approval: the Phase 1 check of the fixed best-practice values of plan section 3.2 (set in fixed_overrides and checked in the generated dictionaries via fixed_expect; the 'standard' preset supplies only what neither sets, such as the cell limits), the scoring of plan section 5 (thresholds below are round 2's, only so the study loads), the Varney DrivAer tuning family (pending feasibility) and the core counts.",
   "question": "From-zero preset study (notes/preset_from_zero.md): the error-versus-cost Pareto front of the ten searched settings on the tuning cases, from which the fast and standard presets are chosen inside their wall-time windows.",
   "decision": "NOT YET FIXED. Gates, scoring, budget windows and selection follow notes/preset_from_zero.md sections 5 and 6 once their rules are frozen (before Phase 2); nothing is run from this draft before then.",
   "design": "spaces/preset_from_zero_design.json",
@@ -26,6 +26,104 @@
     "slurm": {
       "time": "04:00:00",
       "mem_per_cpu": "2G"
+    }
+  },
+  "_fixed_overrides": "Plan section 3.2 values, set explicitly so neither a benchmark's config nor the preset table changes them (merged after the case overrides, before the searched settings). The searched div(phi,U) scheme is not here. Entries marked in _fixed_not_from_3_2 are not in section 3.2: they hold the current RapidFOAM value until Phase 1 decides them.",
+  "_fixed_not_from_3_2": "mesh_quality.relaxed (main pass in-iteration fallback), mesh_quality.layering_relaxed (the two-pass layer pass gate, all keys, so the main gate's 3.2 values do not change it), layers.two_pass, min_thickness_ratio, nRelaxedIter, nMedialAxisIter, nSmoothDisplacement, detectExtrusionIsland. snap.multiRegionFeatureSnap (3.2: false) is left to each benchmark, whose multi-part geometry sets it true.",
+  "fixed_overrides": {
+    "turbulence": {"model": "kOmegaSST"},
+    "wall_functions": {"nut": "nutUSpaldingWallFunction", "k": "kqRWallFunction", "omega": "omegaWallFunction"},
+    "schemes": {
+      "div_k": "bounded Gauss limitedLinear 1",
+      "div_omega": "bounded Gauss limitedLinear 1",
+      "grad": "cellLimited Gauss linear 1",
+      "laplacian": "Gauss linear limited corrected 0.5",
+      "snGrad": "limited corrected 0.5",
+      "wallDist": "meshWave"
+    },
+    "linear_solvers": {
+      "p": {"solver": "GAMG", "smoother": "DICGaussSeidel", "tolerance": 1e-7, "relTol": 0.01},
+      "U": {"solver": "PBiCGStab", "preconditioner": "DILU", "tolerance": 1e-8, "relTol": 0.01}
+    },
+    "simple": {"nNonOrthogonalCorrectors": 2, "consistent": true},
+    "relaxation": {"fields": {"p": 0.7}, "equations": {"U": 0.7, "k": 0.5, "omega": 0.5}},
+    "mesh_params": {"nCellsBetweenLevels": 3, "resolveFeatureAngle": 30, "minRefinementCells": 10},
+    "feature_extract": {"includedAngle": 150},
+    "snap": {
+      "nSmoothPatch": 3, "tolerance": 2.0, "nSolveIter": 30, "nRelaxIter": 5, "nFeatureSnapIter": 10,
+      "explicitFeatureSnap": true, "implicitFeatureSnap": false
+    },
+    "layers": {
+      "featureAngle": 60, "slipFeatureAngle": 30, "nGrow": 0, "nSmoothSurfaceNormals": 1,
+      "nSmoothNormals": 3, "nSmoothThickness": 10, "maxFaceThicknessRatio": 0.5,
+      "maxThicknessToMedialRatio": 0.3, "minMedialAxisAngle": 90, "nBufferCellsNoExtrude": 0,
+      "nRelaxIter": 3, "nLayerIter": 50,
+      "two_pass": true, "min_thickness_ratio": 0.35, "nRelaxedIter": 20, "nMedialAxisIter": 10,
+      "nSmoothDisplacement": 0, "detectExtrusionIsland": true
+    },
+    "mesh_quality": {
+      "maxNonOrtho": 65, "maxBoundarySkewness": 20, "maxInternalSkewness": 4, "maxConcave": 80,
+      "minVol": 1e-13, "minTetQuality": 1e-15, "minDeterminant": 0.001, "minFaceWeight": 0.02,
+      "minVolRatio": 0.01, "minTwist": 0.02, "nSmoothScale": 4, "errorReduction": 0.75,
+      "relaxed": {
+        "maxNonOrtho": 70, "maxBoundarySkewness": 25, "maxInternalSkewness": 5, "maxConcave": 85,
+        "minVol": 1e-13, "minTetQuality": 1e-30, "minTwist": 0.001, "minDeterminant": 0.0005,
+        "minFaceWeight": 0.02, "minVolRatio": 0.005
+      },
+      "layering_relaxed": {
+        "maxNonOrtho": 65, "maxBoundarySkewness": 22, "maxInternalSkewness": 5, "maxConcave": 82,
+        "minVol": 1e-13, "minTetQuality": 1e-15, "minTwist": 0.02, "minDeterminant": 0.001,
+        "minFaceWeight": 0.05, "minVolRatio": 0.01, "nSmoothScale": 6, "errorReduction": 0.75
+      }
+    }
+  },
+  "_fixed_expect": "What the generated dictionaries must contain for the section 3.2 values; generation stops if one is missing or different. A '*' path segment checks every patch.",
+  "fixed_expect": {
+    "constant/turbulenceProperties": {"RAS/RASModel": "kOmegaSST"},
+    "0/nut": {"boundaryField/*/type": "nutUSpaldingWallFunction"},
+    "0/k": {"boundaryField/*/type": "kqRWallFunction"},
+    "0/omega": {"boundaryField/*/type": "omegaWallFunction"},
+    "system/fvSchemes": {
+      "divSchemes/div(phi,k)": "bounded Gauss limitedLinear 1",
+      "divSchemes/div(phi,omega)": "bounded Gauss limitedLinear 1",
+      "gradSchemes/grad(U)": "cellLimited Gauss linear 1",
+      "gradSchemes/grad(k)": "cellLimited Gauss linear 1",
+      "gradSchemes/grad(omega)": "cellLimited Gauss linear 1",
+      "laplacianSchemes/default": "Gauss linear limited corrected 0.5",
+      "snGradSchemes/default": "limited corrected 0.5",
+      "wallDist/method": "meshWave"
+    },
+    "system/fvSolution": {
+      "solvers/p/solver": "GAMG", "solvers/p/smoother": "DICGaussSeidel",
+      "solvers/p/tolerance": 1e-7, "solvers/p/relTol": 0.01,
+      "solvers/(U|k|omega)/solver": "PBiCGStab", "solvers/(U|k|omega)/preconditioner": "DILU",
+      "solvers/(U|k|omega)/tolerance": 1e-8, "solvers/(U|k|omega)/relTol": 0.01,
+      "SIMPLE/nNonOrthogonalCorrectors": 2, "SIMPLE/consistent": true,
+      "relaxationFactors/fields/p": 0.7, "relaxationFactors/equations/U": 0.7,
+      "relaxationFactors/equations/k": 0.5, "relaxationFactors/equations/omega": 0.5
+    },
+    "system/surfaceFeatureExtractDict": {"*/extractFromSurfaceCoeffs/includedAngle": 150},
+    "system/snappyHexMeshDict": {
+      "castellatedMeshControls/nCellsBetweenLevels": 3,
+      "castellatedMeshControls/resolveFeatureAngle": 30,
+      "castellatedMeshControls/minRefinementCells": 10,
+      "snapControls/nSmoothPatch": 3, "snapControls/tolerance": 2.0, "snapControls/nSolveIter": 30,
+      "snapControls/nRelaxIter": 5, "snapControls/nFeatureSnapIter": 10,
+      "snapControls/explicitFeatureSnap": true, "snapControls/implicitFeatureSnap": false,
+      "meshQualityControls/maxNonOrtho": 65, "meshQualityControls/maxBoundarySkewness": 20,
+      "meshQualityControls/maxInternalSkewness": 4, "meshQualityControls/maxConcave": 80,
+      "meshQualityControls/minVol": 1e-13, "meshQualityControls/minTetQuality": 1e-15,
+      "meshQualityControls/minDeterminant": 0.001, "meshQualityControls/minFaceWeight": 0.02,
+      "meshQualityControls/minVolRatio": 0.01, "meshQualityControls/minTwist": 0.02,
+      "meshQualityControls/nSmoothScale": 4, "meshQualityControls/errorReduction": 0.75
+    },
+    "system/snappyHexMeshDict_layering": {
+      "addLayersControls/featureAngle": 60, "addLayersControls/slipFeatureAngle": 30,
+      "addLayersControls/nGrow": 0, "addLayersControls/nSmoothSurfaceNormals": 1,
+      "addLayersControls/nSmoothNormals": 3, "addLayersControls/nSmoothThickness": 10,
+      "addLayersControls/maxFaceThicknessRatio": 0.5, "addLayersControls/maxThicknessToMedialRatio": 0.3,
+      "addLayersControls/minMedialAxisAngle": 90, "addLayersControls/nBufferCellsNoExtrude": 0,
+      "addLayersControls/nRelaxIter": 3, "addLayersControls/nLayerIter": 50
     }
   },
   "_ground_gap_parts": "Body parts for the ground-gap box (plan section 3.4): supports, wheels, plinths and endplates excluded. The endplates are left out so the box follows the wing elements' underside; the box is applied only where the smallest gap is below half the flow length, so it is off on the free-air Tyrrell case.",

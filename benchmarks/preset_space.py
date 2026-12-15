@@ -439,7 +439,12 @@ def window_cases(
     and stops. Every point must be feasible on the benchmark.
     """
     from benchmarks.run_benchmark import generate_benchmark_case
-    from benchmarks.sensitivity import merged_search_config, search_case_layers, settings_not_applied
+    from benchmarks.sensitivity import (
+        fixed_values_not_written,
+        merged_search_config,
+        search_case_layers,
+        settings_not_applied,
+    )
 
     study = json.loads(Path(study_path).read_text(encoding="utf-8"))
     study.setdefault("name", Path(study_path).stem)
@@ -469,6 +474,9 @@ def window_cases(
         out = generate_benchmark_case(benchmark, case_dir=Path(cases_root) / window_case_name(name, benchmark),
                                       dry_run=dry_run, config_overrides=layers)
         if out is not None:
+            missing = fixed_values_not_written(Path(out), study.get("fixed_expect"))
+            if missing:
+                raise RuntimeError(f"point {name!r}: fixed values not written: " + "; ".join(missing))
             written.append(Path(out))
     return written
 

@@ -53,6 +53,7 @@ import argparse
 import datetime
 import filecmp
 import json
+import math
 import os
 import platform
 import random
@@ -1214,7 +1215,9 @@ def search_case_layers(study: dict[str, Any], case: dict[str, Any], combo: dict[
 
     The study's ``common_overrides`` (the preset, benchmark-specific mesh settings
     removed), then the case's own (its benchmark-specific removals, wall time), then
-    the combination's settings, then the case name and core count.
+    the study's ``fixed_overrides`` (values held fixed across the study, so neither the
+    benchmark nor the preset table can change them), then the combination's settings,
+    then the case name and core count.
     """
     layers: list[dict[str, Any]] = []
     common = json.loads(json.dumps(study.get("common_overrides") or {}))
@@ -1222,6 +1225,8 @@ def search_case_layers(study: dict[str, Any], case: dict[str, Any], combo: dict[
     layers.append(common)
     if case.get("overrides"):
         layers.append(json.loads(json.dumps(case["overrides"])))
+    if study.get("fixed_overrides"):
+        layers.append(json.loads(json.dumps(study["fixed_overrides"])))
     settings: dict[str, Any] = {}
     for dotted, value in combo["settings"].items():
         _set_dotted(settings, dotted, value)
@@ -1290,6 +1295,91 @@ def merged_search_config(study: dict[str, Any], case: dict[str, Any], combo: dic
     return cfg
 
 
+def read_foam_dict(path: Path) -> dict[str, Any]:
+    """An OpenFOAM dictionary file as nested dicts of strings (enough for value checks).
+
+    ``key value...;`` becomes ``{key: "value ..."}`` and ``key { ... }`` a nested dict.
+    Comments and ``#`` directives are dropped; a parenthesised list is kept as one string.
+    """
+
+    text = Path(path).read_text(encoding="utf-8", errors="replace")
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    text = re.sub(r"//[^\n]*", " ", text)
+    text = re.sub(r"^\s*#[^\n]*", " ", text, flags=re.M)
+    tokens = re.findall(r'"[^"]*"|[{};]|\((?:[^()]|\([^()]*\))*\)|[^\s{};"]+', text)
+    root: dict[str, Any] = {}
+    stack = [root]
+    words: list[str] = []
+    for tok in tokens:
+        if tok == "{":
+            sub: dict[str, Any] = {}
+            stack[-1][words[0].strip('"') if words else ""] = sub
+            stack.append(sub)
+            words = []
+        elif tok == "}":
+            if len(stack) > 1:
+                stack.pop()
+            words = []
+        elif tok == ";":
+            if words:
+                stack[-1][words[0].strip('"')] = " ".join(words[1:])
+            words = []
+        else:
+            words.append(tok)
+    return root
+
+
+def _same_foam_value(found: Any, expected: Any) -> bool:
+    if isinstance(found, dict):
+        return False
+    text = str(found).strip()
+    if isinstance(expected, bool):
+        return text in (("true", "on", "yes") if expected else ("false", "off", "no"))
+    if isinstance(expected, (int, float)):
+        try:
+            return math.isclose(float(text), float(expected), rel_tol=1e-9, abs_tol=0.0)
+        except ValueError:
+            return False
+    return " ".join(text.split()) == " ".join(str(expected).split())
+
+
+def fixed_values_not_written(case_dir: Path, expect: dict[str, dict[str, Any]] | None) -> list[str]:
+    """Values of ``fixed_expect`` that the generated dictionaries do not contain.
+
+    ``expect`` maps a case file (``system/snappyHexMeshDict``) to ``{"a/b/key": value}``
+    paths. A ``*`` segment matches every entry at that level: at least one match must
+    hold the value, and no match may hold a different value of the same kind (ending in
+    ``WallFunction`` when the value does), which checks every wall's wall function.
+    """
+    problems: list[str] = []
+    for rel, paths in (expect or {}).items():
+        path = Path(case_dir) / rel
+        if not path.is_file():
+            problems.append(f"{rel}: file not written")
+            continue
+        doc = read_foam_dict(path)
+        for dotted, value in paths.items():
+            nodes: list[Any] = [doc]
+            for part in dotted.split("/"):
+                nxt: list[Any] = []
+                for node in nodes:
+                    if isinstance(node, dict):
+                        nxt += list(node.values()) if part == "*" else ([node[part]] if part in node else [])
+                nodes = nxt
+            if not nodes:
+                problems.append(f"{rel}: {dotted} missing (expected {value!r})")
+                continue
+            if "*" not in dotted.split("/"):
+                if not _same_foam_value(nodes[0], value):
+                    problems.append(f"{rel}: {dotted} is {nodes[0]!r}, expected {value!r}")
+                continue
+            kind = "WallFunction" if str(value).endswith("WallFunction") else None
+            wrong = sorted({str(n) for n in nodes if kind and str(n).endswith(kind) and not _same_foam_value(n, value)})
+            if wrong or not any(_same_foam_value(n, value) for n in nodes):
+                problems.append(f"{rel}: {dotted} has {sorted({str(n) for n in nodes})}, expected {value!r}")
+    return problems
+
+
 def settings_not_applied(cfg: dict[str, Any], settings: dict[str, Any]) -> list[str]:
     """Searched settings whose value in the case's merged input config differs.
 
@@ -1337,6 +1427,12 @@ def check_search(study: dict[str, Any]) -> list[str]:
         problems.append("'common_overrides' must be an object")
     if "strip_benchmark_mesh" in study and not isinstance(study["strip_benchmark_mesh"], bool):
         problems.append("strip_benchmark_mesh must be true or false")
+    if "fixed_overrides" in study and not isinstance(study["fixed_overrides"], dict):
+        problems.append("'fixed_overrides' must be an object")
+    expect = study.get("fixed_expect")
+    if expect is not None and not (isinstance(expect, dict)
+                                   and all(isinstance(v, dict) for v in expect.values())):
+        problems.append("'fixed_expect' must map each dictionary file to an object of keyword paths and values")
     known = discover_benchmarks()
     cases = study.get("cases") or []
     if not cases:
@@ -1463,6 +1559,9 @@ def generate_search(name: str, *, combo: str | None = None, roles: tuple[str, ..
             )
             if out is None:
                 continue
+            missing = fixed_values_not_written(Path(out), study.get("fixed_expect"))
+            if missing:
+                raise RuntimeError(f"{case_dir.name}: fixed values not written: " + "; ".join(missing))
             written.append(Path(out))
             if link_stls_over_mb is not None and os.name == "posix":
                 _link_large_stls(Path(out), root / f"_shared_{name}" / case["benchmark"], link_stls_over_mb)

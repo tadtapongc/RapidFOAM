@@ -81,6 +81,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   last prism layer is thinner than this fraction of the finest surface cell on any case, where snappyHexMesh
   drops the layers (the DrivAer window check). The draft space uses a provisional 0.1 until Phase 1 measures
   it; `window` prints each point's ratio without applying the rule.
+- **Fixed study values (`fixed_overrides`, `fixed_expect`).** A search study can hold settings fixed across
+  every case (merged after the case's own overrides, before the searched settings) and list the dictionary
+  entries they must produce; `generate_search` and `preset_space.py window` stop when one is missing or
+  different. The from-zero draft study now sets the plan's best-practice values this way.
 
 - **Built y⁺ in search reports.** `sensitivity.py evaluate` on a search study now lists, per
   combination, the y⁺ target and the range of y⁺ the tuning cases were actually generated with,

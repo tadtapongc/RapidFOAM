@@ -115,6 +115,29 @@ nRelaxIter, snap nSolveIter and nFeatureSnapIter from the preset table unless th
 them (`meshing/presets.py:243–254`). Phase 0 sets every §3.2 value explicitly in the study
 overrides and checks each one in a generated `snappyHexMeshDict` and `fvSchemes`.
 
+Done (2026-12-15): the draft study sets them in `fixed_overrides`, merged after each case's own
+overrides and before the searched settings, and lists the expected dictionary entries in
+`fixed_expect`; generating a search or window case stops if any is missing or different, and a
+test generates the Ahmed case to confirm all of them. **Without these overrides, 16 values were
+generated differently** (the RapidFOAM defaults and the `standard` preset): includedAngle 140
+(not 150), resolveFeatureAngle 35 (30), snapping nSmoothPatch 5 (3), nSolveIter 200 (30),
+nRelaxIter 10 (5), nFeatureSnapIter 15 (10), implicitFeatureSnap on (off); main gate
+maxNonOrtho 60 (65), maxInternalSkewness 3.5 (4), minFaceWeight 0.05 (0.02), nSmoothScale 6 (4);
+layer controls featureAngle 170 (60), nSmoothSurfaceNormals 3 (1), nSmoothThickness 20 (10),
+nRelaxIter 15 (3), nLayerIter 75 (50). The DrivAer window check (above) and every earlier round
+ran with the RapidFOAM values, so their cell counts, times and layer coverage are not yet those
+of the §3.2 settings; Phase 1 meshes with the §3.2 values. The solver settings already matched.
+
+Not covered by §3.2, held at the current RapidFOAM values until Phase 1 decides them, and listed
+in the study's `_fixed_not_from_3_2`: the main pass's in-iteration `relaxed` gate; the two-pass
+layer pass and its whole quality gate (`layering_relaxed`, pinned so the main gate's §3.2 values
+do not loosen it: its minFaceWeight stays 0.05, the limit behind the thin-stack failures, §3.4);
+and the layer keys `min_thickness_ratio`, `nRelaxedIter`, `nMedialAxisIter`,
+`nSmoothDisplacement`, `detectExtrusionIsland`. **Conflict:** §3.2 gives
+`multiRegionFeatureSnap false` (the tutorial's single-region value), but the multi-part
+benchmarks (Ahmed body and stilts, the wings) set it true, and the study leaves it to them; this
+is for the user to decide with the Phase 1 rules.
+
 **Check before these are frozen (Phase 1).** The §3.2 values are meshed once, without a solve,
 on the **tuning** benchmarks, the DrivAer budget case and the team's car (not on the test cases,
 §4). A value is replaced only if a rule frozen before Phase 1 fails (for example a fatal mesh
@@ -405,7 +428,7 @@ study tooling):
 | Distance shells and y⁺ branch | shell rule in bulk-surface cells and level offsets, written by the search tooling as metre-valued `distance_levels` (it sets the base cell, so no generator change); turbulent-branch y⁺ option `layers.y_plus_correlation` (done) | small |
 | Budget-run protocol | below | small |
 | Reject infeasible y⁺ | `layers.y_plus_infeasible: "error"` refuses the case, also in a dry run (done) | small |
-| §3.2 values not overridden | set explicitly; assert in generated dictionaries (`meshing/presets.py:243–254`) | small |
+| §3.2 values not overridden | set explicitly; assert in generated dictionaries (`meshing/presets.py:243–254`). Done: study `fixed_overrides` and `fixed_expect`, checked at generation (§3.2) | small |
 | Domain sized by blockage | padding factors exist (`domain.*_factor`); nothing computes them from frontal area | small–medium |
 | Wake-box padding floors in metres | make relative, or record where floors apply | small |
 | Mixed-variable search, Sobol, Bayesian optimisation | search tool samples lists with a Latin hypercube. Done: a study can take its combinations from a design file (`design`), and the draft study `sensitivity/drafts/preset_from_zero.json` names the cases and each case's ground-gap body parts (endplates, stilts, pins, wheels and plinths excluded). A stand-in design of 8 points dry-ran on the five small tuning benchmarks (40 cases, all generated, every searched value applied). Still to do: draw the real pool and design on the cluster, and the Bayesian optimisation loop | medium |
