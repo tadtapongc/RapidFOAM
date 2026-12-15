@@ -7,10 +7,10 @@
     "_case_name": "Folder name created under cases/<case_name>/",
     "case_name": "my_case",
 
-    "_stl_files": "ASCII STL files (metres) in the stl/ directory, e.g. [\"body.stl\", \"front_wing.stl\"]. Empty here: pick them in the Studio or list them before running setup_case.py.",
+    "_stl_files": "STL files (binary or ASCII, in metres) in the stl/ directory, e.g. [\"body.stl\", \"front_wing.stl\"]. Binary STLs are kept binary end-to-end for faster loading and ~5x smaller cases. Empty here: pick them in the Studio or list them before running setup_case.py.",
     "stl_files": [],
 
-    "_fidelity": "Presets: 'fast' (quick design turnaround, 0.5-1.9 M cells and 6-50 min measured, y+~30), 'standard' (default, balanced accuracy and speed, 3.5-22 M cells and 1-15 h measured, y+~30), 'fine' (wall-resolved tier, y+~1, 20 layers; not measured yet). Each preset carries a near-wall y+ target converted to an absolute first-layer thickness from the flow velocity and fluid properties; the clamp + CLI warning report when the surface resolution cannot build that layer. All presets use Spalding-bridging wall functions, so 'fine' is wall-function-bridged at low y+ (not classical wall-resolved).",
+    "_fidelity": "Presets: 'fast' (quick design turnaround, 0.5-1.9 M cells and 6-50 min measured, y+~30), 'standard' (default, balanced accuracy and speed, 3.5-22 M cells and 1-15 h measured, y+~30), 'fine' (low-y+ tier, y+~1, 20 layers; not measured yet). Each preset carries a near-wall y+ target converted to an absolute first-layer thickness from the flow velocity and fluid properties; the clamp + CLI warning report when the surface resolution cannot build that layer. All presets use Spalding-bridging wall functions, so 'fine' is wall-function-bridged at low y+ (not classical wall-resolved).",
     "fidelity": "standard",
 
     "_section_flow": "--- 2. Flow & Operating Conditions ---",
@@ -101,7 +101,6 @@
         "stop_on_invalid_cells": true
     },
 
-    "_feature_extract_comment": "Feature edges for snappyHexMesh. includedAngle (degrees) is the threshold BELOW which an edge is kept as a feature; 140 captures real aero edges without cosmetic CAD seams. The generator derives resolveFeatureAngle from the STL crease histogram and only sharpens this, never loosens it.",
     "_field_outputs_comment": "Diagnostic outputs for inspecting the spatial load map in ParaView (open test.foam) and for telemetry. wall_shear_stress: per-face surface field (skin friction / separation). y_plus: writes the y+ field. field_min_max: small text reduction giving the max y+ value and its location (volume fields). vorticity: opt-in volume field for wake/vortex visualization. Set a flag false to suppress.",
     "field_outputs": {
         "wall_shear_stress": true,
@@ -111,6 +110,8 @@
         "_y_plus_distribution": false,
         "_y_plus_distribution_note": "opt-in: samples y+ on the model walls (legacy ASCII VTK in postProcessing/yPlusSurfaces) so the summary reports the area-weighted y+ distribution: the share of wall area per y+ band, including the 5-30 buffer layer, and area-weighted percentiles"
     },
+
+    "_feature_extract_comment": "Feature edges for snappyHexMesh (remove leading '_' to override). includedAngle (degrees) is the threshold BELOW which an edge is kept as a feature; 140 captures real aero edges without cosmetic CAD seams. When mesh_params.auto_feature_angle is enabled, the generator derives resolveFeatureAngle from the STL crease histogram and only sharpens it, never loosens it.",
     "_feature_extract": {
         "extractionMethod": "extractFromSurface",
         "includedAngle": 140
@@ -194,12 +195,13 @@
             "_max_surface_level": "Hard cap on auto-sizing refinement level (fast 6, standard 7, fine 8) to bound the cell budget. Auto-sizing reports a warning when it clamps here.",
             "_feature_percentile": "Expert: edge-length percentile used as the small-feature estimate (default 25.0). Higher = ignore tessellation slivers / CAD noise and chase only real features; lower = more aggressive (chases tiny edges).",
             "_auto_feature_angle": "false (default) = use the preset value. true = derive resolveFeatureAngle from the STL crease (normal-angle) histogram so subtle creases are snapped. Only ever sharpens detection (never looser than the preset).",
-            "_grading": "Background blockMesh grading: 'off' (default), 'auto' (grade toward the ground/symmetry planes using grading_ratio), 'core' (uniform cubic cells over everything snappy refines plus 4 cells, graded outward to every wall on all three axes), or [gx, gy, gz]. 'auto' trims cells but stretches the cells around the body (non-orthogonality/aspect ratio); 'core' keeps them cubic.",
-            "_grading_ratio": "Far/near cell-size ratio for auto grading (default 3.0, range 1-20).",
+            "_grading": "Background blockMesh grading: 'off' / 'uniform' (default, all background cells cubic) or 'core' (uniform cubic cells over everything snappy refines plus 4 cells, graded outward to every wall on all three axes). Legacy JSON configs also accept 'auto' (grade from ground/symmetry planes) or [gx, gy, gz].",
+            "_grading_ratio": "Far/near cell-size ratio for core (or legacy auto) grading (default 3.0, range 1-20).",
             "_crease_angle_floor": "Expert: normal angles (deg) below this are treated as smooth tessellation, not creases (default 15).",
             "_feature_angle_ratio": "Expert: fraction of the sharpest crease's normal angle kept as the resolve threshold (default 0.75). Lower = sharper/more aggressive feature detection.",
             "_surface_level": [4, 5],
             "_edge_level": 6,
+            "_nCellsBetweenLevels": 3,
             "_near_wake_level": 3,
             "_far_wake_level": 1,
             "_near_wake_length": "Optional explicit metres for nearWakeBox downstream length (default: max(0.4 m, 1.2 * flow_extent); or set _near_wake_length_factor)",
@@ -214,25 +216,29 @@
             "_verdict_bands": {
                 "_max_non_ortho": "Degrees. Above ~60 the segregated solver becomes less robust (default good 60, caution 70).",
                 "_max_skewness": "Default good 2, caution 4.",
-                "_max_aspect_ratio": "High aspect is expected in boundary layers; default good 50, caution 100.",
+                "_max_aspect_ratio": "High aspect is expected in boundary layers; default good 50, caution 100 (the 'fine' preset raises this to good 500, caution 1000 for thin y+~1 stacks).",
                 "_min_determinant": "Cell wellposedness; higher is better (default good 0.05, caution 0.001).",
                 "_min_interp_weight": "Face interpolation weight; ideal ~0.5 (default good 0.1, caution 0.01).",
                 "_min_volume_ratio": "Neighbour cell volume ratio; smoother is better (default good 0.05, caution 0.01).",
                 "_concave_cells": "Fraction of all cells (default good 0.03, caution 0.10). snappyHexMesh's refinement transitions always create some concave cells; only a large share is a concern.",
+                "_layer_coverage": "Fraction of the requested layer stack actually built per patch (default good 0.9, caution 0.5).",
                 "_override_example": {
                     "max_non_ortho": { "good": 55.0, "caution": 65.0 }
                 }
             },
-            "_layering_relaxed": "meshQualityControls override for the two-pass layering pass (system/snappyHexMeshDict_layering). Defaults to a bounded relaxation of the main gate: {\"maxNonOrtho\": 65, \"maxBoundarySkewness\": 22, \"maxInternalSkewness\": 5, \"maxConcave\": 82}. This gate bounds the final mesh quality (snappy keeps a prism only while the cell stays inside it); tighten it if checkMesh skewness/non-orthogonality is high, loosen slightly only to recover layer coverage."
+            "_layering_relaxed": "meshQualityControls override for the two-pass layering pass (system/snappyHexMeshDict_layering). Defaults to a bounded relaxation of the main gate: {\"maxNonOrtho\": 65, \"maxBoundarySkewness\": 22, \"maxInternalSkewness\": 5, \"maxConcave\": 82}; the 'fine' preset also relaxes minDeterminant (1e-6), minVol (1e-20) and minTetQuality (-1e30) for micron-scale y+~1 prisms. This gate bounds the final mesh quality; tighten it if checkMesh skewness/non-orthogonality is high, loosen slightly only to recover layer coverage."
         },
         "layers": {
             "_y_plus_target": "Near-wall target. 1 = wall-function-bridged at low y+ (first cell in the sublayer), 30-100 = wall-function regime. Overrides first_layer_thickness unless that is set explicitly.",
             "_n_layers": 8,
-            "_expansion_ratio": 1.15,
+            "_expansion_ratio": 1.1,
+            "_expansion_ratio_note": "Geometric layer growth ratio (preset: fast 1.15, standard/fine 1.1).",
             "_relativeSizes": "false = first_layer_thickness/min_thickness are metres; true = fractions of the local cell size",
             "_first_layer_thickness": "Metres when relativeSizes is false, fraction of cell size when true",
             "_min_thickness": "Same units as first_layer_thickness. Must not exceed the total layer stack. Leave unset to auto-derive as the first layer.",
             "_min_thickness_ratio": "Fraction of the derived first layer used as minThickness. Default 0.35 keeps partial layer stacks instead of dropping them, improving coverage on hard geometry at the cost of thinner prisms. 1.0 restores the all-or-nothing full-first-layer gate.",
+            "_maxFaceThicknessRatio": "Max layer thickness relative to the local surface face (default 0.5; bounds layer-induced skewness).",
+            "_max_stack_m": "Optional cap on total layer-stack thickness in metres (stops layers colliding in narrow slot gaps; unset by default).",
             "_ground_layers": "Off by default. Opt-in prism layers on the ground patch (moving or fixed); requires at least max(2 mm, 2x first layer) clearance and is capped by ground_n_layers.",
             "_two_pass": "true (default). Pass 1 castellates + snaps, pass 2 adds layers with the relaxed gate (system/snappyHexMeshDict_layering) for higher boundary-layer coverage. Costs ~30-80% more meshing time; set false for a single pass.",
             "_y_plus_fit": "false (default). If the y+ target is unreachable because snappy caps a layer at maxFaceThicknessRatio x the local face, true raises maxFaceThicknessRatio (up to 0.8, surface_level untouched) so the target is met. Falls back to the plain clamp+warning when still unreachable.",
