@@ -81,6 +81,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   last prism layer is thinner than this fraction of the finest surface cell on any case, where snappyHexMesh
   drops the layers (the DrivAer window check). The draft space uses a provisional 0.1 until Phase 1 measures
   it; `window` prints each point's ratio without applying the rule.
+- **`solver.reconstruct: "none"` keeps the fields of a run stopped early.** The scripts now delete `processor*/`
+  only when the run reached its end time or the convergence monitor stopped it. A manual `stopAt writeNow`
+  used to delete them too, losing a restartable run (Ahmed `fine`, about 23 h of solve, 2026-12-07).
 - **Area-weighted y⁺ distribution (`field_outputs.y_plus_distribution`, opt-in).** Samples y⁺ on the model
   walls with the face geometry (legacy ASCII VTK in `postProcessing/yPlusSurfaces/`); the case summary's y⁺
   block then reports the share of wall area per band (below 5, 5–30, 30–300, above), area-weighted

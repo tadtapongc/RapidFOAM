@@ -244,17 +244,32 @@ fi
 
 """
 
+    # solver.reconstruct = "none" deletes the decomposed fields after a finished run. A run
+    # counts as finished when it reached endTime or the convergence monitor stopped it; any
+    # other clean exit (someone set stopAt writeNow), or an end time that cannot be read,
+    # keeps processor*/, so the run can be restarted or reconstructed (a stopped Ahmed `fine` run lost 23 h of solve, 2026-12-07).
+    keep_on_early_stop = """\
+    LAST_TIME=$(ls -1 processor0 2>/dev/null | grep -E '^[0-9.eE+-]+$' | sort -g | tail -n 1)
+    END_TIME=$(awk '$1 == "endTime" { gsub(";", "", $2); print $2; exit }' system/controlDict)
+    if grep -qs '"converged"' monitor_status.json \\
+            || { [ -n "$END_TIME" ] && [ -n "$LAST_TIME" ] \\
+                 && awk -v t="$LAST_TIME" -v e="$END_TIME" 'BEGIN { exit !(t + 0 >= e + 0) }'; }; then
+        rm -rf processor*
+    else
+        echo ">>> Stopped at time ${LAST_TIME:-?} of ${END_TIME:-?}, not by the convergence monitor:" \\
+             "keeping processor*/ so the run can be restarted or reconstructed."
+    fi"""
     if reconstruct_mode == "none":
-        allrun_reconstruct = """\
+        allrun_reconstruct = f"""\
 # Skipping reconstructPar (solver.reconstruct = "none"; postProcessing/ preserved)
 if [ "$SOLVER_STATUS" -eq 0 ] && [ -d postProcessing ]; then
-    rm -rf processor*
+{keep_on_early_stop}
 fi"""
-        slurm_reconstruct = """\
+        slurm_reconstruct = f"""\
 echo ">>> Skipping reconstructPar (solver.reconstruct = none)"
 RECONSTRUCTION_ATTEMPTED=1
 if [ "$SOLVER_STATUS" -eq 0 ] && [ -d postProcessing ]; then
-    rm -rf processor*
+{keep_on_early_stop}
 fi"""
     elif reconstruct_mode == "latest":
         allrun_reconstruct = """\

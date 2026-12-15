@@ -56,6 +56,11 @@ case "$name" in
         ;;
     simpleFoam)
         touch "$HARNESS_ROOT/solver.started"
+        if [ -d processor0 ]; then
+            # The last written time: endTime unless the test stops the run early.
+            end=$(awk '$1 == "endTime" { gsub(";", "", $2); print $2; exit }' system/controlDict)
+            mkdir -p "processor0/${FAKE_LAST_TIME:-${end:-0}}"
+        fi
         if [ "$WAIT_SOLVER" = 1 ]; then
             while true; do sleep 0.1; done
         fi
@@ -327,13 +332,42 @@ esac
                 # The stale summary was removed (the failing fake wrote no new one).
                 self.assertFalse(stale.exists())
 
+    def stop_at(self, end_time):
+        """The harness writes scripts only; give the case the controlDict end time."""
+        (self.case / "system/controlDict").write_text(f"stopAt endTime;\nendTime {end_time};\n")
+
     def test_reconstruct_none_skips_reconstruct_and_cleans_processors(self):
         self.generate(solver={"reconstruct": "none"})
+        self.stop_at(800)
         (self.case / "postProcessing" / "forces" / "0").mkdir(parents=True)
         result = self.run_script("Allrun.parallel")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse((self.case / "reconstructed").exists())
         self.assertFalse((self.case / "processor0").exists())
+
+    def test_reconstruct_none_keeps_fields_of_a_manually_stopped_run(self):
+        # Ahmed `fine` (job 337061, 2026-12-07): stopAt writeNow at iteration 500 of 972 with
+        # reconstruct none deleted processor*/, losing about 23 h of solve.
+        for script in ("Allrun.parallel", "run.sh"):
+            with self.subTest(script=script):
+                self.generate(solver={"reconstruct": "none", "end_time": 972})
+                self.stop_at(972)
+                (self.case / "postProcessing" / "forces" / "0").mkdir(parents=True, exist_ok=True)
+                result = self.run_script(script, FAKE_LAST_TIME="500")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertTrue((self.case / "processor0" / "500").is_dir())
+                self.assertIn("keeping processor*/", result.stdout)
+
+    def test_reconstruct_none_cleans_a_run_the_monitor_stopped(self):
+        for script in ("Allrun.parallel", "run.sh"):
+            with self.subTest(script=script):
+                self.generate(solver={"reconstruct": "none", "end_time": 972})
+                self.stop_at(972)
+                (self.case / "postProcessing" / "forces" / "0").mkdir(parents=True, exist_ok=True)
+                (self.case / "monitor_status.json").write_text('{"status": "converged"}\n', encoding="utf-8")
+                result = self.run_script(script, FAKE_LAST_TIME="500")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertFalse((self.case / "processor0").exists())
 
     def test_reconstruct_latest_runs_reconstruct_with_latest_flag(self):
         self.generate(solver={"reconstruct": "latest"})
