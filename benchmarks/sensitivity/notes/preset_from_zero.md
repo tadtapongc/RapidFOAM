@@ -105,7 +105,7 @@ are recorded per benchmark in `benchmarks/<case>/reference.json`.
 | snappyHexMesh snapping | nSmoothPatch 3, tolerance 2.0, nSolveIter 30, nRelaxIter 5, nFeatureSnapIter 10, explicitFeatureSnap true, implicitFeatureSnap false, multiRegionFeatureSnap false | Tutorial | D |
 | snappyHexMesh refinement | nCellsBetweenLevels 3, resolveFeatureAngle 30, feature-edge includedAngle 150, minRefinementCells 10 | Tutorial | D |
 | Layer-addition controls | featureAngle 60, slipFeatureAngle 30, nGrow 0, nSmoothSurfaceNormals 1, nSmoothNormals 3, nSmoothThickness 10, maxFaceThicknessRatio 0.5, maxThicknessToMedialRatio 0.3, minMedialAxisAngle 90, nBufferCellsNoExtrude 0, nRelaxIter 3, nLayerIter 50 | Tutorial (its 1-layer, ER 1.0 stack never exercises these on a multi-layer stack) | D (weak) |
-| Domain size, open-road bluff bodies and the car | about 5 L upstream, 10 L downstream, sides and top set so blockage ≤ 0.5 % | Autodesk (5–10 lengths upstream, 10–20 downstream); DrivAerML (blockage ≈ 0.25 %; a DDES study on a 160 M-cell ANSA mesh, so weaker evidence for a RANS preset); Altair (≈ 0.5 %, page now returns 404: unverified) | V |
+| Domain size, open-road bluff bodies and the car | about 5 L upstream, 10 L downstream, sides and top set so blockage ≤ 0.5 % | Autodesk (5–10 lengths upstream, 10–20 downstream); DrivAerML (blockage ≈ 0.25 %; a DDES study on a 160 M-cell ANSA mesh, so weaker evidence for a RANS preset); Altair (≈ 0.5 %, with 5 L upstream, 10 L downstream; the page moved and is live again at `help.altair.com/vwt/topics/solvers/ultraFluidX/bp_wind_tunnel_setup_r.htm`, found 2026-12-15); a general CFD manual (Dlubal: < 1 % for a single body, never above 2–3 %). **Done in code (2026-12-15):** `domain.blockage` 0.005 with `domain.upstream_factor` 5 and `downstream_factor` 10 (study `fixed_overrides`); the walls move out by the same clearance on each side and the top. The factor-sized domain it replaces blocked 3.5 % (Ahmed half model) and 3.0 % (DrivAer half car). To keep the far field affordable the background mesh is graded (below) | V |
 
 The domain rule does not apply to benchmarks modelled in their tunnel (Windsor, Varney DrivAer)
 or to the full-span tunnel wings, whose domains follow their experiments (`benchmarks/README.md`).
@@ -157,12 +157,13 @@ setting then joins §3.4 and the change is logged.
 | Distance shells, far-wake level and length | one frozen rule: shell distances in **bulk-surface cells** and shell levels as offsets from l0 (two shells, at l0 − 1 and l0 − 2), so they follow the searched sizes. The current code stores them as base-cell multiples at absolute levels (`meshing/presets.py`, applied at `meshing/params.py:106`), which do not follow a searched level depth, so Phase 0 changes this for the study. Far-wake length: one multiple of L<sub>f</sub> for every case (the benchmarks' own factors are stripped, §6) | Not searched, to keep the space small, so RQ2 cannot test them (a stated limit, §9). On thin gaps (Tyrrell h/c 0.112, 25 mm) the shells already fill the gap, so the ground-gap box adds little there; that is a finding to report, not to tune. Car guidance (Altair) offsets about 4 surface cells around the body; for cars only, so not adopted as a value |
 | Near-wake box start | 0.6 L<sub>f</sub> along the body (`meshing/params.py:214, 218`), hard-coded | RapidFOAM-specific; matters less once the ground-gap box (§3.4) refines the front of the gap. Declared |
 | Floor refinement on fixed-ground benchmarks | defined per benchmark (Ahmed ×4, Windsor, Varney DrivAer, DrivAer budget case), identical for every combination except where the ground-gap box covers it (§3.4) | A fixed tunnel floor grows a boundary layer a moving ground does not. It belongs to the benchmark set-up (§3.1), not the preset, because the team runs with a moving ground. Set when each benchmark is built, before Phase 2 |
-| Wake-box side and top padding | `max(absolute floor, fraction of the body)`, with floors of 0.10–0.25 m (`meshing/params.py:188–189, 221–222`) | **Not scale-invariant**: on small models the metre floors dominate. Phase 0 either makes them relative or records where the floor applies |
+| Wake-box side and top padding | `max(floor, fraction of the body)`, with the floors 0.10, 0.15, 0.20, 0.25 **× the flow-direction length** (`mesh_params.wake_padding_floors: "relative"`, decided 2026-12-15, user) | The metre floors (RapidFOAM's default) set the padding on every Ahmed case and never on DrivAer, so one preset meshed small and large models in different proportions. Relative floors keep Ahmed almost unchanged (L<sub>f</sub> 1.04 m) and widen DrivAer's boxes (near box sides 0.30 → 0.46 m, far box roof 0.57 → 1.15 m) |
 | First-layer thickness from y⁺ | flat-plate estimate with Re on the **whole model's flow-direction length** (`meshing/layers.py:118–135, 231–235`); for the study the **turbulent branch** C<sub>f</sub> = 0.026 Re<sup>−1/7</sup> is used for every case | The code switches to the laminar Blasius mean C<sub>f</sub> below Re 5 × 10⁵. Tyrrell (Re ≈ 4.9 × 10⁵ on its 0.25 m length) would take that branch and Zerihan (≈ 7.5 × 10⁵) the other: C<sub>f</sub> jumps about 2× at the switch, so the same y⁺ target would mean a first layer about 1.4× thicker on Tyrrell, although every run is fully turbulent. Forcing the turbulent branch (a study option, off by default) makes the searched y⁺ mean the same thing in every family. The correlation is the 1/7-power-law skin friction (attribution to confirm, e.g. White, *Viscous Fluid Flow*). Using one length for the whole model is RapidFOAM's choice; the realised y⁺ (§3.4) shows its effect |
 | Two reference lengths | sizes use the **longest extent L** (`cells_per_length`); the y⁺ estimate and the wake lengths use the **flow-direction length L<sub>f</sub>** of the combined bounding box | For a car both are the car length. For the half-span wings L is the span and L<sub>f</sub> the endplate length (0.25 m against a 0.2234 m chord on Tyrrell). Declared so a reader can reproduce both |
 | Force-convergence stop and divergence guard | RapidFOAM's monitor (`runtime/convergence_monitor.py`): current values threshold 0.5 %, window 200, minimum 300 iterations; divergence guard ×50 over 50 iterations | RapidFOAM-specific. Earlier rounds found the lift test never passes on Ahmed 0° and 12.5° although the forces have settled (`search_fast_r2.md`, deviation 5), so the criterion is re-set and frozen before Phase 2 (§5, §6) |
 | Wheel contact patch | RapidFOAM's optional contact plinth (`wheels.contact.plinth`, `config.py` wheels block) or none | Only for the isolated-wheel test case. Chosen from the reference paper's set-up when the case is built, before any run of it (test cases are never tuned, §4) |
-| RapidFOAM automations kept **off** | `auto_size` (feature-based surface levels), `auto_feature_angle`, background-mesh `grading`, per-surface level overrides, `y_plus_fit` | Off by default (`meshing/params.py:94, 119`; `meshing/grading.py:119`); each would change the mesh in ways the search does not control. Listed so nothing is implicit |
+| Background-mesh grading | `grading: "auto"`, ratio 3 (cells grow to 3× the base cell toward the walls opposite the symmetry plane and the ground; the cells next to the body stay the base size). **Decided 2026-12-15 (user)** with the blockage rule: on DrivAer point A the 0.5 % domain adds about 3.2 M background cells if uniform, 0.6 M if graded (B: 8.4 M or 1.6 M; estimates from `meshing/grading.py`, matching step 0's measured 0.50 M and 1.31 M background cells today) | P (cost) |
+| RapidFOAM automations kept **off** | `auto_size` (feature-based surface levels), `auto_feature_angle`, per-surface level overrides, `y_plus_fit` | Off by default (`meshing/params.py:94, 119`); each would change the mesh in ways the search does not control. Listed so nothing is implicit |
 | Inlet turbulence where a benchmark does not publish one | 0.5 % intensity, viscosity ratio 10 | Typical low-turbulence tunnel. Exception kept from the existing benchmark: Windsor uses 0.2 % (`benchmarks/README.md` §3.9) |
 | Free-transition benchmarks (Zerihan wings) | run fully turbulent | RapidFOAM has no transition model; reported as model-form error, not tuned away |
 | Symmetry plane for bodies and cars | half model where the geometry is symmetric (Phase 0 check) | Matches how the presets are used and halves the cost. A symmetry plane forces a symmetric mean flow while real bluff-body wakes can switch between asymmetric states, so its error is measured (Phase 5). Asymmetric geometry (for example Varney's DrivAer underside) runs as a full model |
@@ -452,6 +453,11 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
     (DrivAer A, 32/48), 339106–339107 (DrivAer B, 48/32), 339108–339110 (Ahmed B, 48/32/16).
     At submission another user's higher-priority 64-core job was waiting for the same node
     (expected start 2026-12-29), so batch 1 runs in the gaps before it (backfill).
+    Batch 1 was built before the domain rule and grading (§3.2, decided after its submission):
+    its domains block 3.5 % (Ahmed) and 3.0 % (DrivAer). Its noise and force histories stand for
+    that domain. **Open:** batch 2 either keeps batch 1's domain (built from `a3abab3`, so its
+    DrivAer runs stay repeats; the cost fit is per cell-iteration and carries over) or uses the
+    new one (its runs then measure the study's real cost but are no longer repeats).
   - *Timing.* Wall time comes from the stage clock. Only batch 2's times enter the cost fit
     and the speed factor; batch 1's are reported as shared-node times.
   - *Solve.* A fixed 4,000 iterations with no early stop (monitor `min_iters` above the end
@@ -470,6 +476,30 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
     Ahmed, 14.85 M measured on DrivAer): batch 1 about 1,300–2,000 core-hours, batch 2 about
     600–950 used (about 1,000–1,500 allocated, whole nodes). Calendar: batch 1 about 2–4 days
     (at most 48 cores free at once); batch 2 when the nodes are free.
+- **Grading check** (asked 2026-12-15 by the user, before the grading setting is used): does
+  the graded background (§3.2, ratio 3) give as good a mesh and the same answer as a uniform
+  background in the same 0.5 % domain? Point A, the study's case set-up, 48 cores, shared node,
+  built from the uncommitted working tree in
+  `/work/project/escience/tadtapongc/RapidFOAM-cases/grading_check`.
+  - *Runs.* Ahmed 25°: graded and uniform, 4,000 iterations each with no early stop (as the
+    repeats). DrivAer half car: graded and uniform, mesh only. The old-domain reference is batch 1's
+    Ahmed A at 48 cores (`repeat_A_ahmed_25deg_x3850x6_48c`, 3.5 % blockage, uniform).
+  - *Pass rules, fixed before any run.* Mesh (each case, graded against uniform): no checkMesh
+    check fails on the graded mesh that passes on the uniform one; the graded mesh's maximum
+    non-orthogonality is at most 2° above the uniform one's and its maximum skewness at most 10 %
+    above; layer coverage within 2 percentage points; the graded background cell count within
+    2 % of the dry run's (Ahmed 50×52×455, DrivAer 455×49×50). Result (Ahmed, mean of the last
+    1,000 iterations): |ΔC<sub>D</sub>| ≤ 1 % of the uniform C<sub>D</sub> and |ΔC<sub>L</sub>| ≤
+    0.01, or within the spread of batch 1's three Ahmed A repeats if that is larger; neither run
+    diverges; the graded run's force fluctuation (standard deviation over the last 1,000
+    iterations) at most twice the uniform run's. A failure of any rule is reported as a failure,
+    and grading is then reconsidered before batch 2 or Phase 1 uses it.
+  - *Submitted 2026-12-15 (user go-ahead):* jobs 339112 (Ahmed graded), 339113 (Ahmed uniform),
+    339114 (DrivAer graded, mesh only), 339115 (DrivAer uniform, mesh only); linked into the
+    checkout's `cases/`. Background blocks as built: Ahmed 50×52×455 graded, 90×94×455 uniform;
+    DrivAer 455×49×50 graded, 455×90×92 uniform.
+  - *Also reported, not judged.* Cells, wall time (shared node, indicative only), and the change
+    from the old domain (3.5 %) to the new one (0.5 %) in C<sub>D</sub> and C<sub>L</sub>.
 - **Optimiser dry run**: the BoTorch pipeline is run on a synthetic two-objective test problem
   in the container, to check the failure-constraint route, the discrete-pool optimisation, the
   stop statistic and that a re-run on the same image and node type proposes the same batch.
@@ -487,8 +517,8 @@ study tooling):
 | Budget-run protocol | below. Done in code (2026-12-15): `run.sh` writes a stage clock (`log.timing`: job start, mesh start and end, solver start and end) and the study reads a run's wall time as job start to solver end, with mesh and solve hours per run; older cases fall back to the OpenFOAM logs. `slurm.exclusive` requests the whole node (off by default): it makes a job wait for an empty node and may count every core of it against the 192-core QoS, so whether timed runs use it is decided with the repeatability runs | small |
 | Reject infeasible y⁺ | `layers.y_plus_infeasible: "error"` refuses the case, also in a dry run (done) | small |
 | §3.2 values not overridden | set explicitly; assert in generated dictionaries (`meshing/presets.py:243–254`). Done: study `fixed_overrides` and `fixed_expect`, checked at generation (§3.2) | small |
-| Domain sized by blockage | padding factors exist (`domain.*_factor`); nothing computes them from frontal area | small–medium |
-| Wake-box padding floors in metres | make relative, or record where floors apply | small |
+| Domain sized by blockage | Done (2026-12-15): `domain.blockage` rasterises the frontal area from the STLs (`geometry/frontal.py`) and moves the side and top walls out until the target holds; recorded per case as `domain_blockage` | small–medium |
+| Wake-box padding floors in metres | Done (2026-12-15): `mesh_params.wake_padding_floors: "relative"` | small |
 | Mixed-variable search, Sobol, Bayesian optimisation | search tool samples lists with a Latin hypercube. Done: a study can take its combinations from a design file (`design`), and the draft study `sensitivity/drafts/preset_from_zero.json` names the cases and each case's ground-gap body parts (endplates, stilts, pins, wheels and plinths excluded). A stand-in design of 8 points dry-ran on the five small tuning benchmarks (40 cases, all generated, every searched value applied). Still to do: draw the real pool and design on the cluster, and the Bayesian optimisation loop | medium |
 | Feasible candidate pool | about 2<sup>14</sup> scrambled Sobol points, keeping those that build their y⁺ on every tuning case and the budget case. A generator dry run takes about a minute on the large STLs, so the pool is filtered by the generator's own y⁺ functions on each benchmark's cached geometry facts (`preset_space.py facts`), tested to agree with `resolve_layers`; the chosen design points are then dry-run for real, which also refuses any infeasible y⁺ (`layers.y_plus_infeasible: "error"`). Pool and seeded maximin selection done; drawing the pool needs scipy | small–medium |
 | DrivAer mesh per point | snappyHexMesh only (no solve) on the DrivAer half car for every evaluated point, for its realised cell count | small (adds cost, §10) |

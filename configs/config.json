@@ -45,6 +45,12 @@
     "_section_domain": "--- 4. Virtual Wind Tunnel Domain ---",
     "_domain_box_comment": "'auto' automatically fits wind tunnel around STL (4L upstream, 8L downstream, 4H top, 4W lateral). Or provide explicit {'min': [x, y, z], 'max': [x, y, z]}.",
     "domain_box": "auto",
+    "_domain": {
+        "_comment": "Optional auto-domain controls (remove the leading _ to use). *_factor: padding in body lengths (upstream 4, downstream 8) and widths/heights (lateral 4, top 4). blockage: opt-in fraction (e.g. 0.005 = 0.5 %); the side and top walls move out until frontal area / cross-section is at most this. Pair a large domain with mesh_params.grading 'auto' to keep the far field cheap.",
+        "upstream_factor": 4,
+        "downstream_factor": 8,
+        "blockage": 0.005
+    },
 
     "_symmetry_plane_comment": "Centerline coordinate if model uses a symmetry plane (0.0 if centered at origin, or specify offset if origin is shifted). Omit if full 3D model.",
     "symmetry_plane": 0.0,
@@ -198,6 +204,7 @@
             "_far_wake_level": 1,
             "_near_wake_length": "Optional explicit metres for nearWakeBox downstream length (default: max(0.4 m, 1.2 * flow_extent); or set _near_wake_length_factor)",
             "_far_wake_length": "Optional explicit metres for farWakeBox downstream length (default: max(1.0 m, 3.5 * flow_extent); or set _far_wake_length_factor)",
+            "_wake_padding_floors": "'absolute' (default): the wake boxes' smallest side/top padding is 0.10/0.15 m (near) and 0.20/0.25 m (far). 'relative': the same numbers times the model's flow-direction length, so small and large models get the same proportions.",
             "_extra_refinement_regions": [
                 { "name": "slotBox", "min": [0.0, 0.0, -0.5], "max": [0.5, 0.4, 0.2], "level": 4, "gap_level": [4, 3, 6], "gap_mode": "outside" }
             ]

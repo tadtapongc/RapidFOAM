@@ -1086,6 +1086,14 @@ def validate(
     for key in cfg.get("domain", {}):
         if key.endswith("_factor"):
             positive("domain", key)
+    blockage = cfg.get("domain", {}).get("blockage")
+    if blockage is not None and (not finite(blockage) or not 0 < blockage <= 0.2):
+        errors.append("domain.blockage must be null or a fraction > 0 and ≤ 0.2 (e.g. 0.005 for 0.5 %)")
+    elif blockage is not None and isinstance(cfg.get("domain_box"), dict):
+        warnings.append("domain.blockage is ignored: domain_box is given explicitly")
+    floors = cfg.get("mesh_params", {}).get("wake_padding_floors")
+    if floors is not None and floors not in ("absolute", "relative"):
+        errors.append("mesh_params.wake_padding_floors must be 'absolute' or 'relative'")
     for key in ("ground_plane", "ground_clearance", "symmetry_plane", "centerline"):
         value = cfg.get(key)
         if value is not None and (not finite(value) or (key == "ground_clearance" and value < 0)):

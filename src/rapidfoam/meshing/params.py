@@ -19,6 +19,16 @@ from rapidfoam.meshing.ground_gap import ground_gap_region, ground_gap_settings
 from rapidfoam.meshing.presets import FIDELITY_PRESETS
 from rapidfoam.meshing.sizing import _resolve_feature_angle, _resolve_feature_sizing
 
+# Smallest side/top padding of the wake boxes: metres by default, or multiples of the
+# flow-direction length with mesh_params.wake_padding_floors "relative" (opt-in).
+WAKE_PADDING_FLOORS: dict[str, float] = {
+    "near_lateral": 0.10,
+    "near_top": 0.15,
+    "far_lateral": 0.20,
+    "far_top": 0.25,
+}
+WAKE_PADDING_FLOOR_MODES = ("absolute", "relative")
+
 
 def compute_mesh_params(
     cfg: dict[str, Any],
@@ -187,9 +197,15 @@ def compute_mesh_params(
         else:
             ground_z = smin[up_idx] - GROUND_EMBED
 
+    # Wake-box side/top padding is max(floor, fraction of the body). The floors are metres by
+    # default; mesh_params.wake_padding_floors "relative" reads the same numbers as multiples of
+    # the flow-direction length, so a small and a large model get the same proportions.
+    floor_scale = extents[flow_idx] if user_mesh.get("wake_padding_floors") == "relative" else 1.0
+    floors = {key: value * floor_scale for key, value in WAKE_PADDING_FLOORS.items()}
+
     # --- 1. Near Wake Box (High-resolution: rear wing, diffuser, tire separation) ---
-    near_pad_lat = max(0.10, extents[lateral_idx] * 0.15)
-    near_pad_top = max(0.15, extents[up_idx] * 0.25)
+    near_pad_lat = max(floors["near_lateral"], extents[lateral_idx] * 0.15)
+    near_pad_top = max(floors["near_top"], extents[up_idx] * 0.25)
     if user_mesh.get("near_wake_length") is not None:
         near_length = float(user_mesh["near_wake_length"])
     elif user_mesh.get("near_wake_length_factor") is not None:
@@ -221,8 +237,8 @@ def compute_mesh_params(
         near_max[flow_idx] = smin[flow_idx] + extents[flow_idx] * 0.4
 
     # --- 2. Far Wake Box (Lower resolution: downstream transport to outlet) ---
-    far_pad_lat = max(0.20, extents[lateral_idx] * 0.30)
-    far_pad_top = max(0.25, extents[up_idx] * 0.40)
+    far_pad_lat = max(floors["far_lateral"], extents[lateral_idx] * 0.30)
+    far_pad_top = max(floors["far_top"], extents[up_idx] * 0.40)
     if user_mesh.get("far_wake_length") is not None:
         far_length = float(user_mesh["far_wake_length"])
     elif user_mesh.get("far_wake_length_factor") is not None:
@@ -338,4 +354,4 @@ def compute_mesh_params(
     return result
 
 
-__all__ = ["compute_mesh_params"]
+__all__ = ["WAKE_PADDING_FLOORS", "WAKE_PADDING_FLOOR_MODES", "compute_mesh_params"]

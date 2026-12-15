@@ -67,7 +67,7 @@ def build_case(
         user_set,
         validate,
     )
-    from rapidfoam.core.axes import flow_axis_index_sign, vec_str
+    from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index, vec_str
     from rapidfoam.core.faces import (
         face_assignments,
         face_role,
@@ -78,6 +78,7 @@ def build_case(
     )
     from rapidfoam.core.fields import turbulence_values, velocity_vector
     from rapidfoam.core.wheels import include_wheels_in_forces, wheel_motion, wheel_parts, wheel_stems
+    from rapidfoam.geometry.frontal import frontal_area
     from rapidfoam.geometry.stl import EdgeStats, FeatureAngleStats, copy_stl, read_stl, stl_analyze_full
     from rapidfoam.meshing.context import build_mesh_context
     from rapidfoam.meshing.domain import compute_domain_box
@@ -169,6 +170,29 @@ def build_case(
     # Auto-compute domain box if requested or missing
     if cfg.get("domain_box") in ("auto", None) or not isinstance(cfg.get("domain_box"), dict):
         cfg["domain_box"] = compute_domain_box(cfg, combined_bounds)
+        blockage = cfg.get("domain", {}).get("blockage")
+        if blockage:
+            # Opt-in: widen the side/top padding until frontal area / cross-section <= blockage.
+            # The area is the body's projection inside the factor-sized box (so a symmetry
+            # plane or the ground clips it); the walls only ever move out.
+            flow_idx, _ = flow_axis_index_sign(cfg)
+            up_idx = up_axis_index(cfg)
+            lat_idx = 3 - flow_idx - up_idx
+            first = cfg["domain_box"]
+            window = (max(all_min[lat_idx], first["min"][lat_idx]), min(all_max[lat_idx], first["max"][lat_idx]),
+                      max(all_min[up_idx], first["min"][up_idx]), min(all_max[up_idx], first["max"][up_idx]))
+            area = frontal_area([path for _stem, path in stl_pairs], (lat_idx, up_idx), window)
+            cfg["domain_box"] = compute_domain_box(cfg, combined_bounds, frontal_area=area)
+            box = cfg["domain_box"]
+            section = ((box["max"][lat_idx] - box["min"][lat_idx]) * (box["max"][up_idx] - box["min"][up_idx]))
+            cfg["domain_blockage"] = {
+                "target": float(blockage),
+                "frontal_area": round(area, 6),
+                "cross_section": round(section, 4),
+                "blockage": round(area / section, 6) if section > 0 else None,
+            }
+            report(f"  Domain: frontal area {area:.4g} m² inside the domain, blockage "
+                   f"{100 * area / section:.3g} % (target ≤ {100 * float(blockage):.3g} %)")
     if any(lo >= hi for lo, hi in zip(cfg["domain_box"]["min"], cfg["domain_box"]["max"])):
         raise CaseGenerationError(
             "ERROR: Derived domain has nonpositive dimensions; check ground and symmetry planes"

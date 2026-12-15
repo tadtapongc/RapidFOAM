@@ -50,6 +50,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Domain sized by blockage (opt-in).** `domain.blockage` (e.g. `0.005`) moves the auto domain's side and
+  top walls out, the same clearance from the body on each and never inward, until the body's frontal area
+  inside the domain ÷ the domain cross-section is at most that fraction. The frontal area is rasterised from
+  the STLs on the plane normal to the flow (streamed, overlapping parts counted once, clipped at a symmetry
+  plane and the ground; `geometry/frontal.py`) and recorded in `case_config.json` as `domain_blockage`.
+  Today's 4/8/4/4 padding blocks 3.5 % on the Ahmed half model and 3.0 % on the DrivAer half car. Off by
+  default; ignored with an explicit `domain_box`.
+- **Relative wake-box floors (opt-in).** `mesh_params.wake_padding_floors: "relative"` reads the wake boxes'
+  smallest side/top padding (0.10, 0.15, 0.20, 0.25) as multiples of the model's flow-direction length
+  instead of metres. The metre floors set the padding on every Ahmed case and never on a full-size car, so
+  one preset meshed small and large models in different proportions. Default `"absolute"` (unchanged).
+
 - **Ground-gap refinement box (`mesh_params.ground_gap`, off by default).** Refines the gap between a
   body's underside and the ground, which `auto_gap` cannot see (the ground is not a refinement surface)
   and the near-wake box covers only from 0.6 of the flow length. Built from named parts (supports and

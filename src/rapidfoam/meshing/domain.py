@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index
@@ -24,7 +25,9 @@ DOMAIN_PADDING_FACTORS: dict[str, tuple[int, int, int, int]] = {
 }
 
 
-def compute_domain_box(cfg: dict[str, Any], combined_bounds: BBox) -> dict[str, list[float]]:
+def compute_domain_box(
+    cfg: dict[str, Any], combined_bounds: BBox, frontal_area: float | None = None
+) -> dict[str, list[float]]:
     """Compute domain bounding box from STL bounds.
 
     Uses generous padding to avoid blockage effects (unified across fidelities;
@@ -35,6 +38,10 @@ def compute_domain_box(cfg: dict[str, Any], combined_bounds: BBox) -> dict[str, 
       - Lateral sides: 4× geometry width (W, or half-width from symmetry plane)
       - Ground at smin[up_idx] (for ground vehicles)
       - Symmetry at lateral=smin[lateral_idx] if symmetry face, else padded
+
+    With ``domain.blockage`` set (opt-in, off by default) and ``frontal_area`` given (the body's
+    projected area inside the domain, m²), the side and top walls move further out when needed so
+    that frontal area / domain cross-section ≤ ``domain.blockage``; see :func:`blockage_clearance`.
 
     Returns:
         {"min": [x,y,z], "max": [x,y,z]}
@@ -127,10 +134,50 @@ def compute_domain_box(cfg: dict[str, Any], combined_bounds: BBox) -> dict[str, 
         dmax[lateral_idx] = plane
         dmin[lateral_idx] = smin[lateral_idx] - width * lateral
 
+    blockage = cfg.get("domain", {}).get("blockage")
+    if blockage and frontal_area:
+        roles = {d: face_role(cfg, name) for d, name in face_assignments(cfg).items()}
+        _apply_blockage(dmin, dmax, smin, smax, (lateral_idx, up_idx), roles, float(frontal_area), float(blockage))
+
     return {
         "min": [round(v, 4) for v in dmin],
         "max": [round(v, 4) for v in dmax],
     }
 
 
-__all__ = ["DOMAIN_PADDING_FACTORS", "GROUND_EMBED", "compute_domain_box"]
+def blockage_clearance(widths: tuple[float, float], padded: tuple[int, int], target_area: float) -> float:
+    """Wall clearance ``p`` that gives a cross-section of ``target_area``.
+
+    ``widths`` are the body's extents across the flow (lateral, up) inside the domain and ``padded``
+    how many walls each axis has (2, or 1 when a symmetry plane or the ground bounds it). Every
+    padded wall sits ``p`` from the body, the same clearance on the sides and the top, so
+    ``(w + n_w p)(h + n_h p) = target_area``. Returns 0 when the body already fills it.
+    """
+    (w, h), (nw, nh) = widths, padded
+    a, b, c = nw * nh, nw * h + nh * w, w * h - target_area
+    if c >= 0:
+        return 0.0
+    return (-b + math.sqrt(b * b - 4 * a * c)) / (2 * a)
+
+
+def _apply_blockage(dmin: list[float], dmax: list[float], smin, smax, axes: tuple[int, int],
+                    roles: dict[str, str], area: float, blockage: float) -> None:
+    """Move padded side/top walls out (never in) so ``area / cross-section <= blockage``."""
+    walls = []  # (axis, sign) of every wall that is padded, i.e. not a symmetry plane or the ground
+    widths = []
+    for idx in axes:
+        lo, hi = max(smin[idx], dmin[idx]), min(smax[idx], dmax[idx])
+        widths.append(max(hi - lo, 0.0))
+        for sign in "-+":
+            if roles.get(f"{sign}{'xyz'[idx]}") not in ("symmetry", "ground"):
+                walls.append((idx, sign))
+    counts = tuple(max(1, sum(1 for i, _ in walls if i == idx)) for idx in axes)
+    p = blockage_clearance((widths[0], widths[1]), (counts[0], counts[1]), area / blockage)
+    for idx, sign in walls:
+        if sign == "-":
+            dmin[idx] = min(dmin[idx], smin[idx] - p)
+        else:
+            dmax[idx] = max(dmax[idx], smax[idx] + p)
+
+
+__all__ = ["DOMAIN_PADDING_FACTORS", "GROUND_EMBED", "blockage_clearance", "compute_domain_box"]

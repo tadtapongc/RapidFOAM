@@ -391,6 +391,8 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `force_refs.Aref` / `lRef` / `CofR` | float / list | coefficient reference area, length, moment centre | `1.0` / `1.0` / `[0,0,0]` |
 | `vehicle.wheelbase` / `front_weight_pct` | float | enables aero-balance output | `null` |
 | `domain_box` | `"auto"` / object | auto-fit or explicit `{"min": […], "max": […]}` | `"auto"` |
+| `domain.upstream_factor` / `downstream_factor` / `lateral_factor` / `top_factor` | float | auto-domain padding in body lengths, widths and heights | `4` / `8` / `4` / `4` |
+| `domain.blockage` | float / null | opt-in: move the auto domain's side and top walls out (same clearance from the body on each, never inward) until the body's frontal area inside the domain ÷ the domain cross-section ≤ this fraction, e.g. `0.005`; the area is rasterised from the STLs and recorded in `case_config.json` (`domain_blockage`). Ignored with an explicit `domain_box` | `null` |
 | `domain_faces` | object | role of each box face (`inlet`, `outlet`, `ground`, `farField`, `symmetry`) | derived |
 | `symmetry_plane` | float / null | symmetry coordinate for a half model | `null` |
 | `wheels.parts` | list | wheel STL stems, or objects `{"stl", "rotating", "centre", "axis", "radius"}`. A rotating part (default) gets `rotatingWallVelocity` with ω = U / r so the tread moves with the ground; it must hold one wheel. Centre, axis and radius are derived from the STL bounding box (radius = half its length along the flow, axis = flow × up) unless given | unset |
@@ -417,6 +419,7 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `mesh_params.auto_feature_angle` | bool | derive `resolveFeatureAngle` from STL creases | `false` |
 | `mesh_params.grading` / `grading_ratio` | string, list / float | background grading `"off"`, `"auto"` or `[gx,gy,gz]` / far-near ratio | `"off"` / `3.0` |
 | `mesh_params.near_wake_length` / `far_wake_length` | float | wake box lengths, m (or `*_factor` × the model's length along the flow) | max(0.4 m, 1.2 × flow length) / max(1.0 m, 3.5 × flow length) |
+| `mesh_params.wake_padding_floors` | string | smallest side/top padding of the near and far wake boxes (0.10 / 0.15 / 0.20 / 0.25): `"absolute"` reads them as metres, `"relative"` as multiples of the model's length along the flow, so small and large models get the same proportions | `"absolute"` |
 | `mesh_params.extra_refinement_regions` | list | extra `searchableBox` regions (optional gap level) | `[]` |
 | `mesh_params.ground_gap` | object | opt-in box refining the gap between the body's underside and the ground: `enabled`, `level` (null: `surface_level[0]`), `parts` (null: every STL except wheels; leave supports such as stilts out), `max_gap_ratio` (applied only when the smallest gap / flow length is below this), `height_cap_ratio` (box top ≤ lowest underside + this × parts height), `grid` (underside sample columns) | `enabled: false`, `0.5`, `0.3`, `[64, 32]` |
 | `mesh_regions.<stem>` | object | per-part `surface_level`, `edge_level`, `n_layers` (0 = none), `gap_level`, `gap_mode` | — |

@@ -28,7 +28,7 @@
       "mem_per_cpu": "2G"
     }
   },
-  "_fixed_overrides": "Plan section 3.2 values, set explicitly so neither a benchmark's config nor the preset table changes them (merged after the case overrides, before the searched settings). The searched div(phi,U) scheme is not here. Entries marked in _fixed_not_from_3_2 are not in section 3.2: they hold the current RapidFOAM value until Phase 1 decides them.",
+  "_fixed_overrides": "Plan section 3.2 values, set explicitly so neither a benchmark's config nor the preset table changes them (merged after the case overrides, before the searched settings). The searched div(phi,U) scheme is not here. Entries marked in _fixed_not_from_3_2 are not in section 3.2: they hold the current RapidFOAM value until Phase 1 decides them. The domain block (blockage 0.005, 5 L upstream, 10 L downstream), background grading auto (ratio 3) and wake_padding_floors relative are section 3.2 values decided 2026-12-15 and differ from the RapidFOAM defaults; the blockage rule acts only on auto-sized domains (open-road bodies and the car), so tunnel benchmarks keep their boxes.",
   "_fixed_not_from_3_2": "mesh_quality.relaxed (main pass in-iteration fallback), mesh_quality.layering_relaxed (the two-pass layer pass gate, all keys, so the main gate's 3.2 values do not change it), layers.two_pass, min_thickness_ratio, nRelaxedIter, nMedialAxisIter, nSmoothDisplacement, detectExtrusionIsland. snap.multiRegionFeatureSnap (3.2: false) is left to each benchmark, whose multi-part geometry sets it true.",
   "fixed_overrides": {
     "field_outputs": {"y_plus_distribution": true},
@@ -48,7 +48,9 @@
     },
     "simple": {"nNonOrthogonalCorrectors": 2, "consistent": true},
     "relaxation": {"fields": {"p": 0.7}, "equations": {"U": 0.7, "k": 0.5, "omega": 0.5}},
-    "mesh_params": {"nCellsBetweenLevels": 3, "resolveFeatureAngle": 30, "minRefinementCells": 10},
+    "mesh_params": {"nCellsBetweenLevels": 3, "resolveFeatureAngle": 30, "minRefinementCells": 10,
+                    "grading": "auto", "grading_ratio": 3.0, "wake_padding_floors": "relative"},
+    "domain": {"upstream_factor": 5, "downstream_factor": 10, "blockage": 0.005},
     "feature_extract": {"includedAngle": 150},
     "snap": {
       "nSmoothPatch": 3, "tolerance": 2.0, "nSolveIter": 30, "nRelaxIter": 5, "nFeatureSnapIter": 10,
