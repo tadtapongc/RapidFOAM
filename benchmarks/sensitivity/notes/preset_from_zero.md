@@ -548,6 +548,62 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
     the core count, so their comparison is unchanged; the Ahmed runs (339239–339241) stay at
     32 cores. Different nodes or core counts between the DrivAer runs and the Ahmed runs do not
     enter any rule (each rule compares variants of one case).
+  - *Extra runs on the team's EV car, added 2026-12-15 (user) after the DrivAer mesh results were
+    seen, informative only (not judged; they change no rule or decision):* the three backgrounds
+    meshed on `EV_assem_openfoam.STL` (half car, 16.67 m/s, moving ground) as a scratch benchmark
+    set up like the study's DrivAer case (point A, mesh only, 16 cores, 6 GB per core, 4 h),
+    built by `grading_check/build_gradechk_ev.py` from commit 38dff94. Background blocks as built:
+    graded 51×54×455, uniform 94×98×455, core 59×64×318, domain at 0.5 % blockage. Jobs 339245
+    (graded), 339246 (uniform), 339247 (core). Added as informative only; they then informed the
+    grading decision below (stated there), not the pass rules.
+  - *DrivAer mesh results (jobs 339242–339244, all completed; judged by the rules above).*
+
+    | | Uniform | Graded (auto) | Core |
+    |---|---|---|---|
+    | Background cells (dry run) | 3,767,400 | 1,114,750 (455×49×50, exact) | 1,050,672 (318×56×59, exact) |
+    | Final cells | 5,656,777 | 2,662,191 | 2,885,913 |
+    | Failed checkMesh checks | 3 (skewness, small determinant, concave cells) | the same 3 | the same 3 **and** face interpolation weight: 3 faces < 0.05 (min 0.0193; uniform 0.05001, graded 0.05001) |
+    | Max non-orthogonality | 64.98° | 64.99° | 64.99° |
+    | Max skewness | 10.57 | 9.19 | 9.72 |
+    | First-layer coverage (body) | 80.65 % | 81.06 % | 82.40 % |
+    | Wetted body faces | 197,226 | 170,169 (−13.7 %) | 185,898 (−5.7 %) |
+    | Meshing (shared node, 16 cores, indicative) | 27 min | 13 min | 15 min |
+
+    **Graded passes every mesh rule. Core fails one:** a checkMesh check (face interpolation weight)
+    fails on it that passes on the uniform mesh, by 3 faces of about 9 million. snappyHexMesh's own
+    limit (`minFaceWeight` 0.02) accepted the mesh; where the faces are was not found (the set is not
+    kept in the case). Reported as a failure, as the rules require.
+  - *EV car mesh results (jobs 339245–339247, completed; informative, not judged).*
+
+    | | Uniform | Graded (auto) | Core |
+    |---|---|---|---|
+    | Background / final cells | 4,191,460 / 6,014,551 | 1,253,070 / 2,786,575 | 1,200,768 / 2,993,925 |
+    | Failed checkMesh checks | 3 | 4: interpolation weight, 1 face (min 0.0365) | 3, as uniform (min weight 0.05005) |
+    | Max non-orthogonality | 65.00° | 64.99° | 64.98° |
+    | Max skewness | 4.48 | 4.35 | 6.40 (above uniform + 10 %) |
+    | First-layer coverage (body) | 88.12 % | 87.04 % | 88.20 % |
+    | Wetted body faces | 126,704 | 118,605 (−6.4 %) | 125,655 (−0.8 %) |
+    | Meshing job (indicative) | 21 min | 14 min | 13 min |
+
+    Under the DrivAer rules each graded variant would fail one single-face rule here: graded the
+    interpolation-weight check, core the skewness limit.
+  - *Decision, 2026-12-15 22:30 (user), after the DrivAer and EV mesh results and before any Ahmed
+    force comparison (Ahmed graded 339239 had finished; its forces were not looked at):* **the
+    study's fixed grading is `core`, chosen on engineering judgement, not as a test result.** By the
+    rules as fixed, core failed (DrivAer interpolation weight) and would be out. Reasons for the
+    judgement: (1) core keeps the background cubic over everything refined, the practice of the
+    OpenFOAM, Altair and Star-CCM+ guidance, while auto leaves the cells at the body 11–21 %
+    stretched; (2) on both cars core keeps the wetted surface resolution near the uniform mesh's
+    (−5.7 % DrivAer, −0.8 % EV) where auto loses more (−13.7 %, −6.4 %), with layer coverage equal
+    to or above uniform; (3) the failed check is 3 faces, accepted by snappy's own limit, and the
+    single-face failures moved between variants on the EV car, so they did not separate the two
+    gradings; (4) core costs about 8 % more cells than auto (2.89 M against 2.66 M on DrivAer),
+    half the uniform mesh. The decision rule's cost tie-break ("the cheaper variant if both pass")
+    is set aside with it. *What the Ahmed runs still decide:* core against uniform under the
+    result rules above (|ΔC<sub>D</sub>| ≤ 1 % of the uniform C<sub>D</sub> and |ΔC<sub>L</sub>| ≤ 0.01,
+    or batch 1's Ahmed A spread if larger; no divergence; force fluctuation at most twice uniform's).
+    If core fails any of them, the decision falls back to the rules as written: auto if it passes
+    them, otherwise no grading. Graded against uniform is still evaluated and reported.
   - *Also reported, not judged.* Cells, wall time (shared node, indicative only), and the change
     from the old domain (3.5 %) to the new one (0.5 %) in C<sub>D</sub> and C<sub>L</sub>.
 - **Optimiser dry run**: the BoTorch pipeline is run on a synthetic two-objective test problem
