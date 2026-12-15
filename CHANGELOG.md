@@ -73,6 +73,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `standard` window check on DrivAer in `benchmarks/sensitivity/spaces/standard_window_check.json`. The
   study space now sets the far-wake level relative to the surface levels (`fixed.far_wake_offset`), and
   the draft study's DrivAer case is a half model as in earlier rounds.
+- **MaxPro design selection (`preset_space.py pool --select maxpro`, now the default).** Picks the initial
+  design from the feasible pool by a greedy MaxPro criterion (Joseph, Gul & Ba 2015), which spreads the
+  points along every single setting, not only in the full space; greedy maximin stays available. The
+  design records its level counts. Default design size 96. The draft y⁺ range is now 30–80.
 
 - **Built y⁺ in search reports.** `sensitivity.py evaluate` on a search study now lists, per
   combination, the y⁺ target and the range of y⁺ the tuning cases were actually generated with,

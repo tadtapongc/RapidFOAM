@@ -18,8 +18,12 @@ from benchmarks.preset_space import (  # noqa: E402
     build_pool,
     cells_per_length,
     check_spec,
+    design_coords,
+    level_counts,
     load_spec,
     maximin_select,
+    maxpro_select,
+    maxpro_terms,
     point_problems,
     point_to_settings,
     unit_to_point,
@@ -181,6 +185,39 @@ class MaximinTest(unittest.TestCase):
     def test_refuses_more_than_the_pool(self):
         with self.assertRaises(ValueError):
             maximin_select([[0.1], [0.2]], 3, seed=0)
+
+
+class MaxProTest(unittest.TestCase):
+    def test_spreads_every_single_setting_on_a_grid(self):
+        # On a 10 x 10 grid, ten MaxPro points share no x and no y value (a Latin hypercube);
+        # a shared coordinate makes the product zero, so the term is huge.
+        grid = [[i / 9, j / 9] for i in range(10) for j in range(10)]
+        idx = maxpro_select(grid, 10, seed=4, nominal=[False, False], deltas=[1e-9, 1e-9])
+        self.assertEqual(len({grid[i][0] for i in idx}), 10)
+        self.assertEqual(len({grid[i][1] for i in idx}), 10)
+        self.assertEqual(idx, maxpro_select(grid, 10, seed=4, nominal=[False, False], deltas=[1e-9, 1e-9]))
+
+    def test_nominal_settings_are_balanced(self):
+        pool = [[x / 49, float(c)] for x in range(50) for c in (0, 1)]
+        idx = maxpro_select(pool, 6, seed=1, nominal=[False, True], deltas=[1e-9, 0.25])
+        self.assertEqual(sorted(pool[i][1] for i in idx), [0.0, 0.0, 0.0, 1.0, 1.0, 1.0])
+
+    def test_coordinates_follow_the_decoder_bins(self):
+        nominal, deltas = maxpro_terms(SPEC)
+        self.assertEqual(nominal, [name == "u_scheme" for name in DIM_NAMES])
+        self.assertAlmostEqual(deltas[DIM_NAMES.index("depth")], 1 / 36)  # 4 levels
+        u = [0.3, 0.6, 0.1, 0.99, 0.5, 0.4, 0.5, 0.95, 0.5, 0.7]
+        coords = design_coords(u, SPEC)
+        point = unit_to_point(u, SPEC)
+        self.assertAlmostEqual(coords[DIM_NAMES.index("depth")], (point["depth"] - 3) / 3)
+        self.assertAlmostEqual(coords[DIM_NAMES.index("n_layers")], (point["n_layers"] - 3) / 9)
+        self.assertEqual(coords[0], 0.3)
+
+    def test_level_counts(self):
+        pts = [unit_to_point([x] * 10, SPEC) for x in (0.0, 0.0, 0.99)]
+        counts = level_counts(pts, SPEC)
+        self.assertEqual(counts["depth"], {"3": 2, "4": 0, "5": 0, "6": 1})
+        self.assertEqual(sum(counts["u_scheme"].values()), 3)
 
 
 class WindowCasesTest(unittest.TestCase):

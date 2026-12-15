@@ -279,6 +279,99 @@ def build_pool(
     return {"feasible": feasible, "rejected": dict(sorted(rejected.items())), "total": total}
 
 
+def _levels(dim: Mapping[str, Any]) -> int | None:
+    """Number of levels of a discrete setting, None for a continuous one."""
+    if dim["type"] == "int":
+        return int(dim["high"]) - int(dim["low"]) + 1
+    if dim["type"] in ("ordinal", "categorical"):
+        return len(dim["values"])
+    return None
+
+
+def design_coords(unit: Sequence[float], spec: Mapping[str, Any]) -> list[float]:
+    """A point's coordinates for design selection: the unit coordinate for a continuous setting,
+    the level index / (L - 1) for a discrete one (binned exactly as :func:`unit_to_point` bins)."""
+    coords: list[float] = []
+    for dim, x in zip(spec["dims"], unit):
+        x = min(max(float(x), 0.0), 1.0 - 1e-12)
+        levels = _levels(dim)
+        coords.append(x if levels is None else int(x * levels) / (levels - 1))
+    return coords
+
+
+def maxpro_terms(spec: Mapping[str, Any]) -> tuple[list[bool], list[float]]:
+    """Per setting: whether it is nominal (the scheme), and the MaxPro floor delta_l.
+
+    delta_l is 1 / (4 (L - 1)**2) for a discrete setting with L levels (a shared level is
+    penalised but not forbidden) and a 1e-9 guard for a continuous one.
+    """
+    nominal = [dim["type"] == "categorical" for dim in spec["dims"]]
+    deltas = []
+    for dim in spec["dims"]:
+        levels = _levels(dim)
+        deltas.append(1e-9 if levels is None else 1.0 / (4.0 * (levels - 1) ** 2))
+    return nominal, deltas
+
+
+def maxpro_select(
+    coords: Sequence[Sequence[float]],
+    k: int,
+    seed: int,
+    nominal: Sequence[bool],
+    deltas: Sequence[float],
+) -> list[int]:
+    """Indices of ``k`` points chosen greedily by the MaxPro criterion (Joseph, Gul & Ba 2015).
+
+    Each next point minimises the sum, over the points already chosen, of
+    ``1 / prod_l (d_l**2 + delta_l)``: a small difference in any single setting makes the
+    product small and the term large, so the points spread along every setting, not only in
+    the full space. ``d_l`` is the coordinate difference (0 or 1 for a nominal setting). The
+    first point is drawn with ``seed``; ties go to the lower index, so the result is
+    deterministic.
+    """
+    n = len(coords)
+    if k > n:
+        raise ValueError(f"asked for {k} points from a pool of {n}")
+    if k <= 0:
+        return []
+    pts = [list(map(float, p)) for p in coords]
+    dims = range(len(deltas))
+
+    def term(a: list[float], b: list[float]) -> float:
+        prod = 1.0
+        for i in dims:
+            d = (0.0 if a[i] == b[i] else 1.0) if nominal[i] else a[i] - b[i]
+            prod *= d * d + deltas[i]
+        return 1.0 / prod
+
+    chosen = [random.Random(seed).randrange(n)]
+    taken = {chosen[0]}
+    score = [term(p, pts[chosen[0]]) for p in pts]
+    while len(chosen) < k:
+        best = min((i for i in range(n) if i not in taken), key=lambda i: (score[i], i))
+        chosen.append(best)
+        taken.add(best)
+        for i, p in enumerate(pts):
+            if i not in taken:
+                score[i] += term(p, pts[best])
+    return chosen
+
+
+def level_counts(points: Sequence[Mapping[str, Any]], spec: Mapping[str, Any]) -> dict[str, dict[str, int]]:
+    """How often each level of every discrete setting appears in ``points`` (for the report)."""
+    counts: dict[str, dict[str, int]] = {}
+    for dim in spec["dims"]:
+        if _levels(dim) is None:
+            continue
+        values = (list(range(int(dim["low"]), int(dim["high"]) + 1)) if dim["type"] == "int"
+                  else list(dim["values"]))
+        tally = {str(v): 0 for v in values}
+        for p in points:
+            tally[str(p[dim["name"]])] += 1
+        counts[dim["name"]] = tally
+    return counts
+
+
 def maximin_select(unit_points: Sequence[Sequence[float]], k: int, seed: int) -> list[int]:
     """Indices of ``k`` points chosen greedily to maximise the smallest distance between them.
 
@@ -370,7 +463,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--facts", type=Path, required=True)
     p.add_argument("--log2", type=int, default=14, help="pool size is 2**log2")
     p.add_argument("--seed", type=int, required=True)
-    p.add_argument("--design", type=int, default=64, help="initial design size")
+    p.add_argument("--design", type=int, default=96, help="initial design size")
+    p.add_argument("--select", choices=("maxpro", "maximin"), default="maxpro",
+                   help="how the design is picked from the feasible pool (plan: maxpro)")
     p.add_argument("--out", type=Path, required=True)
     w = sub.add_parser("window", help="mesh-only cases of named points on one benchmark (budget-window check)")
     w.add_argument("--study", type=Path, required=True, help="study whose case set-up the cases copy")
@@ -402,16 +497,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     facts = json.loads(args.facts.read_text(encoding="utf-8"))
     pool = build_pool(sobol_unit(args.log2, len(DIM_NAMES), args.seed), spec, facts)
-    picks = maximin_select([e["unit"] for e in pool["feasible"]], args.design, args.seed)
+    if args.select == "maxpro":
+        nominal, deltas = maxpro_terms(spec)
+        coords = [design_coords(e["unit"], spec) for e in pool["feasible"]]
+        picks = maxpro_select(coords, args.design, args.seed, nominal, deltas)
+    else:
+        picks = maximin_select([e["unit"] for e in pool["feasible"]], args.design, args.seed)
     # The spec and facts are copied in, so the design records exactly what it was drawn from.
     out = {"spec": str(args.spec), "spec_content": spec, "facts": facts,
            "seed": args.seed, "log2": args.log2, "benchmarks": sorted(facts),
            "total": pool["total"], "feasible": len(pool["feasible"]), "rejected": pool["rejected"],
+           "select": args.select,
+           "level_counts": level_counts([pool["feasible"][i]["point"] for i in picks], spec),
            "design": [dict(pool["feasible"][i], pool_index=i) for i in picks]}
     args.out.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     print(f"pool {pool['total']}: {len(pool['feasible'])} feasible; design of {len(picks)} written to {args.out}")
     for reason, count in pool["rejected"].items():
         print(f"  rejected {count}: {reason}")
+    for name, tally in out["level_counts"].items():
+        print(f"  {name}: {tally}")
     return 0
 
 
@@ -422,7 +526,11 @@ __all__ = [
     "cells_per_length",
     "check_spec",
     "load_spec",
+    "design_coords",
+    "level_counts",
     "maximin_select",
+    "maxpro_select",
+    "maxpro_terms",
     "point_problems",
     "point_to_settings",
     "sobol_unit",

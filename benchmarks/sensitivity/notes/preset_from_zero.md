@@ -197,8 +197,13 @@ layer (roughly 5 < y⁺ < 30), even with blended wall treatments (SimScale; Flex
 notes its blended ω treatment is "not entirely y⁺-insensitive". These describe other solvers'
 wall treatments, not OpenFOAM's `nutUSpaldingWallFunction`; the advice is adopted as a project
 choice. Every run reports its realised area-weighted y⁺ distribution and the fraction of wall
-area with 5 < y⁺ < 30. The upper bound is set in Phase 0 from each tuning benchmark's Reynolds
-number and boundary-layer thickness.
+area with 5 < y⁺ < 30. **Upper bound: 80** (set 2026-12-15; the user left the value to Claude). On the
+wings, the tuning cases with the thinnest boundary layers, the turbulent layer at the trailing edge
+is about 6–7 mm thick (flat-plate estimate, Re<sub>c</sub> ≈ 5 × 10<sup>5</sup>), so δ⁺ ≈ 600 and the log
+layer, where a wall function holds, ends near y⁺ ≈ 0.15 δ⁺ ≈ 90; a first cell at y⁺ ≤ 80 stays inside
+it. The trial pool also found no point above y⁺ 82.5 buildable on the wings, so the range 30–80 drops
+only candidates that are always rejected. The bodies and the car allow more, but one bound holds for
+every case.
 
 **Feasibility, not clamping.** With maxFaceThicknessRatio 0.5, some combinations of surface cell
 and y⁺ cannot be built. Such combinations are rejected before they are run and counted, never
@@ -224,7 +229,7 @@ them), and a near-wall-resolved set-up for the wings only (presets would depend 
 Re-drawn with the narrowed range (same trial seed): 5,314 of 16,384 points (32.4 %) are
 feasible; by y⁺ band, 80 % of points with y⁺ 30–47.5, 40 % at 47.5–65, 10 % at 65–82.5 and none
 above 82.5, so the draft upper bound of 100 is unreachable on the wings; this informs the y⁺ upper
-bound still to be set in Phase 0 (§12, item 3).
+bound, since set to 80 (§12, item 3, and the y⁺ paragraph above).
 
 **`standard` window check (Phase 0 result, 2026-12-15).** Four points of the draft ranges
 (`sensitivity/spaces/standard_window_check.json`) were meshed on the DrivAer half car, set up as
@@ -283,7 +288,7 @@ instead was not taken: mesh-quality limits are fixed by best practice (§3.2).
 trial pool favours the ends of each range: level depth 3/4/5/6 got 25/13/5/21 points, layer counts
 3, 11 and 12 got 13, 11 and 14 while 6 got 1. One-dimensional balance matters for the per-setting
 effects of RQ2; a criterion that also spreads each projection, such as MaxPro (Joseph, Gul & Ba
-2015), is the candidate replacement, to be settled with the Phase 2 rules (§12).
+2015), replaces it (decided 2026-12-15, §6 Phase 2).
 
 ### 3.5 No effect on the converged result (not part of the study)
 
@@ -380,7 +385,8 @@ uncertainty.
 - **Repeatability measurement** (a few cluster runs): two combinations × three repeats on a
   small and a large benchmark, varying the processor count and decomposition, to measure
   run-to-run noise in forces, cells and wall time. The noise sets the lower bound of the
-  Gaussian-process noise and the tie band. The same runs, with the c09-era budget runs
+  Gaussian-process noise and the tie band. The repeats run on both CPU node types, which gives
+  the speed factor that converts slower-node wall times to the reference node (§6). The same runs, with the c09-era budget runs
   (`search_fast_r2.md`), fit the frozen cost function (below) and test whether each budget window
   is feasible (§12).
 - **Optimiser dry run**: the BoTorch pipeline is run on a synthetic two-objective test problem
@@ -429,14 +435,16 @@ diminish. `fine` later extends the same front with the same code and rules.
 wall time (mesh + solve) of the DrivAer half car on its core count: ≤ 1 h on 32 cores for
 `fast`, ≤ 4 h on 64 cores for `standard`, measured on a fixed reference node type. The cell
 ranges (3–5 M, 10–15 M) are targets that describe the presets, not limits; `maxGlobalCells`
-remains a safety cap. Proposed reference node: the slower of the cluster's two CPU node types,
-so a preset meets its limit on either (§12; frozen with the Phase 2 rules). The decision followed
-this evidence: the shipped `c09` passed at 1.66 M cells (below the 3 M lower target) in 0.74 h
+remains a safety cap. **Reference node (decided 2026-12-15, user): the faster node type,
+`cpu-sr850-01`.** Runs are not pinned to it (it is often busy); a run timed on the slower node type
+(`cpu-x3850x6-01`) is converted with a measured speed factor, from the Phase 0 repeatability runs,
+which run the same cases on both node types. Every reported wall time states its node and whether
+it was converted. The node evidence behind the windows: the shipped `c09` passed at 1.66 M cells (below the 3 M lower target) in 0.74 h
 **on the faster node** (`cpu-sr850-01`), while 2.55–2.60 M-cell runs took 1.17–1.18 h **on the
 slower node** (`search_fast_r2.md`, line 30 and deviation 1), so that evidence is confounded by
-node type. On the slower node, `fast` is therefore expected to fit only below about 2–2.5 M
-cells: the 3–5 M target is likely out of reach, and `c09` and the legacy baselines are re-timed
-on the reference node before they are compared. Phase 0 checks that each window contains
+node type. On the slower node, `fast` would fit only below about 2–2.5 M cells; on the faster
+(reference) node more, which the speed factor quantifies. `c09` and the legacy baselines are
+compared on reference-node time. Phase 0 checks that each window contains
 feasible points.
 
 **Budget-run protocol (Phase 0, frozen with the Phase 2 rules).** Wall time counts
@@ -458,16 +466,24 @@ measured, not predicted from other geometries. The search uses log cost, because
 an order of magnitude and linear cost would distort the hypervolume. Measured wall time of the
 finalists' full budget runs checks the function.
 
-**Phase 2: initial design.** A scrambled Sobol sample of 64 points (`scipy.stats.qmc.Sobol`,
-seed frozen), about 6 per searched setting (10 settings), below the common 10-per-input rule of thumb of
-Loeppky, Sacks & Welch (2009), for cost. It is drawn from the feasible candidate pool: the pool
+**Phase 2: initial design.** A scrambled Sobol sample of **96 points** (decided 2026-12-15, user;
+`scipy.stats.qmc.Sobol`, seed frozen), about 10 per searched setting (10 settings), the common
+10-per-input rule of thumb of Loeppky, Sacks & Welch (2009). It is drawn from the feasible candidate pool: the pool
 is itself a scrambled Sobol sample filtered for y⁺ feasibility and for a predicted DrivAer cell
 count inside a range slightly wider than the two windows' cost limits. The prediction is a frozen
 cell-count model (in surface size / L, level depth, wake level and length, ground-gap level and
 layer settings) fitted on the Phase 0 and Phase 1 DrivAer snappy-only meshes; a dry run alone
-gives no cell count. Because filtering breaks the Sobol balance, the 64 points are chosen from
-the feasible pool by a seeded maximin-distance rule rather than taken in Sobol order; the share
-rejected is reported. Integer settings are ordinal, binned from the Sobol coordinate
+gives no cell count. Because filtering breaks the Sobol balance, the 96 points are chosen from
+the feasible pool by a seeded greedy **MaxPro** rule (Joseph, Gul & Ba 2015; decided 2026-12-15,
+user) rather than taken in Sobol order: each next point minimises the sum, over the points already
+chosen, of 1 / ∏<sub>l</sub> (d<sub>l</sub><sup>2</sup> + δ<sub>l</sub>), where d<sub>l</sub> is the
+difference in setting l on the unit scale (for a setting with L levels, the level index / (L − 1);
+for the scheme, 0 if equal and 1 if not), and δ<sub>l</sub> = 0 for continuous settings (a 10<sup>−9</sup>
+guard) and 1 / (4 (L − 1)<sup>2</sup>) for discrete ones, so a shared level is penalised but not
+forbidden. Because a small difference in any one setting makes the product small, this spreads
+the points along each setting as well as in the full space, which the per-setting effects of RQ2
+need; greedy maximin, used for the trial pool, crowded the ends of the ranges (§3.4). The share
+rejected and the per-setting level counts are reported. Integer settings are ordinal, binned from the Sobol coordinate
 by a fixed rule; the scheme is categorical. All points run on every tuning case.
 
 **Phase 3: multi-objective Bayesian optimisation and selection.**
@@ -502,7 +518,7 @@ by a fixed rule; the scheme is categorical. All points run on every tuning case.
   log noisy expected improvement on the search error with cost constrained to that window, so
   finalists are resolved where presets are chosen. The number of evaluated points per window is
   reported.
-- **Stop rule**: a frozen cumulative core-hour cap; a maximum of about 6 batches; or earlier if
+- **Stop rule**: a maximum of about 6 batches (no core-hour cap: decided 2026-12-15, user); or earlier if
   two batches in a row raise the hypervolume of the front by less than a frozen threshold. The
   hypervolume is computed on the model's posterior mean at evaluated points, not on raw
   observations (raw values are inflated by lucky noise), and the threshold is set against the
@@ -624,13 +640,13 @@ DrivAer half-car budget run about 28 core-hours at `fast` (53 min on 32 cores) a
 
 | Item | `fast` | `standard` |
 | :--- | :--- | :--- |
-| Phase 2 (64 points) + Phase 3 (about 6 batches of 8) = about 112 combinations, 10 cases | about 11,000 if all at `fast` cost | about 73,000 if all at `standard` cost |
+| Phase 2 (96 points) + Phase 3 (about 6 batches of 8) = about 144 combinations, 10 cases | about 14,000 if all at `fast` cost | about 94,000 if all at `standard` cost |
 | Finalists: two fresh runs, budget run, refined mesh (k = 3 per preset) | about 1,000 | about 5,000–8,000 |
-| DrivAer half-car mesh (no solve) for every evaluated point | about 1,000 | up to about 7,000 (unverified; measured in Phase 0) |
+| DrivAer half-car mesh (no solve) for every evaluated point | about 1,300 | up to about 9,000 (Phase 0 check: 0.2–2.1 h on 64 cores per point on the slower node, about 13–134 core-hours) |
 | Phase 4 ladders (coarsened from the preset) and Phase 5 runs | about 1,000–2,000 | about 5,000–10,000 |
 
 A single search across the whole range puts the total between these columns: roughly
-**45,000–90,000 core-hours** without Varney DrivAer (each Varney shape adds to every
+**55,000–115,000 core-hours** with the 96-point design (45,000–90,000 with 64) without Varney DrivAer (each Varney shape adds to every
 combination), against the 28,000–35,000 approved for round 3. The options considered on
 2026-12-14:
 
@@ -641,8 +657,9 @@ combination), against the 28,000–35,000 approved for round 3. The options cons
 3. **Cut tuning cases** to lower the per-combination cost, at some loss of coverage.
 
 **Decision (user, 2026-12-14): option 1**, with the 45,000–90,000 core-hour estimate shown.
-Because the acquisition decides where runs land, the spend is held by a frozen cumulative
-core-hour cap in the stop rule (§6 Phase 3), and the spend per batch is reported. The
+Because the acquisition decides where runs land, the spend was to be held by a core-hour cap;
+**the user decided on 2026-12-15 that the search has no core-hour cap**, so it stops on the batch
+limit and the hypervolume rule (§6 Phase 3), and the spend per batch and in total is reported. The
 firm figure after Phase 0 is shown to the user before Phase 2 is approved; if it falls outside
 this range, the user decides again.
 
@@ -657,7 +674,9 @@ A firm estimate replaces this table after Phase 0 (Varney feasibility, repeatabi
   person outside the project before posting. The standard aimed for is that of *J. Fluids Eng.*
   (verification, V&V 20), so the preprint could later go to a journal unchanged in substance.
 - **arXiv:** category `physics.flu-dyn` (cross-list `cs.CE` possible). A first-time submitter
-  in a category may need an endorsement; arrange it early.
+  in a category may need an endorsement. Reviewer of the draft and endorser: the user's professor
+  (decided 2026-12-15); whether the professor has arXiv papers that allow endorsing in this
+  category is to be confirmed before the write-up, and authorship is agreed with them.
 - **Zenodo:** one concept DOI with versions: version 1 = plan and Phase 1 rules
   (pre-registration, before Phase 1); later versions add each phase's rules before its runs;
   the final version holds the code release, configurations, raw results and figure scripts.
@@ -668,15 +687,15 @@ A firm estimate replaces this table after Phase 0 (Varney feasibility, repeatabi
 ## 12. Open decisions (user)
 
 1. ~~Approve this plan as the replacement for round 3~~ — approved 2026-12-14.
-2. The core-hour cap for the search (§10).
-3. The upper bound for the built y⁺ (proposed in Phase 0).
-4. Who reviews the draft before posting, and who can endorse the arXiv submission.
-5. The reference node type for the budget windows (proposed: the slower CPU node type, §6).
-6. Initial design size: 64 points (about 6 per setting) or 96 (about 10 per setting, the usual
-   rule of thumb; roughly 32 more combinations on every tuning case, §10).
-7. The initial-design selection rule: greedy maximin (as written in Phase 2) or a criterion that
-   also spreads each setting's values, such as MaxPro (trial-pool finding, §3.4).
-8. Shipping: if the chosen presets use the ground-gap box (or the study's shell rule or y⁺
+2. ~~The core-hour cap for the search~~ — none (user, 2026-12-15, §10).
+3. ~~The upper bound for the built y⁺~~ — 80 (set 2026-12-15 at the user's request, §3.4).
+4. ~~Who reviews the draft and endorses the arXiv submission~~ — the user's professor
+   (2026-12-15; endorsement eligibility to confirm before the write-up, §11).
+5. ~~The reference node type~~ — the faster node type, `cpu-sr850-01`, with slower-node times
+   converted by a measured speed factor (user, 2026-12-15, §6).
+6. ~~Initial design size~~ — 96 points (user, 2026-12-15, §6 Phase 2).
+7. ~~The initial-design selection rule~~ — greedy MaxPro (user, 2026-12-15, §6 Phase 2).
+8. Shipping (open until results exist, Phase 3): if the chosen presets use the ground-gap box (or the study's shell rule or y⁺
    branch), whether the shipped presets turn those options on. Project rule: mesh-changing
    features stay off by default unless the user decides otherwise.
 
