@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Web Studio: the domain preview no longer reads the whole STL unless it needs to.** Every new geometry
+  used to wait for a full pass over each STL (8 s for a 223 MB file) to collect edge-length and crease-angle
+  statistics, which only `mesh_params.auto_size` and `auto_feature_angle` read. With both off (the default)
+  the preview now takes the exact bounds from the library cache; the result is identical and the domain
+  appears in under a second. With either option on it still reads the full files. Generation is unchanged.
+  A large STL (over 40 MB) now also asks for the domain as soon as its upload is saved, instead of after
+  its display copy is built and drawn, so the domain shows first (about 1.3 s for a 93 MB file, against
+  3.3 s for the model).
+
+
 - **Shipped config: no example geometry.** `configs/config.json` now has `"stl_files": []` instead of the
   `geometry.stl` example, so the Studio opens with no geometry selected. An empty list stays empty (it used
   to fall back to the first STL in the library, which can be hundreds of MB), and with no STL and no explicit

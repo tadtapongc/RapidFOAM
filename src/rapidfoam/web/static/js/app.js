@@ -2411,6 +2411,13 @@ class CFDApp {
           }
           // 3. Large file: show the server's display copy (built once; about 20 s for the DrivAer body).
           if (large && this.viewer) {
+            // The domain needs only the exact bounds, which the server read during the upload: ask for it
+            // now, so it is drawn while the display copy is still being built. Without viewer bounds the
+            // server takes every active STL's bounds from its cache. Not awaited; the refresh below, once
+            // the model is drawn, supersedes it.
+            this.currentSTLBounds = null;
+            this.renderActiveSTLChips(this.activeConfig.stl_files);
+            this.updateDomainBoxVisualization(true);
             this.showToast(`Preparing a display copy of ${targetFilename}…`, 'info');
             const stl = await this.fetchStlForViewer(`/api/stl/file/${encodeURIComponent(targetFilename)}`);
             if (stl) {

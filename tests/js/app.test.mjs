@@ -2975,3 +2975,53 @@ test('with no STL selected the domain preview is cleared, not drawn around a sta
   await app.updateDomainBoxVisualization(false);
   assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), [[-2, 0, -9], [2, 5, 40]], 'explicit coordinates are still drawn');
 });
+
+test('a large upload asks for the domain before its display copy arrives, without stale bounds', async () => {
+  const app = await makeApp();
+  app.activeConfig = { stl_files: ['old_wing.stl'] };
+  app.currentSTLBounds = { min: [0, 0, 0], max: [0.5, 0.2, 0.3] }; // the previous geometry's
+  app.isGenericPlaceholder = () => false;
+  app.renderActiveSTLChips = () => {};
+  app.syncConfigToJsonDrawer = () => {};
+  app.showToast = () => {};
+  app.viewer = { addSTLFromArrayBuffer() {}, getCombinedBoundingBox: () => ({ min: [0, 0, 0], max: [4.6, 2, 1.4] }) };
+  const domainCalls = [];
+  app.updateDomainBoxVisualization = async () => { domainCalls.push(app.currentSTLBounds); };
+  let releaseCopy;
+  const copyGate = new Promise((r) => { releaseCopy = r; });
+  let domainBeforeCopy = null;
+  app._window.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('check-exists')) return { ok: true, json: async () => ({ exists: false }) };
+    if (u.includes('/api/stl/upload')) return { ok: true, json: async () => ({ success: true }) };
+    domainBeforeCopy = domainCalls.length; // the display copy is being fetched now
+    await copyGate;
+    return { ok: true, headers: { get: () => '0,0,0,4.6,2,1.4' }, arrayBuffer: async () => new ArrayBuffer(8) };
+  };
+  const big = { name: 'car.stl', size: 223 * 1024 * 1024, arrayBuffer: async () => new ArrayBuffer(8) };
+  const done = app.handleSTLFiles([big]);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(domainBeforeCopy, 1, 'the domain was requested before the display copy was fetched');
+  assert.equal(domainCalls[0], null, 'the early request lets the server use the exact cached bounds');
+  releaseCopy();
+  await done;
+  assert.equal(domainCalls.length, 2, 'refreshed once more after the model is drawn');
+  assert.deepEqual(JSON.parse(JSON.stringify(domainCalls[1])), { min: [0, 0, 0], max: [4.6, 2, 1.4] });
+});
+
+test('a small upload still asks for the domain once, after the model is drawn', async () => {
+  const app = await makeApp();
+  app.activeConfig = { stl_files: [] };
+  app.isGenericPlaceholder = () => false;
+  app.renderActiveSTLChips = () => {};
+  app.syncConfigToJsonDrawer = () => {};
+  app.showToast = () => {};
+  app.viewer = { addSTLFromArrayBuffer() {}, getCombinedBoundingBox: () => ({ min: [0, 0, 0], max: [1, 1, 1] }) };
+  let calls = 0;
+  app.updateDomainBoxVisualization = async () => { calls += 1; };
+  app._window.fetch = async (url) => (String(url).includes('check-exists')
+    ? { ok: true, json: async () => ({ exists: false }) }
+    : { ok: true, json: async () => ({ success: true }) });
+  await app.handleSTLFiles([{ name: 'wing.stl', size: 2 * 1024 * 1024, arrayBuffer: async () => new ArrayBuffer(8) }]);
+  assert.equal(calls, 1);
+});

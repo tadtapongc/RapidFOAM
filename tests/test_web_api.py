@@ -1240,6 +1240,7 @@ class TestWebAPI(unittest.TestCase):
     def test_domain_box_analyses_each_stl_version_once(self):
         # Regression: every domain-box request re-analysed every configured STL inside the event loop
         # (minutes for the DrivAer files), freezing the Studio on each geometry or config change.
+        # The full analysis now runs only for the options that read its statistics, so ask for one.
         from rapidfoam.geometry.stl import stl_analyze_full as real_analyze
         from rapidfoam.web.routers import case as case_router
 
@@ -1249,7 +1250,7 @@ class TestWebAPI(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
         req = DomainBoxRequest(config={"flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
-                                       "stl_files": ["car.stl"]})
+                                       "stl_files": ["car.stl"], "mesh_params": {"auto_size": True}})
         with patch.object(case_router, "stl_analyze_full", side_effect=real_analyze) as spy:
             first = asyncio.run(api_geometry_domain_box(req))
             second = asyncio.run(api_geometry_domain_box(req))

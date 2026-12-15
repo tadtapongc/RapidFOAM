@@ -316,7 +316,10 @@ domain-box request and shares concurrent STL loads.
 its refinement boxes (`regions_preview`) next to the layer and per-surface readouts, so the viewer
 cannot disagree with the mesh. Anything that needs triangles (the `domain.blockage` frontal area, the
 ground-gap parts) reads the cached display copy (`preview_stl_path`) instead of a large STL; generation
-always reads the full files.
+always reads the full files. The preview reads the full STLs only when `mesh_params.auto_size` or
+`auto_feature_angle` needs their edge or angle statistics (`_needs_stl_statistics`); otherwise it takes
+the exact bounds from the library cache (`routers/stl._stl_info_cached`, kept on disk). A large upload
+asks for the domain as soon as the file is saved, before its display copy is drawn.
 
 **Studio geometry and domain panel (2026-12-15).** STLs over 40 MB get a vertex-clustered display copy
 (`routers/stl._display_preview`, cached in the temp folder; DrivAer frontal area within 0.12 % of the full

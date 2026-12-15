@@ -16,6 +16,7 @@ from rapidfoam.config import effective_config, find_stl, validate
 from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index
 from rapidfoam.geometry.stl import EdgeStats, FeatureAngleStats, stl_analyze_full
 from rapidfoam.meshing.domain import compute_domain_box
+from rapidfoam.web.routers.stl import _stl_info_cached
 from rapidfoam.web.schemas import (
     CaseDownloadRequest,
     DomainBoxRequest,
@@ -87,8 +88,14 @@ def _stl_paths(names: list[str]) -> dict[str, Path]:
     return out
 
 
-def _analyze_stls(names: list[str]) -> list[tuple[str, Any]]:
-    """(stem, analysis) for each configured STL found in stl/; unreadable files are skipped."""
+def _analyze_stls(names: list[str], full: bool = True) -> list[tuple[str, Any]]:
+    """(stem, analysis) for each configured STL found in stl/; unreadable files are skipped.
+
+    ``full=False`` returns only the exact name, triangle count and bounds, from the library's cache
+    (kept on disk), with no edge or angle statistics: a full pass over a large ASCII STL takes
+    seconds (8 s for 223 MB) and its statistics are read only by ``mesh_params.auto_size`` and
+    ``auto_feature_angle``. Generation always reads the full files.
+    """
     out = []
     for sname in names:
         safe_sname = Path(sname).name
@@ -96,10 +103,20 @@ def _analyze_stls(names: list[str]) -> list[tuple[str, Any]]:
         p = find_stl(PROJECT_ROOT / "stl", safe_sname)
         if p and p.is_file():
             try:
-                out.append((stem, _analyze_cached(p)))
+                if full:
+                    out.append((stem, _analyze_cached(p)))
+                else:
+                    name, n_tri, bounds = _stl_info_cached(p)
+                    out.append((stem, (name, n_tri, bounds, None, None)))
             except Exception:
                 continue
     return out
+
+
+def _needs_stl_statistics(merged: dict[str, Any]) -> bool:
+    """Whether the plan reads the STLs' edge or angle statistics (only these two opt-in options do)."""
+    mesh = merged.get("mesh_params") or {}
+    return bool(mesh.get("auto_size")) or bool(mesh.get("auto_feature_angle"))
 
 
 @router.post("/api/geometry/domain-box")
@@ -120,13 +137,15 @@ async def api_geometry_domain_box(req: DomainBoxRequest) -> dict[str, Any]:
     have_stats = False
     computed_min = [float("inf")] * 3
     computed_max = [float("-inf")] * 3
-    for stem, analysis in await run_in_threadpool(_analyze_stls, list(cfg.get("stl_files", []))):
+    full = _needs_stl_statistics(merged)
+    for stem, analysis in await run_in_threadpool(_analyze_stls, list(cfg.get("stl_files", [])), full):
         _, _, b, stats, angles = analysis
-        feature_stats.merge(stats)
-        angle_stats.merge(angles)
-        stats_by_stem[stem] = stats
+        if stats is not None:
+            feature_stats.merge(stats)
+            angle_stats.merge(angles)
+            stats_by_stem[stem] = stats
+            have_stats = True
         extents_by_stem[stem] = [b[1][i] - b[0][i] for i in range(3)]
-        have_stats = True
         for i in range(3):
             computed_min[i] = min(computed_min[i], b[0][i])
             computed_max[i] = max(computed_max[i], b[1][i])

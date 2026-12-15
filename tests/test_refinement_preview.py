@@ -132,3 +132,57 @@ class RefinementPreviewTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PreviewSkipsFullAnalysisTest(unittest.TestCase):
+    """The preview reads the whole STL only for the options that use its edge or angle statistics."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "stl").mkdir()
+        write_stl(self.root / "stl" / "car.stl", "car", box_triangles((-0.2, 0.0, -0.5), (0.2, 0.3, 0.5)))
+        write_stl(self.root / "stl" / "wing.stl", "wing", box_triangles((-0.3, 0.05, -0.9), (0.3, 0.08, -0.7)))
+        p = patch.object(case_router, "PROJECT_ROOT", self.root)
+        p.start()
+        self.addCleanup(p.stop)
+        geometry_service._area_cache.clear()
+        case_router._analysis_cache.clear()
+        self.full_reads = []
+        real = case_router._analyze_cached
+
+        def counting(path):
+            self.full_reads.append(Path(path).name)
+            return real(path)
+
+        p2 = patch.object(case_router, "_analyze_cached", side_effect=counting)
+        p2.start()
+        self.addCleanup(p2.stop)
+
+    def preview(self, **cfg):
+        cfg.setdefault("flow", FLOW)
+        cfg.setdefault("stl_files", ["car.stl", "wing.stl"])
+        return asyncio.run(api_geometry_domain_box(DomainBoxRequest(config=cfg)))
+
+    def test_default_config_does_not_read_the_full_files(self):
+        self.preview()
+        self.assertEqual(self.full_reads, [])
+
+    def test_skipped_preview_matches_the_full_analysis(self):
+        for extra in ({}, {"domain": {"blockage": 0.005}}, {"mesh_params": {"grading": "core"}}):
+            with self.subTest(extra=extra):
+                skipped = self.preview(**extra)
+                with patch.object(case_router, "_needs_stl_statistics", return_value=True):
+                    full = self.preview(**extra)
+                self.assertTrue(skipped["domain_box"] and skipped["refinement"]["regions"])
+                self.assertEqual(skipped, full)
+
+    def test_auto_size_and_auto_feature_angle_still_read_the_full_files(self):
+        for cfg in ({"mesh_params": {"auto_size": True}},
+                    {"mesh_params": {"auto_feature_angle": True}},
+                    {"overrides": {"mesh_params": {"auto_feature_angle": True}}}):
+            with self.subTest(cfg=cfg):
+                self.full_reads.clear()
+                self.preview(**cfg)
+                self.assertEqual(sorted(self.full_reads), ["car.stl", "wing.stl"])
