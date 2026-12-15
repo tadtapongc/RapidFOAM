@@ -1603,3 +1603,19 @@ class LauncherDependencyCheckTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NodeFitBannerSpacingTest(unittest.TestCase):
+    """Regression (2026-12-15): the Cluster tab's "This case asks for ..." banner had 10 px of
+    space above it and 4 px below, so it sat closer to the table than to the heading."""
+
+    def test_banner_margin_is_even_above_and_below(self):
+        import re
+
+        css = (Path(__file__).resolve().parents[1] / "src" / "rapidfoam" / "web" / "static" / "css"
+               / "style.css").read_text(encoding="utf-8")
+        block = re.search(r"\.node-fit\s*\{([^}]*)\}", css).group(1)
+        values = re.search(r"margin:\s*([^;]+);", block).group(1).split()
+        top, bottom = values[0], values[2] if len(values) > 2 else values[0]
+        self.assertEqual(top, bottom)
+
