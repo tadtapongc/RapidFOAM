@@ -110,6 +110,19 @@ are recorded per benchmark in `benchmarks/<case>/reference.json`.
 The domain rule does not apply to benchmarks modelled in their tunnel (Windsor, Varney DrivAer)
 or to the full-span tunnel wings, whose domains follow their experiments (`benchmarks/README.md`).
 
+**Ahmed stays under the open-road rule (decided 2026-12-15, user).** Its references come from
+two different tunnels, so no single tunnel-matched domain fits both: Meile et al. (2011), scored
+at 25° and 35°, used the 2 m × 1.46 m ISW Graz tunnel with a fixed floor (about 3.8 % blockage,
+closed; the paper does not say whether drag was corrected for it), and Ahmed et al. (1984), at 0°
+and 12.5°, a 3 m × 3 m open-jet tunnel (about 1.2 %). Matching only the cross-section with slip
+walls would not model either tunnel (floor boundary layer, open-jet shear layers), and the presets
+are for open-road cars. ERCOFTAC's Ahmed advice (AC1-05) puts the experiments near 4 % blockage,
+gives a minimum CFD cross-section of 2 L × 1.35 L (about 3.8 %) and says the effect of a finite
+domain is not known. The tunnels' blockage is therefore part of the experimental uncertainty, not
+copied into the mesh, and its size is measured: Ahmed 25° at point A with 3.5 % blockage (batch 1,
+job 339103) against 0.5 % (grading check, job 339113), otherwise identical, gives the domain's
+effect on C<sub>D</sub> and C<sub>L</sub>, reported with the Ahmed comparisons.
+
 **Generator overrides must not win.** `apply_fidelity_preset` writes nLayerIter, layer
 nRelaxIter, snap nSolveIter and nFeatureSnapIter from the preset table unless the config sets
 them (`meshing/presets.py:243–254`). Phase 0 sets every §3.2 value explicitly in the study
@@ -498,6 +511,16 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
     339114 (DrivAer graded, mesh only), 339115 (DrivAer uniform, mesh only); linked into the
     checkout's `cases/`. Background blocks as built: Ahmed 50×52×455 graded, 90×94×455 uniform;
     DrivAer 455×49×50 graded, 455×90×92 uniform.
+  - *Third variant, added 2026-12-15 (user) after the first four were queued and before any
+    ran:* `grading: "core"` (uniform cubic cells over everything refined plus 4 base cells,
+    graded outward on all three axes, ratio 3). Today's `"auto"` grades from the ground and
+    symmetry planes, so the background cells at the body are already 11–21 % stretched (side,
+    roof) and snappy's refined cells keep that shape; best practice (OpenFOAM, Altair, Star-CCM+)
+    keeps them cubic. Same cases, same pass rules (each graded variant against the uniform one);
+    the study's fixed grading is chosen from the result: the cheaper variant if both pass, `core`
+    if only it passes, no grading (level depth alone sets the far field) if neither does.
+    Submitted 2026-12-15: jobs 339121 (Ahmed, core) and 339122 (DrivAer, core, mesh only);
+    background blocks as built: Ahmed 56×61×318 (1.09 M), DrivAer 318×56×59 (1.05 M).
   - *Also reported, not judged.* Cells, wall time (shared node, indicative only), and the change
     from the old domain (3.5 %) to the new one (0.5 %) in C<sub>D</sub> and C<sub>L</sub>.
 - **Optimiser dry run**: the BoTorch pipeline is run on a synthetic two-objective test problem

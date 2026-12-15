@@ -50,6 +50,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Background grading with a uniform core (opt-in).** `mesh_params.grading: "core"` keeps the background
+  uniform and cubic over everything snappyHexMesh refines (the surfaces grown by the outermost distance shell,
+  and every refinement box) plus 4 base cells, then grades outward to every domain face on all three axes,
+  upstream and downstream included (blockMesh multi-grading in the one block), to `grading_ratio` × the base
+  cell at the walls. `"auto"` grades from the ground and symmetry planes, so the cells around the body are
+  already stretched (18–21 % at the roof of the Ahmed and DrivAer point-A cases); `"core"` stretches none
+  and, by grading the flow axis too, uses fewer background cells (Ahmed: 1.29 M against 4.56 M uniform). The
+  Studio's grading control offers it.
+
 - **Domain sized by blockage (opt-in).** `domain.blockage` (e.g. `0.005`) moves the auto domain's side and
   top walls out, the same clearance from the body on each and never inward, until the body's frontal area
   inside the domain ÷ the domain cross-section is at most that fraction. The frontal area is rasterised from

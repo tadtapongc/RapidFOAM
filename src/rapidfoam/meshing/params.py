@@ -13,7 +13,7 @@ from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index
 from rapidfoam.core.faces import face_assignments, face_role
 from rapidfoam.geometry.stl import BBox, EdgeStats, FeatureAngleStats, Triangle
 from rapidfoam.meshing.domain import GROUND_EMBED, compute_domain_box
-from rapidfoam.meshing.grading import compute_block_grading
+from rapidfoam.meshing.grading import compute_block_grading, refined_extent
 from rapidfoam.meshing.ground_gap import REGION_NAME as GROUND_GAP_REGION
 from rapidfoam.meshing.ground_gap import ground_gap_region, ground_gap_settings
 from rapidfoam.meshing.presets import FIDELITY_PRESETS
@@ -316,7 +316,9 @@ def compute_mesh_params(
             if isinstance(r, dict):
                 refinement_regions.append(dict(r))
 
-    grading_info = compute_block_grading(cfg, domain_box, combined_bounds, base_cell)
+    shell_reach = max((float(d) for d, _lvl in distance_levels), default=0.0)
+    refined = refined_extent(combined_bounds, refinement_regions, shell_reach)
+    grading_info = compute_block_grading(cfg, domain_box, combined_bounds, base_cell, refined=refined)
 
     result = {
         "base_cell_size": round(base_cell, 4),

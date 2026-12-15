@@ -15,9 +15,12 @@ from rapidfoam.geometry.stl import write_stl
 from rapidfoam.meshing.context import build_mesh_context
 from rapidfoam.meshing.domain import compute_domain_box
 from rapidfoam.meshing.grading import (
+    CORE_PADDING_CELLS,
     DEFAULT_GRADING_RATIO,
+    _core_axis,
     _graded_axis,
     compute_block_grading,
+    refined_extent,
 )
 from rapidfoam.meshing.params import compute_mesh_params
 from rapidfoam.meshing.plan import plan_from_config
@@ -181,6 +184,96 @@ class TestWriteBlockMeshDict(unittest.TestCase):
             write_block_mesh_dict(plan_from_config(cfg), build_mesh_context(cfg), case)
             text = (case / "system" / "blockMeshDict").read_text(encoding="utf-8")
         self.assertIn("simpleGrading (1 1 1)", text)
+
+
+def _end_cells(length, cells, expansion):
+    """Smallest and largest cell of a geometric blockMesh section."""
+    if cells == 1 or expansion == 1.0:
+        return length / cells, length / cells
+    ratio = max(expansion, 1.0 / expansion)
+    beta = ratio ** (1.0 / (cells - 1))
+    first = length * (beta - 1.0) / (beta ** cells - 1.0)
+    return first, first * ratio
+
+
+class TestCoreGrading(unittest.TestCase):
+    """mode "core": uniform cubic cells over everything refined (+ padding), graded outside."""
+
+    def params(self, **mesh):
+        cfg = full_cfg(mesh_params={"base_cell_size": 0.1, "grading": "core", **mesh})
+        cfg["domain_box"] = compute_domain_box(cfg, BOUNDS)
+        return cfg, compute_mesh_params(cfg, BOUNDS)
+
+    def test_core_covers_every_refined_cell_with_cubic_cells(self):
+        cfg, params = self.params()
+        info = params["grading_info"]
+        self.assertEqual(info["mode"], "core")
+        shell = max(d for d, _ in params["distance_levels"])
+        lo, hi = refined_extent(BOUNDS, params["refinement_regions"], shell)
+        box, base = cfg["domain_box"], 0.1
+        for i, axis in enumerate("xyz"):
+            a = info["axes"][axis]
+            core_lo, core_hi = a["core"]
+            # Uniform core of whole base cells around the refined extent and its padding.
+            self.assertAlmostEqual((core_hi - core_lo) / a["core_cells"], base, places=9)
+            self.assertLessEqual(core_lo, max(box["min"][i], lo[i] - CORE_PADDING_CELLS * base) + 1e-9)
+            self.assertGreaterEqual(core_hi, min(box["max"][i], hi[i] + CORE_PADDING_CELLS * base) - 1e-9)
+            # Graded sections start at about the base cell and end at the ratio x base.
+            for length, cells, g in a["sections"]:
+                if g == 1.0:
+                    continue
+                small, large = _end_cells(length, cells, g)
+                self.assertAlmostEqual(small / base, 1.0, delta=0.05)
+                self.assertAlmostEqual(large / base, DEFAULT_GRADING_RATIO, delta=0.15)
+            self.assertEqual(sum(sec[1] for sec in a["sections"]), params["block_cells"][i])
+        self.assertGreater(info["cell_reduction"], 0.0)
+
+    def test_flow_axis_is_graded_both_ways_and_walls_on_the_planes_are_not(self):
+        _, params = self.params()
+        axes = params["grading_info"]["axes"]
+        flow = [sec[2] for sec in axes["z"]["sections"]]
+        self.assertEqual(len(flow), 3)
+        self.assertLess(flow[0], 1.0)   # upstream: cells shrink toward the core
+        self.assertEqual(flow[1], 1.0)
+        self.assertGreater(flow[2], 1.0)  # downstream: cells grow away from it
+        # Symmetry (x min) and ground (y min) bound the core: one graded section, outward.
+        for axis in "xy":
+            self.assertEqual([sec[2] for sec in axes[axis]["sections"]][0], 1.0)
+
+    def test_block_mesh_dict_gets_multi_grading(self):
+        cfg, params = self.params()
+        cfg["mesh_params"] = params
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp)
+            (case / "system").mkdir(parents=True)
+            write_block_mesh_dict(plan_from_config(cfg), build_mesh_context(cfg), case)
+            text = (case / "system" / "blockMeshDict").read_text(encoding="utf-8")
+        cells = params["block_cells"]
+        self.assertIn(f"({cells[0]} {cells[1]} {cells[2]}) simpleGrading (((", text)
+        for axis in params["grading"]:
+            self.assertAlmostEqual(sum(sec[0] for sec in axis), 1.0, places=5)
+            self.assertAlmostEqual(sum(sec[1] for sec in axis), 1.0, places=5)
+
+    def test_rederiving_a_saved_config_keeps_core(self):
+        cfg, params = self.params()
+        cfg["mesh_params"] = params
+        again = compute_mesh_params(cfg, BOUNDS)
+        self.assertEqual(again["grading_info"]["mode"], "core")
+        self.assertEqual(again["block_cells"], params["block_cells"])
+
+    def test_core_spanning_the_axis_is_uniform(self):
+        cells, grading, _ = _core_axis(0.0, 1.0, -0.5, 1.5, 0.1, 3.0)
+        self.assertEqual((cells, grading), (10, 1.0))
+
+    def test_validation_accepts_core(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        write_stl(root / "stl" / "body.stl", "body", BODY_TRIANGLES)
+        (root / "config.json").write_text(json.dumps(
+            {"case_name": "core", "stl_files": ["body.stl"], "mesh_params": {"grading": "core"}}))
+        errors, _ = validate(load_config(root / "config.json"), root)
+        self.assertFalse(errors)
 
 
 class TestGradingValidation(unittest.TestCase):

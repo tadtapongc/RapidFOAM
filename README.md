@@ -417,7 +417,7 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `mesh_params.auto_gap` | bool | `gapLevel` refinement (4 cells across narrow gaps) | `true` |
 | `mesh_params.auto_size` | bool | per-part surface/edge levels from each part's feature size | `false` |
 | `mesh_params.auto_feature_angle` | bool | derive `resolveFeatureAngle` from STL creases | `false` |
-| `mesh_params.grading` / `grading_ratio` | string, list / float | background grading `"off"`, `"auto"` or `[gx,gy,gz]` / far-near ratio | `"off"` / `3.0` |
+| `mesh_params.grading` / `grading_ratio` | string, list / float | background grading `"off"`, `"auto"` (grade toward the ground/symmetry planes from the first cell), `"core"` (keep cells uniform and cubic over everything refined plus 4 cells, then grade outward on all three axes, upstream and downstream included) or `[gx,gy,gz]` / far-near ratio | `"off"` / `3.0` |
 | `mesh_params.near_wake_length` / `far_wake_length` | float | wake box lengths, m (or `*_factor` × the model's length along the flow) | max(0.4 m, 1.2 × flow length) / max(1.0 m, 3.5 × flow length) |
 | `mesh_params.wake_padding_floors` | string | smallest side/top padding of the near and far wake boxes (0.10 / 0.15 / 0.20 / 0.25): `"absolute"` reads them as metres, `"relative"` as multiples of the model's length along the flow, so small and large models get the same proportions | `"absolute"` |
 | `mesh_params.extra_refinement_regions` | list | extra `searchableBox` regions (optional gap level) | `[]` |

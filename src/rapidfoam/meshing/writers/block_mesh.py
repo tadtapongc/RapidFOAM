@@ -28,11 +28,19 @@ _PATCH_TYPES = {
 }
 
 
+def _axis_grading_str(g: Any) -> str:
+    """One axis: an expansion ratio, or blockMesh multi-grading sections
+    ``[[length fraction, cell fraction, expansion], ...]``."""
+    if isinstance(g, (list, tuple)):
+        return "(" + " ".join("(" + " ".join(f"{float(v):g}" for v in sec) + ")" for sec in g) + ")"
+    return f"{float(g):g}"
+
+
 def _grading_str(grading: Any) -> str:
     """Format a 3-component simpleGrading tuple, defaulting to uniform."""
     if isinstance(grading, (list, tuple)) and len(grading) == 3:
         try:
-            return "(" + " ".join(f"{float(g):g}" for g in grading) + ")"
+            return "(" + " ".join(_axis_grading_str(g) for g in grading) + ")"
         except (TypeError, ValueError):
             pass
     return "(1 1 1)"

@@ -364,7 +364,15 @@ def build_case(
         mode = grading.get("mode", "off")
         cells = grading.get("block_cells")
         uniform = grading.get("uniform_cells")
-        if mode == "auto" and cells:
+        if mode == "core" and cells:
+            reduction = grading.get("cell_reduction", 0.0) * 100.0
+            core = " × ".join(str(a.get("core_cells")) for a in grading["axes"].values())
+            pad = grading.get("padding_cells")
+            report(f"    Block grading:  uniform core {core} cells (incl. {pad} cells of padding), "
+                   f"graded to {grading.get('ratio'):g}× toward the walls")
+            report(f"    Block cells:    {cells[0]}×{cells[1]}×{cells[2]} "
+                   f"(uniform {uniform[0]}×{uniform[1]}×{uniform[2]}, {-reduction:.0f}% background cells)")
+        elif mode == "auto" and cells:
             ratios = " ".join(f"{g:g}" for g in grading["grading"])
             reduction = grading.get("cell_reduction", 0.0) * 100.0
             report(f"    Block grading:  ({ratios})")

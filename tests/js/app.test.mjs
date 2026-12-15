@@ -482,6 +482,23 @@ test('buildConfigFromVisualForm writes patches, surface_check, vehicle and gradi
   assert.equal(app.activeConfig.overrides.mesh_params.grading_ratio, 4);
 });
 
+test('core background grading survives a load and save through the form', async () => {
+  // Regression: an unknown grading mode loaded as 'auto' (preset default) and was
+  // dropped on save, so a config with grading 'core' lost it in the Studio.
+  const app = await makeApp(`
+    <div id="custom-domain-container" style="display:none"></div>
+    <div id="group-ground-relative" style="display:none"></div>
+    <div id="group-ground-absolute" style="display:none"></div>
+  ` + buildStubBody());
+  installFormStubs(app);
+  seedForm(app);
+  app.activeConfig = { case_name: 'c', overrides: { mesh_params: { grading: 'core' } } };
+  app.updateVisualFormFromConfig(app.activeConfig);
+  assert.equal(app._window.document.getElementById('cfg-override-grading').value, 'core');
+  app.buildConfigFromVisualForm();
+  assert.equal(app.activeConfig.overrides.mesh_params.grading, 'core');
+});
+
 test('buildConfigFromVisualForm omits vehicle when both fields are blank', async () => {
   const app = await makeApp(buildStubBody());
   installFormStubs(app);

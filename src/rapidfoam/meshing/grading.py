@@ -15,6 +15,13 @@ from rapidfoam.geometry.stl import BBox
 # background is only the castellation starting point and snappy refines on top.
 DEFAULT_GRADING_RATIO = 3.0
 
+# "core" mode: background cells kept uniform (cubic) this many base cells beyond the
+# outermost refined region. snappyHexMesh refines every background cell a region touches
+# (up to one cell past its edge) and nCellsBetweenLevels 3 spreads each level change
+# outward by less than three background cells in total, so 4 keeps every refined cell,
+# transitions included, inside cubic background cells.
+CORE_PADDING_CELLS = 4
+
 
 def _graded_axis(
     extent: float,
@@ -62,11 +69,67 @@ def _prod(values: list[int]) -> int:
     return result
 
 
+def refined_extent(
+    combined_bounds: BBox,
+    refinement_regions: list[Any] | None = None,
+    shell_distance: float = 0.0,
+) -> tuple[list[float], list[float]]:
+    """Bounding box of everything snappyHexMesh refines: the surfaces grown by the
+    outermost distance shell, and every box refinement region."""
+    lo = [float(v) - shell_distance for v in combined_bounds[0]]
+    hi = [float(v) + shell_distance for v in combined_bounds[1]]
+    for region in refinement_regions or []:
+        if isinstance(region, dict) and isinstance(region.get("min"), (list, tuple)) \
+                and isinstance(region.get("max"), (list, tuple)):
+            for i in range(3):
+                lo[i] = min(lo[i], float(region["min"][i]))
+                hi[i] = max(hi[i], float(region["max"][i]))
+    return lo, hi
+
+
+def _core_axis(lo: float, hi: float, core_lo: float, core_hi: float, base: float,
+               ratio: float) -> tuple[int, Any, dict[str, Any]]:
+    """Cells and blockMesh grading for one axis: graded, uniform core, graded.
+
+    The core holds a whole number of base cells (cubic); each outer section grows
+    geometrically from about the base cell at the core to ``ratio`` × base at the wall.
+    Returns ``(cells, grading, info)``: grading is 1 when the core spans the axis, else a
+    list of ``[length fraction, cell fraction, expansion]`` sections (blockMesh
+    multi-grading).
+    """
+    extent = hi - lo
+    n_core = max(1, math.ceil((min(core_hi, hi) - max(core_lo, lo)) / base - 1e-9))
+    core_len = n_core * base
+    if core_len >= extent - 1e-9:
+        n = max(1, round(extent / base))
+        return n, 1.0, {"core_cells": n, "sections": [[extent, n, 1.0]]}
+    start = max(lo, core_lo)
+    if start + core_len > hi:
+        start = hi - core_len
+    sections = []
+    low, high = start - lo, hi - (start + core_len)
+    if low > 1e-9:
+        n, g = _graded_axis(low, base, ratio, fine_at_start=False)
+        sections.append([low, n, g])
+    sections.append([core_len, n_core, 1.0])
+    if high > 1e-9:
+        n, g = _graded_axis(high, base, ratio, fine_at_start=True)
+        sections.append([high, n, g])
+    total = sum(sec[1] for sec in sections)
+    if len(sections) == 1:
+        return total, 1.0, {"core_cells": n_core, "sections": sections}
+    grading = [[round(length / extent, 6), round(cells / total, 6), round(g, 6)] for length, cells, g in sections]
+    info = {"core_cells": n_core, "core": [round(start, 6), round(start + core_len, 6)],
+            "sections": [[round(length, 6), cells, round(g, 6)] for length, cells, g in sections]}
+    return total, grading, info
+
+
 def compute_block_grading(
     cfg: dict[str, Any],
     domain_box: dict[str, list[float]],
     combined_bounds: BBox,
     base_cell: float,
+    refined: tuple[list[float], list[float]] | None = None,
 ) -> dict[str, Any]:
     """Derive the background ``simpleGrading`` and block cell counts.
 
@@ -79,6 +142,11 @@ def compute_block_grading(
     ``mesh_params.grading`` selects the mode:
         - ``"off"`` (default) / ``null`` / ``false``: uniform (1 1 1)
         - ``"auto"``: derive as above using ``grading_ratio``
+        - ``"core"``: keep the background uniform (cubic) over ``refined`` (the extent of
+          everything snappy refines, see :func:`refined_extent`) plus
+          ``CORE_PADDING_CELLS`` base cells, and grade outward from there to every domain
+          face on all three axes (blockMesh multi-grading), reaching ``grading_ratio`` ×
+          the base cell at the walls. Unlike ``"auto"`` no refined cell is stretched.
         - ``[gx, gy, gz]``: explicit expansion ratios, uniform cell counts
 
     Grading is opt-in: measured on a real case it trims ~10–30% of the final
@@ -114,7 +182,7 @@ def compute_block_grading(
         mode = prior.get("mode")
         if mode == "explicit" and isinstance(prior.get("grading"), (list, tuple)):
             return _result("explicit", [float(v) for v in prior["grading"]], uniform, None, {})
-        mode = "off" if mode == "off" else "auto"
+        mode = mode if mode in ("off", "core") else "auto"
     else:
         mode = user_mesh.get("grading", "off")
 
@@ -131,6 +199,24 @@ def compute_block_grading(
         ratio = DEFAULT_GRADING_RATIO
     if not math.isfinite(ratio) or ratio <= 1.0:
         return _result("off", [1.0, 1.0, 1.0], uniform, None, {})
+
+    if isinstance(mode, str) and mode.strip().lower() == "core":
+        if refined is None or not base_cell or base_cell <= 0:
+            return _result("off", [1.0, 1.0, 1.0], uniform, None, {})
+        pad = CORE_PADDING_CELLS * base_cell
+        grading_core: list[Any] = []
+        cells_core: list[int] = []
+        core_axes: dict[str, Any] = {}
+        for i in range(3):
+            n, g, info = _core_axis(domain_box["min"][i], domain_box["max"][i],
+                                    refined[0][i] - pad, refined[1][i] + pad, base_cell, ratio)
+            cells_core.append(n)
+            grading_core.append(g)
+            core_axes["xyz"[i]] = dict(info, cells=n, uniform_cells=uniform[i])
+        out = _result("core", [1.0, 1.0, 1.0], cells_core, round(ratio, 4), core_axes)
+        out["grading"] = grading_core
+        out["padding_cells"] = CORE_PADDING_CELLS
+        return out
 
     flow_idx, _ = flow_axis_index_sign(cfg)
     up_idx = up_axis_index(cfg)
@@ -172,4 +258,5 @@ def compute_block_grading(
     return _result("auto", grading, cells, round(ratio, 4), axes)
 
 
-__all__ = ["DEFAULT_GRADING_RATIO", "_graded_axis", "_prod", "compute_block_grading"]
+__all__ = ["CORE_PADDING_CELLS", "DEFAULT_GRADING_RATIO", "_graded_axis", "_prod", "compute_block_grading",
+           "refined_extent"]

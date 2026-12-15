@@ -780,9 +780,10 @@ class CFDApp {
     this.setSelectValue('cfg-override-autogap', autoGapMode);
     this.setVal('cfg-override-featurecells', meshParams?.feature_cells ?? '');
     this.setVal('cfg-override-maxsurflevel', meshParams?.max_surface_level ?? '');
-    const gradingMode = meshParams?.grading === 'auto' || Array.isArray(meshParams?.grading)
-      ? 'on'
-      : (meshParams?.grading === 'off' ? 'off' : 'auto');
+    const gradingMode = meshParams?.grading === 'core' ? 'core'
+      : meshParams?.grading === 'auto' || Array.isArray(meshParams?.grading)
+        ? 'on'
+        : (meshParams?.grading === 'off' ? 'off' : 'auto');
     this.setSelectValue('cfg-override-grading', gradingMode);
     this.setVal('cfg-override-grading-ratio', meshParams?.grading_ratio ?? '');
 
@@ -1090,6 +1091,7 @@ class CFDApp {
     if (maxSurfLevel !== null) meshOverrides.max_surface_level = maxSurfLevel; else delete meshOverrides.max_surface_level;
     const gradingMode = this.getVal('cfg-override-grading') || 'auto';
     if (gradingMode === 'on') meshOverrides.grading = 'auto';
+    else if (gradingMode === 'core') meshOverrides.grading = 'core';
     else if (gradingMode === 'off') meshOverrides.grading = 'off';
     else delete meshOverrides.grading;
     const gradingRatio = getOptionalFloat('cfg-override-grading-ratio');

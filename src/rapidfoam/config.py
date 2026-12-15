@@ -892,8 +892,8 @@ def validate(
     grading = cfg.get("mesh_params", {}).get("grading")
     if grading is not None and not isinstance(grading, bool):
         if isinstance(grading, str):
-            if grading.strip().lower() not in ("auto", "off", "none", "uniform"):
-                errors.append("mesh_params.grading must be 'auto', 'off', or three positive numbers")
+            if grading.strip().lower() not in ("auto", "core", "off", "none", "uniform"):
+                errors.append("mesh_params.grading must be 'auto', 'core', 'off', or three positive numbers")
         elif isinstance(grading, (list, tuple)):
             if len(grading) != 3 or not all(finite(v) and v > 0 for v in grading):
                 errors.append("mesh_params.grading must be three positive numbers")

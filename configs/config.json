@@ -194,7 +194,7 @@
             "_max_surface_level": "Hard cap on auto-sizing refinement level (fast 6, standard 7, fine 8) to bound the cell budget. Auto-sizing reports a warning when it clamps here.",
             "_feature_percentile": "Expert: edge-length percentile used as the small-feature estimate (default 25.0). Higher = ignore tessellation slivers / CAD noise and chase only real features; lower = more aggressive (chases tiny edges).",
             "_auto_feature_angle": "false (default) = use the preset value. true = derive resolveFeatureAngle from the STL crease (normal-angle) histogram so subtle creases are snapped. Only ever sharpens detection (never looser than the preset).",
-            "_grading": "Background blockMesh grading: 'off' (default), 'auto' (grade toward the ground/symmetry planes using grading_ratio), or [gx, gy, gz]. 'auto' trims cells but raises non-orthogonality/aspect ratio.",
+            "_grading": "Background blockMesh grading: 'off' (default), 'auto' (grade toward the ground/symmetry planes using grading_ratio), 'core' (uniform cubic cells over everything snappy refines plus 4 cells, graded outward to every wall on all three axes), or [gx, gy, gz]. 'auto' trims cells but stretches the cells around the body (non-orthogonality/aspect ratio); 'core' keeps them cubic.",
             "_grading_ratio": "Far/near cell-size ratio for auto grading (default 3.0, range 1-20).",
             "_crease_angle_floor": "Expert: normal angles (deg) below this are treated as smooth tessellation, not creases (default 15).",
             "_feature_angle_ratio": "Expert: fraction of the sharpest crease's normal angle kept as the resolve threshold (default 0.75). Lower = sharper/more aggressive feature detection.",
