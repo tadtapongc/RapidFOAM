@@ -446,6 +446,12 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
       matched pairs) and a third DrivAer repeat. They wait for whole nodes.
     Every run of B gets at least 96 GB (B meshed inside a 96 GB limit in step 0), so the
     16- and 32-core runs of B ask for more memory per core (`mem_per_cpu`).
+    **Batch 1 submitted 2026-12-15 (user go-ahead), built at `a3abab3` in
+    `/work/project/escience/tadtapongc/RapidFOAM-cases/repeatability` (linked into the
+    checkout's `cases/`):** jobs 339101–339103 (Ahmed A, 16/32/48 cores), 339104–339105
+    (DrivAer A, 32/48), 339106–339107 (DrivAer B, 48/32), 339108–339110 (Ahmed B, 48/32/16).
+    At submission another user's higher-priority 64-core job was waiting for the same node
+    (expected start 2026-12-29), so batch 1 runs in the gaps before it (backfill).
   - *Timing.* Wall time comes from the stage clock. Only batch 2's times enter the cost fit
     and the speed factor; batch 1's are reported as shared-node times.
   - *Solve.* A fixed 4,000 iterations with no early stop (monitor `min_iters` above the end
