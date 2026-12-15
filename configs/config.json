@@ -43,13 +43,13 @@
     },
 
     "_section_domain": "--- 4. Virtual Wind Tunnel Domain ---",
-    "_domain_box_comment": "'auto' automatically fits wind tunnel around STL (4L upstream, 8L downstream, 4H top, 4W lateral). Or provide explicit {'min': [x, y, z], 'max': [x, y, z]}.",
+    "_domain_box_comment": "'auto' fits the wind tunnel around the STL from the domain factors below (built-in defaults: 4L upstream, 8L downstream, 4H top, 4W lateral). Or provide explicit {'min': [x, y, z], 'max': [x, y, z]}.",
     "domain_box": "auto",
-    "_domain": {
-        "_comment": "Optional auto-domain controls (remove the leading _ to use). *_factor: padding in body lengths (upstream 4, downstream 8) and widths/heights (lateral 4, top 4). blockage: opt-in fraction (e.g. 0.005 = 0.5 %); the side and top walls move out until frontal area / cross-section is at most this. Pair a large domain with mesh_params.grading 'auto' to keep the far field cheap.",
-        "upstream_factor": 4,
-        "downstream_factor": 8,
-        "blockage": 0.005
+    "domain": {
+        "_comment": "Auto-domain size. *_factor: wall distance in body lengths (upstream, downstream) and heights/widths (top_factor, lateral_factor; default 4). 5L / 10L follow external-aero guidance (Altair) and the preset study; the built-in default stays 4L / 8L until the rebuilt presets ship. _blockage: remove the _ to move the side and top walls out until frontal area / cross-section is at most this fraction (0.005 = 0.5 %, the usual open-road target). Pair a large domain with mesh_params.grading 'core' to keep the far field cheap.",
+        "upstream_factor": 5,
+        "downstream_factor": 10,
+        "_blockage": 0.005
     },
 
     "_symmetry_plane_comment": "Centerline coordinate if model uses a symmetry plane (0.0 if centered at origin, or specify offset if origin is shifted). Omit if full 3D model.",

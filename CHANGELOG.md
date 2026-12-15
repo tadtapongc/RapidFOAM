@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Shipped config: domain 5 L upstream, 10 L downstream.** `configs/config.json`, the config the Studio
+  loads first, now sets `domain.upstream_factor: 5` and `downstream_factor: 10` (external-aero guidance and
+  the preset study) in a real `domain` section, replacing the inactive `_domain` example; `_blockage: 0.005`
+  is there to switch on. The built-in default stays 4 L / 8 L until the rebuilt presets ship; goldens are
+  unchanged.
+
 - **Web Studio: fast cluster commands and telemetry polls.** Every cluster command used to open its own SSH
   exec channel, whose login shell sourced `~/.bashrc` (OpenFOAM's bashrc and a `module load`): 1.33 s
   even for `true`. Commands now run through one persistent shell per session (`~/.bashrc` sourced once),
