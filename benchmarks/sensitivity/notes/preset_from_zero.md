@@ -413,7 +413,7 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
   (`search_fast_r2.md`), fit the frozen cost function (below) and test whether each budget window
   is feasible (§12).
 
-  **Design (DRAFT 2026-12-15, not approved; `sensitivity/spaces/repeatability.json`).**
+  **Design (DRAFT 2026-12-15, revised the same day; not approved; `sensitivity/spaces/repeatability.json`).**
   - *Points.* **A** = the window check's `middle` point (measured: 2.2 M DrivAer cells, 74 % layer
     coverage), the `fast`-size point. **B** = a new `standard`-size point: surface 0.0016 L,
     depth 4, edge +1, wake 0 at 2.5 L, ground gap 0, y⁺ 30, 10 layers at 1.1,
@@ -433,16 +433,21 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
     budget case). Both set up exactly as the draft study's cases, with the §3.2 fixed values.
   - *Runs.* Every run uses the same STL, settings and binary; what changes is the core count
     (and so the scotch decomposition and snappyHexMesh's parallel mesh) and the node.
-    Batch 1 (`cpu-x3850x6-01`, idle now): Ahmed A and B at 16, 32 and 64 cores; DrivAer A at
-    32, 48 and 64; DrivAer B at 64, 48 and 32. Batch 2 (`cpu-sr850-01`, the reference node):
-    Ahmed A and B at 32, DrivAer A at 32 and DrivAer B at 64, each the twin of a batch-1 run
-    on the other node, which gives four speed-factor pairs and a fourth repeat. 16 runs, plus
-    step 0.
-  - *Timing.* Every run takes its node whole (`slurm.exclusive`) and is pinned to it
-    (`slurm.nodelist`), so SLURM runs them one at a time and no other job shares the
-    memory bandwidth; wall time comes from the stage clock. The reference node is shared
-    with other users' jobs until about 2026-12-27 (their time limits), so batch 2 waits for
-    it to be free; batch 1 does not depend on it.
+    **Revised 2026-12-15 (user, before any repeat run):** other users' long jobs hold part of
+    both nodes (a 14-day 32-core job on `cpu-x3850x6-01`; `cpu-sr850-01` full), so a whole node
+    may not come free until about 2026-12-29. Only wall time needs a whole node; forces, cells
+    and force histories do not. So the runs split by purpose:
+    - Batch 1, *shared* (10 runs, `slurm.exclusive` off, pinned to `cpu-x3850x6-01`, at core
+      counts that fit its 48 free cores): Ahmed A and B at 16, 32 and 48 cores; DrivAer A and
+      B at 32 and 48. These give the noise, the cell and layer spread and the histories. Their
+      wall times are recorded but marked shared and **not used for cost**.
+    - Batch 2, *whole node* (4 runs, `slurm.exclusive` on): DrivAer A at 32 and B at 64 cores
+      on both node types. These give the cost fit at 32 and 64 cores, the speed factor (two
+      matched pairs) and a third DrivAer repeat. They wait for whole nodes.
+    Every run of B gets at least 96 GB (B meshed inside a 96 GB limit in step 0), so the
+    16- and 32-core runs of B ask for more memory per core (`mem_per_cpu`).
+  - *Timing.* Wall time comes from the stage clock. Only batch 2's times enter the cost fit
+    and the speed factor; batch 1's are reported as shared-node times.
   - *Solve.* A fixed 4,000 iterations with no early stop (monitor `min_iters` above the end
     time; the divergence guard stays on), so every repeat has a full force history for
     replaying candidate stop rules. Fields are kept (`reconstruct: latest`).
@@ -454,11 +459,11 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
     forces are compared only within a point (never to experiment), and every run is kept,
     including a failed or diverged one, which is reported as such.
   - *Cost (estimate).* From the measured 14.6 core-µs per cell-iteration on the reference node
-    (c09, Ahmed 25°, 4,000 iterations, 16 cores), assumed 1.0–1.5× on the other node, with
-    Ahmed cells about 0.7× DrivAer's: about 1,800–2,700 core-hours of use. With whole nodes,
-    the allocation SLURM counts is about 4,300–6,400 core-hours (batch 1: 40–60 h on 80
-    cores; batch 2: 12–17 h on 88). B's unmeasured cell count makes this ±40 %. Calendar:
-    batch 1 about 2–3 days; batch 2 about a day once the reference node is free.
+    (c09, Ahmed 25°, 4,000 iterations, 16 cores), assumed 1.0–1.5× on the other node and
+    slower again on a shared node, with Ahmed cells about 0.7× DrivAer's (B: about 10 M on
+    Ahmed, 14.85 M measured on DrivAer): batch 1 about 1,300–2,000 core-hours, batch 2 about
+    600–950 used (about 1,000–1,500 allocated, whole nodes). Calendar: batch 1 about 2–4 days
+    (at most 48 cores free at once); batch 2 when the nodes are free.
 - **Optimiser dry run**: the BoTorch pipeline is run on a synthetic two-objective test problem
   in the container, to check the failure-constraint route, the discrete-pool optimisation, the
   stop statistic and that a re-run on the same image and node type proposes the same batch.

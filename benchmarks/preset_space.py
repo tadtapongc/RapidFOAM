@@ -512,7 +512,8 @@ def window_cases(
 
 def repeat_case_name(run: dict[str, Any]) -> str:
     node = str(run["node"]).split("-")[1]
-    return f"repeat_{run['point']}_{run['benchmark']}_{node}_{int(run['n_procs'])}c"
+    whole = "_whole" if run.get("exclusive") is True else ""
+    return f"repeat_{run['point']}_{run['benchmark']}_{node}_{int(run['n_procs'])}c{whole}"
 
 
 def repeat_runs(doc: dict[str, Any], batch: int | None = None) -> list[dict[str, Any]]:
@@ -527,6 +528,8 @@ def repeat_runs(doc: dict[str, Any], batch: int | None = None) -> list[dict[str,
             raise ValueError(f"run {repeat_case_name(r)}: unknown point {r['point']!r}")
         if not isinstance(r["n_procs"], int) or isinstance(r["n_procs"], bool) or r["n_procs"] < 1:
             raise ValueError(f"run of {r['point']} on {r['benchmark']}: n_procs must be a positive integer")
+        if not isinstance(r.get("exclusive"), bool):
+            raise ValueError(f"run {repeat_case_name(r)}: 'exclusive' must be true or false (whole node or shared)")
     return runs
 
 
@@ -541,8 +544,10 @@ def repeat_cases(
 ) -> list[Path]:
     """Cases of the Phase 0 repeatability runs (plan §6), set up exactly as the study's cases.
 
-    Each run is a named point on a benchmark at a core count, pinned to a node that it
-    takes whole (``slurm.exclusive``) so its stage-clock wall time is not shared. The solve
+    Each run is a named point on a benchmark at a core count, pinned to a node. A timing
+    run takes the node whole (``exclusive: true``) so its stage-clock wall time is not
+    shared; a shared run (``exclusive: false``) measures forces, cells and histories only,
+    and its time is not used for cost. A run may set its own ``mem_per_cpu``. The solve
     runs ``end_time`` iterations with no convergence stop (``monitor.min_iters`` above the
     end time; the divergence guard stays on), so every repeat has a full force history.
     Unlike the window checks, the thin-stack rule applies: these points stand for the search.
@@ -567,7 +572,9 @@ def repeat_cases(
         extra = {"case_name": name,
                  "solver": {"end_time": end_time, "write_interval": end_time, "reconstruct": "latest"},
                  "monitor": {"min_iters": end_time + 1},
-                 "slurm": {"time": run["time"], "nodelist": run["node"], "exclusive": True}}
+                 "slurm": {"time": run["time"], "nodelist": run["node"], "exclusive": run["exclusive"]}}
+        if run.get("mem_per_cpu"):
+            extra["slurm"]["mem_per_cpu"] = run["mem_per_cpu"]
         case = _study_case(study, bench, study_path, int(run["n_procs"]))
         out = _point_case(study, case, run["point"], point, spec, facts[bench], extra,
                           Path(cases_root) / name, dry_run=dry_run)

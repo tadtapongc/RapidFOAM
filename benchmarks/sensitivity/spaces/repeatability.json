@@ -1,36 +1,167 @@
 {
   "name": "repeatability",
   "spec": "preset_from_zero.json",
-  "status": "DRAFT (2026-12-15), not approved: no run before the user's go-ahead. Phase 0 repeatability runs (plan section 6): two points x two cases, repeated over core counts (so the scotch decomposition and the parallel snappyHexMesh mesh change) and both CPU node types. Build with: preset_space.py repeats --study benchmarks/sensitivity/drafts/preset_from_zero.json --design benchmarks/sensitivity/spaces/repeatability.json --batch N.",
-  "_step0": "Before batch 1: mesh-only DrivAer run of both points (preset_space.py window --points this file --benchmark drivaer_notchback --cores 64) to measure point B's cell count; B is re-picked if it falls outside 8-18 M half-car cells.",
+  "status": "DRAFT (2026-12-15, revised the same day), not approved: no repeat run before the user's go-ahead. Phase 0 repeatability runs (plan section 6): two points x two cases, repeated over core counts (so the scotch decomposition and the parallel snappyHexMesh mesh change). Batch 1 runs on a shared node and measures forces, cells and force histories; batch 2 takes whole nodes and measures wall time (cost fit, speed factor). Build with: preset_space.py repeats --study benchmarks/sensitivity/drafts/preset_from_zero.json --design benchmarks/sensitivity/spaces/repeatability.json --batch N.",
+  "_step0": "Done 2026-12-15 (jobs 339085-339086, mesh only, 48 cores on cpu-x3850x6-01): B 14.85 M DrivAer cells, inside 8-18 M, so B is kept; A 2.22 M. B meshed inside a 96 GB job limit, so every run of B gets at least 96 GB.",
   "end_time": 4000,
   "_end_time": "Fixed 4,000 iterations, no convergence stop (monitor.min_iters is set above it; the divergence guard stays on), so every repeat has a full history for replaying candidate stop rules.",
   "_points": "A: the standard_window_check 'middle' point (2.2 M DrivAer cells measured), fast-size, limitedLinear 1. B: standard-size, linearUpwind, DrivAer cells not measured (about 10-16 M by interpolation).",
   "points": {
-    "A": {"surface_size": 0.0022, "depth": 4, "edge_offset": 0, "wake_offset": -1, "wake_length": 1.75,
-          "ground_gap": -1, "y_plus": 40.0, "n_layers": 8, "expansion": 1.15,
-          "u_scheme": "bounded Gauss limitedLinear 1"},
-    "B": {"surface_size": 0.0016, "depth": 4, "edge_offset": 1, "wake_offset": 0, "wake_length": 2.5,
-          "ground_gap": 0, "y_plus": 30.0, "n_layers": 10, "expansion": 1.1,
-          "u_scheme": "bounded Gauss linearUpwind grad(U)"}
+    "A": {
+      "surface_size": 0.0022,
+      "depth": 4,
+      "edge_offset": 0,
+      "wake_offset": -1,
+      "wake_length": 1.75,
+      "ground_gap": -1,
+      "y_plus": 40.0,
+      "n_layers": 8,
+      "expansion": 1.15,
+      "u_scheme": "bounded Gauss limitedLinear 1"
+    },
+    "B": {
+      "surface_size": 0.0016,
+      "depth": 4,
+      "edge_offset": 1,
+      "wake_offset": 0,
+      "wake_length": 2.5,
+      "ground_gap": 0,
+      "y_plus": 30.0,
+      "n_layers": 10,
+      "expansion": 1.1,
+      "u_scheme": "bounded Gauss linearUpwind grad(U)"
+    }
   },
-  "_runs": "Batch 1 on cpu-x3850x6-01 (idle on 2026-12-15). Batch 2 on cpu-sr850-01, the reference node, once it can be had whole (other users' jobs hold it until about 2026-12-27): each is the twin of a batch-1 run, for the speed factor. Time limits are about twice the estimate.",
+  "_runs": "Revised 2026-12-15 (user): other users' long jobs hold part of both nodes (a 14-day 32-core job on cpu-x3850x6-01; cpu-sr850-01 full), so a whole node may not come free until about 2026-12-29. Batch 1 (10 runs) runs now, shared (exclusive false) and pinned to cpu-x3850x6-01, at core counts that fit its 48 free cores; its wall times are recorded but marked shared and not used for cost. Batch 2 (4 runs) takes whole nodes: DrivAer A at 32 and B at 64 cores on both node types, for the cost fit at 32 and 64 cores and the speed factor, and a third DrivAer repeat. Time limits are about twice the estimate (more for shared runs). mem_per_cpu keeps B at >= 96 GB.",
   "runs": [
-    {"batch": 1, "point": "A", "benchmark": "ahmed_25deg", "node": "cpu-x3850x6-01", "n_procs": 16, "time": "06:00:00"},
-    {"batch": 1, "point": "A", "benchmark": "ahmed_25deg", "node": "cpu-x3850x6-01", "n_procs": 32, "time": "04:00:00"},
-    {"batch": 1, "point": "A", "benchmark": "ahmed_25deg", "node": "cpu-x3850x6-01", "n_procs": 64, "time": "03:00:00"},
-    {"batch": 1, "point": "B", "benchmark": "ahmed_25deg", "node": "cpu-x3850x6-01", "n_procs": 16, "time": "1-08:00:00"},
-    {"batch": 1, "point": "B", "benchmark": "ahmed_25deg", "node": "cpu-x3850x6-01", "n_procs": 32, "time": "16:00:00"},
-    {"batch": 1, "point": "B", "benchmark": "ahmed_25deg", "node": "cpu-x3850x6-01", "n_procs": 64, "time": "08:00:00"},
-    {"batch": 1, "point": "A", "benchmark": "drivaer_notchback", "node": "cpu-x3850x6-01", "n_procs": 32, "time": "06:00:00"},
-    {"batch": 1, "point": "A", "benchmark": "drivaer_notchback", "node": "cpu-x3850x6-01", "n_procs": 48, "time": "04:00:00"},
-    {"batch": 1, "point": "A", "benchmark": "drivaer_notchback", "node": "cpu-x3850x6-01", "n_procs": 64, "time": "04:00:00"},
-    {"batch": 1, "point": "B", "benchmark": "drivaer_notchback", "node": "cpu-x3850x6-01", "n_procs": 64, "time": "12:00:00"},
-    {"batch": 1, "point": "B", "benchmark": "drivaer_notchback", "node": "cpu-x3850x6-01", "n_procs": 48, "time": "16:00:00"},
-    {"batch": 1, "point": "B", "benchmark": "drivaer_notchback", "node": "cpu-x3850x6-01", "n_procs": 32, "time": "1-00:00:00"},
-    {"batch": 2, "point": "A", "benchmark": "ahmed_25deg", "node": "cpu-sr850-01", "n_procs": 32, "time": "04:00:00"},
-    {"batch": 2, "point": "B", "benchmark": "ahmed_25deg", "node": "cpu-sr850-01", "n_procs": 32, "time": "16:00:00"},
-    {"batch": 2, "point": "A", "benchmark": "drivaer_notchback", "node": "cpu-sr850-01", "n_procs": 32, "time": "06:00:00"},
-    {"batch": 2, "point": "B", "benchmark": "drivaer_notchback", "node": "cpu-sr850-01", "n_procs": 64, "time": "12:00:00"}
+    {
+      "batch": 1,
+      "point": "A",
+      "benchmark": "ahmed_25deg",
+      "node": "cpu-x3850x6-01",
+      "n_procs": 16,
+      "exclusive": false,
+      "time": "08:00:00"
+    },
+    {
+      "batch": 1,
+      "point": "A",
+      "benchmark": "ahmed_25deg",
+      "node": "cpu-x3850x6-01",
+      "n_procs": 32,
+      "exclusive": false,
+      "time": "05:00:00"
+    },
+    {
+      "batch": 1,
+      "point": "A",
+      "benchmark": "ahmed_25deg",
+      "node": "cpu-x3850x6-01",
+      "n_procs": 48,
+      "exclusive": false,
+      "time": "04:00:00"
+    },
+    {
+      "batch": 1,
+      "point": "B",
+      "benchmark": "ahmed_25deg",
+      "node": "cpu-x3850x6-01",
+      "n_procs": 16,
+      "exclusive": false,
+      "time": "1-16:00:00",
+      "mem_per_cpu": "6G"
+    },
+    {
+      "batch": 1,
+      "point": "B",
+      "benchmark": "ahmed_25deg",
+      "node": "cpu-x3850x6-01",
+      "n_procs": 32,
+      "exclusive": false,
+      "time": "1-00:00:00",
+      "mem_per_cpu": "3G"
+    },
+    {
+      "batch": 1,
+      "point": "B",
+      "benchmark": "ahmed_25deg",
+      "node": "cpu-x3850x6-01",
+      "n_procs": 48,
+      "exclusive": false,
+      "time": "16:00:00"
+    },
+    {
+      "batch": 1,
+      "point": "A",
+      "benchmark": "drivaer_notchback",
+      "node": "cpu-x3850x6-01",
+      "n_procs": 32,
+      "exclusive": false,
+      "time": "08:00:00"
+    },
+    {
+      "batch": 1,
+      "point": "A",
+      "benchmark": "drivaer_notchback",
+      "node": "cpu-x3850x6-01",
+      "n_procs": 48,
+      "exclusive": false,
+      "time": "06:00:00"
+    },
+    {
+      "batch": 1,
+      "point": "B",
+      "benchmark": "drivaer_notchback",
+      "node": "cpu-x3850x6-01",
+      "n_procs": 32,
+      "exclusive": false,
+      "time": "1-08:00:00",
+      "mem_per_cpu": "3G"
+    },
+    {
+      "batch": 1,
+      "point": "B",
+      "benchmark": "drivaer_notchback",
+      "node": "cpu-x3850x6-01",
+      "n_procs": 48,
+      "exclusive": false,
+      "time": "1-00:00:00"
+    },
+    {
+      "batch": 2,
+      "point": "A",
+      "benchmark": "drivaer_notchback",
+      "node": "cpu-x3850x6-01",
+      "n_procs": 32,
+      "exclusive": true,
+      "time": "06:00:00"
+    },
+    {
+      "batch": 2,
+      "point": "B",
+      "benchmark": "drivaer_notchback",
+      "node": "cpu-x3850x6-01",
+      "n_procs": 64,
+      "exclusive": true,
+      "time": "12:00:00"
+    },
+    {
+      "batch": 2,
+      "point": "A",
+      "benchmark": "drivaer_notchback",
+      "node": "cpu-sr850-01",
+      "n_procs": 32,
+      "exclusive": true,
+      "time": "06:00:00"
+    },
+    {
+      "batch": 2,
+      "point": "B",
+      "benchmark": "drivaer_notchback",
+      "node": "cpu-sr850-01",
+      "n_procs": 64,
+      "exclusive": true,
+      "time": "12:00:00"
+    }
   ]
 }
