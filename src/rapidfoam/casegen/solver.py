@@ -81,6 +81,29 @@ def write_control_dict(cfg: dict[str, Any], case_dir: Path) -> None:
             "        writeLocation   true;\n"
             "    }\n"
         )
+    # Opt-in: the y+ of every model wall face, with the face geometry, as legacy
+    # ASCII VTK (postProcessing/yPlusSurfaces/<time>/), so post-processing can
+    # compute the area-weighted y+ distribution (postproc.yplus). Placed after the
+    # yPlus object, which computes the field it samples.
+    if bool(field_outputs.get("y_plus_distribution", False)):
+        wall_fields += (
+            "\n    yPlusSurfaces\n    {\n"
+            "        type            surfaces;\n"
+            "        libs            (sampling);\n"
+            "        writeControl    writeTime;\n"
+            "        surfaceFormat   vtk;\n"
+            "        formatOptions   { vtk { format ascii; legacy true; } }\n"
+            "        fields          (yPlus);\n"
+            "        interpolationScheme cell;\n"
+            "        surfaces\n        {\n"
+            "            walls\n            {\n"
+            "                type        patch;\n"
+            f"                patches     ({shear_patches});\n"
+            "                interpolate false;\n"
+            "            }\n"
+            "        }\n"
+            "    }\n"
+        )
     # Opt-in volume field for wake/vortex visualization in ParaView.
     if bool(field_outputs.get("vorticity", False)):
         wall_fields += (

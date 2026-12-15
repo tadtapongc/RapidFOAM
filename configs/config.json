@@ -101,7 +101,9 @@
         "wall_shear_stress": true,
         "y_plus": true,
         "field_min_max": true,
-        "vorticity": false
+        "vorticity": false,
+        "_y_plus_distribution": false,
+        "_y_plus_distribution_note": "opt-in: samples y+ on the model walls (legacy ASCII VTK in postProcessing/yPlusSurfaces) so the summary reports the area-weighted y+ distribution: the share of wall area per y+ band, including the 5-30 buffer layer, and area-weighted percentiles"
     },
     "_feature_extract": {
         "extractionMethod": "extractFromSurface",

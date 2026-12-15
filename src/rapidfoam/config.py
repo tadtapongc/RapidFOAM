@@ -302,6 +302,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "y_plus": True,
         "field_min_max": True,
         "vorticity": False,
+        # Opt-in: sample y+ on the model walls with face geometry so the run reports
+        # its area-weighted y+ distribution (share of area per y+ band, percentiles).
+        "y_plus_distribution": False,
     },
 
     # Mesh quality controls. snappyHexMesh's limits are where it stops *trying*,
@@ -1031,7 +1034,7 @@ def validate(
     if not isinstance(field_outputs, dict):
         errors.append("'field_outputs' must be an object")
     else:
-        for key in ("wall_shear_stress", "y_plus", "field_min_max", "vorticity"):
+        for key in ("wall_shear_stress", "y_plus", "field_min_max", "vorticity", "y_plus_distribution"):
             if key in field_outputs and not isinstance(field_outputs[key], bool):
                 errors.append(f"field_outputs.{key} must be true or false")
     for section, keys in {

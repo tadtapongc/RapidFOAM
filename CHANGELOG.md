@@ -81,6 +81,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   last prism layer is thinner than this fraction of the finest surface cell on any case, where snappyHexMesh
   drops the layers (the DrivAer window check). The draft space uses a provisional 0.1 until Phase 1 measures
   it; `window` prints each point's ratio without applying the rule.
+- **Area-weighted y⁺ distribution (`field_outputs.y_plus_distribution`, opt-in).** Samples y⁺ on the model
+  walls with the face geometry (legacy ASCII VTK in `postProcessing/yPlusSurfaces/`); the case summary's y⁺
+  block then reports the share of wall area per band (below 5, 5–30, 30–300, above), area-weighted
+  percentiles and mean. Checked on an OpenFOAM v2606 run.
 - **Block-average stop rule (`monitor.rule: "blocks"`, opt-in).** The convergence monitor can stop a run when
   half the range of the last `monitor.n_blocks` averages of `monitor.block_iters` iterations (default 5 × 100)
   is below `monitor.threshold` %, for drag and downforce. Bluff bodies whose lift keeps oscillating around a

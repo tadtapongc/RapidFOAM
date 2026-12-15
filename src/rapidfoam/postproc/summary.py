@@ -30,7 +30,7 @@ from rapidfoam.postproc.forces import (
     window_stats,
 )
 from rapidfoam.postproc.surfacecheck import surface_check_report
-from rapidfoam.postproc.yplus import check_yplus_target, find_yplus_files, read_yplus
+from rapidfoam.postproc.yplus import check_yplus_target, find_yplus_files, read_yplus, read_yplus_distribution
 
 _DIVERGING_RE = re.compile(r"DIVERGING at iteration\s+(\d+)")
 _CONVERGED_RE = re.compile(r"CONVERGED at iteration\s+(\d+)")
@@ -287,6 +287,8 @@ def evaluate_case(
         "target": _clean_float(yp_target),
         "note": "no yPlus output found",
     }
+    if (base / "postProcessing" / "yPlusSurfaces").is_dir():
+        yplus_summary["distribution"] = read_yplus_distribution(base)
     surface = surface_check_report(base, config_path=cfg_path_str)
 
     # Overall run outcome

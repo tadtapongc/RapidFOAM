@@ -197,7 +197,8 @@
     "wall_shear_stress": true,
     "y_plus": true,
     "field_min_max": true,
-    "vorticity": false
+    "vorticity": false,
+    "y_plus_distribution": false
   },
   "mesh_quality": {
     "maxNonOrtho": 60,

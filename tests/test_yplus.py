@@ -12,8 +12,68 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from rapidfoam.postproc.yplus import (
     check_yplus_target,
     find_yplus_files,
+    read_vtk_polydata,
     read_yplus,
+    read_yplus_distribution,
+    yplus_distribution,
 )
+
+# Two unit squares and a 2 x 1 rectangle (areas 1, 1, 2) with y+ 3, 20 and 50.
+VTK_CLASSIC = """# vtk DataFile Version 2.0
+sampleSurface
+ASCII
+DATASET POLYDATA
+POINTS 8 float
+0 0 0  1 0 0  1 1 0  0 1 0
+2 0 0  2 1 0  4 0 0  4 1 0
+POLYGONS 3 15
+4 0 1 2 3
+4 1 4 5 2
+4 4 6 7 5
+CELL_DATA 3
+FIELD attributes 1
+yPlus 1 3 float
+3 20 50
+"""
+
+# The layout OpenFOAM v2606 wrote on the cluster (job 339080, 2026-12-15): a TimeValue
+# field before POINTS, and the cell data as a FieldData array.
+VTK_V2606 = """# vtk DataFile Version 2.0
+time='40'
+ASCII
+DATASET POLYDATA
+FIELD FieldData 1
+TimeValue 1 1 float
+40
+POINTS 8 float
+0 0 0 1 0 0 1 1 0 0 1 0 2 0 0 2 1 0 4 0 0 4 1 0
+POLYGONS 3 15
+4 0 1 2 3
+4 1 4 5 2
+4 4 6 7 5
+
+CELL_DATA 3
+FIELD FieldData 1
+yPlus 1 3 float
+3 20 50
+"""
+
+VTK_51 = """# vtk DataFile Version 5.1
+sampleSurface
+ASCII
+DATASET POLYDATA
+POINTS 8 double
+0 0 0 1 0 0 1 1 0 0 1 0 2 0 0 2 1 0 4 0 0 4 1 0
+POLYGONS 4 12
+OFFSETS vtktypeint64
+0 4 8 12
+CONNECTIVITY vtktypeint64
+0 1 2 3 1 4 5 2 4 6 7 5
+CELL_DATA 3
+SCALARS yPlus float 1
+LOOKUP_TABLE default
+3 20 50
+"""
 
 HEADER = "# Time\tpatch\tmin\tmax\taverage\n"
 
@@ -23,6 +83,49 @@ def write_yplus(root: Path, time: str, rows: list[tuple[str, float, float, float
     d.mkdir(parents=True, exist_ok=True)
     body = "".join(f"{time}\t{p}\t{lo}\t{hi}\t{avg}\n" for p, lo, hi, avg in rows)
     (d / "yPlus.dat").write_text(HEADER + body, encoding="utf-8")
+
+
+class TestYplusDistribution(unittest.TestCase):
+    """From-zero plan §3.4: each run reports its area-weighted y+ and the 5-30 share."""
+
+    def test_reads_both_vtk_layouts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for text in (VTK_CLASSIC, VTK_V2606, VTK_51):
+                path = Path(tmp) / "walls.vtk"
+                path.write_text(text, encoding="utf-8")
+                areas, values = read_vtk_polydata(path)
+                self.assertEqual([round(a, 9) for a in areas], [1.0, 1.0, 2.0])
+                self.assertEqual(values, [3.0, 20.0, 50.0])
+
+    def test_area_weighted_bands_and_percentiles(self):
+        dist = yplus_distribution([1.0, 1.0, 2.0], [3.0, 20.0, 50.0])
+        self.assertEqual(dist["bands"], {"0-5": 0.25, "5-30": 0.25, "30-300": 0.5, "300+": 0.0})
+        self.assertEqual(dist["buffer_fraction"], 0.25)
+        self.assertAlmostEqual(dist["mean"], (3 + 20 + 100) / 4, places=2)
+        self.assertEqual(dist["percentiles"]["p50"], 20.0)
+        self.assertEqual(dist["percentiles"]["p95"], 50.0)
+        self.assertFalse(yplus_distribution([], [])["available"])
+
+    def test_case_reader_uses_the_newest_sample(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertFalse(read_yplus_distribution(tmp)["available"])
+            for time, text in (("400", VTK_CLASSIC.replace("3 20 50", "1 1 1")), ("800", VTK_CLASSIC)):
+                d = Path(tmp) / "postProcessing" / "yPlusSurfaces" / time
+                d.mkdir(parents=True)
+                (d / "walls.vtk").write_text(text, encoding="utf-8")
+            dist = read_yplus_distribution(tmp)
+            self.assertTrue(dist["available"])
+            self.assertEqual(dist["time"], 800.0)
+            self.assertEqual(dist["buffer_fraction"], 0.25)
+
+    def test_unreadable_sample_is_reported_not_raised(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "postProcessing" / "yPlusSurfaces" / "800"
+            d.mkdir(parents=True)
+            (d / "walls.vtk").write_text("binary junk", encoding="utf-8")
+            dist = read_yplus_distribution(tmp)
+            self.assertFalse(dist["available"])
+            self.assertIn("unreadable", dist["note"])
 
 
 class TestFindYplusFiles(unittest.TestCase):

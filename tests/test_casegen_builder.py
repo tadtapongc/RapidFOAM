@@ -280,6 +280,16 @@ class SolverFieldOutputsTest(unittest.TestCase):
     def test_vorticity_opt_in(self):
         self.assertIn("type            vorticity;", self._write(vorticity=True))
 
+    def test_y_plus_distribution_opt_in(self):
+        self.assertNotIn("yPlusSurfaces", self._write())
+        text = self._write(y_plus_distribution=True)
+        self.assertIn("type            surfaces;", text)
+        self.assertIn("formatOptions   { vtk { format ascii; legacy true; } }", text)
+        self.assertIn("patches     (body);", text)
+        self.assertIn("interpolate false;", text)
+        # Sampled after the yPlus object computes the field.
+        self.assertLess(text.index("type            yPlus;"), text.index("yPlusSurfaces"))
+
     def test_flags_disable_outputs(self):
         text = self._write(
             wall_shear_stress=False, y_plus=False,

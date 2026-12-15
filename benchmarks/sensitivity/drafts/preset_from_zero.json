@@ -31,6 +31,7 @@
   "_fixed_overrides": "Plan section 3.2 values, set explicitly so neither a benchmark's config nor the preset table changes them (merged after the case overrides, before the searched settings). The searched div(phi,U) scheme is not here. Entries marked in _fixed_not_from_3_2 are not in section 3.2: they hold the current RapidFOAM value until Phase 1 decides them.",
   "_fixed_not_from_3_2": "mesh_quality.relaxed (main pass in-iteration fallback), mesh_quality.layering_relaxed (the two-pass layer pass gate, all keys, so the main gate's 3.2 values do not change it), layers.two_pass, min_thickness_ratio, nRelaxedIter, nMedialAxisIter, nSmoothDisplacement, detectExtrusionIsland. snap.multiRegionFeatureSnap (3.2: false) is left to each benchmark, whose multi-part geometry sets it true.",
   "fixed_overrides": {
+    "field_outputs": {"y_plus_distribution": true},
     "turbulence": {"model": "kOmegaSST"},
     "wall_functions": {"nut": "nutUSpaldingWallFunction", "k": "kqRWallFunction", "omega": "omegaWallFunction"},
     "schemes": {

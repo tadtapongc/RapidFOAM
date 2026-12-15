@@ -437,7 +437,7 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `layers.max_stack_m` | float | cap on total layer-stack thickness, m (stops layers colliding in slot gaps) | unset |
 | `mesh_quality.layering_relaxed` | object | quality gate for the layer pass | `maxNonOrtho 65`, `maxInternalSkewness 5`; `fine` also sets `minDeterminant 1e-6`, `minVol 1e-20`, `minTetQuality -1e30` |
 | `mesh_quality.verdict_bands` | object | good/caution thresholds for the verdict | see `config.py`; `fine` sets `max_aspect_ratio` good 500, caution 1000 unless you set any band |
-| `field_outputs.*` | bool | `wall_shear_stress`, `y_plus`, `field_min_max` (on), `vorticity` (off) | — |
+| `field_outputs.*` | bool | `wall_shear_stress`, `y_plus`, `field_min_max` (on), `vorticity`, `y_plus_distribution` (off) | — |
 
 Expert sections (`schemes`, `relaxation`, `linear_solvers`, `simple`, `snap`, `potential_flow`,
 `grid_study`) are left out of the example config, and `mesh_quality` and `feature_extract` appear
@@ -591,6 +591,7 @@ To open a case in ParaView, create an empty marker file in it (`touch case.foam`
 | `y_plus` | `yPlus` field | near-wall resolution map |
 | `field_min_max` | `postProcessing/fieldMinMax/…` | maximum y+ value **and its location** |
 | `vorticity` (opt-in) | `vorticity` volume field | wake and tip-vortex structure |
+| `y_plus_distribution` (opt-in) | `postProcessing/yPlusSurfaces/…` (wall y+ with face geometry) | area-weighted y+ distribution in the case summary: share of wall area below 5, in the 5–30 buffer layer, 30–300 and above, and percentiles |
 
 `p` is **kinematic** (m²/s²): multiply by ρ for pascals; `Cp = p / (½ U∞²)`. Multi-part cases
 also write `forces_<part>`, shown as the per-component build-up table in the Studio.
