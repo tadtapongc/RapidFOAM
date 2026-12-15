@@ -412,6 +412,53 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
   the speed factor that converts slower-node wall times to the reference node (§6). The same runs, with the c09-era budget runs
   (`search_fast_r2.md`), fit the frozen cost function (below) and test whether each budget window
   is feasible (§12).
+
+  **Design (DRAFT 2026-12-15, not approved; `sensitivity/spaces/repeatability.json`).**
+  - *Points.* **A** = the window check's `middle` point (measured: 2.2 M DrivAer cells, 74 % layer
+    coverage), the `fast`-size point. **B** = a new `standard`-size point: surface 0.0016 L,
+    depth 4, edge +1, wake 0 at 2.5 L, ground gap 0, y⁺ 30, 10 layers at 1.1,
+    `linearUpwind` (A uses `limitedLinear 1`, so both schemes are measured). B's DrivAer
+    cell count is **not measured**: about 10–16 M by interpolating the window check, so a
+    mesh-only DrivAer run of B comes first (step 0) and B is re-picked if it falls outside
+    8–18 M. **Step 0 done (2026-12-15, jobs 339085 and 339086, 48 cores on
+    `cpu-x3850x6-01`, cases built from the uncommitted `repeats`/design files with the §3.2
+    fixed values; two earlier submissions, 339082–339083, failed in 3 s because the scratch
+    copy lacked `configs/config.json` and so the module loads):** B 14.85 M cells (inside
+    8–18 M and the 10–15 M target), layers on 80.5 % of wall faces, 5 checkMesh checks failed
+    (max skewness 17.8), stage clock 41.5 min from job start to solver end (mesh 35.6 min);
+    A 2.22 M cells (unchanged from the window check's 2.2 M under RapidFOAM's own values),
+    81.5 % layers, 3 checks failed (max skewness 7.8), 12.9 min. B is kept. Both points pass the space limits, y⁺ and the thin-stack rule on both cases
+    (last layer / finest cell: A 0.89 Ahmed, 0.23 DrivAer; B 0.81, 0.21).
+  - *Cases.* Small: Ahmed 25° (known reference, converges). Large: the DrivAer half car (the
+    budget case). Both set up exactly as the draft study's cases, with the §3.2 fixed values.
+  - *Runs.* Every run uses the same STL, settings and binary; what changes is the core count
+    (and so the scotch decomposition and snappyHexMesh's parallel mesh) and the node.
+    Batch 1 (`cpu-x3850x6-01`, idle now): Ahmed A and B at 16, 32 and 64 cores; DrivAer A at
+    32, 48 and 64; DrivAer B at 64, 48 and 32. Batch 2 (`cpu-sr850-01`, the reference node):
+    Ahmed A and B at 32, DrivAer A at 32 and DrivAer B at 64, each the twin of a batch-1 run
+    on the other node, which gives four speed-factor pairs and a fourth repeat. 16 runs, plus
+    step 0.
+  - *Timing.* Every run takes its node whole (`slurm.exclusive`) and is pinned to it
+    (`slurm.nodelist`), so SLURM runs them one at a time and no other job shares the
+    memory bandwidth; wall time comes from the stage clock. The reference node is shared
+    with other users' jobs until about 2026-12-27 (their time limits), so batch 2 waits for
+    it to be free; batch 1 does not depend on it.
+  - *Solve.* A fixed 4,000 iterations with no early stop (monitor `min_iters` above the end
+    time; the divergence guard stays on), so every repeat has a full force history for
+    replaying candidate stop rules. Fields are kept (`reconstruct: latest`).
+  - *What is measured.* Per combination and case: the spread of C<sub>D</sub>, C<sub>L</sub>
+    (mean of the last 1,000 iterations), cells and layer coverage across the repeats (the GP
+    noise floor and tie band); wall time by stage against core count and node (the cost fit
+    at 32 and 64 cores and the speed factor); the convergence-rule numbers B, K, τ,
+    τ<sub>cap</sub> and the iteration cap from the histories. Fixed now, before any run: the
+    forces are compared only within a point (never to experiment), and every run is kept,
+    including a failed or diverged one, which is reported as such.
+  - *Cost (estimate).* From the measured 14.6 core-µs per cell-iteration on the reference node
+    (c09, Ahmed 25°, 4,000 iterations, 16 cores), assumed 1.0–1.5× on the other node, with
+    Ahmed cells about 0.7× DrivAer's: about 1,800–2,700 core-hours of use. With whole nodes,
+    the allocation SLURM counts is about 4,300–6,400 core-hours (batch 1: 40–60 h on 80
+    cores; batch 2: 12–17 h on 88). B's unmeasured cell count makes this ±40 %. Calendar:
+    batch 1 about 2–3 days; batch 2 about a day once the reference node is free.
 - **Optimiser dry run**: the BoTorch pipeline is run on a synthetic two-objective test problem
   in the container, to check the failure-constraint route, the discrete-pool optimisation, the
   stop statistic and that a re-run on the same image and node type proposes the same batch.

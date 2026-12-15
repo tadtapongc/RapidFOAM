@@ -422,6 +422,58 @@ def window_case_name(point_name: str, benchmark: str) -> str:
     return f"window_{point_name}_{benchmark}"
 
 
+def _study_case(study: dict[str, Any], benchmark: str, study_path: Path, n_procs: int) -> dict[str, Any]:
+    cases = [c for c in study["cases"] if c["benchmark"] == benchmark]
+    if not cases:
+        raise ValueError(f"benchmark {benchmark!r} is not a case of {study_path}")
+    return dict(cases[0], n_procs=n_procs)
+
+
+def _point_case(
+    study: dict[str, Any],
+    case: dict[str, Any],
+    name: str,
+    point: dict[str, Any],
+    spec: dict[str, Any],
+    facts: dict[str, Any],
+    extra: dict[str, Any],
+    case_dir: Path,
+    *,
+    dry_run: bool,
+) -> Path | None:
+    """One case of a named point, set up as the study's case, with ``extra`` layered last.
+
+    The point must be feasible on the benchmark, every searched setting must reach the
+    merged config, and the generated dictionaries must hold the study's fixed values.
+    """
+    from benchmarks.run_benchmark import generate_benchmark_case
+    from benchmarks.sensitivity import (
+        fixed_values_not_written,
+        merged_search_config,
+        search_case_layers,
+        settings_not_applied,
+    )
+
+    benchmark = case["benchmark"]
+    problems = point_problems(point, spec)
+    y_plus = y_plus_check(point, facts)
+    if problems or not y_plus["feasible"]:
+        raise ValueError(f"point {name!r} is not feasible on {benchmark}: {problems or y_plus}")
+    combo = {"name": name, "settings": point_to_settings(point, spec)}
+    wrong = settings_not_applied(merged_search_config(study, case, combo), combo["settings"])
+    if wrong:
+        raise RuntimeError(f"point {name!r}: settings not applied: " + "; ".join(wrong))
+    layers = search_case_layers(study, case, combo)
+    layers.append(extra)
+    out = generate_benchmark_case(benchmark, case_dir=case_dir, dry_run=dry_run, config_overrides=layers)
+    if out is None:
+        return None
+    missing = fixed_values_not_written(Path(out), study.get("fixed_expect"))
+    if missing:
+        raise RuntimeError(f"point {name!r}: fixed values not written: " + "; ".join(missing))
+    return Path(out)
+
+
 def window_cases(
     study_path: Path,
     points_path: Path,
@@ -438,46 +490,89 @@ def window_cases(
     solve is cut to one iteration so the run reports the mesh (cells, snappyHexMesh time)
     and stops. Every point must be feasible on the benchmark.
     """
-    from benchmarks.run_benchmark import generate_benchmark_case
-    from benchmarks.sensitivity import (
-        fixed_values_not_written,
-        merged_search_config,
-        search_case_layers,
-        settings_not_applied,
-    )
-
     study = json.loads(Path(study_path).read_text(encoding="utf-8"))
     study.setdefault("name", Path(study_path).stem)
-    cases = [c for c in study["cases"] if c["benchmark"] == benchmark]
-    if not cases:
-        raise ValueError(f"benchmark {benchmark!r} is not a case of {study_path}")
-    case = dict(cases[0], n_procs=n_procs)
+    case = _study_case(study, benchmark, study_path, n_procs)
     doc = json.loads(Path(points_path).read_text(encoding="utf-8"))
     spec = load_spec(Path(points_path).parent / doc["spec"])
     facts = benchmark_facts(benchmark)
     written: list[Path] = []
     for name, point in doc["points"].items():
-        problems = point_problems(point, spec)
-        y_plus = y_plus_check(point, facts)
-        if problems or not y_plus["feasible"]:
-            raise ValueError(f"point {name!r} is not feasible on {benchmark}: {problems or y_plus}")
         # The thin-stack rule is not applied here: window checks are how its fraction is measured.
         print(f"{name}: last prism layer / finest surface cell = {last_layer_ratio(point, facts):.3f}")
-        combo = {"name": name, "settings": point_to_settings(point, spec)}
-        wrong = settings_not_applied(merged_search_config(study, case, combo), combo["settings"])
-        if wrong:
-            raise RuntimeError(f"point {name!r}: settings not applied: " + "; ".join(wrong))
-        layers = search_case_layers(study, case, combo)
-        layers.append({"case_name": window_case_name(name, benchmark),
-                       "solver": {"end_time": 1, "write_interval": 1},
-                       "slurm": {"time": doc.get("slurm_time", "04:00:00")}})
-        out = generate_benchmark_case(benchmark, case_dir=Path(cases_root) / window_case_name(name, benchmark),
-                                      dry_run=dry_run, config_overrides=layers)
+        extra = {"case_name": window_case_name(name, benchmark),
+                 "solver": {"end_time": 1, "write_interval": 1},
+                 "slurm": {"time": doc.get("slurm_time", "04:00:00")}}
+        out = _point_case(study, case, name, point, spec, facts, extra,
+                          Path(cases_root) / window_case_name(name, benchmark), dry_run=dry_run)
         if out is not None:
-            missing = fixed_values_not_written(Path(out), study.get("fixed_expect"))
-            if missing:
-                raise RuntimeError(f"point {name!r}: fixed values not written: " + "; ".join(missing))
-            written.append(Path(out))
+            written.append(out)
+    return written
+
+
+def repeat_case_name(run: dict[str, Any]) -> str:
+    node = str(run["node"]).split("-")[1]
+    return f"repeat_{run['point']}_{run['benchmark']}_{node}_{int(run['n_procs'])}c"
+
+
+def repeat_runs(doc: dict[str, Any], batch: int | None = None) -> list[dict[str, Any]]:
+    """The design's runs (all, or one batch), checked: known point, positive cores, no duplicate."""
+    runs = [r for r in doc["runs"] if batch is None or r["batch"] == batch]
+    names = [repeat_case_name(r) for r in doc["runs"]]
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        raise ValueError("runs repeat the same point, case, node and core count: " + ", ".join(dup))
+    for r in runs:
+        if r["point"] not in doc["points"]:
+            raise ValueError(f"run {repeat_case_name(r)}: unknown point {r['point']!r}")
+        if not isinstance(r["n_procs"], int) or isinstance(r["n_procs"], bool) or r["n_procs"] < 1:
+            raise ValueError(f"run of {r['point']} on {r['benchmark']}: n_procs must be a positive integer")
+    return runs
+
+
+def repeat_cases(
+    study_path: Path,
+    design_path: Path,
+    *,
+    cases_root: Path,
+    batch: int | None = None,
+    facts: dict[str, dict[str, Any]] | None = None,
+    dry_run: bool = False,
+) -> list[Path]:
+    """Cases of the Phase 0 repeatability runs (plan §6), set up exactly as the study's cases.
+
+    Each run is a named point on a benchmark at a core count, pinned to a node that it
+    takes whole (``slurm.exclusive``) so its stage-clock wall time is not shared. The solve
+    runs ``end_time`` iterations with no convergence stop (``monitor.min_iters`` above the
+    end time; the divergence guard stays on), so every repeat has a full force history.
+    Unlike the window checks, the thin-stack rule applies: these points stand for the search.
+    """
+    study = json.loads(Path(study_path).read_text(encoding="utf-8"))
+    study.setdefault("name", Path(study_path).stem)
+    doc = json.loads(Path(design_path).read_text(encoding="utf-8"))
+    spec = load_spec(Path(design_path).parent / doc["spec"])
+    end_time = int(doc["end_time"])
+    min_ratio = (spec.get("fixed") or {}).get("min_last_layer_ratio")
+    facts = dict(facts or {})
+    written: list[Path] = []
+    for run in repeat_runs(doc, batch):
+        bench = run["benchmark"]
+        if bench not in facts:
+            facts[bench] = benchmark_facts(bench)
+        point = doc["points"][run["point"]]
+        ratio = last_layer_ratio(point, facts[bench])
+        if min_ratio is not None and ratio < float(min_ratio):
+            raise ValueError(f"point {run['point']!r}: prism stack too thin on {bench} ({ratio:.3f})")
+        name = repeat_case_name(run)
+        extra = {"case_name": name,
+                 "solver": {"end_time": end_time, "write_interval": end_time, "reconstruct": "latest"},
+                 "monitor": {"min_iters": end_time + 1},
+                 "slurm": {"time": run["time"], "nodelist": run["node"], "exclusive": True}}
+        case = _study_case(study, bench, study_path, int(run["n_procs"]))
+        out = _point_case(study, case, run["point"], point, spec, facts[bench], extra,
+                          Path(cases_root) / name, dry_run=dry_run)
+        if out is not None:
+            written.append(out)
     return written
 
 
@@ -506,7 +601,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     w.add_argument("--cores", type=int, required=True)
     w.add_argument("--cases-root", type=Path, default=REPO_ROOT / "cases")
     w.add_argument("--dry-run", action="store_true")
+    r = sub.add_parser("repeats", help="cases of the Phase 0 repeatability runs (plan section 6)")
+    r.add_argument("--study", type=Path, required=True, help="study whose case set-up the cases copy")
+    r.add_argument("--design", type=Path, required=True, help="repeat design JSON (its 'spec' is relative to it)")
+    r.add_argument("--batch", type=int, help="only this batch of runs")
+    r.add_argument("--facts", type=Path, help="facts JSON (else each benchmark's STLs are read)")
+    r.add_argument("--cases-root", type=Path, default=REPO_ROOT / "cases")
+    r.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
+
+    if args.cmd == "repeats":
+        known = json.loads(args.facts.read_text(encoding="utf-8")) if args.facts else None
+        out = repeat_cases(args.study, args.design, cases_root=args.cases_root, batch=args.batch,
+                           facts=known, dry_run=args.dry_run)
+        print(f"{len(out)} case(s) written" if not args.dry_run else "dry run complete")
+        return 0
 
     if args.cmd == "window":
         out = window_cases(args.study, args.points, args.benchmark, cases_root=args.cases_root,

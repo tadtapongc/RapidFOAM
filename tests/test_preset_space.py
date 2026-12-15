@@ -292,6 +292,53 @@ class WindowCasesTest(unittest.TestCase):
             window_cases(study, points, "naca0012_wing_a8", cases_root=Path("."), n_procs=8, dry_run=True)
 
 
+class RepeatCasesTest(unittest.TestCase):
+    """Phase 0 repeatability runs: the design file builds, on Ahmed (analytic geometry)."""
+
+    DESIGN = REPO_ROOT / "benchmarks" / "sensitivity" / "spaces" / "repeatability.json"
+    STUDY = REPO_ROOT / "benchmarks" / "sensitivity" / "drafts" / "preset_from_zero.json"
+
+    def test_design_runs_are_well_formed(self):
+        from benchmarks.preset_space import repeat_case_name, repeat_runs
+
+        doc = json.loads(self.DESIGN.read_text(encoding="utf-8"))
+        runs = repeat_runs(doc)
+        self.assertEqual(len(runs), 16)
+        self.assertEqual(len(repeat_runs(doc, 2)), 4)
+        self.assertEqual(repeat_case_name(runs[0]), "repeat_A_ahmed_25deg_x3850x6_16c")
+        # Every batch-2 run is the twin of a batch-1 run on the other node (the speed factor).
+        first = {(r["point"], r["benchmark"], r["n_procs"]) for r in repeat_runs(doc, 1)}
+        self.assertTrue({(r["point"], r["benchmark"], r["n_procs"]) for r in repeat_runs(doc, 2)} <= first)
+        doc["runs"].append(dict(doc["runs"][0]))
+        with self.assertRaises(ValueError):
+            repeat_runs(doc)
+
+    def test_repeat_cases_run_long_pinned_and_whole_node(self):
+        import tempfile
+
+        from benchmarks.preset_space import repeat_cases
+        from rapidfoam.core.caseconfig import read_case_config
+
+        doc = json.loads(self.DESIGN.read_text(encoding="utf-8"))
+        doc["runs"] = [r for r in doc["runs"] if r["benchmark"] == "ahmed_25deg" and r["n_procs"] == 32]
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("sys.stdout"):
+            design = Path(tmp) / "design.json"
+            design.write_text(json.dumps(dict(doc, spec=str(self.DESIGN.parent / doc["spec"]))), encoding="utf-8")
+            out = repeat_cases(self.STUDY, design, cases_root=Path(tmp) / "cases")
+            self.assertEqual([p.name for p in out], ["repeat_A_ahmed_25deg_x3850x6_32c",
+                                                     "repeat_B_ahmed_25deg_x3850x6_32c",
+                                                     "repeat_A_ahmed_25deg_sr850_32c",
+                                                     "repeat_B_ahmed_25deg_sr850_32c"])
+            cfg = read_case_config(case_dir=out[1])
+            self.assertEqual(cfg["solver"]["end_time"], 4000)
+            self.assertEqual(cfg["monitor"]["min_iters"], 4001)
+            self.assertEqual(cfg["parallel"]["n_procs"], 32)
+            self.assertEqual(cfg["layers"]["n_layers"], 10)
+            run_sh = (out[1] / "run.sh").read_text(encoding="utf-8")
+            self.assertIn("#SBATCH --nodelist=cpu-x3850x6-01\n#SBATCH --exclusive\n", run_sh)
+            self.assertIn("#SBATCH --time=16:00:00", run_sh)
+
+
 class FactsTest(unittest.TestCase):
     def test_facts_of_an_analytic_benchmark(self):
         facts = benchmark_facts("ahmed_25deg")
