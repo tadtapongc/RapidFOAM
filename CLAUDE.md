@@ -16,7 +16,8 @@ FSAE team. Architecture, data flow and how-tos: **[docs/KNOWLEDGE_BASE.md](docs/
 npm ci && npm test                                              # JSDOM front-end tests (needs Node >= 18)
 ```
 
-- 20 shell-script tests skip on Windows ("Requires Linux bash") — CI runs them on Ubuntu.
+- 32 tests skip on Windows, mostly shell scripts ("Requires Linux bash") — CI runs them on Ubuntu.
+  Expect 1,040 Python tests and 160 JS tests (2026-12-15).
 - OpenFOAM is not installed locally; nothing here can run a real mesh/solve. Verify
   generation with tests, dry runs and goldens; real runs happen on the SLURM cluster.
 
@@ -40,7 +41,8 @@ npm ci && npm test                                              # JSDOM front-en
 - Mesh-changing heuristics stay **off by default** unless the user decides otherwise.
 - Web: validate `case_name`/job ids with the regexes in `web/state.py`, `shlex.quote`
   remote paths, keep CORS and the bind host local-only.
-- Every bug fix gets a regression test (`tests/test_regressions.py` or the module's test).
+- Every bug fix gets a regression test (`tests/test_regressions.py` or the module's test); Studio
+  behaviour gets a JSDOM test in `tests/js/`.
 - New config option checklist: default + `validate()` + consumer + test + README table +
   commented entry in `configs/config.json` + CHANGELOG `[Unreleased]`.
 
@@ -49,4 +51,10 @@ npm ci && npm test                                              # JSDOM front-en
 - Default frame: flow `-z`, downforce `-y` (up `+y`), symmetry at `x = 0`. Derive axes via
   `core.axes`; never hard-code indices.
 - STL must be ASCII, in metres; the STL stem is the OpenFOAM patch name.
-- Commits: conventional style (`feat(meshing): …`, `fix(postproc): …`, `docs: …`).
+- Auto domain: built-in factors are 4 L upstream / 8 L downstream / 4 W / 4 H
+  (`meshing/domain.py`). They move to 5 L / 10 L only together with the rebuilt presets;
+  until then `configs/config.json` sets 5 / 10 itself. Blockage sizing stays opt-in.
+- `configs/config.json` is the config the Studio loads first: keep its `stl_files` empty
+  and every optional key either documented or `_`-prefixed (inactive).
+- Commits: conventional style (`feat(meshing): …`, `fix(postproc): …`, `docs: …`). `dev` is kept
+  level with `main` (fast-forward only).

@@ -57,7 +57,8 @@ benchmarks/         wind-tunnel validation cases (<name>/config.json + reference
   sensitivity.py    study tool: presets / variants / grid / mesh screens / preset searches
   sensitivity/      study files (*.json), notes/ (run logs, plans), results/ (recorded reports)
   cfmesh/           cfMesh twin and hybrid mesher experiments, wall_cells.py (first-cell heights)
-configs/config.json the documented example config (other configs/ files are git-ignored)
+configs/config.json the documented example config the Studio loads first (other configs/ files are git-ignored);
+                    ships with `stl_files: []` and a 5 L / 10 L domain
 stl/, cases/        user geometry and generated cases (git-ignored)
 ```
 
@@ -120,8 +121,14 @@ CLI, the Studio and external drivers (`build_case_from_dict`, the benchmarks):
    otherwise derived from flow/up axes).
 5. **Analyse geometry** — one streaming pass per STL (`stl_analyze_full`):
    bbox, triangle count, `EdgeStats`, `FeatureAngleStats` (O(1) memory).
-6. **Domain** — `meshing.domain.compute_domain_box` (padding factors by
-   fidelity; ground/symmetry/free-air handling).
+6. **Domain** — `meshing.domain.compute_domain_box`: wall distances are
+   `DOMAIN_PADDING_FACTORS` (4 L up, 8 L down, 4 W lateral, 4 H top; the same
+   for every preset) unless `domain.*_factor` is set; extents under 0.1 m count
+   as 0.1 m. Opt-in `domain.blockage` then moves the side and top walls out
+   (never in) by one equal clearance until frontal area / cross-section is at
+   most the target (frontal area rasterised by `geometry/frontal.py`, clipped
+   to the domain window; cached in `cases/.cache/frontal_area.json`). Ground,
+   symmetry and free-air handling as before.
 7. **Preset** — `meshing.presets.apply_fidelity_preset(cfg, is_set)` fills only
    fields the user did not set (`config.user_set` checks top level *and*
    `overrides`).
@@ -189,7 +196,8 @@ into `meshDiagnostics/` and summarise them into `meshDiagnostics/first_layer.jso
 
 - `DEFAULT_CONFIG` is the **single source of every default**. A new setting
   needs: a default here, validation in `validate()`, a consumer, a test, and
-  usually a README row + a commented entry in `configs/config.json`.
+  usually a README row + a commented entry in `configs/config.json` (keep its
+  `stl_files` empty: the Studio loads this file first).
 - `STL_DIR = "stl"`, `CASE_DIR = "cases"` are fixed, not configurable; the web
   layer relies on them for path-traversal checks.
 - `validate()` checks container types first, then ranges. Expert sections are
@@ -200,10 +208,10 @@ into `meshDiagnostics/` and summarise them into `meshDiagnostics/first_layer.jso
 | Module | Role |
 | --- | --- |
 | `presets.py` | `FIDELITY_PRESETS` (`fast` / `standard` / `fine`) + `apply_fidelity_preset` — the *only* preset application, shared by CLI and Studio preview |
-| `domain.py` | domain box; `GROUND_EMBED`; ground vs free-air detection (from `"ground"` face presence in `face_assignments`) |
+| `domain.py` | domain box; `DOMAIN_PADDING_FACTORS`; opt-in blockage sizing (`blockage_clearance`, `_apply_blockage`); `GROUND_EMBED` (wake boxes reach 1 cm below the ground on purpose); ground vs free-air detection (from `"ground"` face presence in `face_assignments`) |
 | `params.py` | `compute_mesh_params`: base cell = longest extent / `cells_per_length`, distance shells, wake boxes, gap refinement, grading |
 | `sizing.py` | opt-in feature-based auto-size, feature-angle derivation, per-surface levels, `apply_mesh_regions` |
-| `grading.py` | opt-in `blockMesh` `simpleGrading` toward ground/symmetry |
+| `grading.py` | opt-in background grading (`mesh_params.grading`): `"auto"` grades from the ground/symmetry planes outward (`simpleGrading`); `"core"` keeps cubic cells over `refined_extent` + `CORE_PADDING_CELLS` (4) and grades outward on every axis (multi-grading); both off by default |
 | `ground_gap.py` | opt-in `groundGapBox` (`mesh_params.ground_gap`): ground to the named parts' underside, found by vertical rays over a footprint grid; skipped when the gap / flow length ≥ `max_gap_ratio` |
 | `layers.py` | y+ target → absolute first-layer height (flat-plate `u_tau`), clamp to `maxFaceThicknessRatio × finest layered cell`, optional `y_plus_fit`, optional `max_stack_m` stack cap, ground-layer policy |
 | `quality.py` | `QUALITY_LIMITS` (main gate), `RELAXED_LIMITS`, `LAYERING_LIMITS` — **single tuning source** for snappy `meshQualityControls` |
@@ -309,6 +317,15 @@ its refinement boxes (`regions_preview`) next to the layer and per-surface reado
 cannot disagree with the mesh. Anything that needs triangles (the `domain.blockage` frontal area, the
 ground-gap parts) reads the cached display copy (`preview_stl_path`) instead of a large STL; generation
 always reads the full files.
+
+**Studio geometry and domain panel (2026-12-15).** STLs over 40 MB get a vertex-clustered display copy
+(`routers/stl._display_preview`, cached in the temp folder; DrivAer frontal area within 0.12 % of the full
+file). The viewer draws the plan's refinement boxes (`viewer.updateRefinementRegions`, labels sized in
+screen pixels, clamped 9–14 px); the Refinement boxes panel edits `mesh_params.extra_refinement_regions`
+and the ground-gap override (auto/on/off, level, parts). The domain dropdown is Auto / Auto + blockage
+target / Custom coordinates (`updateDomainModeUI`; option labels from the factors in use,
+`updateAutoDomainLabel`). A config with an empty `stl_files` stays empty, and with no STL and no explicit
+`domain_box` the viewer draws no domain (the server would size one around a stand-in car).
 
 ---
 

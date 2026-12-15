@@ -466,6 +466,15 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
     (DrivAer A, 32/48), 339106–339107 (DrivAer B, 48/32), 339108–339110 (Ahmed B, 48/32/16).
     At submission another user's higher-priority 64-core job was waiting for the same node
     (expected start 2026-12-29), so batch 1 runs in the gaps before it (backfill).
+    **Results so far (2026-12-15):** 339101 (Ahmed A, 16 cores) and 339102 (Ahmed A, 32 cores)
+    completed. **339104 (DrivAer A, 32 cores) diverged** at iteration 122 of 4,000: same mesh as
+    step 0's A (2.22 M cells, layers on 82 % of wall faces, 3 checkMesh failures, max skewness 7.8);
+    k grew from about iteration 100 (max 3 × 10⁶), the worst values on `drivaer_wheels` (wall
+    shear about 10⁶, y⁺ up to 1.9 × 10⁵ near (0.27, 0.69, −0.17)); the divergence guard stopped
+    it cleanly with fields written (downforce 4.6 × 10⁴ N against a median of 771 N). It is the
+    first full solve of A on DrivAer (the window check ran one iteration). Kept as a diverged run,
+    not resubmitted or tuned; 339105 (the same point at 48 cores) shows whether it depends on the
+    decomposition.
     Batch 1 was built before the domain rule and grading (§3.2, decided after its submission):
     its domains block 3.5 % (Ahmed) and 3.0 % (DrivAer). Its noise and force histories stand for
     that domain. **Open:** batch 2 either keeps batch 1's domain (built from `a3abab3`, so its
@@ -521,6 +530,24 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
     if only it passes, no grading (level depth alone sets the far field) if neither does.
     Submitted 2026-12-15: jobs 339121 (Ahmed, core) and 339122 (DrivAer, core, mesh only);
     background blocks as built: Ahmed 56×61×318 (1.09 M), DrivAer 318×56×59 (1.05 M).
+  - *Deviation, 2026-12-15 (user), before any grading-check run started:* the six jobs waited
+    behind batch 1 (higher priority) and could not start at 48 cores (44 free on the node); the
+    scheduler's first estimate was 2026-12-23. Cancelled (339112–339115, 339121, 339122) and
+    resubmitted unchanged except for **32 cores** (`decomposeParDict`, `--ntasks`, `n_procs`),
+    **3 GB per core** (96 GB, as before) and walltime ×1.5: jobs 339236 (DrivAer graded),
+    339237 (DrivAer uniform), 339238 (DrivAer core), 339239 (Ahmed graded), 339240 (Ahmed
+    uniform), 339241 (Ahmed core). All variants moved together, so the graded-against-uniform
+    comparison and its rules are unchanged; wall times are again indicative only. Batch 1's
+    pending jobs (339103, 339105–339110) are held (`scontrol hold`) so the grading check runs
+    first; released by `scontrol release` afterwards.
+    *Second change, same evening (user), still before any run:* the 32-core jobs were again
+    estimated to start 2026-12-23 (both nodes nearly full), so the three DrivAer mesh-only jobs
+    moved to **16 cores, 6 GB per core** (96 GB, as before), walltime 8 h: 339242 (graded),
+    339243 (uniform), 339244 (core), replacing 339236–339238. 339242 started at once on
+    `cpu-sr850-01`; the other two were estimated for 2026-12-16. The three DrivAer variants share
+    the core count, so their comparison is unchanged; the Ahmed runs (339239–339241) stay at
+    32 cores. Different nodes or core counts between the DrivAer runs and the Ahmed runs do not
+    enter any rule (each rule compares variants of one case).
   - *Also reported, not judged.* Cells, wall time (shared node, indicative only), and the change
     from the old domain (3.5 %) to the new one (0.5 %) in C<sub>D</sub> and C<sub>L</sub>.
 - **Optimiser dry run**: the BoTorch pipeline is run on a synthetic two-objective test problem
