@@ -28,6 +28,7 @@ from rapidfoam.web.schemas import (
 from rapidfoam.web.services.downloads import _run_download
 from rapidfoam.web.services.geometry import (
     _local_stl_exists,
+    frontal_area_cache_file,
     layer_preview,
     per_surface_preview,
     preview_frontal_area,
@@ -174,27 +175,34 @@ async def api_geometry_domain_box(req: DomainBoxRequest) -> dict[str, Any]:
         else:
             domain = compute_domain_box(merged, bounds_tuple)
             blockage = merged.get("domain", {}).get("blockage")
-            # Frontal area from the display copies (instant once cached; within about a percent), with
-            # the same rule as case generation when a target is set, which measures the full STLs.
+            # Frontal area of the full STLs, exactly as case generation measures it and from the same
+            # cache, so a blockage target gives the walls generation will. The window comes from the exact
+            # bounds read on the server, as in generation (the browser's may be float32-rounded).
             # Without a target it is still reported, so the Studio shows the blockage of the domain drawn.
             if stl_by_stem:
-                lo, hi = bounds_tuple
-                window = (max(lo[lateral_idx], domain["min"][lateral_idx]),
-                          min(hi[lateral_idx], domain["max"][lateral_idx]),
-                          max(lo[up_idx], domain["min"][up_idx]), min(hi[up_idx], domain["max"][up_idx]))
-                # Without a target only an already-built display copy is used: the readout is a bonus and
-                # must not hold the preview up while a large file's copy is built.
+                exact = (computed_min, computed_max) if computed_min[0] != float("inf") else bounds_tuple
+                lo, hi = exact
+                factor_box = compute_domain_box(merged, exact)
+                window = (max(lo[lateral_idx], factor_box["min"][lateral_idx]),
+                          min(hi[lateral_idx], factor_box["max"][lateral_idx]),
+                          max(lo[up_idx], factor_box["min"][up_idx]), min(hi[up_idx], factor_box["max"][up_idx]))
+                # Without a target the readout is a bonus: an area not yet measured is measured in the
+                # background, the domain is returned at once and the Studio asks again ("pending").
+                cache_file = frontal_area_cache_file(PROJECT_ROOT)
                 area = await run_in_threadpool(lambda: preview_frontal_area(
-                    list(stl_by_stem.values()), (lateral_idx, up_idx), window, build=bool(blockage)))
+                    list(stl_by_stem.values()), (lateral_idx, up_idx), window, cache_file, wait=bool(blockage)))
                 if area is not None:
                     if blockage:
-                        domain = compute_domain_box(merged, bounds_tuple, frontal_area=area)
+                        domain = compute_domain_box(merged, exact, frontal_area=area)
                     section = ((domain["max"][lateral_idx] - domain["min"][lateral_idx])
                                * (domain["max"][up_idx] - domain["min"][up_idx]))
                     blockage_info = {"target": float(blockage) if blockage else None,
                                      "frontal_area": round(area, 6),
                                      "blockage": round(area / section, 6) if section > 0 else None,
                                      "preview": True}
+                else:
+                    blockage_info = {"target": None, "frontal_area": None, "blockage": None,
+                                     "preview": True, "pending": True}
             elif blockage:
                 blockage_info = {"target": float(blockage), "frontal_area": None, "blockage": None,
                                  "preview": True, "note": "no local STL to measure the frontal area"}

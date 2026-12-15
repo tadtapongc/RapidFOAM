@@ -90,6 +90,17 @@ class TestWebAPI(unittest.TestCase):
         _telemetry_service.clear_remote_telemetry_cache()
         from rapidfoam.web.routers import cases as _cases_router
         _cases_router._invalidate_local_cases_cache()
+        # The domain preview measures frontal areas into generation's cache under cases/: keep the
+        # project's own cache untouched, and let background measurements finish before the folder goes.
+        from rapidfoam.web.routers import case as _case_router
+        from rapidfoam.web.services.geometry import wait_for_background_measurements
+
+        area_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(area_tmp.cleanup)
+        self.addCleanup(wait_for_background_measurements)
+        p = patch.object(_case_router, "frontal_area_cache_file", lambda _root: Path(area_tmp.name) / "area.json")
+        p.start()
+        self.addCleanup(p.stop)
 
     def test_saved_cluster_config(self):
         """Test retrieving cached cluster config with password redacted."""
@@ -1251,7 +1262,11 @@ class TestWebAPI(unittest.TestCase):
         self.addCleanup(p.stop)
         req = DomainBoxRequest(config={"flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
                                        "stl_files": ["car.stl"], "mesh_params": {"auto_size": True}})
+        from rapidfoam.web.services.geometry import wait_for_background_measurements
+
         with patch.object(case_router, "stl_analyze_full", side_effect=real_analyze) as spy:
+            asyncio.run(api_geometry_domain_box(req))
+            wait_for_background_measurements()  # the blockage readout is measured in the background
             first = asyncio.run(api_geometry_domain_box(req))
             second = asyncio.run(api_geometry_domain_box(req))
         self.assertEqual(spy.call_count, 1)

@@ -300,8 +300,11 @@ rapidfoam-studio        # or: python -m rapidfoam.web.app   (--port, --no-browse
    updates live. The domain choice under Domain & ground is **Auto** (walls at multiples of the body's
    size), **Auto + blockage target** (sets `domain.blockage`, 0.5 % unless you change it, and moves the side
    and top walls out to meet it) or **Custom coordinates**. With plain Auto the readout still shows the
-   blockage of the domain drawn (the frontal area is read from the viewer's display copy, within about
-   0.1 % on DrivAer; generation measures the full STLs). The refinement boxes
+   blockage of the domain drawn. The frontal area is measured on the full STLs exactly as generation does
+   and kept in the same cache (`cases/.cache/frontal_area.json`), so each STL version is measured once for
+   both; the first time, the domain shows at once and the readout says it is measuring until the number is
+   in (about 2 s for a 30 MB car, 8 s for the 650 MB DrivAer body). With a blockage target the walls depend
+   on the area, so that first preview waits for it. The refinement boxes
    the mesher will use (near and far wake, ground gap, your own) are drawn too, coloured by level and
    labelled with their cell size; toggle them with **Boxes**. Under **Overrides → Refinement boxes**
    add your own (`mesh_params.extra_refinement_regions`): **New box around geometry** starts one, the

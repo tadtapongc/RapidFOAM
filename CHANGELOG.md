@@ -19,6 +19,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Web Studio: the frontal area is exact, shared with generation, and never holds the domain up.** The
+  blockage readout and the blockage-sized domain used to measure the frontal area on the full STL for files
+  up to 40 MB and on the simplified display copy above (thin parts such as a wing lost a few percent), kept
+  it only in memory, and held the whole domain reply while measuring: 12-16 s for a 30 MB car with large
+  triangles. The Studio now measures the full STLs the way generation does, with the server's exact bounds,
+  and keeps the result in generation's cache (`cases/.cache/frontal_area.json`): each STL version is
+  measured once for both, a blockage target gives exactly the walls generation will, and a restart keeps
+  the numbers. Without a target the domain comes back at once and the readout says it is measuring until
+  the number is in. `frontal_area` also fills each triangle by column strips instead of testing every
+  pixel, with the same pixels: that 30 MB car takes 1.7 s instead of 11 s.
 - **Web Studio: removing the last STL resets the 3D view.** The camera, zoom-out limit, flow arrow, origin
   axes (scaled up to the domain) and ground grid (moved to the domain floor) used to stay as the removed
   geometry left them; they now go back to the page-load view. The same happens when a config with no STLs

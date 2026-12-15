@@ -314,16 +314,23 @@ domain-box request and shares concurrent STL loads.
 **The domain-box preview is the mesh plan.** `/api/geometry/domain-box` builds the same
 `build_mesh_plan` as generation (`web/services/geometry.preview_plan`, once per request) and returns
 its refinement boxes (`regions_preview`) next to the layer and per-surface readouts, so the viewer
-cannot disagree with the mesh. Anything that needs triangles (the `domain.blockage` frontal area, the
-ground-gap parts) reads the cached display copy (`preview_stl_path`) instead of a large STL; generation
-always reads the full files. The preview reads the full STLs only when `mesh_params.auto_size` or
+cannot disagree with the mesh. The ground-gap parts read the cached display copy (`preview_stl_path`)
+instead of a large STL; generation always reads the full files. The frontal area does not: the Studio
+measures the full STLs with `cached_frontal_area` and generation's cache (`frontal_area_cache_file`:
+`cases/.cache/frontal_area.json`), with the window from the server's exact bounds, so a blockage target
+gives exactly the walls generation will, and each STL version is measured once for both. Without a target
+an area not yet cached is measured in a background thread (`preview_frontal_area(wait=False)`, one per
+input set) and the reply says `domain_blockage.pending`; the Studio asks again every 1.5 s
+(`_scheduleBlockageRecheck`). `frontal_area` fills each triangle by column strips (`_fill_triangle`), the
+same pixels as the per-pixel test (`StripRasterTest` keeps that test as the reference): a 30 MB car with
+large triangles takes 1.7 s instead of 11 s. The preview reads the full STLs only when `mesh_params.auto_size` or
 `auto_feature_angle` needs their edge or angle statistics (`_needs_stl_statistics`); otherwise it takes
 the exact bounds from the library cache (`routers/stl._stl_info_cached`, kept on disk). A large upload
 asks for the domain as soon as the file is saved, before its display copy is drawn.
 
 **Studio geometry and domain panel (2026-12-15).** STLs over 40 MB get a vertex-clustered display copy
-(`routers/stl._display_preview`, cached in the temp folder; DrivAer frontal area within 0.12 % of the full
-file). The viewer draws the plan's refinement boxes (`viewer.updateRefinementRegions`, labels sized in
+(`routers/stl._display_preview`, cached in the temp folder) for drawing; areas are measured on the full
+files (above). The viewer draws the plan's refinement boxes (`viewer.updateRefinementRegions`, labels sized in
 screen pixels, clamped 9–14 px); the Refinement boxes panel edits `mesh_params.extra_refinement_regions`
 and the ground-gap override (auto/on/off, level, parts). The domain dropdown is Auto / Auto + blockage
 target / Custom coordinates (`updateDomainModeUI`; option labels from the factors in use,

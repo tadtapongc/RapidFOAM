@@ -1,7 +1,9 @@
 """Studio preview of the refinement boxes and of the blockage-sized domain (/api/geometry/domain-box)."""
 
 import asyncio
+import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -30,12 +32,19 @@ class RefinementPreviewTest(unittest.TestCase):
         p = patch.object(case_router, "PROJECT_ROOT", self.root)
         p.start()
         self.addCleanup(p.stop)
-        geometry_service._area_cache.clear()
+        # Cleanups run last-first: background measurements finish before the folder is removed.
+        self.addCleanup(geometry_service.wait_for_background_measurements)
 
     def preview(self, **cfg):
         cfg.setdefault("flow", FLOW)
         cfg.setdefault("stl_files", ["car.stl"])
         return asyncio.run(api_geometry_domain_box(DomainBoxRequest(config=cfg)))
+
+    def settled(self, **cfg):
+        """The reply once any background area measurement it started has finished."""
+        self.preview(**cfg)
+        geometry_service.wait_for_background_measurements()
+        return self.preview(**cfg)
 
     def test_wake_boxes_come_with_level_and_cell_size(self):
         res = self.preview()
@@ -83,7 +92,7 @@ class RefinementPreviewTest(unittest.TestCase):
 
     def test_blockage_sizes_the_previewed_domain_like_generation(self):
         # Regression: the Studio drew the factor-sized domain even with domain.blockage set.
-        plain = self.preview()
+        plain = self.settled()
         res = self.preview(domain={"blockage": 0.005})
         info = res["domain_blockage"]
         self.assertTrue(info["preview"])
@@ -109,19 +118,61 @@ class RefinementPreviewTest(unittest.TestCase):
         self.assertGreater(info["blockage"], 0.005)
 
     def test_blockage_area_is_measured_once_per_file_version(self):
-        with patch.object(geometry_service, "frontal_area", wraps=geometry_service.frontal_area) as spy:
-            self.preview(domain={"blockage": 0.005})
-            self.preview(domain={"blockage": 0.005})
-        self.assertEqual(spy.call_count, 1)
+        from rapidfoam.geometry import frontal as frontal_mod
 
-    def test_no_target_never_builds_a_display_copy(self):
-        # The no-target readout must not hold the preview up building a large file's display copy.
+        with patch.object(frontal_mod, "frontal_area", wraps=frontal_mod.frontal_area) as spy:
+            self.preview(domain={"blockage": 0.005})
+            self.preview(domain={"blockage": 0.005})
+            self.settled()  # the no-target readout of the same window: already measured
+        self.assertEqual(spy.call_count, 1)
+        # Kept on disk in generation's cache, so it outlives a Studio restart and generation reuses it.
+        self.assertTrue((self.root / "cases" / ".cache" / "frontal_area.json").is_file())
+
+    def test_area_is_the_full_stl_whatever_the_size(self):
+        # Regression: files over 40 MiB were measured on their display copy (thin parts lost area).
         with patch("rapidfoam.web.routers.stl.PREVIEW_MIN_BYTES", 10), \
-                patch("rapidfoam.web.routers.stl.display_preview_ready", return_value=False), \
                 patch("rapidfoam.web.routers.stl._display_preview") as build:
-            res = self.preview()
+            res = self.settled()
         build.assert_not_called()
-        self.assertIsNone(res["domain_blockage"])
+        window = (-0.2, 0.2, 0.0, 0.3)
+        self.assertAlmostEqual(res["domain_blockage"]["frontal_area"],
+                               round(frontal_area([self.root / "stl" / "car.stl"], (0, 1), window), 6), places=9)
+
+    def test_no_target_returns_the_domain_at_once_and_measures_in_the_background(self):
+        # Regression: a 30 MB car held the domain reply 12-16 s while its area was measured.
+        gate = threading.Event()
+        from rapidfoam.geometry import frontal as frontal_mod
+
+        real = frontal_mod.frontal_area
+
+        def slow(*args, **kwargs):
+            gate.wait(10)
+            return real(*args, **kwargs)
+
+        with patch.object(frontal_mod, "frontal_area", side_effect=slow):
+            first = self.preview()
+            self.assertTrue(first["domain_box"])
+            self.assertEqual(first["domain_blockage"], {"target": None, "frontal_area": None, "blockage": None,
+                                                        "preview": True, "pending": True})
+            self.assertTrue(self.preview()["domain_blockage"]["pending"], "still measuring: asked again")
+            gate.set()
+            geometry_service.wait_for_background_measurements()
+        done = self.preview()["domain_blockage"]
+        self.assertNotIn("pending", done)
+        self.assertGreater(done["frontal_area"], 0)
+        self.assertEqual(first["domain_box"], self.preview()["domain_box"], "the box never waited for the area")
+
+    def test_studio_and_generation_share_the_measurement(self):
+        from rapidfoam.casegen.builder import build_case_from_dict
+        from rapidfoam.geometry import frontal as frontal_mod
+
+        studio = self.preview(domain={"blockage": 0.005})
+        with patch.object(frontal_mod, "frontal_area", side_effect=AssertionError("measured twice")):
+            case = build_case_from_dict({"case_name": "c", "stl_files": ["car.stl"], "flow": FLOW,
+                                         "domain": {"blockage": 0.005}}, self.root, reporter=lambda _: None)
+        cfg = json.loads((case / "case_config.json").read_text(encoding="utf-8"))
+        self.assertEqual(cfg["domain_box"], studio["domain_box"])
+        self.assertEqual(cfg["domain_blockage"]["frontal_area"], studio["domain_blockage"]["frontal_area"])
 
     def test_blockage_without_local_stl_says_so(self):
         res = self.preview(stl_files=[], domain={"blockage": 0.005})
@@ -147,7 +198,8 @@ class PreviewSkipsFullAnalysisTest(unittest.TestCase):
         p = patch.object(case_router, "PROJECT_ROOT", self.root)
         p.start()
         self.addCleanup(p.stop)
-        geometry_service._area_cache.clear()
+        # Cleanups run last-first: background measurements finish before the folder is removed.
+        self.addCleanup(geometry_service.wait_for_background_measurements)
         case_router._analysis_cache.clear()
         self.full_reads = []
         real = case_router._analyze_cached
@@ -165,6 +217,11 @@ class PreviewSkipsFullAnalysisTest(unittest.TestCase):
         cfg.setdefault("stl_files", ["car.stl", "wing.stl"])
         return asyncio.run(api_geometry_domain_box(DomainBoxRequest(config=cfg)))
 
+    def settled(self, **cfg):
+        self.preview(**cfg)
+        geometry_service.wait_for_background_measurements()
+        return self.preview(**cfg)
+
     def test_default_config_does_not_read_the_full_files(self):
         self.preview()
         self.assertEqual(self.full_reads, [])
@@ -172,7 +229,7 @@ class PreviewSkipsFullAnalysisTest(unittest.TestCase):
     def test_skipped_preview_matches_the_full_analysis(self):
         for extra in ({}, {"domain": {"blockage": 0.005}}, {"mesh_params": {"grading": "core"}}):
             with self.subTest(extra=extra):
-                skipped = self.preview(**extra)
+                skipped = self.settled(**extra)
                 with patch.object(case_router, "_needs_stl_statistics", return_value=True):
                     full = self.preview(**extra)
                 self.assertTrue(skipped["domain_box"] and skipped["refinement"]["regions"])

@@ -121,6 +121,104 @@ class FrontalAreaTest(unittest.TestCase):
         self.assertAlmostEqual(frontal_area([a, b], (0, 1), (0.0, 0.4, 0.0, 0.1)), 0.02, delta=0.02 * 0.01)
 
 
+def _reference_mask(tris, na, nb):
+    """The per-pixel rasteriser frontal_area used until 2026-12-15, kept as the definition of the pixels."""
+    import math
+
+    mask = bytearray(na * nb)
+    for (x0, y0), (x1, y1), (x2, y2) in tris:
+        i_lo = max(0, math.ceil(min(x0, x1, x2) - 0.5))
+        i_hi = min(na - 1, math.floor(max(x0, x1, x2) - 0.5))
+        if i_lo > i_hi:
+            continue
+        j_lo = max(0, math.ceil(min(y0, y1, y2) - 0.5))
+        j_hi = min(nb - 1, math.floor(max(y0, y1, y2) - 0.5))
+        if j_lo > j_hi:
+            continue
+        det = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+        if det == 0.0:
+            continue
+        for i in range(i_lo, i_hi + 1):
+            px = i + 0.5 - x2
+            for j in range(j_lo, j_hi + 1):
+                py = j + 0.5 - y2
+                l1 = ((y1 - y2) * px + (x2 - x1) * py) / det
+                if l1 < 0.0:
+                    continue
+                l2 = ((y2 - y0) * px + (x0 - x2) * py) / det
+                if l2 >= 0.0 and l1 + l2 <= 1.0:
+                    mask[i * nb + j] = 1
+    return mask
+
+
+class StripRasterTest(unittest.TestCase):
+    """Column strips set exactly the pixels the per-pixel test picks (identical blockage domains)."""
+
+    NA, NB = 61, 47
+
+    def _strips(self, tris):
+        mask = bytearray(self.NA * self.NB)
+        ones = b"\x01" * self.NB
+        for (x0, y0), (x1, y1), (x2, y2) in tris:
+            frontal_mod._fill_triangle(mask, self.NA, self.NB, ones, x0, y0, x1, y1, x2, y2)
+        return mask
+
+    def _check(self, tris):
+        for k, tri in enumerate(tris):  # one at a time, so a mismatch names its triangle
+            got, want = self._strips([tri]), _reference_mask([tri], self.NA, self.NB)
+            if got != want:
+                self.fail(f"triangle {k} {tri}: strips {got.count(1)} px, per-pixel {want.count(1)} px")
+
+    def test_random_triangles_large_small_and_thin(self):
+        import random
+
+        rnd = random.Random(20261215)
+        tris = []
+        for _ in range(1500):
+            span = rnd.choice((0.3, 2.0, 15.0, 80.0))
+            cx, cy = rnd.uniform(-10, 70), rnd.uniform(-10, 57)
+            tris.append(tuple((cx + rnd.uniform(-span, span), cy + rnd.uniform(-span, span)) for _ in range(3)))
+        for _ in range(500):  # slivers: a long edge and a third vertex just off it
+            (ax, ay), (bx, by) = [(rnd.uniform(-5, 66), rnd.uniform(-5, 52)) for _ in range(2)]
+            t = rnd.random()
+            off = rnd.choice((1e-9, 1e-4, 0.05, 0.6))
+            tris.append(((ax, ay), (bx, by), (ax + t * (bx - ax) + off, ay + t * (by - ay) - off)))
+        self._check(tris)
+
+    def test_vertices_on_pixel_centres_and_edges(self):
+        import random
+
+        rnd = random.Random(7)
+        # Halves and quarters put vertices and whole edges exactly through pixel centres (k + 0.5) and
+        # pixel boundaries: the ties a rounding difference would show up on.
+        grid = [k / 4 for k in range(-8, 4 * 62)]
+        tris = []
+        for _ in range(3000):
+            tris.append(tuple((rnd.choice(grid), rnd.choice(grid[:4 * 50])) for _ in range(3)))
+        tris += [((0.5, 0.5), (40.5, 0.5), (0.5, 30.5)), ((40.5, 30.5), (40.5, 0.5), (0.5, 30.5)),
+                 ((3.5, -2.0), (3.5, 60.0), (9.25, 20.0)), ((-3, 5.5), (70, 5.5), (20, 5.5)),
+                 ((0, 0), (61, 0), (0, 47)), ((-100, -100), (200, -100), (-100, 200))]
+        self._check(tris)
+
+    def test_frontal_area_of_a_real_file_is_unchanged(self):
+        import math
+
+        with tempfile.TemporaryDirectory() as tmp:
+            stl = Path(tmp) / "body.stl"
+            tris = box_triangles((-0.31, 0.0, -1.2), (0.47, 0.83, 1.1)) + \
+                box_triangles((0.2, 0.1, 0.0), (0.9, 0.5, 0.4))
+            write_stl(stl, "body", tris)
+            window = (-0.5, 0.95, -0.05, 0.9)
+            mask, h = frontal_mod.frontal_mask([stl], (0, 1), window, 400)
+            na = max(1, math.ceil((window[1] - window[0]) / h))
+            nb = max(1, math.ceil((window[3] - window[2]) / h))
+            proj = []
+            for _n, a, b, c in tris:
+                proj.append(tuple(((v[0] - window[0]) / h, (v[1] - window[2]) / h) for v in (a, b, c)))
+            self.assertEqual(mask, _reference_mask(proj, na, nb))
+            self.assertEqual(frontal_area([stl], (0, 1), window, 400), mask.count(1) * h * h)
+
+
 class FrontalAreaCacheTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

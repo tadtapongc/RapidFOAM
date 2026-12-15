@@ -2976,6 +2976,42 @@ test('with no STL selected the domain preview is cleared, not drawn around a sta
   assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), [[-2, 0, -9], [2, 5, 40]], 'explicit coordinates are still drawn');
 });
 
+test('a frontal area still being measured shows as measuring and is asked for again', async () => {
+  const app = await makeApp('<div id="cfg-domain-blockage-preview"></div><div id="viewer-domain-badge"></div>');
+  const Cls = app.constructor;
+  const saved = Cls.BLOCKAGE_RECHECK_MS;
+  Cls.BLOCKAGE_RECHECK_MS = 5;
+  try {
+    const replies = [
+      { domain_box: { min: [0, 0, -9], max: [2, 2, 9] }, domain_blockage: { pending: true, preview: true } },
+      { domain_box: { min: [0, 0, -9], max: [2, 2, 9] }, domain_blockage: { pending: true, preview: true } },
+      { domain_box: { min: [0, 0, -9], max: [2, 2, 9] },
+        domain_blockage: { target: null, frontal_area: 0.55, blockage: 0.0248, preview: true } },
+    ];
+    let requests = 0;
+    app._window.fetch = async () => ({ ok: true, json: async () => replies[Math.min(requests++, 2)] });
+    app.viewer = null;
+    app.activeConfig = { stl_files: ['car.stl'] };
+    await app.updateDomainBoxVisualization(false);
+    const readout = () => app._window.document.getElementById('cfg-domain-blockage-preview').textContent;
+    assert.match(readout(), /Measuring the frontal area/);
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(requests, 3, 'asked again while pending, then stopped');
+    assert.match(readout(), /Blockage of this domain ≈ 2\.48 %/);
+
+    // A newer request (the settings changed) takes over: the old recheck does not fire.
+    requests = 0;
+    app._window.fetch = async () => { requests += 1; return { ok: true, json: async () => replies[0] }; };
+    await app.updateDomainBoxVisualization(false);
+    app._domainBoxSeq += 1;
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(requests, 1);
+  } finally {
+    Cls.BLOCKAGE_RECHECK_MS = saved;
+    clearTimeout(app._blockageRecheck);
+  }
+});
+
 function resetViewerStub(meshes) {
   const v = {
     stlMeshes: new Map(meshes.map((m) => [m, {}])),

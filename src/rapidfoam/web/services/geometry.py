@@ -7,9 +7,9 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from rapidfoam.config import find_stl, user_set
+from rapidfoam.config import CASE_DIR, find_stl, user_set
 from rapidfoam.core.wheels import wheel_stems
-from rapidfoam.geometry.frontal import frontal_area
+from rapidfoam.geometry.frontal import cached_frontal_area, lookup_frontal_area
 from rapidfoam.geometry.preview import iter_triangles
 from rapidfoam.meshing.plan import build_mesh_plan
 from rapidfoam.meshing.presets import FIDELITY_PRESETS, apply_fidelity_preset
@@ -205,31 +205,62 @@ def preview_stl_path(path: Path, *, build: bool = True) -> Path | None:
     return _display_preview(path)[0]
 
 
-_area_cache: dict[tuple, float] = {}
-_area_guard = threading.Lock()
+# One measurement at a time per input set: a background one and a request that must wait for the
+# same area share it instead of reading the files twice.
+_measure_locks: dict[tuple, threading.Lock] = {}
+_measure_guard = threading.Lock()
+_measure_threads: list[threading.Thread] = []
+
+
+def wait_for_background_measurements(timeout: float = 60.0) -> None:
+    """Block until the background area measurements started so far are done (tests, shutdown)."""
+    with _measure_guard:
+        threads = list(_measure_threads)
+    for t in threads:
+        t.join(timeout)
+    with _measure_guard:
+        _measure_threads[:] = [t for t in _measure_threads if t.is_alive()]
+
+
+def frontal_area_cache_file(project_root: Path) -> Path:
+    """Case generation's frontal-area cache, shared with the Studio: one measurement per file version."""
+    return project_root / CASE_DIR / ".cache" / "frontal_area.json"
 
 
 def preview_frontal_area(
-    paths: list[Path], axes: tuple[int, int], window: tuple[float, ...], *, build: bool = True,
+    paths: list[Path], axes: tuple[int, int], window: tuple[float, ...], cache_file: Path, *, wait: bool,
 ) -> float | None:
-    """Frontal area for the preview, from each STL or its display copy; cached per file version.
+    """Exact frontal area of the full STLs, measured as case generation does and kept in its cache.
 
-    The display copy (vertex clustering at ~1/400 of the extent) is within about a percent of the
-    full STL; case generation always measures the full one. With ``build=False`` it is None while a
-    large file's display copy is not built yet.
+    A remembered value comes back at once, whatever the file size. Otherwise with ``wait`` it is
+    measured now (a blockage target places the walls with it); without, it is measured in a background
+    thread and None comes back: the Studio asks again and then reads it from the cache.
     """
-    key = (tuple((str(p), p.stat().st_size, p.stat().st_mtime_ns) for p in paths), tuple(axes),
-           tuple(round(float(v), 6) for v in window))
-    with _area_guard:
-        hit = _area_cache.get(key)
-    if hit is None:
-        sources = [preview_stl_path(p, build=build) for p in paths]
-        if any(src is None for src in sources):
-            return None
-        hit = frontal_area(sources, axes, window)
-        with _area_guard:
-            _area_cache[key] = hit
-    return hit
+    hit = lookup_frontal_area(paths, axes, window, cache_file)
+    if hit is not None:
+        return hit
+    key = (tuple(str(Path(p).resolve()) for p in paths), tuple(axes),
+           tuple(round(float(v), 6) for v in window), str(cache_file))
+    with _measure_guard:
+        lock = _measure_locks.setdefault(key, threading.Lock())
+    if wait:
+        with lock:  # a background measurement of the same area finishes first, then this reads its result
+            return cached_frontal_area(paths, axes, window, cache_file)
+    if lock.locked():
+        return None  # already being measured
+
+    def measure() -> None:
+        with lock:
+            try:
+                cached_frontal_area(paths, axes, window, cache_file)
+            except (OSError, ValueError):
+                pass  # a file removed or broken meanwhile: the next request reports it
+
+    thread = threading.Thread(target=measure, name="frontal-area", daemon=True)
+    with _measure_guard:
+        _measure_threads.append(thread)
+    thread.start()
+    return None
 
 
 def preview_ground_gap_parts(

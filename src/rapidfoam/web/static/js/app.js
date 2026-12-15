@@ -1869,12 +1869,31 @@ class CFDApp {
     if (custom) custom.style.display = mode === 'custom' ? 'block' : 'none';
   }
 
+  /**
+   * The server measures a frontal area it has not seen in the background and replies "pending": ask again
+   * until the number is in. A newer request (the settings changed) takes over from this one.
+   */
+  _scheduleBlockageRecheck(seq, info) {
+    clearTimeout(this._blockageRecheck);
+    if (!info || !info.pending) {
+      this._blockageRechecks = 0;
+      return;
+    }
+    this._blockageRechecks = (this._blockageRechecks || 0) + 1;
+    if (this._blockageRechecks > CFDApp.BLOCKAGE_RECHECK_MAX) return;
+    this._blockageRecheck = setTimeout(() => {
+      if (seq === this._domainBoxSeq) this.updateDomainBoxVisualization(false);
+    }, CFDApp.BLOCKAGE_RECHECK_MS);
+  }
+
   renderBlockage(info) {
     const el = document.getElementById('cfg-domain-blockage-preview');
     let text = '';
-    if (info && info.blockage && info.target) {
+    if (info && info.pending) {
+      text = 'Measuring the frontal area for the blockage readout (once per STL version)…';
+    } else if (info && info.blockage && info.target) {
       text = `Blockage ${(100 * info.blockage).toFixed(2)} % (target ${(100 * info.target).toFixed(2)} %), `
-        + `frontal area ≈ ${Number(info.frontal_area).toFixed(4)} m² from the display copy; generation measures it exactly.`;
+        + `frontal area ≈ ${Number(info.frontal_area).toFixed(4)} m², measured as case generation does.`;
     } else if (info && info.blockage) {
       text = `Blockage of this domain ≈ ${(100 * info.blockage).toFixed(2)} % `
         + `(frontal area ≈ ${Number(info.frontal_area).toFixed(4)} m²). No target set: the walls follow the factors.`;
@@ -2222,6 +2241,7 @@ class CFDApp {
       if (data.per_surface) this.renderPerSurface(data.per_surface);
       this.renderRefinementRegions(data.refinement || null);
       this.renderBlockage(data.domain_blockage || null);
+      this._scheduleBlockageRecheck(seq, data.domain_blockage || null);
       if (!this.viewer) return;
       // No geometry selected and no explicit coordinates: the server sizes the domain around a stand-in
       // reference car, which would be misleading to draw, so clear the box instead.
@@ -6142,6 +6162,9 @@ class CFDApp {
 CFDApp.DOMAIN_BOX_DEBOUNCE_MS = 250;
 // Blockage target (%) filled in when the "Auto + blockage target" domain option is picked.
 CFDApp.DEFAULT_BLOCKAGE_PCT = '0.5';
+// While a frontal area is measured in the background, ask for it again this often, up to this many times.
+CFDApp.BLOCKAGE_RECHECK_MS = 1500;
+CFDApp.BLOCKAGE_RECHECK_MAX = 120;
 // Inputs of the refinement-box editor (Mesh overrides → Refinement boxes).
 CFDApp.REFBOX_FIELDS = [
   'cfg-refbox-name', 'cfg-refbox-level',
