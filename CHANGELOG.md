@@ -77,6 +77,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   design from the feasible pool by a greedy MaxPro criterion (Joseph, Gul & Ba 2015), which spreads the
   points along every single setting, not only in the full space; greedy maximin stays available. The
   design records its level counts. Default design size 96. The draft y⁺ range is now 30–80.
+- **Thin-stack rule in the pool (`fixed.min_last_layer_ratio`).** The candidate pool rejects a point whose
+  last prism layer is thinner than this fraction of the finest surface cell on any case, where snappyHexMesh
+  drops the layers (the DrivAer window check). The draft space uses a provisional 0.1 until Phase 1 measures
+  it; `window` prints each point's ratio without applying the rule.
 
 - **Built y⁺ in search reports.** `sensitivity.py evaluate` on a search study now lists, per
   combination, the y⁺ target and the range of y⁺ the tuning cases were actually generated with,

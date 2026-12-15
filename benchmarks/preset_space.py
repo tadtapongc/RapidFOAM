@@ -102,6 +102,9 @@ def check_spec(spec: Mapping[str, Any]) -> list[str]:
     far_offset = fixed.get("far_wake_offset")
     if not isinstance(far_offset, int) or isinstance(far_offset, bool) or far_offset > 0:
         problems.append("fixed.far_wake_offset must be an integer level offset from l0, at most 0")
+    ratio = fixed.get("min_last_layer_ratio")
+    if ratio is not None and (not isinstance(ratio, (int, float)) or isinstance(ratio, bool) or not 0 < ratio < 1):
+        problems.append("fixed.min_last_layer_ratio must be null or a fraction between 0 and 1")
     return problems
 
 
@@ -212,8 +215,22 @@ def y_plus_check(point: Mapping[str, Any], facts: Mapping[str, Any]) -> dict[str
         "feasible": buildable,
         "requested_m": requested,
         "max_m": thickness_max,
+        "finest_m": finest,
         "built_y_plus": built * u_tau / (2.0 * nu) if u_tau > 0 else None,
     }
+
+
+def last_layer_ratio(point: Mapping[str, Any], facts: Mapping[str, Any]) -> float:
+    """The last prism layer's thickness over the finest surface cell on one benchmark.
+
+    Last layer = first layer x expansion ** (n_layers - 1), with the first layer the
+    point's y+ target needs (plan §3.4, thin prism stacks). Below a fraction of about
+    0.07-0.17 the face to the first ordinary cell fails snappyHexMesh's interpolation-
+    weight check and the layers peel away (the DrivAer window check).
+    """
+    res = y_plus_check(point, facts)
+    last = res["requested_m"] * float(point["expansion"]) ** (int(point["n_layers"]) - 1)
+    return last / res["finest_m"]
 
 
 def benchmark_facts(name: str) -> dict[str, Any]:
@@ -257,8 +274,11 @@ def build_pool(
     """Decode every unit point and keep those buildable on every benchmark in ``facts``.
 
     Returns ``{"feasible": [...], "rejected": {reason: count}, "total": n}``; each feasible
-    entry holds its unit coordinates, point and settings, in the input order.
+    entry holds its unit coordinates, point and settings, in the input order. With
+    ``fixed.min_last_layer_ratio`` set, a point whose last prism layer is thinner than that
+    fraction of the finest surface cell on any benchmark is rejected too (plan §3.4).
     """
+    min_ratio = spec.get("fixed", {}).get("min_last_layer_ratio")
     feasible: list[dict[str, Any]] = []
     rejected: dict[str, int] = {}
     total = 0
@@ -270,6 +290,8 @@ def build_pool(
             for bench in sorted(facts):
                 if not y_plus_check(point, facts[bench])["feasible"]:
                     reasons.append(f"y+ not buildable: {bench}")
+                elif min_ratio is not None and last_layer_ratio(point, facts[bench]) < min_ratio:
+                    reasons.append(f"prism stack too thin: {bench}")
         if reasons:
             for r in reasons:
                 rejected[r] = rejected.get(r, 0) + 1
@@ -434,6 +456,8 @@ def window_cases(
         y_plus = y_plus_check(point, facts)
         if problems or not y_plus["feasible"]:
             raise ValueError(f"point {name!r} is not feasible on {benchmark}: {problems or y_plus}")
+        # The thin-stack rule is not applied here: window checks are how its fraction is measured.
+        print(f"{name}: last prism layer / finest surface cell = {last_layer_ratio(point, facts):.3f}")
         combo = {"name": name, "settings": point_to_settings(point, spec)}
         wrong = settings_not_applied(merged_search_config(study, case, combo), combo["settings"])
         if wrong:
@@ -527,6 +551,7 @@ __all__ = [
     "check_spec",
     "load_spec",
     "design_coords",
+    "last_layer_ratio",
     "level_counts",
     "maximin_select",
     "maxpro_select",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import random
 import sys
 import unittest
@@ -19,6 +20,7 @@ from benchmarks.preset_space import (  # noqa: E402
     cells_per_length,
     check_spec,
     design_coords,
+    last_layer_ratio,
     level_counts,
     load_spec,
     maximin_select,
@@ -185,6 +187,43 @@ class MaximinTest(unittest.TestCase):
     def test_refuses_more_than_the_pool(self):
         with self.assertRaises(ValueError):
             maximin_select([[0.1], [0.2]], 3, seed=0)
+
+
+DRIVAER = {"longest_extent": 4.612806, "flow_length": 4.612806, "velocity": 38.889, "nu": 1.507e-5}
+
+
+class ThinStackTest(unittest.TestCase):
+    """The rule reproduces the DrivAer window check (plan §3.4): coarsest 0 % layers, others kept them."""
+
+    def setUp(self):
+        doc = json.loads((REPO_ROOT / "benchmarks" / "sensitivity" / "spaces" / "standard_window_check.json")
+                         .read_text(encoding="utf-8"))
+        self.points = doc["points"]
+
+    def test_ratios_of_the_window_check_points(self):
+        ratios = {n: last_layer_ratio(p, DRIVAER) for n, p in self.points.items()}
+        self.assertAlmostEqual(ratios["coarsest"], 0.068, places=3)   # 0 % layers
+        self.assertAlmostEqual(ratios["finest_d3"], 0.173, places=3)  # 69 %
+        self.assertAlmostEqual(ratios["middle"], 0.228, places=3)     # 74 %
+
+    def test_pool_rejects_thin_stacks_and_names_the_case(self):
+        rng = random.Random(20261215)
+        units = [[rng.random() for _ in DIM_NAMES] for _ in range(1000)]
+        with_rule = build_pool(units, SPEC, {"drivaer": DRIVAER})
+        spec = json.loads(json.dumps(SPEC))
+        spec["fixed"]["min_last_layer_ratio"] = None
+        without = build_pool(units, spec, {"drivaer": DRIVAER})
+        thin = with_rule["rejected"].get("prism stack too thin: drivaer", 0)
+        self.assertGreater(thin, 0)
+        self.assertNotIn("prism stack too thin: drivaer", without["rejected"])
+        self.assertEqual(len(without["feasible"]) - len(with_rule["feasible"]), thin)
+        for entry in with_rule["feasible"]:
+            self.assertGreaterEqual(last_layer_ratio(entry["point"], DRIVAER), 0.1)
+
+    def test_spec_checks_the_fraction(self):
+        spec = json.loads(json.dumps(SPEC))
+        spec["fixed"]["min_last_layer_ratio"] = 1.5
+        self.assertIn("fixed.min_last_layer_ratio must be null or a fraction between 0 and 1", check_spec(spec))
 
 
 class MaxProTest(unittest.TestCase):
