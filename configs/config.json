@@ -7,8 +7,8 @@
     "_case_name": "Folder name created under cases/<case_name>/",
     "case_name": "my_case",
 
-    "_stl_files": "ASCII STL geometry files located in the fixed stl/ directory (project root)",
-    "stl_files": ["geometry.stl"],
+    "_stl_files": "ASCII STL files (metres) in the stl/ directory, e.g. [\"body.stl\", \"front_wing.stl\"]. Empty here: pick them in the Studio or list them before running setup_case.py.",
+    "stl_files": [],
 
     "_fidelity": "Presets: 'fast' (quick design turnaround, 0.5-1.9 M cells and 6-50 min measured, y+~30), 'standard' (default, balanced accuracy and speed, 3.5-22 M cells and 1-15 h measured, y+~30), 'fine' (wall-resolved tier, y+~1, 20 layers; not measured yet). Each preset carries a near-wall y+ target converted to an absolute first-layer thickness from the flow velocity and fluid properties; the clamp + CLI warning report when the surface resolution cannot build that layer. All presets use Spalding-bridging wall functions, so 'fine' is wall-function-bridged at low y+ (not classical wall-resolved).",
     "fidelity": "standard",

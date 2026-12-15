@@ -861,6 +861,8 @@ class STLViewer {
       this.domainMin = null;
       this.domainMax = null;
       this.symPlaneCoord = null;
+      const badge = typeof document !== 'undefined' ? document.getElementById('viewer-domain-badge') : null;
+      if (badge) badge.style.display = 'none';
       return;
     }
 

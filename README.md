@@ -249,7 +249,7 @@ cd RapidFOAM
 pip install -e ".[web,plot]"
 
 rapidfoam-studio                                   # Web Studio at http://127.0.0.1:8000
-# or, on the command line:
+# or, on the command line (put your STL in stl/ and list it in stl_files first):
 python setup_case.py configs/config.json --dry-run # preview the derived settings
 python setup_case.py configs/config.json           # write cases/<case_name>/
 ```

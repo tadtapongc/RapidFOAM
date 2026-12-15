@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Shipped config: no example geometry.** `configs/config.json` now has `"stl_files": []` instead of the
+  `geometry.stl` example, so the Studio opens with no geometry selected. An empty list stays empty (it used
+  to fall back to the first STL in the library, which can be hundreds of MB), and with no STL and no explicit
+  `domain_box` the Studio no longer draws a domain sized around a stand-in car. Add your STLs to `stl_files`
+  before running `setup_case.py` on this config.
+
+
 - **Shipped config: domain 5 L upstream, 10 L downstream.** `configs/config.json`, the config the Studio
   loads first, now sets `domain.upstream_factor: 5` and `downstream_factor: 10` (external-aero guidance and
   the preset study) in a real `domain` section, replacing the inactive `_domain` example; `_blockage: 0.005`

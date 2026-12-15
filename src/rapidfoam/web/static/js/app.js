@@ -870,7 +870,11 @@ class CFDApp {
       const validActive = newStls.filter((f) => availableNames.has(f));
       if (validActive.length > 0) {
         this.activeConfig.stl_files = validActive;
-      } else if (newStls.length > 0 && !newStls.includes('geometry.stl')) {
+      } else if (newStls.length === 0) {
+        // No geometry chosen yet (the shipped config): start empty rather than loading
+        // whichever library file sorts first, which may be hundreds of MB.
+        this.activeConfig.stl_files = [];
+      } else if (!newStls.includes('geometry.stl')) {
         this.activeConfig.stl_files = newStls;
       } else {
         // Fall back to first available geometry if config uses a generic placeholder (e.g. geometry.stl)
@@ -2219,6 +2223,15 @@ class CFDApp {
       this.renderRefinementRegions(data.refinement || null);
       this.renderBlockage(data.domain_blockage || null);
       if (!this.viewer) return;
+      // No geometry selected and no explicit coordinates: the server sizes the domain around a stand-in
+      // reference car, which would be misleading to draw, so clear the box instead.
+      const noGeometry = !(this.activeConfig.stl_files || []).length;
+      const explicitBox = typeof this.activeConfig.domain_box === 'object' && this.activeConfig.domain_box !== null;
+      if (noGeometry && !explicitBox) {
+        this.viewer.updateDomainBox?.(null, null);
+        this.viewer.updateRefinementRegions?.([]);
+        return;
+      }
       if (data.domain_box && data.domain_box.min && data.domain_box.max) {
         const faces = this.activeConfig.domain_faces || {};
         const hasSymmetry = Object.values(faces).some((f) => String(f).toLowerCase().includes('symmetry'));

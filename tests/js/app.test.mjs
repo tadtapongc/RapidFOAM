@@ -2258,6 +2258,7 @@ test('a late domain-box reply never overwrites a newer one, and its fit carries 
     fitView() { fitted += 1; },
   };
   app.currentSTLBounds = { min: [0, 0, 0], max: [1, 1, 1] };
+  app.activeConfig = { ...app.activeConfig, stl_files: ['body.stl'] };
   const pending = [];
   app._window.fetch = (url, opts) => new Promise((resolve, reject) => {
     opts.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
@@ -2940,4 +2941,37 @@ test('the domain option labels show the factors in use and the blockage target',
   app.updateAutoDomainLabel();
   assert.equal(text('auto'), 'Auto: 5L upstream, 10L downstream, 4H above, 4W to the side');
   assert.equal(text('blockage'), 'Auto + blockage target: 5L upstream, 10L downstream, sides and top for ≤ 0.5 %');
+});
+
+test('a config with no STLs starts with none selected instead of the first library file', async () => {
+  const app = await makeApp(buildStubBody());
+  installFormStubs(app);
+  seedForm(app);
+  app.availableSTLs = [{ filename: 'huge_car.stl' }, { filename: 'wing.stl' }];
+  app.activeConfig = { case_name: 'c', stl_files: [] };
+  app.updateVisualFormFromConfig(app.activeConfig);
+  assert.deepEqual([...app.activeConfig.stl_files], []);
+
+  app.activeConfig = { case_name: 'c', stl_files: ['geometry.stl'] };
+  app.updateVisualFormFromConfig(app.activeConfig);
+  assert.deepEqual([...app.activeConfig.stl_files], ['huge_car.stl'], 'the old placeholder still falls back');
+});
+
+test('with no STL selected the domain preview is cleared, not drawn around a stand-in car', async () => {
+  const app = await makeApp();
+  const calls = [];
+  app.viewer = {
+    updateDomainBox(min, max) { calls.push([min, max]); },
+    updateRefinementRegions() {},
+    fitView() {},
+  };
+  app._window.fetch = async () => ({ ok: true, json: async () => ({ domain_box: { min: [-2, 0, -9], max: [2, 5, 40] } }) });
+  app.activeConfig = { case_name: 'c', stl_files: [] };
+  await app.updateDomainBoxVisualization(true);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [[null, null]]);
+
+  calls.length = 0;
+  app.activeConfig = { case_name: 'c', stl_files: [], domain_box: { min: [0, 0, 0], max: [1, 1, 1] } };
+  await app.updateDomainBoxVisualization(false);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), [[-2, 0, -9], [2, 5, 40]], 'explicit coordinates are still drawn');
 });
