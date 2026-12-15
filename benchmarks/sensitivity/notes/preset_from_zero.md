@@ -604,6 +604,25 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
     or batch 1's Ahmed A spread if larger; no divergence; force fluctuation at most twice uniform's).
     If core fails any of them, the decision falls back to the rules as written: auto if it passes
     them, otherwise no grading. Graded against uniform is still evaluated and reported.
+  - *Wing check, added 2026-12-15 (user), before any Ahmed force comparison and before submitting:*
+    `tyrrell026_ground_h0112` (half wing + endplate, moving ground, explicit tunnel domain), Point A,
+    `core` against `uniform`, 4,000 iterations with no early stop, 16 cores, 3 GB per core, 8 h
+    walltime, shared node, built by `grading_check/build_gradechk_tyrrell.py` from commit `7b7f491`
+    (`gradechk_A_tyrrell026_ground_h0112_core` and `gradechk_A_tyrrell026_ground_h0112_uniform`;
+    submitted 2026-12-15 as jobs 339250 and 339251).
+    Why added: wings are 5 of the 10 tuning cases and are scored primarily on downforce (C<sub>L</sub>),
+    where circulation extends upstream and above the wing into the region `core` grades on all three
+    axes. Background blocks as built (`base_cell_size` 0.0389 m): `core` 40×25×89 (89,000 cells,
+    −65 %; uniform core 27×9×42 incl. 4 padding cells), `uniform` 51×39×128 (254,592 cells).
+    *Pass rules, fixed before submission:* Mesh (core against uniform): no checkMesh check fails on
+    `core` that passes on `uniform`; max non-orthogonality at most 2° above uniform's and max
+    skewness at most 10 % above; layer coverage within 2 percentage points; background cell count
+    within 2 % of dry run (40×25×89). Result (wing + endplate, mean of the last 1,000 iterations):
+    |ΔC<sub>L</sub>| ≤ 1 % of uniform C<sub>L</sub> and |ΔC<sub>D</sub>| ≤ 1 % of uniform
+    C<sub>D</sub>; neither run diverges; `core`'s force fluctuation (standard deviation over the last
+    1,000 iterations) at most twice uniform's. If `core` fails any result rule here, `core` is
+    reconsidered before Phase 1 (fall back to testing `auto` on the wing or no grading); any mesh
+    failure is reported verbatim alongside the result.
   - *Also reported, not judged.* Cells, wall time (shared node, indicative only), and the change
     from the old domain (3.5 %) to the new one (0.5 %) in C<sub>D</sub> and C<sub>L</sub>.
 - **Optimiser dry run**: the BoTorch pipeline is run on a synthetic two-objective test problem
