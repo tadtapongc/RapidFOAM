@@ -2,8 +2,8 @@
 
 The geometry is NOT stored in this repository (its licence is unclear; research use
 only). This script downloads the workshop STL (or reads a copy you already have),
-checks its SHA-256, and writes the car as three ASCII STL files next to this script
-(``*.stl`` is git-ignored):
+checks its SHA-256, and writes the car as three binary STL files next to this script
+(``*.stl`` is git-ignored; pass ``--ascii`` for ASCII):
 
 * ``drivaer_body.stl``    - body, underbody, mirrors, exhaust, powertrain, grilles
 * ``drivaer_wheels.stl``  - tyres, rims, brake discs, wheel supports
@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
+import struct
 import sys
 import urllib.request
 from pathlib import Path
@@ -61,11 +62,19 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
-def convert(lines, out_dir: Path) -> dict[str, dict]:
+_BINARY_FACET = struct.Struct("<12f2x")
+
+
+def _binary_header(name: str) -> bytes:
+    """80-byte non-'solid' header (OpenFOAM v2606 misdetects 'solid...' binary STLs as ASCII)."""
+    return f"RapidFOAM binary STL ({name})".encode("ascii", errors="replace")[:80].ljust(80, b" ")
+
+
+def convert(lines, out_dir: Path, *, binary: bool = True) -> dict[str, dict]:
     """Split the workshop STL text into the grouped car files; return per-group stats.
 
-    Each group is written as one solid named after its file stem (the STL stem is
-    the OpenFOAM patch name).
+    Writes binary STL by default (5x smaller, non-``solid`` header for OpenFOAM v2606); pass
+    ``binary=False`` for ASCII (one solid per file, named after its file stem).
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     handles: dict[str, object] = {}
@@ -73,6 +82,9 @@ def convert(lines, out_dir: Path) -> dict[str, dict]:
     dropped: dict[str, int] = {}
     group: str | None = None
     solid = ""
+    curr_normal = (0.0, 0.0, 0.0)
+    curr_verts: list[tuple[float, float, float]] = []
+    pack = _BINARY_FACET.pack
     try:
         for raw in lines:
             line = raw.strip()
@@ -81,11 +93,17 @@ def convert(lines, out_dir: Path) -> dict[str, dict]:
             if line.startswith("solid"):
                 solid = line[5:].strip()
                 group = group_of(solid)
+                curr_verts = []
                 if group is None:
                     dropped[solid] = 0
                 elif group not in handles:
-                    fh = (out_dir / f"{group}.stl").open("w", encoding="ascii", newline="\n")
-                    fh.write(f"solid {group}\n")
+                    if binary:
+                        fh = (out_dir / f"{group}.stl").open("wb")
+                        fh.write(_binary_header(group))
+                        fh.write(struct.pack("<I", 0))
+                    else:
+                        fh = (out_dir / f"{group}.stl").open("w", encoding="ascii", newline="\n")
+                        fh.write(f"solid {group}\n")
                     handles[group] = fh
                     stats[group] = {"facets": 0, "solids": [], "min": [1e30] * 3, "max": [-1e30] * 3}
                 if group is not None:
@@ -93,6 +111,7 @@ def convert(lines, out_dir: Path) -> dict[str, dict]:
                 continue
             if line.startswith("endsolid"):
                 group = None
+                curr_verts = []
                 continue
             if group is None:
                 if line.startswith("facet"):
@@ -101,20 +120,39 @@ def convert(lines, out_dir: Path) -> dict[str, dict]:
             fh = handles[group]
             if line.startswith("facet"):
                 stats[group]["facets"] += 1
-                fh.write(f"  {line}\n")
+                if binary:
+                    parts = line.split()
+                    if len(parts) >= 5 and parts[1] == "normal":
+                        curr_normal = (float(parts[2]), float(parts[3]), float(parts[4]))
+                    else:
+                        curr_normal = (0.0, 0.0, 0.0)
+                    curr_verts = []
+                else:
+                    fh.write(f"  {line}\n")
             elif line.startswith("vertex"):
-                xyz = [float(v) for v in line.split()[1:4]]
+                xyz = tuple(float(v) for v in line.split()[1:4])
                 st = stats[group]
                 st["min"] = [min(a, b) for a, b in zip(st["min"], xyz)]
                 st["max"] = [max(a, b) for a, b in zip(st["max"], xyz)]
-                fh.write(f"      {line}\n")
-            elif line.startswith(("outer", "endloop")):
-                fh.write(f"    {line}\n")
-            else:
-                fh.write(f"  {line}\n")
+                if binary:
+                    curr_verts.append(xyz)
+                    if len(curr_verts) == 3:
+                        fh.write(pack(*curr_normal, *curr_verts[0], *curr_verts[1], *curr_verts[2]))
+                        curr_verts = []
+                else:
+                    fh.write(f"      {line}\n")
+            elif not binary:
+                if line.startswith(("outer", "endloop")):
+                    fh.write(f"    {line}\n")
+                else:
+                    fh.write(f"  {line}\n")
     finally:
         for name, fh in handles.items():
-            fh.write(f"endsolid {name}\n")
+            if binary:
+                fh.seek(80)
+                fh.write(struct.pack("<I", stats[name]["facets"]))
+            else:
+                fh.write(f"endsolid {name}\n")
             fh.close()
     stats["_dropped"] = dropped
     return stats
@@ -125,6 +163,7 @@ def main(argv=None) -> int:
     ap.add_argument("--source", type=Path, help="existing .stl.gz (default: download it)")
     ap.add_argument("--out-dir", type=Path, default=HERE)
     ap.add_argument("--skip-checksum", action="store_true", help="accept a source whose SHA-256 differs")
+    ap.add_argument("--ascii", action="store_true", help="write ASCII STL instead of binary")
     args = ap.parse_args(argv)
 
     source = args.source
@@ -140,7 +179,7 @@ def main(argv=None) -> int:
 
     opener = gzip.open if source.suffix == ".gz" else open
     with opener(source, "rt", encoding="ascii", errors="replace") as fh:
-        stats = convert(fh, args.out_dir)
+        stats = convert(fh, args.out_dir, binary=not args.ascii)
 
     dropped = stats.pop("_dropped")
     lo = [min(s["min"][i] for s in stats.values()) for i in range(3)]

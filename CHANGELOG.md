@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **DrivAer and Windsor `prepare_geometry.py` write binary STL by default.** The three benchmark
+  preparation scripts (`drivaer_notchback`, `windsor_squareback_nw`, `windsor_squareback_ww`) now output
+  binary STLs with a non-`solid` 80-byte header by default (`--ascii` restores ASCII), shrinking the
+  prepared DrivAer geometry from 2.0 GB to ~404 MB and Windsor no-wheels from 665 MB to ~119 MB.
 - **Optional NumPy fast-path for binary STLs.** When NumPy is installed, binary STL bounds (`stl_info`),
   display copies (`write_preview_stl`) and frontal-area rasterisation (`frontal_mask`) now stream chunks
   through NumPy (O(1) memory) instead of per-triangle Python loops, with an automatic pure-Python

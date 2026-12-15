@@ -4,8 +4,8 @@ The geometry is NOT stored in this repository: the dataset is licensed CC BY-NC 
 (Varney, Pavia, Passmore & Crickmore, Loughborough University,
 doi:10.17028/rd.lboro.13161284). This script reads the dataset's binary STL of the
 square-back model without wheels (``Windsor_Square_nW_Simplified_Assembly.stl``, in
-millimetres), checks its SHA-256, and writes it as two ASCII STLs in metres next to
-this script (``*.stl`` is git-ignored):
+millimetres), checks its SHA-256, and writes it as two binary STLs in metres next to
+this script (``*.stl`` is git-ignored; pass ``--ascii`` for ASCII):
 
 * ``windsor_nw_body.stl`` - the body (every shell of the assembly except the pins)
 * ``windsor_nw_pins.stl`` - the four mounting pins, which carry the model to the
@@ -120,6 +120,32 @@ def split_pins(triangles: list, up: int = 2) -> tuple[list, list]:
     return body, pins
 
 
+_BINARY_FACET = struct.Struct("<12f2x")
+
+
+def _binary_header(name: str) -> bytes:
+    """80-byte non-'solid' header (OpenFOAM v2606 misdetects 'solid...' binary STLs as ASCII)."""
+    return f"RapidFOAM binary STL ({name})".encode("ascii", errors="replace")[:80].ljust(80, b" ")
+
+
+def write_binary(triangles: list, out_path: Path, name: str, scale: float = MM_TO_M) -> dict:
+    """Write *triangles* (normal, v1, v2, v3) as a binary STL scaled by *scale*; return facet count and bbox."""
+    lo, hi = [1e30] * 3, [-1e30] * 3
+    pack = _BINARY_FACET.pack
+    with out_path.open("wb") as fh:
+        fh.write(_binary_header(name))
+        fh.write(struct.pack("<I", len(triangles)))
+        for normal, v1, v2, v3 in triangles:
+            s1 = (v1[0] * scale, v1[1] * scale, v1[2] * scale)
+            s2 = (v2[0] * scale, v2[1] * scale, v2[2] * scale)
+            s3 = (v3[0] * scale, v3[1] * scale, v3[2] * scale)
+            for xyz in (s1, s2, s3):
+                lo = [min(a, b) for a, b in zip(lo, xyz)]
+                hi = [max(a, b) for a, b in zip(hi, xyz)]
+            fh.write(pack(*normal, *s1, *s2, *s3))
+    return {"facets": len(triangles), "min": lo, "max": hi}
+
+
 def write_ascii(triangles: list, out_path: Path, name: str, scale: float = MM_TO_M) -> dict:
     """Write *triangles* (normal, v1, v2, v3) as an ASCII STL scaled by *scale*; return facet count and bbox."""
     lo, hi = [1e30] * 3, [-1e30] * 3
@@ -137,22 +163,38 @@ def write_ascii(triangles: list, out_path: Path, name: str, scale: float = MM_TO
     return {"facets": len(triangles), "min": lo, "max": hi}
 
 
-def convert_split(data: bytes, out_dir: Path, expected_pins: int | None = EXPECTED_PINS) -> dict:
-    """Write the body and the pins of *data* (binary STL, mm) as two ASCII STLs in metres."""
+def convert_split(
+    data: bytes,
+    out_dir: Path,
+    expected_pins: int | None = EXPECTED_PINS,
+    *,
+    binary: bool = True,
+) -> dict:
+    """Write the body and the pins of *data* (binary STL, mm) as two STLs in metres (binary by default)."""
     triangles = list(binary_triangles(data))
     body, pins = split_pins(triangles)
     n_pins = sum(1 for _ in shells(pins)) if pins else 0
     if expected_pins is not None and n_pins != expected_pins:
         raise ValueError(f"found {n_pins} pin shells, expected {expected_pins}")
+    writer = write_binary if binary else write_ascii
     return {
-        BODY_NAME: write_ascii(body, out_dir / f"{BODY_NAME}.stl", BODY_NAME),
-        PINS_NAME: write_ascii(pins, out_dir / f"{PINS_NAME}.stl", PINS_NAME),
+        BODY_NAME: writer(body, out_dir / f"{BODY_NAME}.stl", BODY_NAME),
+        PINS_NAME: writer(pins, out_dir / f"{PINS_NAME}.stl", PINS_NAME),
         "pin_shells": n_pins,
     }
 
 
-def convert(data: bytes, out_path: Path, name: str = OUT_NAME, scale: float = MM_TO_M) -> dict:
-    """Write *data* (binary STL) as an ASCII STL scaled by *scale*; return facet count and bbox."""
+def convert(
+    data: bytes,
+    out_path: Path,
+    name: str = OUT_NAME,
+    scale: float = MM_TO_M,
+    *,
+    binary: bool = True,
+) -> dict:
+    """Write *data* (binary STL) as an STL scaled by *scale* (binary by default); return facet count and bbox."""
+    if binary:
+        return write_binary(list(binary_triangles(data)), out_path, name, scale=scale)
     lo, hi, facets = [1e30] * 3, [-1e30] * 3, 0
     with out_path.open("w", encoding="ascii", newline="\n") as fh:
         fh.write(f"solid {name}\n")
@@ -175,6 +217,7 @@ def main(argv=None) -> int:
                     help="the dataset's Geometry.zip, its 'STL Files' folder, or the assembly STL")
     ap.add_argument("--out-dir", type=Path, default=HERE)
     ap.add_argument("--skip-checksum", action="store_true", help="accept a source whose SHA-256 differs")
+    ap.add_argument("--ascii", action="store_true", help="write ASCII STL instead of binary")
     args = ap.parse_args(argv)
 
     data = read_source(args.source)
@@ -183,7 +226,7 @@ def main(argv=None) -> int:
         print(f"SHA-256 mismatch for {SOURCE_NAME}: {digest} (expected {SHA256})", file=sys.stderr)
         return 1
     try:
-        stats = convert_split(data, args.out_dir)
+        stats = convert_split(data, args.out_dir, binary=not args.ascii)
     except ValueError as exc:
         print(f"{SOURCE_NAME}: {exc}", file=sys.stderr)
         return 1

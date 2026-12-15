@@ -4,8 +4,8 @@ The geometry is NOT stored in this repository: the dataset is licensed CC BY-NC 
 (Varney, Pavia, Passmore & Crickmore, Loughborough University,
 doi:10.17028/rd.lboro.13161284). This script reads the dataset's binary STL of the
 square-back model with wheels (``Windsor_Square_wW_Simplified_Assembly.stl``, in
-millimetres), checks its SHA-256, splits it and writes ASCII STLs in metres next to
-this script (``*.stl`` is git-ignored):
+millimetres), checks its SHA-256, splits it and writes binary STLs in metres next to
+this script (``*.stl`` is git-ignored; pass ``--ascii`` for ASCII):
 
 * ``windsor_ww_body.stl`` - the body, its four mounting pins and the axles outside the
   wheels
@@ -35,13 +35,18 @@ from __future__ import annotations
 import argparse
 import hashlib
 import math
+import struct
 import sys
 import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from benchmarks.windsor_squareback_nw.prepare_geometry import binary_triangles  # noqa: E402
+from benchmarks.windsor_squareback_nw.prepare_geometry import (  # noqa: E402
+    _BINARY_FACET,
+    _binary_header,
+    binary_triangles,
+)
 
 SOURCE_NAME = "Windsor_Square_wW_Simplified_Assembly.stl"
 SHA256 = "c6467053f83ba5a0a4d9c6c6d2c655f491c71073e8843dbaffdf0cd18b0fa54e"
@@ -75,29 +80,46 @@ def part_of(verts) -> str | None:
     return BODY
 
 
-def split(data: bytes, out_dir: Path, scale: float = MM_TO_M) -> dict[str, dict]:
-    """Write the body and +y wheels of *data* (binary STL, mm) as ASCII STLs in metres."""
+def split(data: bytes, out_dir: Path, scale: float = MM_TO_M, *, binary: bool = True) -> dict[str, dict]:
+    """Write the body and +y wheels of *data* (binary STL, mm) as STLs in metres (binary by default)."""
     names = [BODY, *WHEELS.values()]
     stats = {n: {"facets": 0, "min": [1e30] * 3, "max": [-1e30] * 3} for n in names}
-    handles = {n: (out_dir / f"{n}.stl").open("w", encoding="ascii", newline="\n") for n in names}
+    if binary:
+        handles = {n: (out_dir / f"{n}.stl").open("wb") for n in names}
+    else:
+        handles = {n: (out_dir / f"{n}.stl").open("w", encoding="ascii", newline="\n") for n in names}
+    pack = _BINARY_FACET.pack
     try:
         for n, fh in handles.items():
-            fh.write(f"solid {n}\n")
-        for normal, *verts in binary_triangles(data):
+            if binary:
+                fh.write(_binary_header(n))
+                fh.write(struct.pack("<I", 0))
+            else:
+                fh.write(f"solid {n}\n")
+        for normal, v1, v2, v3 in binary_triangles(data):
+            verts = (v1, v2, v3)
             name = part_of(verts)
             if name is None:
                 continue
             st, fh = stats[name], handles[name]
             st["facets"] += 1
-            fh.write("  facet normal {:.6e} {:.6e} {:.6e}\n    outer loop\n".format(*normal))
-            for vert in verts:
-                xyz = [c * scale for c in vert]
+            scaled = tuple((v[0] * scale, v[1] * scale, v[2] * scale) for v in verts)
+            for xyz in scaled:
                 st["min"] = [min(a, b) for a, b in zip(st["min"], xyz)]
                 st["max"] = [max(a, b) for a, b in zip(st["max"], xyz)]
-                fh.write("      vertex {:.9e} {:.9e} {:.9e}\n".format(*xyz))
-            fh.write("    endloop\n  endfacet\n")
+            if binary:
+                fh.write(pack(*normal, *scaled[0], *scaled[1], *scaled[2]))
+            else:
+                fh.write("  facet normal {:.6e} {:.6e} {:.6e}\n    outer loop\n".format(*normal))
+                for xyz in scaled:
+                    fh.write("      vertex {:.9e} {:.9e} {:.9e}\n".format(*xyz))
+                fh.write("    endloop\n  endfacet\n")
         for n, fh in handles.items():
-            fh.write(f"endsolid {n}\n")
+            if binary:
+                fh.seek(80)
+                fh.write(struct.pack("<I", stats[n]["facets"]))
+            else:
+                fh.write(f"endsolid {n}\n")
     finally:
         for fh in handles.values():
             fh.close()
@@ -110,6 +132,7 @@ def main(argv=None) -> int:
                     help="the dataset's Geometry.zip, its 'STL Files' folder, or the assembly STL")
     ap.add_argument("--out-dir", type=Path, default=HERE)
     ap.add_argument("--skip-checksum", action="store_true", help="accept a source whose SHA-256 differs")
+    ap.add_argument("--ascii", action="store_true", help="write ASCII STL instead of binary")
     args = ap.parse_args(argv)
 
     data = read_source(args.source)
@@ -117,7 +140,7 @@ def main(argv=None) -> int:
     if digest != SHA256 and not args.skip_checksum:
         print(f"SHA-256 mismatch for {SOURCE_NAME}: {digest} (expected {SHA256})", file=sys.stderr)
         return 1
-    for name, st in split(data, args.out_dir).items():
+    for name, st in split(data, args.out_dir, binary=not args.ascii).items():
         print(f"{name}: {st['facets']} facets  bbox min "
               + " ".join(f"{v:.4f}" for v in st["min"]) + "  max " + " ".join(f"{v:.4f}" for v in st["max"]))
     return 0

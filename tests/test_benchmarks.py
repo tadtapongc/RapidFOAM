@@ -62,7 +62,7 @@ from benchmarks.wing.generate_stl import (  # noqa: E402
     multi_element_sections,
     table_section,
 )
-from rapidfoam.geometry.stl import write_stl  # noqa: E402
+from rapidfoam.geometry.stl import is_binary_stl, read_stl, write_stl  # noqa: E402
 
 
 def _mesh_manifold_stats(tris):
@@ -1156,16 +1156,23 @@ endsolid Tire_Plinth_front
         self.assertEqual(group_of("Tire_Plinth_rear"), "drivaer_plinths")
         self.assertEqual(group_of("OCDA_Detailed_Underbody"), "drivaer_body")
         with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp)
+            out = Path(tmp) / "bin"
             stats = convert(io.StringIO(self.WORKSHOP_STL), out)
             self.assertEqual(stats.pop("_dropped"), {"domain_road_viscous": 1})
             self.assertEqual({k: v["facets"] for k, v in stats.items()},
                              {"drivaer_body": 1, "drivaer_wheels": 1, "drivaer_plinths": 1})
-            body = (out / "drivaer_body.stl").read_text(encoding="ascii")
+            body_path = out / "drivaer_body.stl"
+            self.assertTrue(is_binary_stl(body_path))
+            self.assertFalse(body_path.read_bytes()[:80].lstrip().lower().startswith(b"solid"))
+            self.assertEqual(len(read_stl(body_path)[1]), 1)
+            self.assertEqual(stats["drivaer_body"]["max"][2], 1.1025)
+            # Legacy --ascii path still works and strips non-standard color lines.
+            out_asc = Path(tmp) / "ascii"
+            convert(io.StringIO(self.WORKSHOP_STL), out_asc, binary=False)
+            body = (out_asc / "drivaer_body.stl").read_text(encoding="ascii")
             self.assertTrue(body.startswith("solid drivaer_body\n"))
             self.assertTrue(body.rstrip().endswith("endsolid drivaer_body"))
             self.assertNotIn("color", body)
-            self.assertEqual(stats["drivaer_body"]["max"][2], 1.1025)
 
     def test_missing_geometry_names_the_prepare_script(self):
         ref, _cfg, bench_dir = load_benchmark_spec("drivaer_notchback")
@@ -1227,12 +1234,17 @@ class WindsorBenchmarkTest(unittest.TestCase):
             data += bytes(2)
         return bytes(data)
 
-    def test_prepare_converts_binary_millimetres_to_ascii_metres(self):
+    def test_prepare_converts_binary_millimetres_to_metres(self):
         data = self._binary_stl([(-560.8, 0.0, 50.0, 483.2, 0.0, 50.0, 0.0, 194.5, 339.0)])
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "windsor_nw.stl"
             stats = windsor_prep.convert(data, out)
-            text = out.read_text(encoding="ascii")
+            self.assertTrue(is_binary_stl(out))
+            self.assertFalse(out.read_bytes()[:80].lstrip().lower().startswith(b"solid"))
+            self.assertEqual(len(read_stl(out)[1]), 1)
+            out_asc = Path(tmp) / "windsor_nw_asc.stl"
+            windsor_prep.convert(data, out_asc, binary=False)
+            text = out_asc.read_text(encoding="ascii")
         self.assertEqual(stats["facets"], 1)
         self.assertTrue(text.startswith("solid windsor_nw\n"))
         self.assertTrue(text.rstrip().endswith("endsolid windsor_nw"))
@@ -1248,8 +1260,18 @@ class WindsorBenchmarkTest(unittest.TestCase):
         data = self._binary_stl([v for tri in tris for v in [tuple(c for vert in tri[1:] for c in vert)]])
         with tempfile.TemporaryDirectory() as tmp:
             stats = windsor_prep.convert_split(data, Path(tmp))
-            body_text = (Path(tmp) / "windsor_nw_body.stl").read_text(encoding="ascii")
-            pins_text = (Path(tmp) / "windsor_nw_pins.stl").read_text(encoding="ascii")
+            body_path = Path(tmp) / "windsor_nw_body.stl"
+            pins_path = Path(tmp) / "windsor_nw_pins.stl"
+            self.assertTrue(is_binary_stl(body_path))
+            self.assertTrue(is_binary_stl(pins_path))
+            self.assertFalse(body_path.read_bytes()[:80].lstrip().lower().startswith(b"solid"))
+            self.assertEqual(len(read_stl(body_path)[1]), len(body) + len(insert))
+            self.assertEqual(len(read_stl(pins_path)[1]), 4 * 12)
+            asc_dir = Path(tmp) / "asc"
+            asc_dir.mkdir()
+            windsor_prep.convert_split(data, asc_dir, binary=False)
+            body_text = (asc_dir / "windsor_nw_body.stl").read_text(encoding="ascii")
+            pins_text = (asc_dir / "windsor_nw_pins.stl").read_text(encoding="ascii")
         self.assertEqual(stats["pin_shells"], 4)
         self.assertEqual(stats["windsor_nw_body"]["facets"], len(body) + len(insert))
         self.assertEqual(stats["windsor_nw_pins"]["facets"], 4 * 12)
@@ -1320,7 +1342,14 @@ class WindsorWithWheelsBenchmarkTest(unittest.TestCase):
         data = WindsorBenchmarkTest._binary_stl(tris)
         with tempfile.TemporaryDirectory() as tmp:
             stats = windsor_ww_prep.split(data, Path(tmp))
-            front = (Path(tmp) / "windsor_ww_wheel_front.stl").read_text(encoding="ascii")
+            front_path = Path(tmp) / "windsor_ww_wheel_front.stl"
+            self.assertTrue(is_binary_stl(front_path))
+            self.assertFalse(front_path.read_bytes()[:80].lstrip().lower().startswith(b"solid"))
+            self.assertEqual(len(read_stl(front_path)[1]), 1)
+            asc_dir = Path(tmp) / "asc"
+            asc_dir.mkdir()
+            windsor_ww_prep.split(data, asc_dir, binary=False)
+            front = (asc_dir / "windsor_ww_wheel_front.stl").read_text(encoding="ascii")
         self.assertEqual({k: v["facets"] for k, v in stats.items()},
                          {"windsor_ww_body": 2, "windsor_ww_wheel_front": 1, "windsor_ww_wheel_rear": 1})
         self.assertTrue(front.startswith("solid windsor_ww_wheel_front\n"))
