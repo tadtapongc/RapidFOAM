@@ -78,7 +78,7 @@ def build_case(
     )
     from rapidfoam.core.fields import turbulence_values, velocity_vector
     from rapidfoam.core.wheels import include_wheels_in_forces, wheel_motion, wheel_parts, wheel_stems
-    from rapidfoam.geometry.frontal import frontal_area
+    from rapidfoam.geometry.frontal import cached_frontal_area
     from rapidfoam.geometry.stl import EdgeStats, FeatureAngleStats, copy_stl, read_stl, stl_analyze_full
     from rapidfoam.meshing.context import build_mesh_context
     from rapidfoam.meshing.domain import compute_domain_box
@@ -181,7 +181,10 @@ def build_case(
             first = cfg["domain_box"]
             window = (max(all_min[lat_idx], first["min"][lat_idx]), min(all_max[lat_idx], first["max"][lat_idx]),
                       max(all_min[up_idx], first["min"][up_idx]), min(all_max[up_idx], first["max"][up_idx]))
-            area = frontal_area([path for _stem, path in stl_pairs], (lat_idx, up_idx), window)
+            # Remembered per STL version under cases/.cache, so regenerating the same geometry
+            # (a study builds dozens of cases from one car) skips the measurement.
+            area = cached_frontal_area([path for _stem, path in stl_pairs], (lat_idx, up_idx), window,
+                                       project_dir / CASE_DIR / ".cache" / "frontal_area.json")
             cfg["domain_box"] = compute_domain_box(cfg, combined_bounds, frontal_area=area)
             box = cfg["domain_box"]
             section = ((box["max"][lat_idx] - box["min"][lat_idx]) * (box["max"][up_idx] - box["min"][up_idx]))

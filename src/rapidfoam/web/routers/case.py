@@ -25,7 +25,15 @@ from rapidfoam.web.schemas import (
     RefinementStudyRequest,
 )
 from rapidfoam.web.services.downloads import _run_download
-from rapidfoam.web.services.geometry import _local_stl_exists, layer_preview, per_surface_preview
+from rapidfoam.web.services.geometry import (
+    _local_stl_exists,
+    layer_preview,
+    per_surface_preview,
+    preview_frontal_area,
+    preview_ground_gap_parts,
+    preview_plan,
+    regions_preview,
+)
 from rapidfoam.web.services.telemetry import clear_cluster_submission, record_cluster_submission
 from rapidfoam.web.state import (
     CASE_NAME_REGEX,
@@ -65,6 +73,18 @@ def _analyze_cached(p: Path) -> Any:
             with _analysis_guard:
                 _analysis_cache[key] = hit
     return hit
+
+
+def _stl_paths(names: list[str]) -> dict[str, Path]:
+    """{stem: path} of each configured STL found in stl/."""
+    out = {}
+    for sname in names:
+        safe_sname = Path(sname).name
+        stem = safe_sname.rsplit(".", 1)[0] if "." in safe_sname else safe_sname
+        p = find_stl(PROJECT_ROOT / "stl", safe_sname)
+        if p and p.is_file():
+            out[stem] = p
+    return out
 
 
 def _analyze_stls(names: list[str]) -> list[tuple[str, Any]]:
@@ -125,21 +145,54 @@ async def api_geometry_domain_box(req: DomainBoxRequest) -> dict[str, Any]:
 
     try:
         # If explicit domain_box coordinates are configured, use them for domain
+        flow_idx, _ = flow_axis_index_sign(merged)
+        up_idx = up_axis_index(merged)
+        lateral_idx = next(i for i in range(3) if i != flow_idx and i != up_idx)
+        stl_by_stem = _stl_paths(list(cfg.get("stl_files", [])))
+        blockage_info = None
         if isinstance(cfg.get("domain_box"), dict) and "min" in cfg["domain_box"] and "max" in cfg["domain_box"]:
             domain = cfg["domain_box"]
         else:
             domain = compute_domain_box(merged, bounds_tuple)
+            blockage = merged.get("domain", {}).get("blockage")
+            # Frontal area from the display copies (instant once cached; within about a percent), with
+            # the same rule as case generation when a target is set, which measures the full STLs.
+            # Without a target it is still reported, so the Studio shows the blockage of the domain drawn.
+            if stl_by_stem:
+                lo, hi = bounds_tuple
+                window = (max(lo[lateral_idx], domain["min"][lateral_idx]),
+                          min(hi[lateral_idx], domain["max"][lateral_idx]),
+                          max(lo[up_idx], domain["min"][up_idx]), min(hi[up_idx], domain["max"][up_idx]))
+                # Without a target only an already-built display copy is used: the readout is a bonus and
+                # must not hold the preview up while a large file's copy is built.
+                area = await run_in_threadpool(lambda: preview_frontal_area(
+                    list(stl_by_stem.values()), (lateral_idx, up_idx), window, build=bool(blockage)))
+                if area is not None:
+                    if blockage:
+                        domain = compute_domain_box(merged, bounds_tuple, frontal_area=area)
+                    section = ((domain["max"][lateral_idx] - domain["min"][lateral_idx])
+                               * (domain["max"][up_idx] - domain["min"][up_idx]))
+                    blockage_info = {"target": float(blockage) if blockage else None,
+                                     "frontal_area": round(area, 6),
+                                     "blockage": round(area / section, 6) if section > 0 else None,
+                                     "preview": True}
+            elif blockage:
+                blockage_info = {"target": float(blockage), "frontal_area": None, "blockage": None,
+                                 "preview": True, "note": "no local STL to measure the frontal area"}
 
-        flow_idx, _ = flow_axis_index_sign(merged)
-        up_idx = up_axis_index(merged)
-        lateral_idx = next(i for i in range(3) if i != flow_idx and i != up_idx)
+        gg_parts, gg_missing = await run_in_threadpool(preview_ground_gap_parts, merged, stl_by_stem)
+        planned = preview_plan(merged, cfg, bounds_tuple, stats_for_sizing, stats_for_angle,
+                               domain_box=domain, ground_gap_parts=gg_parts)
         center_lateral = (bounds_tuple[0][lateral_idx] + bounds_tuple[1][lateral_idx]) / 2.0
         return {
+            "domain_blockage": blockage_info,
+            "refinement": {**regions_preview(planned[1], cfg), "ground_gap_missing_parts": gg_missing},
             "domain_box": domain,
             "bounds": {"min": bounds_tuple[0], "max": bounds_tuple[1]},
             "auto_symmetry_plane": round(center_lateral, 4),
             "lateral_axis": "xyz"[lateral_idx],
-            "layer_preview": layer_preview(merged, cfg, bounds_tuple, stats_for_sizing, stats_for_angle),
+            "layer_preview": layer_preview(merged, cfg, bounds_tuple, stats_for_sizing, stats_for_angle,
+                                           planned=planned),
             "per_surface": per_surface_preview(
                 merged, cfg, stats_by_stem, extents_by_stem,
                 list(

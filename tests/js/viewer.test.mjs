@@ -400,3 +400,89 @@ test('a display copy reports the original exact bounds, not its own smaller box'
   const box = viewer.getCombinedBoundingBox();
   assert.deepEqual([Array.from(box.min), Array.from(box.max)], [[-1, 0, 0], [4.6, 2, 1.4]]);
 });
+
+test('regionColor runs from cool (coarse) to warm (fine) and clamps', () => {
+  const viewer = makeViewer();
+  const STLViewer = viewer._window.STLViewer;
+  assert.equal(STLViewer.regionColor(0), STLViewer.regionColor(-3));
+  assert.equal(STLViewer.regionColor(7), STLViewer.regionColor(42));
+  assert.notEqual(STLViewer.regionColor(1), STLViewer.regionColor(4));
+});
+
+test('regionLabel names the box, its level and its cell size', () => {
+  const viewer = makeViewer();
+  const STLViewer = viewer._window.STLViewer;
+  assert.equal(STLViewer.regionLabel({ name: 'farWakeBox', level: 1, cell_size: 0.138 }), 'farWakeBox · L1 · 0.14 m');
+  assert.equal(STLViewer.regionLabel({ name: 'wing', level: 5, cell_size: 0.0043 }), 'wing · L5 · 4.3 mm');
+  assert.equal(STLViewer.regionLabel({ name: 'x', level: 2 }), 'x · L2');
+});
+
+test('updateRefinementRegions replaces and disposes the previous boxes, and clears on an empty list', () => {
+  class Obj {
+    constructor() { this.position = { set() {} }; this.scale = { set() {} }; this.material = { dispose() {} }; this.geometry = { dispose() {} }; }
+  }
+  const viewer = makeViewer({
+    Group: class { constructor() { this.children = []; this.visible = true; } add(...o) { this.children.push(...o); } },
+    Box3: class { constructor(a, b) { this.min = a; this.max = b; } },
+    Box3Helper: class extends Obj {},
+    BoxGeometry: class {},
+    MeshBasicMaterial: class { constructor(o) { Object.assign(this, o); } },
+    Mesh: class extends Obj { constructor(g, m) { super(); this.material = m; } },
+  });
+  const V = viewer._window.THREE.Vector3;
+  V.prototype.subVectors = function (a, b) { this.x = a.x - b.x; this.y = a.y - b.y; this.z = a.z - b.z; return this; };
+  const disposed = [];
+  viewer.disposeGroup = (g) => disposed.push(g);
+  viewer.createRegionLabel = () => new Obj();
+  viewer.regionObjects = new Map();
+  viewer.showRegions = false;
+  const boxes = [
+    { name: 'a', min: [0, 0, 0], max: [1, 1, 1], level: 2, source: 'auto' },
+    { name: 'flat', min: [0, 0, 0], max: [1, 0, 1], level: 2 },
+    { name: 'b', min: [0, 0, 0], max: [2, 1, 1], level: 4, source: 'user' },
+  ];
+  viewer.updateRefinementRegions(boxes);
+  const first = viewer.regionGroup;
+  assert.equal(first.visible, false, 'follows the Boxes toggle');
+  assert.deepEqual([...viewer.regionObjects.keys()], ['a', 'b'], 'a flat box is skipped');
+  viewer.highlightRegion('b');
+  assert.equal(viewer.regionObjects.get('b').fill.material.opacity, 0.22);
+  assert.equal(viewer.regionObjects.get('a').fill.material.opacity, 0.05);
+  viewer.updateRefinementRegions([]);
+  assert.deepEqual(disposed, [first]);
+  assert.equal(viewer.regionGroup, null);
+  assert.ok(!viewer.scene.children.includes(first));
+});
+
+test('a box label is scaled to a pixel height, keeping its aspect, in any view height', () => {
+  const viewer = makeViewer();
+  viewer.container = { clientHeight: 400 };
+  viewer.camera = { fov: 45 };
+  const sprite = { userData: { labelPx: { width: 120, height: 14 } }, scale: { set(x, y) { this.x = x; this.y = y; } } };
+  viewer.sizeRegionLabel(sprite, 14);
+  const unit = 2 * Math.tan(Math.PI / 8) / 400;
+  assert.ok(Math.abs(sprite.scale.y - 14 * unit) < 1e-12);
+  assert.ok(Math.abs(sprite.scale.x / sprite.scale.y - 120 / 14) < 1e-12, 'text keeps its aspect');
+  viewer.sizeRegionLabel(sprite, 9);
+  assert.ok(Math.abs(sprite.scale.x / sprite.scale.y - 120 / 14) < 1e-12, 'and when smaller');
+  viewer.container.clientHeight = 800;
+  viewer.sizeRegionLabel(sprite, 14);
+  assert.ok(Math.abs(sprite.scale.y - 7 * unit) < 1e-12, 'half the scale in a view twice as tall');
+});
+
+test('box labels shrink with distance like the scene, held between 9 and 14 px', () => {
+  const viewer = makeViewer();
+  const STLViewer = viewer._window.STLViewer;
+  viewer.container = { clientHeight: 400 };
+  viewer.camera = { fov: 45 };
+  viewer.domainMin = [0, 0, 0];
+  viewer.domainMax = [4, 2, 20]; // label world height 0.015 x 20 m = 0.3 m
+  const t = Math.tan(Math.PI / 8);
+  const natural = (d) => (0.3 / (2 * d * t)) * 400;
+  const d = 0.3 * 400 / (2 * t * 11); // distance where the label is naturally 11 px
+  assert.ok(Math.abs(viewer.regionLabelPixels(d) - 11) < 1e-9);
+  assert.ok(viewer.regionLabelPixels(2 * d) < viewer.regionLabelPixels(d), 'smaller when farther');
+  assert.equal(viewer.regionLabelPixels(d / 10), STLViewer.REGION_LABEL_PX.max, 'capped when close');
+  assert.equal(viewer.regionLabelPixels(d * 10), STLViewer.REGION_LABEL_PX.min, 'never unreadable');
+  assert.ok(natural(d * 10) < STLViewer.REGION_LABEL_PX.min);
+});

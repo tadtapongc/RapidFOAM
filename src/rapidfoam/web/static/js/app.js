@@ -491,12 +491,29 @@ class CFDApp {
     if (domainBoxSel && customDomainDiv) {
       domainBoxSel.addEventListener('change', () => {
         customDomainDiv.style.display = domainBoxSel.value === 'custom' ? 'block' : 'none';
+        this.updateBlockageFieldVisibility();
       });
     }
 
     // Overrides clear all button
     document.getElementById('btn-clear-all-overrides')?.addEventListener('click', () => {
       this.clearAllOverrides();
+    });
+
+    // Refinement boxes: editor buttons, live draft preview, row actions.
+    document.getElementById('cfg-refbox-save')?.addEventListener('click', () => this.saveRefBox());
+    document.getElementById('cfg-refbox-new')?.addEventListener('click', () => this.newRefBoxAroundGeometry());
+    document.getElementById('cfg-refbox-cancel')?.addEventListener('click', () => this.clearRefBoxForm());
+    CFDApp.REFBOX_FIELDS.forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', () => this.previewDraftRefBox());
+    });
+    document.getElementById('cfg-refbox-tbody')?.addEventListener('click', (e) => {
+      const edit = e.target.closest('[data-refbox-edit]');
+      if (edit) { this.editRefBox(edit.getAttribute('data-refbox-edit')); return; }
+      const del = e.target.closest('[data-refbox-remove]');
+      if (del) { this.removeRefBox(del.getAttribute('data-refbox-remove')); return; }
+      const row = e.target.closest('tr[data-refbox]');
+      if (row) this.viewer?.highlightRegion?.(row.getAttribute('data-refbox'));
     });
 
     // Per-surface mesh_regions override: apply button + delegated clear buttons.
@@ -632,6 +649,11 @@ class CFDApp {
       this.setSelectValue('cfg-domain-box', 'auto');
       document.getElementById('custom-domain-container').style.display = 'none';
     }
+    // domain.blockage is a fraction; the field shows percent.
+    const blockage = Number(cfg.domain?.blockage);
+    this.setVal('cfg-domain-blockage',
+      cfg.domain?.blockage != null && Number.isFinite(blockage) ? Number((blockage * 100).toPrecision(10)) : '');
+    this.updateBlockageFieldVisibility();
 
     const sym = cfg.symmetry_plane !== undefined ? cfg.symmetry_plane : cfg._symmetry_plane;
     this.setVal('cfg-symmetry-plane', (sym === null || sym === undefined) ? '' : sym);
@@ -786,6 +808,11 @@ class CFDApp {
         : (meshParams?.grading === 'off' ? 'off' : 'auto');
     this.setSelectValue('cfg-override-grading', gradingMode);
     this.setVal('cfg-override-grading-ratio', meshParams?.grading_ratio ?? '');
+    const groundGap = meshParams?.ground_gap && typeof meshParams.ground_gap === 'object' ? meshParams.ground_gap : {};
+    this.setSelectValue('cfg-override-groundgap',
+      groundGap.enabled === true ? 'on' : (groundGap.enabled === false ? 'off' : 'auto'));
+    this.setVal('cfg-override-groundgap-level', groundGap.level ?? '');
+    this.setVal('cfg-override-groundgap-parts', Array.isArray(groundGap.parts) ? groundGap.parts.join(', ') : '');
 
     // Feature extraction sits outside the overrides block: only show a value
     // when the loaded config actually differs from the default.
@@ -915,6 +942,17 @@ class CFDApp {
     } else {
       cfg.domain_box = 'auto';
     }
+    // Blockage target: percent in the form, a fraction in the config; other domain.* keys are kept.
+    const domainSection = cfg.domain && typeof cfg.domain === 'object' ? { ...cfg.domain } : {};
+    const blockageRaw = this.getVal('cfg-domain-blockage');
+    const blockagePct = blockageRaw === '' || blockageRaw === null || blockageRaw === undefined ? NaN : Number(blockageRaw);
+    if (Number.isFinite(blockagePct) && blockagePct > 0) {
+      domainSection.blockage = Number((blockagePct / 100).toPrecision(10));
+    } else {
+      delete domainSection.blockage;
+    }
+    if (Object.keys(domainSection).length) cfg.domain = domainSection;
+    else delete cfg.domain;
 
     // A blank symmetry field means "full car" — omit symmetry_plane rather than
     // coercing it to 0.0, which would make a full-car case look like a half model.
@@ -1096,6 +1134,19 @@ class CFDApp {
     else delete meshOverrides.grading;
     const gradingRatio = getOptionalFloat('cfg-override-grading-ratio');
     if (gradingRatio !== null) meshOverrides.grading_ratio = gradingRatio; else delete meshOverrides.grading_ratio;
+    // Ground-gap box: the form owns enabled, level and parts; other keys set in JSON
+    // (max_gap_ratio, height_cap_ratio, grid) are kept.
+    const groundGap = { ...(meshOverrides.ground_gap && typeof meshOverrides.ground_gap === 'object' ? meshOverrides.ground_gap : {}) };
+    const groundGapMode = this.getVal('cfg-override-groundgap') || 'auto';
+    if (groundGapMode === 'on') groundGap.enabled = true;
+    else if (groundGapMode === 'off') groundGap.enabled = false;
+    else delete groundGap.enabled;
+    const groundGapLevel = getOptionalInt('cfg-override-groundgap-level');
+    if (groundGapLevel !== null) groundGap.level = groundGapLevel; else delete groundGap.level;
+    const groundGapParts = String(this.getVal('cfg-override-groundgap-parts') || '')
+      .split(',').map((p) => p.trim()).filter(Boolean);
+    if (groundGapParts.length) groundGap.parts = groundGapParts; else delete groundGap.parts;
+    if (Object.keys(groundGap).length) meshOverrides.ground_gap = groundGap; else delete meshOverrides.ground_gap;
     if (Object.keys(meshOverrides).length > 0) overrides.mesh_params = meshOverrides;
     else delete overrides.mesh_params;
 
@@ -1350,6 +1401,9 @@ class CFDApp {
     });
     document.getElementById('chk-show-domain')?.addEventListener('change', (e) => {
       this.viewer?.toggleDomain(e.target.checked);
+    });
+    document.getElementById('chk-show-regions')?.addEventListener('change', (e) => {
+      this.viewer?.toggleRegions?.(e.target.checked);
     });
     document.getElementById('chk-show-bounds')?.addEventListener('change', (e) => {
       this.viewer?.toggleBounds(e.target.checked);
@@ -1673,11 +1727,262 @@ class CFDApp {
           + `<td>${overridden ? `<button type="button" class="btn btn-ghost btn-xs" data-clear-region="${this.escapeHtml(stem)}">clear</button>` : ''}</td></tr>`;
       }).join('');
     }
+    const partsHint = document.getElementById('cfg-groundgap-parts-hint');
+    if (partsHint) {
+      partsHint.textContent = 'STL names the box is built from, comma-separated. List the body only: leave out '
+        + 'stilts, pins, plinths and wheels, or the box sits too low.'
+        + (stems.length ? ` Loaded: ${stems.join(', ')}.` : '');
+    }
     if (stemSelect) {
       const current = stemSelect.value;
       stemSelect.innerHTML = stems.map((s) => `<option value="${this.escapeHtml(s)}">${this.escapeHtml(s)}</option>`).join('');
       if (stems.includes(current)) stemSelect.value = current;
     }
+  }
+
+  // ------------------------------------------------------------ Refinement boxes
+
+  /** The user's own boxes (mesh_params.extra_refinement_regions), from overrides first. */
+  userRefinementRegions() {
+    const cfg = this.activeConfig || {};
+    const fromOverrides = cfg.overrides?.mesh_params?.extra_refinement_regions;
+    const list = Array.isArray(fromOverrides) ? fromOverrides : cfg.mesh_params?.extra_refinement_regions;
+    return Array.isArray(list) ? this.cloneConfig(list) : [];
+  }
+
+  /** Store the user's boxes where the config keeps them (top-level mesh_params if it already does). */
+  setUserRefinementRegions(list) {
+    const cfg = this.activeConfig || (this.activeConfig = {});
+    const overrides = cfg.overrides || {};
+    const inOverrides = Array.isArray(overrides.mesh_params?.extra_refinement_regions);
+    const topLevel = !inOverrides && Array.isArray(cfg.mesh_params?.extra_refinement_regions);
+    if (topLevel) {
+      if (list.length) cfg.mesh_params.extra_refinement_regions = list;
+      else {
+        delete cfg.mesh_params.extra_refinement_regions;
+        if (!Object.keys(cfg.mesh_params).length) delete cfg.mesh_params;
+      }
+    } else {
+      const mesh = overrides.mesh_params || {};
+      if (list.length) mesh.extra_refinement_regions = list;
+      else delete mesh.extra_refinement_regions;
+      if (Object.keys(mesh).length) overrides.mesh_params = mesh;
+      else delete overrides.mesh_params;
+      if (Object.keys(overrides).length) cfg.overrides = overrides;
+      else delete cfg.overrides;
+    }
+    this.syncConfigToJsonDrawer();
+    this.updateDomainBoxVisualization();
+  }
+
+  static formatCellSize(cell) {
+    const c = Number(cell);
+    if (!Number.isFinite(c) || c <= 0) return '—';
+    return c >= 0.1 ? `${c.toFixed(2)} m` : `${(c * 1000).toFixed(c >= 0.01 ? 0 : 1)} mm`;
+  }
+
+  renderRefinementRegions(refinement) {
+    this._lastRefinement = refinement;
+    const regions = Array.isArray(refinement?.regions) ? refinement.regions : [];
+    const tbody = document.getElementById('cfg-refbox-tbody');
+    if (tbody) {
+      if (!regions.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No refinement boxes</td></tr>';
+      } else {
+        tbody.innerHTML = regions.map((r) => {
+          const name = this.escapeHtml(r.name || '');
+          const dims = [0, 1, 2].map((i) => (Number(r.max[i]) - Number(r.min[i])).toFixed(2)).join(' × ');
+          const user = r.source === 'user';
+          const actions = user
+            ? `<button type="button" class="btn btn-ghost btn-xs" data-refbox-edit="${name}">edit</button>`
+              + `<button type="button" class="btn btn-ghost btn-xs" data-refbox-remove="${name}">remove</button>`
+            : '';
+          return `<tr data-refbox="${name}"><td>${name}</td>`
+            + `<td class="monospace">${this.escapeHtml(String(r.level))}</td>`
+            + `<td class="monospace">${CFDApp.formatCellSize(r.cell_size)}</td>`
+            + `<td class="monospace">${dims}</td>`
+            + `<td class="${user ? 'mesh-metric-usable' : 'text-muted'}">${user ? 'yours' : 'auto'}</td>`
+            + `<td>${actions}</td></tr>`;
+        }).join('');
+      }
+    }
+    const shells = document.getElementById('cfg-refbox-shells');
+    if (shells) {
+      const list = Array.isArray(refinement?.distance_shells) ? refinement.distance_shells : [];
+      const missing = Array.isArray(refinement?.ground_gap_missing_parts) ? refinement.ground_gap_missing_parts : [];
+      shells.textContent = [
+        list.length
+          ? `Also refined around the surface (not drawn): ${list.map((d) => `L${d.level} within ${Number(d.distance).toFixed(3)} m`).join(', ')}.`
+          : '',
+        missing.length
+          ? `Ground-gap parts not among the loaded STLs: ${missing.join(', ')} (generation will refuse them).`
+          : '',
+      ].filter(Boolean).join(' ');
+      shells.classList.toggle('text-danger', missing.length > 0);
+    }
+    this.viewer?.updateRefinementRegions?.(regions);
+    if (this._editingRefBox !== undefined) this.previewDraftRefBox();
+  }
+
+  /** Blockage only sizes the auto domain: hide the field for a custom domain_box (it would be ignored). */
+  updateBlockageFieldVisibility() {
+    const group = document.getElementById('group-domain-blockage');
+    if (group) group.style.display = this.getVal('cfg-domain-box') === 'custom' ? 'none' : '';
+  }
+
+  renderBlockage(info) {
+    const el = document.getElementById('cfg-domain-blockage-preview');
+    let text = '';
+    if (info && info.blockage && info.target) {
+      text = `Blockage ${(100 * info.blockage).toFixed(2)} % (target ${(100 * info.target).toFixed(2)} %), `
+        + `frontal area ≈ ${Number(info.frontal_area).toFixed(4)} m² from the display copy; generation measures it exactly.`;
+    } else if (info && info.blockage) {
+      text = `Blockage of this domain ≈ ${(100 * info.blockage).toFixed(2)} % `
+        + `(frontal area ≈ ${Number(info.frontal_area).toFixed(4)} m²). No target set: the walls follow the factors.`;
+    } else if (info && info.note) {
+      text = `Blockage target ${(100 * info.target).toFixed(2)} %: ${info.note}.`;
+    }
+    if (el) el.textContent = text;
+    const badge = document.getElementById('viewer-domain-badge');
+    if (badge) badge.title = text;
+  }
+
+  /** Read the editor fields: { region } when valid, else { error }. */
+  readRefBoxForm() {
+    const name = (this.getVal('cfg-refbox-name') || '').trim();
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name)) {
+      return { error: 'Name: start with a letter; letters, digits and _ only.' };
+    }
+    const levelRaw = this.getVal('cfg-refbox-level');
+    const level = Number(levelRaw);
+    if (levelRaw === '' || !Number.isInteger(level) || level < 0 || level > 10) {
+      return { error: 'Level: a whole number from 0 to 10.' };
+    }
+    const num = (id) => {
+      const v = this.getVal(id);
+      return v === '' || v === null || v === undefined ? NaN : Number(v);
+    };
+    const min = ['x', 'y', 'z'].map((a) => num(`cfg-refbox-min-${a}`));
+    const max = ['x', 'y', 'z'].map((a) => num(`cfg-refbox-max-${a}`));
+    if (![...min, ...max].every(Number.isFinite)) return { error: 'Corners: fill in all six numbers.' };
+    const bad = [0, 1, 2].filter((i) => min[i] >= max[i]).map((i) => 'xyz'[i]);
+    if (bad.length) return { error: `Corners: min must be below max on ${bad.join(', ')}.` };
+    return { region: { name, min, max, level } };
+  }
+
+  setRefBoxStatus(text, isError = false) {
+    const el = document.getElementById('cfg-refbox-status');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('text-danger', Boolean(isError && text));
+  }
+
+  fillRefBoxForm(region) {
+    this.setVal('cfg-refbox-name', region?.name ?? '');
+    this.setVal('cfg-refbox-level', region?.level ?? '');
+    ['x', 'y', 'z'].forEach((a, i) => {
+      this.setVal(`cfg-refbox-min-${a}`, region?.min?.[i] ?? '');
+      this.setVal(`cfg-refbox-max-${a}`, region?.max?.[i] ?? '');
+    });
+  }
+
+  /** Draw the box being edited on top of the last preview, before it is saved. */
+  previewDraftRefBox() {
+    if (!this.viewer) return;
+    const regions = (this._lastRefinement?.regions || []).filter((r) => r.name !== this._editingRefBox);
+    const { region, error } = this.readRefBoxForm();
+    const anyField = CFDApp.REFBOX_FIELDS.some((id) => (this.getVal(id) ?? '') !== '');
+    this.setRefBoxStatus(anyField ? (error || 'Preview only: press "Add / update box" to keep it.') : '', Boolean(error));
+    if (!region) {
+      this.viewer?.updateRefinementRegions?.(this._lastRefinement?.regions || []);
+      return;
+    }
+    const base = Number(this._lastRefinement?.base_cell_size);
+    const draft = { ...region, source: 'user', cell_size: base > 0 ? base / 2 ** region.level : null };
+    this.viewer?.updateRefinementRegions?.([...regions.filter((r) => r.name !== region.name), draft]);
+    this.viewer?.highlightRegion?.(region.name);
+  }
+
+  saveRefBox() {
+    const { region, error } = this.readRefBoxForm();
+    if (!region) {
+      this.setRefBoxStatus(error, true);
+      return;
+    }
+    const list = this.userRefinementRegions();
+    const auto = (this._lastRefinement?.regions || []).filter((r) => r.source !== 'user').map((r) => r.name);
+    if (auto.includes(region.name)) {
+      this.setRefBoxStatus(`"${region.name}" is one of RapidFOAM's own boxes: pick another name.`, true);
+      return;
+    }
+    const editing = this._editingRefBox;
+    const clash = list.findIndex((r) => r?.name === region.name);
+    if (clash >= 0 && region.name !== editing) {
+      this.setRefBoxStatus(`A box named "${region.name}" already exists: edit it or pick another name.`, true);
+      return;
+    }
+    const at = editing !== undefined ? list.findIndex((r) => r?.name === editing) : -1;
+    if (at >= 0) list[at] = { ...list[at], ...region }; // keeps gap_level / gap_mode set in JSON
+    else list.push(region);
+    this._editingRefBox = undefined;
+    this.fillRefBoxForm(null);
+    this.setRefBoxStatus(`Saved "${region.name}".`);
+    this.setUserRefinementRegions(list);
+    this.viewer?.highlightRegion?.(region.name);
+  }
+
+  editRefBox(name) {
+    const region = this.userRefinementRegions().find((r) => r?.name === name);
+    if (!region) return;
+    this._editingRefBox = name;
+    this.fillRefBoxForm(region);
+    this.previewDraftRefBox();
+  }
+
+  removeRefBox(name) {
+    const list = this.userRefinementRegions();
+    const kept = list.filter((r) => r?.name !== name);
+    if (kept.length === list.length) return;
+    if (this._editingRefBox === name) {
+      this._editingRefBox = undefined;
+      this.fillRefBoxForm(null);
+    }
+    this.setRefBoxStatus(`Removed "${name}".`);
+    this.viewer?.highlightRegion?.(null);
+    this.setUserRefinementRegions(kept);
+  }
+
+  clearRefBoxForm() {
+    this._editingRefBox = undefined;
+    this.fillRefBoxForm(null);
+    this.setRefBoxStatus('');
+    this.viewer?.highlightRegion?.(null);
+    this.viewer?.updateRefinementRegions?.(this._lastRefinement?.regions || []);
+  }
+
+  /** Start a new box: the geometry's bounds grown by 10 % of its size each way, at level 3. */
+  newRefBoxAroundGeometry() {
+    const b = this.currentSTLBounds;
+    if (!b || !Array.isArray(b.min) || !Array.isArray(b.max)) {
+      this.setRefBoxStatus('Load geometry first, or type the corners.', true);
+      return;
+    }
+    const taken = new Set([
+      ...this.userRefinementRegions().map((r) => r?.name),
+      ...(this._lastRefinement?.regions || []).map((r) => r.name),
+    ]);
+    let n = 1;
+    while (taken.has(`userBox${n}`)) n += 1;
+    const round = (v) => Math.round(v * 1000) / 1000;
+    const pad = [0, 1, 2].map((i) => 0.1 * (b.max[i] - b.min[i]));
+    this._editingRefBox = undefined;
+    this.fillRefBoxForm({
+      name: `userBox${n}`,
+      level: 3,
+      min: [0, 1, 2].map((i) => round(b.min[i] - pad[i])),
+      max: [0, 1, 2].map((i) => round(b.max[i] + pad[i])),
+    });
+    this.previewDraftRefBox();
   }
 
   applyMeshRegionOverride() {
@@ -1740,6 +2045,8 @@ class CFDApp {
       'cfg-override-featurecells',
       'cfg-override-maxsurflevel',
       'cfg-override-grading-ratio',
+      'cfg-override-groundgap-level',
+      'cfg-override-groundgap-parts',
       'cfg-override-feature-angle',
       'cfg-override-layer-nlayers',
       'cfg-override-layer-expansion',
@@ -1755,6 +2062,7 @@ class CFDApp {
     ];
     overrideIds.forEach((id) => this.setVal(id, ''));
     this.setSelectValue('cfg-override-grading', 'auto');
+    this.setSelectValue('cfg-override-groundgap', 'auto');
     this.setSelectValue('cfg-override-layer-mode', 'auto');
     this.setSelectValue('cfg-override-layer-ground', 'auto');
     this.setSelectValue('cfg-override-layer-twopass', 'auto');
@@ -1873,6 +2181,8 @@ class CFDApp {
       // layer readouts still update.
       if (data.layer_preview) this.renderLayerPreview(data.layer_preview);
       if (data.per_surface) this.renderPerSurface(data.per_surface);
+      this.renderRefinementRegions(data.refinement || null);
+      this.renderBlockage(data.domain_blockage || null);
       if (!this.viewer) return;
       if (data.domain_box && data.domain_box.min && data.domain_box.max) {
         const faces = this.activeConfig.domain_faces || {};
@@ -5760,6 +6070,12 @@ class CFDApp {
 
 // Quiet period before a form edit refreshes the domain box / layer preview.
 CFDApp.DOMAIN_BOX_DEBOUNCE_MS = 250;
+// Inputs of the refinement-box editor (Mesh overrides → Refinement boxes).
+CFDApp.REFBOX_FIELDS = [
+  'cfg-refbox-name', 'cfg-refbox-level',
+  'cfg-refbox-min-x', 'cfg-refbox-min-y', 'cfg-refbox-min-z',
+  'cfg-refbox-max-x', 'cfg-refbox-max-y', 'cfg-refbox-max-z',
+];
 // Quiet period before a window resize redraws the Telemetry 2D view.
 CFDApp.RESIZE_DEBOUNCE_MS = 150;
 // The Cluster & jobs resource picture (one SSH round trip) refreshes at most this often while the tab is open.

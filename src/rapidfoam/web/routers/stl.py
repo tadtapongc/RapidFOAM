@@ -81,9 +81,19 @@ _preview_locks: dict[str, threading.Lock] = {}
 _preview_locks_guard = threading.Lock()
 
 
-def _display_preview(src: Path) -> tuple[Path, dict]:
+def _display_preview_key(src: Path) -> str:
     st = src.stat()
-    key = hashlib.sha1(f"{src}|{st.st_size}|{st.st_mtime_ns}".encode()).hexdigest()[:20]
+    return hashlib.sha1(f"{src}|{st.st_size}|{st.st_mtime_ns}".encode()).hexdigest()[:20]
+
+
+def display_preview_ready(src: Path) -> bool:
+    """True when the display copy of this file version is already built (no work to get it)."""
+    key = _display_preview_key(src)
+    return (_PREVIEW_DIR / f"{key}.stl").is_file() and (_PREVIEW_DIR / f"{key}.json").is_file()
+
+
+def _display_preview(src: Path) -> tuple[Path, dict]:
+    key = _display_preview_key(src)
     dst = _PREVIEW_DIR / f"{key}.stl"
     meta_path = _PREVIEW_DIR / f"{key}.json"
     with _preview_locks_guard:

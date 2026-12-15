@@ -1,0 +1,134 @@
+"""Studio preview of the refinement boxes and of the blockage-sized domain (/api/geometry/domain-box)."""
+
+import asyncio
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from rapidfoam.config import effective_config
+from rapidfoam.geometry.frontal import frontal_area
+from rapidfoam.geometry.stl import write_stl
+from rapidfoam.meshing.domain import compute_domain_box
+from rapidfoam.web.routers import case as case_router
+from rapidfoam.web.routers.case import api_geometry_domain_box
+from rapidfoam.web.schemas import DomainBoxRequest
+from rapidfoam.web.services import geometry as geometry_service
+from tests.test_domain_blockage import box_triangles
+
+FLOW = {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"}
+
+
+class RefinementPreviewTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "stl").mkdir()
+        # A 0.4 m wide, 0.3 m tall, 1 m long block standing on the ground (y = 0), flow along -z.
+        write_stl(self.root / "stl" / "car.stl", "car", box_triangles((-0.2, 0.0, -0.5), (0.2, 0.3, 0.5)))
+        p = patch.object(case_router, "PROJECT_ROOT", self.root)
+        p.start()
+        self.addCleanup(p.stop)
+        geometry_service._area_cache.clear()
+
+    def preview(self, **cfg):
+        cfg.setdefault("flow", FLOW)
+        cfg.setdefault("stl_files", ["car.stl"])
+        return asyncio.run(api_geometry_domain_box(DomainBoxRequest(config=cfg)))
+
+    def test_wake_boxes_come_with_level_and_cell_size(self):
+        res = self.preview()
+        ref = res["refinement"]
+        names = {r["name"]: r for r in ref["regions"]}
+        self.assertIn("nearWakeBox", names)
+        self.assertIn("farWakeBox", names)
+        base = ref["base_cell_size"]
+        self.assertGreater(base, 0)
+        for r in ref["regions"]:
+            self.assertEqual(r["source"], "auto")
+            self.assertAlmostEqual(r["cell_size"], base / 2 ** r["level"], places=6)
+            self.assertTrue(all(lo < hi for lo, hi in zip(r["min"], r["max"])))
+        self.assertTrue(ref["distance_shells"])
+        # The boxes are clipped to the previewed domain (they may reach 1 cm past a ground
+        # face on purpose, so the cells on the ground are inside them).
+        dom = res["domain_box"]
+        for r in ref["regions"]:
+            for i in range(3):
+                self.assertGreaterEqual(r["min"][i], dom["min"][i] - 0.0101)
+                self.assertLessEqual(r["max"][i], dom["max"][i] + 0.0101)
+
+    def test_user_boxes_are_marked_as_the_users(self):
+        box = {"name": "rearWingBox", "min": [-0.1, 0.2, 0.3], "max": [0.1, 0.4, 0.6], "level": 4}
+        for cfg in ({"mesh_params": {"extra_refinement_regions": [box]}},
+                    {"overrides": {"mesh_params": {"extra_refinement_regions": [box]}}}):
+            regions = {r["name"]: r for r in self.preview(**cfg)["refinement"]["regions"]}
+            self.assertEqual(regions["rearWingBox"]["source"], "user")
+            self.assertEqual(regions["rearWingBox"]["level"], 4)
+            self.assertEqual(regions["rearWingBox"]["min"], box["min"])
+            self.assertEqual(regions["nearWakeBox"]["source"], "auto")
+
+    def test_ground_gap_box_is_previewed_from_the_parts(self):
+        res = self.preview(mesh_params={"ground_gap": {"enabled": True}})
+        regions = {r["name"]: r for r in res["refinement"]["regions"]}
+        self.assertIn("groundGapBox", regions)
+        self.assertEqual(regions["groundGapBox"]["source"], "auto")
+        self.assertNotIn("groundGapBox", {r["name"] for r in self.preview()["refinement"]["regions"]})
+        self.assertEqual(res["refinement"]["ground_gap_missing_parts"], [])
+
+    def test_ground_gap_parts_not_loaded_are_reported(self):
+        res = self.preview(mesh_params={"ground_gap": {"enabled": True, "parts": ["car", "stilts"]}})
+        self.assertEqual(res["refinement"]["ground_gap_missing_parts"], ["stilts"])
+        self.assertIn("groundGapBox", {r["name"] for r in res["refinement"]["regions"]})
+
+    def test_blockage_sizes_the_previewed_domain_like_generation(self):
+        # Regression: the Studio drew the factor-sized domain even with domain.blockage set.
+        plain = self.preview()
+        res = self.preview(domain={"blockage": 0.005})
+        info = res["domain_blockage"]
+        self.assertTrue(info["preview"])
+        self.assertAlmostEqual(info["blockage"], 0.005, places=4)
+        self.assertAlmostEqual(info["frontal_area"], 0.12, delta=0.12 * 0.01)
+        self.assertGreater(res["domain_box"]["max"][0] - res["domain_box"]["min"][0],
+                           plain["domain_box"]["max"][0] - plain["domain_box"]["min"][0])
+        # Same box as generation computes from the same STL (small files are measured directly).
+        merged = effective_config({"flow": FLOW, "domain": {"blockage": 0.005}})
+        bounds = ([-0.2, 0.0, -0.5], [0.2, 0.3, 0.5])
+        factor_box = compute_domain_box(merged, bounds)
+        window = (-0.2, 0.2, max(0.0, factor_box["min"][1]), 0.3)
+        area = frontal_area([self.root / "stl" / "car.stl"], (0, 1), window)
+        expected = compute_domain_box(merged, bounds, frontal_area=area)
+        for got, want in zip(res["domain_box"]["min"] + res["domain_box"]["max"], expected["min"] + expected["max"]):
+            self.assertAlmostEqual(got, want, places=6)
+        # Without a target the blockage of the factor-sized domain is still reported.
+        info = plain["domain_blockage"]
+        self.assertIsNone(info["target"])
+        dom = plain["domain_box"]
+        section = (dom["max"][0] - dom["min"][0]) * (dom["max"][1] - dom["min"][1])
+        self.assertAlmostEqual(info["blockage"], info["frontal_area"] / section, places=5)
+        self.assertGreater(info["blockage"], 0.005)
+
+    def test_blockage_area_is_measured_once_per_file_version(self):
+        with patch.object(geometry_service, "frontal_area", wraps=geometry_service.frontal_area) as spy:
+            self.preview(domain={"blockage": 0.005})
+            self.preview(domain={"blockage": 0.005})
+        self.assertEqual(spy.call_count, 1)
+
+    def test_no_target_never_builds_a_display_copy(self):
+        # The no-target readout must not hold the preview up building a large file's display copy.
+        with patch("rapidfoam.web.routers.stl.PREVIEW_MIN_BYTES", 10), \
+                patch("rapidfoam.web.routers.stl.display_preview_ready", return_value=False), \
+                patch("rapidfoam.web.routers.stl._display_preview") as build:
+            res = self.preview()
+        build.assert_not_called()
+        self.assertIsNone(res["domain_blockage"])
+
+    def test_blockage_without_local_stl_says_so(self):
+        res = self.preview(stl_files=[], domain={"blockage": 0.005})
+        self.assertIsNone(res["domain_blockage"]["blockage"])
+        self.assertIn("no local STL", res["domain_blockage"]["note"])
+        self.assertIsNone(self.preview(stl_files=[])["domain_blockage"])
+
+
+if __name__ == "__main__":
+    unittest.main()

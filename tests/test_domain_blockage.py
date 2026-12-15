@@ -18,7 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from rapidfoam.casegen.builder import build_case_from_dict
 from rapidfoam.config import effective_config, validate
-from rapidfoam.geometry.frontal import frontal_area
+from rapidfoam.geometry import frontal as frontal_mod
+from rapidfoam.geometry.frontal import cached_frontal_area, frontal_area
 from rapidfoam.geometry.stl import write_stl
 from rapidfoam.meshing.domain import blockage_clearance, compute_domain_box
 from rapidfoam.meshing.params import WAKE_PADDING_FLOORS
@@ -118,6 +119,50 @@ class FrontalAreaTest(unittest.TestCase):
         a = self.stl("a", (0, 0, 0), (0.1, 0.1, 1.0))
         b = self.stl("b", (0.3, 0, 0), (0.4, 0.1, 1.0))
         self.assertAlmostEqual(frontal_area([a, b], (0, 1), (0.0, 0.4, 0.0, 0.1)), 0.02, delta=0.02 * 0.01)
+
+
+class FrontalAreaCacheTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.stl = self.root / "a.stl"
+        write_stl(self.stl, "a", box_triangles((0, 0, 0), (0.4, 0.3, 1.0)))
+        self.cache = self.root / "cache" / "frontal_area.json"
+        self.calls = 0
+        real = frontal_mod.frontal_area
+
+        def counting(*args, **kwargs):
+            self.calls += 1
+            return real(*args, **kwargs)
+
+        frontal_mod.frontal_area = counting
+        self.addCleanup(setattr, frontal_mod, "frontal_area", real)
+
+    def area(self, window=(0.0, 0.4, 0.0, 0.3)):
+        return cached_frontal_area([self.stl], (0, 1), window, self.cache)
+
+    def test_second_call_reads_the_cache(self):
+        first = self.area()
+        self.assertEqual((self.area(), self.calls), (first, 1))
+        self.assertTrue(self.cache.is_file())
+
+    def test_changed_file_or_window_is_measured_again(self):
+        self.area()
+        self.area(window=(0.0, 0.2, 0.0, 0.3))
+        self.assertEqual(self.calls, 2)
+        write_stl(self.stl, "a", box_triangles((0, 0, 0), (0.2, 0.3, 1.0)))
+        import os
+        st = self.stl.stat()
+        os.utime(self.stl, ns=(st.st_atime_ns, st.st_mtime_ns + 10_000_000))
+        self.assertAlmostEqual(self.area(), 0.06, delta=0.06 * 0.005)
+        self.assertEqual(self.calls, 3)
+
+    def test_unreadable_cache_is_ignored(self):
+        self.cache.parent.mkdir(parents=True)
+        self.cache.write_text("not json", encoding="utf-8")
+        self.assertAlmostEqual(self.area(), 0.12, delta=0.12 * 0.005)
+        self.assertEqual(self.calls, 1)
 
 
 class BuilderTest(unittest.TestCase):

@@ -303,6 +303,13 @@ route. Related: log tails read backwards in 64 KiB blocks rather than the
 whole file, and the front end debounces config edits into one 250 ms
 domain-box request and shares concurrent STL loads.
 
+**The domain-box preview is the mesh plan.** `/api/geometry/domain-box` builds the same
+`build_mesh_plan` as generation (`web/services/geometry.preview_plan`, once per request) and returns
+its refinement boxes (`regions_preview`) next to the layer and per-surface readouts, so the viewer
+cannot disagree with the mesh. Anything that needs triangles (the `domain.blockage` frontal area, the
+ground-gap parts) reads the cached display copy (`preview_stl_path`) instead of a large STL; generation
+always reads the full files.
+
 ---
 
 ## 5. Domain conventions and gotchas

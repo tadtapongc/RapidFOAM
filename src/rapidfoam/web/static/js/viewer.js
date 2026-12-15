@@ -36,6 +36,10 @@ class STLViewer {
     this.mirrorCoord = null;
     this.bboxHelper = null;
     this.domainBoxGroup = null;
+    this.regionGroup = null; // refinement boxes (wake boxes, ground gap, user boxes)
+    this.regionObjects = new Map(); // region name -> { edges, fill, label, color }
+    this.showRegions = true;
+    this.highlightedRegion = null;
     this.groundGrid = null;
     this.flowArrow = null;
     this.originAxesGroup = null;
@@ -299,6 +303,101 @@ class STLViewer {
   }
 
   // Small text label for a domain face. Plain text on a dark chip, sized to the text.
+  /**
+   * A refinement-box label: a pill sized to its text, drawn at twice its largest on-screen size and
+   * drawn over the geometry, so a box under the car still shows its name. Its on-screen size is set
+   * every frame by sizeRegionLabel (it shrinks with the scene, within limits).
+   */
+  createRegionLabel(text, color) {
+    const px = 2; // canvas pixels per screen pixel at the largest size, for a sharp label on high-DPI screens
+    const fontPx = 14;
+    const padX = 8;
+    const heightPx = STLViewer.REGION_LABEL_PX.max;
+    const font = `500 ${fontPx * px}px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const canvas = document.createElement('canvas');
+    let ctx = canvas.getContext('2d');
+    ctx.font = font;
+    const textPx = ctx.measureText ? ctx.measureText(text).width / px : text.length * fontPx * 0.6;
+    const widthPx = Math.ceil(textPx + 2 * padX + 2);
+    canvas.width = widthPx * px;
+    canvas.height = heightPx * px;
+    ctx = canvas.getContext('2d'); // resizing resets the context state
+    ctx.fillStyle = 'rgba(17, 18, 20, 0.85)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(0, 0, canvas.width, canvas.height, 5 * px);
+    else ctx.rect(0, 0, canvas.width, canvas.height);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.6;
+    ctx.lineWidth = px;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, canvas.width / 2, canvas.height / 2 + px);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.minFilter = THREE.LinearFilter;
+    const material = new THREE.SpriteMaterial({
+      map: texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false,
+    });
+    const sprite = new THREE.Sprite(material);
+    sprite.renderOrder = 10;
+    sprite.center?.set?.(0.5, 0); // anchored at its bottom centre, on the top of its box
+    sprite.userData.labelPx = { width: widthPx, height: heightPx };
+    this.sizeRegionLabel(sprite);
+    return sprite;
+  }
+
+  /**
+   * World height of a box label: a fixed share of the domain size, like a sign in the scene. The
+   * boxes arrive with the domain, so it is known whenever there are labels (10 m if not).
+   */
+  regionLabelWorldHeight() {
+    const lo = this.domainMin;
+    const hi = this.domainMax;
+    const extent = lo && hi ? Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) : 0;
+    return (extent > 0 ? extent : 10) * STLViewer.REGION_LABEL_WORLD_FRACTION;
+  }
+
+  /**
+   * On-screen height (px) of a box label at ``distance`` from the camera: the size its world height
+   * projects to, held between REGION_LABEL_PX.min and .max so it shrinks as you zoom out but stays
+   * readable, and never takes over the view when you zoom in.
+   */
+  regionLabelPixels(distance) {
+    const viewPx = this.container?.clientHeight || 500;
+    const fov = (this.camera?.fov || 45) * Math.PI / 180;
+    const natural = distance > 0
+      ? (this.regionLabelWorldHeight() / (2 * distance * Math.tan(fov / 2))) * viewPx
+      : STLViewer.REGION_LABEL_PX.max;
+    return Math.min(STLViewer.REGION_LABEL_PX.max, Math.max(STLViewer.REGION_LABEL_PX.min, natural));
+  }
+
+  /**
+   * Scale a size-attenuation-free label to ``heightPx`` screen pixels tall (keeping its aspect):
+   * such a sprite's scale is in units of the view height over 2·tan(fov/2).
+   */
+  sizeRegionLabel(sprite, heightPx) {
+    const px = sprite?.userData?.labelPx;
+    if (!px) return;
+    const h = heightPx ?? (this.camera?.position && sprite.position
+      ? this.regionLabelPixels(this.camera.position.distanceTo(sprite.position))
+      : px.height);
+    const viewPx = this.container?.clientHeight || 500;
+    const fov = (this.camera?.fov || 45) * Math.PI / 180;
+    const unit = (2 * Math.tan(fov / 2)) / viewPx;
+    sprite.scale.set(px.width * (h / px.height) * unit, h * unit, 1);
+  }
+
+  /** Resize every box label for the current camera distance (called each frame while they show). */
+  updateRegionLabelSizes() {
+    if (!this.regionGroup?.visible) return;
+    for (const obj of this.regionObjects?.values?.() || []) this.sizeRegionLabel(obj.label);
+  }
+
   createCanvasTextSprite(text, color = '#b8bbc2', bgColor = 'rgba(17, 18, 20, 0.8)') {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
@@ -973,6 +1072,86 @@ class STLViewer {
     }
   }
 
+  /** Colour of a refinement level: cool (coarse) to warm (fine), so nested boxes read at a glance. */
+  static regionColor(level) {
+    const palette = [0x5b8def, 0x3fb6c9, 0x45b97c, 0xa3c94a, 0xe0b23c, 0xe8853a, 0xe05a4f, 0xc8509a];
+    const i = Math.max(0, Math.min(palette.length - 1, Math.round(Number(level) || 0)));
+    return palette[i];
+  }
+
+  /** Label text for a region: name, level and cell size. */
+  static regionLabel(region) {
+    const cell = Number(region.cell_size);
+    const size = Number.isFinite(cell) && cell > 0
+      ? (cell >= 0.1 ? `${cell.toFixed(2)} m` : `${(cell * 1000).toFixed(cell >= 0.01 ? 0 : 1)} mm`)
+      : '';
+    return [region.name, `L${region.level}`, size].filter(Boolean).join(' · ');
+  }
+
+  /**
+   * Draw the refinement boxes the mesher will use (from /api/geometry/domain-box):
+   * a faint fill and an outline per box, coloured by level, labelled with name, level and
+   * cell size. User-added boxes are drawn a little stronger. Passing an empty list clears them.
+   */
+  updateRefinementRegions(regions) {
+    if (this.regionGroup) {
+      this.scene.remove(this.regionGroup);
+      this.disposeGroup(this.regionGroup);
+      this.regionGroup = null;
+    }
+    this.regionObjects = new Map();
+    const list = Array.isArray(regions) ? regions.filter((r) => Array.isArray(r?.min) && Array.isArray(r?.max)) : [];
+    if (!list.length) return;
+    this.regionGroup = new THREE.Group();
+    for (const region of list) {
+      const min = new THREE.Vector3(region.min[0], region.min[1], region.min[2]);
+      const max = new THREE.Vector3(region.max[0], region.max[1], region.max[2]);
+      const size = new THREE.Vector3().subVectors(max, min);
+      if (!(size.x > 0 && size.y > 0 && size.z > 0)) continue;
+      const color = STLViewer.regionColor(region.level);
+      const user = region.source === 'user';
+      const edges = new THREE.Box3Helper(new THREE.Box3(min, max), color);
+      if (edges.material) {
+        edges.material.transparent = true;
+        edges.material.opacity = user ? 0.95 : 0.7;
+      }
+      const fill = new THREE.Mesh(
+        new THREE.BoxGeometry(size.x, size.y, size.z),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: user ? 0.1 : 0.05, depthWrite: false }),
+      );
+      fill.position.set((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2);
+      fill.renderOrder = 1;
+      const hex = `#${color.toString(16).padStart(6, '0')}`;
+      const label = this.createRegionLabel(STLViewer.regionLabel(region), hex);
+      // Over the middle of the box's top: a label at a far corner runs off the view.
+      const up = this.frame?.up || [0, 1, 0];
+      const upIdx = Math.max(0, up.findIndex((c) => c !== 0));
+      const centre = [(min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2];
+      centre[upIdx] = up[upIdx] < 0 ? [min.x, min.y, min.z][upIdx] : [max.x, max.y, max.z][upIdx];
+      label.position.set(centre[0], centre[1], centre[2]);
+      this.regionGroup.add(edges, fill, label);
+      this.regionObjects.set(region.name, { edges, fill, label, user });
+    }
+    this.regionGroup.visible = this.showRegions;
+    this.scene.add(this.regionGroup);
+    if (this.highlightedRegion) this.highlightRegion(this.highlightedRegion);
+  }
+
+  /** Emphasise one region (the one selected in the editor); null clears the emphasis. */
+  highlightRegion(name) {
+    this.highlightedRegion = name || null;
+    for (const [key, obj] of this.regionObjects) {
+      const on = key === this.highlightedRegion;
+      if (obj.fill?.material) obj.fill.material.opacity = on ? 0.22 : (obj.user ? 0.1 : 0.05);
+      if (obj.edges?.material) obj.edges.material.opacity = on ? 1.0 : (obj.user ? 0.95 : 0.7);
+    }
+  }
+
+  toggleRegions(show) {
+    this.showRegions = show;
+    if (this.regionGroup) this.regionGroup.visible = show;
+  }
+
   toggleDomain(show) {
     this.showDomain = show;
     if (this.domainBoxGroup) this.domainBoxGroup.visible = show;
@@ -1213,6 +1392,7 @@ class STLViewer {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
+    this.updateRegionLabelSizes(); // their pixel size depends on the view height
   }
 
   animate() {
@@ -1222,6 +1402,7 @@ class STLViewer {
       return; // Skip rendering when tab is hidden or 0 size
     }
     if (this.controls) this.controls.update();
+    this.updateRegionLabelSizes();
 
     if (this.renderer && this.scene && this.camera) {
       const width = this.container.clientWidth || 600;
@@ -1267,3 +1448,7 @@ class STLViewer {
 }
 
 window.STLViewer = STLViewer;
+
+// Box labels: world height as a share of the domain size, and the on-screen limits (px).
+STLViewer.REGION_LABEL_WORLD_FRACTION = 0.015;
+STLViewer.REGION_LABEL_PX = { min: 9, max: 14 };

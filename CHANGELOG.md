@@ -50,6 +50,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Web Studio: refinement boxes in the 3D view, and your own boxes from the form.** The domain-box
+  preview now returns the refinement boxes case generation would write (near and far wake, ground gap,
+  `mesh_params.extra_refinement_regions`), each with its level and cell size, plus the distance shells.
+  The viewer draws them see-through, coloured by level, with a "name · level · cell size" label and a
+  **Boxes** toggle. A new **Refinement boxes** panel under Overrides lists every box and adds, edits
+  (keeping any `gap_level`/`gap_mode` set in JSON) and removes the user's own, with a live draft while
+  typing; names of RapidFOAM's own boxes, duplicates and inverted corners are refused.
+  The same panel switches the ground-gap box on or off and sets its level and parts
+  (`mesh_params.ground_gap`; other keys set in JSON are kept), and warns when a listed part is not among
+  the loaded STLs, which generation would refuse.
+- **Exact frontal area cached across generations.** With `domain.blockage` set, the measured area is
+  remembered in `cases/.cache/frontal_area.json`, keyed by each STL's path, size and modification time and
+  the projection window, so regenerating the same geometry (a study builds dozens of cases from one car)
+  skips the measurement.
+
 - **Background grading with a uniform core (opt-in).** `mesh_params.grading: "core"` keeps the background
   uniform and cubic over everything snappyHexMesh refines (the surfaces grown by the outermost distance shell,
   and every refinement box) plus 4 base cells, then grades outward to every domain face on all three axes,
@@ -184,6 +199,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   preset's layer settings.
 
 ### Fixed
+
+- **Web Studio: the domain preview ignored `domain.blockage`.** It drew the factor-sized domain while
+  generation moved the walls out, so the Studio showed a smaller domain than the one meshed. The preview now
+  applies the same rule, with the frontal area from the display copy (cached per file version), and shows
+  the resulting blockage under the domain setting. A **Blockage target (%)** field under Domain & ground sets
+  `domain.blockage` (hidden for a custom domain box, which ignores it); with it empty, the readout shows the
+  blockage of the factor-sized domain once the display copy exists.
 
 - **Web Studio no longer loses the cluster connection when idle.** The SSH session now sends a keepalive every
   30 s (`SSH_KEEPALIVE_INTERVAL_S`), and a session that drops anyway is restored once, transparently, before

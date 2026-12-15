@@ -316,6 +316,8 @@ const CONFIG_STUB_IDS = [
   'cfg-override-monitor-threshold', 'cfg-override-monitor-window',
   'cfg-override-monitor-miniters', 'cfg-override-monitor-faildiv',
   'cfg-override-autosize', 'cfg-override-autogap',
+  'cfg-override-groundgap', 'cfg-override-groundgap-level', 'cfg-override-groundgap-parts',
+  'cfg-domain-blockage',
 ];
 
 function buildStubBody() {
@@ -2653,4 +2655,243 @@ test('destroy removes the visibilitychange listener', async () => {
   app.destroy();
   assert.equal(removed, handler);
   assert.equal(app._onVisibilityChange, null);
+});
+
+// ------------------------------------------- Refinement boxes editor
+
+const REFBOX_HTML = `
+  <table><tbody id="cfg-refbox-tbody"></tbody></table><span id="cfg-refbox-shells"></span>
+  <input id="cfg-refbox-name"><input id="cfg-refbox-level">
+  <input id="cfg-refbox-min-x"><input id="cfg-refbox-min-y"><input id="cfg-refbox-min-z">
+  <input id="cfg-refbox-max-x"><input id="cfg-refbox-max-y"><input id="cfg-refbox-max-z">
+  <span id="cfg-refbox-status"></span><span id="cfg-domain-blockage-preview"></span>
+`;
+
+function fillBox(app, name, level, min, max) {
+  app.setVal('cfg-refbox-name', name);
+  app.setVal('cfg-refbox-level', String(level));
+  ['x', 'y', 'z'].forEach((a, i) => {
+    app.setVal(`cfg-refbox-min-${a}`, String(min[i]));
+    app.setVal(`cfg-refbox-max-${a}`, String(max[i]));
+  });
+}
+
+async function makeRefBoxApp() {
+  const app = await makeApp(REFBOX_HTML);
+  installFormStubs(app);
+  let refreshes = 0;
+  app.updateDomainBoxVisualization = () => { refreshes += 1; };
+  app.refreshes = () => refreshes;
+  const drawn = [];
+  app.viewer = {
+    updateRefinementRegions(list) { drawn.push(JSON.parse(JSON.stringify(list))); },
+    highlightRegion(name) { this.highlighted = name; },
+  };
+  app.drawn = drawn;
+  app.activeConfig = { case_name: 'c' };
+  return app;
+}
+
+test('a new refinement box is saved to overrides.mesh_params and refreshes the preview', async () => {
+  const app = await makeRefBoxApp();
+  fillBox(app, 'rearWingBox', 4, [-0.5, 0.8, 1.0], [0.5, 1.2, 1.6]);
+  app.saveRefBox();
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(app.activeConfig.overrides.mesh_params.extra_refinement_regions)),
+    [{ name: 'rearWingBox', min: [-0.5, 0.8, 1.0], max: [0.5, 1.2, 1.6], level: 4 }],
+  );
+  assert.equal(app.refreshes(), 1);
+  assert.equal(app.getVal('cfg-refbox-name'), ''); // fields cleared after saving
+});
+
+test('editing a box keeps its gap settings and where the config keeps it; removing the last one cleans up', async () => {
+  const app = await makeRefBoxApp();
+  app.activeConfig = {
+    case_name: 'c',
+    mesh_params: { extra_refinement_regions: [
+      { name: 'wingBox', min: [0, 0, 0], max: [1, 1, 1], level: 3, gap_level: [4, 0, 6] },
+    ] },
+  };
+  app.editRefBox('wingBox');
+  assert.equal(app.getVal('cfg-refbox-level'), '3');
+  app.setVal('cfg-refbox-level', '5');
+  app.saveRefBox();
+  const saved = app.activeConfig.mesh_params.extra_refinement_regions[0];
+  assert.equal(saved.level, 5);
+  assert.deepEqual(JSON.parse(JSON.stringify(saved.gap_level)), [4, 0, 6]);
+  assert.equal(app.activeConfig.overrides, undefined);
+  app.removeRefBox('wingBox');
+  assert.equal(app.activeConfig.mesh_params, undefined);
+});
+
+test('the box editor refuses bad names, inverted corners, clashes and RapidFOAM box names', async () => {
+  const app = await makeRefBoxApp();
+  app.renderRefinementRegions({ base_cell_size: 0.1, regions: [
+    { name: 'nearWakeBox', min: [0, 0, 0], max: [1, 1, 1], level: 2, cell_size: 0.025, source: 'auto' },
+  ], distance_shells: [] });
+  const status = () => app._window.document.getElementById('cfg-refbox-status').textContent;
+  fillBox(app, 'has space', 3, [0, 0, 0], [1, 1, 1]);
+  app.saveRefBox();
+  assert.match(status(), /Name/);
+  fillBox(app, 'boxA', 3, [0, 2, 0], [1, 1, 1]);
+  app.saveRefBox();
+  assert.match(status(), /min must be below max on y/);
+  fillBox(app, 'nearWakeBox', 3, [0, 0, 0], [1, 1, 1]);
+  app.saveRefBox();
+  assert.match(status(), /RapidFOAM's own/);
+  fillBox(app, 'boxA', 3, [0, 0, 0], [1, 1, 1]);
+  app.saveRefBox();
+  fillBox(app, 'boxA', 2, [0, 0, 0], [2, 2, 2]);
+  app.saveRefBox();
+  assert.match(status(), /already exists/);
+  assert.equal(app.activeConfig.overrides.mesh_params.extra_refinement_regions.length, 1);
+});
+
+test('the table lists every box with its cell size, and only user boxes can be edited', async () => {
+  const app = await makeRefBoxApp();
+  app.renderRefinementRegions({ base_cell_size: 0.1, regions: [
+    { name: 'farWakeBox', min: [0, 0, 0], max: [2, 1, 6], level: 1, cell_size: 0.05, source: 'auto' },
+    { name: 'wing<b>', min: [0, 0, 0], max: [1, 1, 1], level: 5, cell_size: 0.003125, source: 'user' },
+  ], distance_shells: [{ distance: 0.05, level: 4, cell_size: 0.00625 }] });
+  const html = app._window.document.getElementById('cfg-refbox-tbody').innerHTML;
+  assert.ok(html.includes('50 mm') && html.includes('3.1 mm'));
+  assert.ok(html.includes('2.00 × 1.00 × 6.00'));
+  assert.equal(app._window.document.querySelector('#cfg-refbox-tbody b'), null, 'names are escaped');
+  assert.equal((html.match(/data-refbox-edit/g) || []).length, 1);
+  assert.match(app._window.document.getElementById('cfg-refbox-shells').textContent, /L4 within 0\.050 m/);
+  assert.equal(app.drawn.at(-1).length, 2);
+});
+
+test('typing in the box editor draws a draft box before it is saved', async () => {
+  const app = await makeRefBoxApp();
+  app.renderRefinementRegions({ base_cell_size: 0.2, regions: [], distance_shells: [] });
+  fillBox(app, 'draftBox', 2, [0, 0, 0], [1, 1, 1]);
+  app.previewDraftRefBox();
+  const last = app.drawn.at(-1);
+  assert.equal(last.length, 1);
+  assert.equal(last[0].name, 'draftBox');
+  assert.equal(last[0].cell_size, 0.05);
+  assert.equal(app.viewer.highlighted, 'draftBox');
+  assert.equal(app.activeConfig.overrides, undefined, 'a draft is not saved');
+});
+
+test('new box around geometry pads the bounds by 10 % and picks a free name', async () => {
+  const app = await makeRefBoxApp();
+  app.currentSTLBounds = { min: [0, 0, 0], max: [1, 2, 4] };
+  app.activeConfig = { case_name: 'c', overrides: { mesh_params: { extra_refinement_regions: [
+    { name: 'userBox1', min: [0, 0, 0], max: [1, 1, 1], level: 1 },
+  ] } } };
+  app.newRefBoxAroundGeometry();
+  assert.equal(app.getVal('cfg-refbox-name'), 'userBox2');
+  assert.equal(app.getVal('cfg-refbox-min-z'), '-0.4');
+  assert.equal(app.getVal('cfg-refbox-max-y'), '2.2');
+});
+
+test('the blockage readout shows the previewed blockage', async () => {
+  const app = await makeRefBoxApp();
+  app.renderBlockage({ target: 0.005, blockage: 0.00499, frontal_area: 1.0861, preview: true });
+  assert.match(app._window.document.getElementById('cfg-domain-blockage-preview').textContent,
+    /Blockage 0\.50 % \(target 0\.50 %\), frontal area ≈ 1\.0861 m²/);
+  app.renderBlockage(null);
+  assert.equal(app._window.document.getElementById('cfg-domain-blockage-preview').textContent, '');
+});
+
+test('the ground-gap fields load and save mesh_params.ground_gap, keeping JSON-only keys', async () => {
+  const app = await makeApp(`
+    <div id="custom-domain-container" style="display:none"></div>
+    <div id="group-ground-relative" style="display:none"></div>
+    <div id="group-ground-absolute" style="display:none"></div>
+  ` + buildStubBody());
+  installFormStubs(app);
+  seedForm(app);
+  const doc = app._window.document;
+  app.activeConfig = { case_name: 'c', overrides: { mesh_params: {
+    ground_gap: { enabled: true, level: 5, parts: ['body', 'floor'], max_gap_ratio: 0.3 },
+  } } };
+  app.updateVisualFormFromConfig(app.activeConfig);
+  assert.equal(doc.getElementById('cfg-override-groundgap').value, 'on');
+  assert.equal(doc.getElementById('cfg-override-groundgap-level').value, '5');
+  assert.equal(doc.getElementById('cfg-override-groundgap-parts').value, 'body, floor');
+
+  doc.getElementById('cfg-override-groundgap-level').value = '';
+  doc.getElementById('cfg-override-groundgap-parts').value = ' body ,, ';
+  app.buildConfigFromVisualForm();
+  assert.deepEqual(JSON.parse(JSON.stringify(app.activeConfig.overrides.mesh_params.ground_gap)),
+    { enabled: true, parts: ['body'], max_gap_ratio: 0.3 });
+
+  doc.getElementById('cfg-override-groundgap').value = 'auto';
+  doc.getElementById('cfg-override-groundgap-parts').value = '';
+  app.buildConfigFromVisualForm();
+  assert.deepEqual(JSON.parse(JSON.stringify(app.activeConfig.overrides.mesh_params.ground_gap)),
+    { max_gap_ratio: 0.3 });
+
+  app.activeConfig = { case_name: 'c' };
+  app.updateVisualFormFromConfig(app.activeConfig);
+  assert.equal(doc.getElementById('cfg-override-groundgap').value, 'auto');
+  app.buildConfigFromVisualForm();
+  assert.equal(app.activeConfig.overrides?.mesh_params?.ground_gap, undefined);
+});
+
+test('the refinement panel warns about ground-gap parts that are not loaded', async () => {
+  const app = await makeRefBoxApp();
+  app.renderRefinementRegions({ base_cell_size: 0.1, regions: [], distance_shells: [],
+    ground_gap_missing_parts: ['stilts'] });
+  const el = app._window.document.getElementById('cfg-refbox-shells');
+  assert.match(el.textContent, /not among the loaded STLs: stilts/);
+  assert.ok(el.classList.contains('text-danger'));
+});
+
+test('the blockage field saves domain.blockage as a fraction and loads it as percent', async () => {
+  const app = await makeApp(`
+    <div id="custom-domain-container" style="display:none"></div>
+    <div id="group-ground-relative" style="display:none"></div>
+    <div id="group-ground-absolute" style="display:none"></div>
+    <div id="group-domain-blockage"></div>
+  ` + buildStubBody());
+  installFormStubs(app);
+  seedForm(app);
+  const doc = app._window.document;
+  app.activeConfig = { case_name: 'c', domain: { upstream_factor: 5, blockage: 0.005 } };
+  app.updateVisualFormFromConfig(app.activeConfig);
+  assert.equal(doc.getElementById('cfg-domain-blockage').value, '0.5');
+
+  doc.getElementById('cfg-domain-blockage').value = '0.7';
+  app.buildConfigFromVisualForm();
+  assert.deepEqual(JSON.parse(JSON.stringify(app.activeConfig.domain)), { upstream_factor: 5, blockage: 0.007 });
+
+  doc.getElementById('cfg-domain-blockage').value = '';
+  app.buildConfigFromVisualForm();
+  assert.deepEqual(JSON.parse(JSON.stringify(app.activeConfig.domain)), { upstream_factor: 5 });
+
+  app.activeConfig = { case_name: 'c', domain: { blockage: 0.005 } };
+  app.updateVisualFormFromConfig(app.activeConfig);
+  doc.getElementById('cfg-domain-blockage').value = '';
+  app.buildConfigFromVisualForm();
+  assert.equal(app.activeConfig.domain, undefined, 'an emptied domain section is removed');
+});
+
+test('the blockage field is hidden for a custom domain box, which ignores it', async () => {
+  const app = await makeApp(`
+    <div id="custom-domain-container" style="display:none"></div>
+    <div id="group-ground-relative" style="display:none"></div>
+    <div id="group-ground-absolute" style="display:none"></div>
+    <div id="group-domain-blockage"></div>
+    <input id="cfg-domain-min"><input id="cfg-domain-max">
+  ` + buildStubBody());
+  installFormStubs(app);
+  seedForm(app);
+  const group = app._window.document.getElementById('group-domain-blockage');
+  app.activeConfig = { case_name: 'c', domain_box: { min: [0, 0, 0], max: [1, 1, 1] } };
+  app.updateVisualFormFromConfig(app.activeConfig);
+  assert.equal(group.style.display, 'none');
+  app.activeConfig = { case_name: 'c' };
+  app.updateVisualFormFromConfig(app.activeConfig);
+  assert.equal(group.style.display, '');
+});
+
+test('without a target the readout still shows the blockage of the drawn domain', async () => {
+  const app = await makeRefBoxApp();
+  app.renderBlockage({ target: null, blockage: 0.0274, frontal_area: 0.0315, preview: true });
+  assert.match(app._window.document.getElementById('cfg-domain-blockage-preview').textContent,
+    /Blockage of this domain ≈ 2\.74 % .*No target set/);
 });

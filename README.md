@@ -296,7 +296,13 @@ rapidfoam-studio        # or: python -m rapidfoam.web.app   (--port, --no-browse
 1. **Upload geometry**: drop ASCII STL files into the 3D viewer. Multiple parts (chassis, wings…)
    are shown together.
 2. **Configure**: set velocity, fidelity, ground clearance and symmetry. The yellow domain box
-   updates live.
+   updates live. **Blockage target (%)** under Domain & ground sets `domain.blockage` and moves the walls
+   out to meet it; empty, the readout still shows the blockage of the domain drawn (the frontal area is read
+   from the viewer's display copy, within about 0.1 % on DrivAer; generation measures the full STLs). The refinement boxes
+   the mesher will use (near and far wake, ground gap, your own) are drawn too, coloured by level and
+   labelled with their cell size; toggle them with **Boxes**. Under **Overrides → Refinement boxes**
+   add your own (`mesh_params.extra_refinement_regions`): **New box around geometry** starts one, the
+   corner and level fields redraw it as you type, and **Add / update box** keeps it.
 3. **Run**: **Generate Case** writes `cases/<case_name>/`. **Cluster SSH** connects to a SLURM
    cluster, uploads the case and submits the job. You can also cancel it gracefully and download the
    finished case with progress shown; downloads finish completely or leave nothing behind.
@@ -392,7 +398,7 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `vehicle.wheelbase` / `front_weight_pct` | float | enables aero-balance output | `null` |
 | `domain_box` | `"auto"` / object | auto-fit or explicit `{"min": […], "max": […]}` | `"auto"` |
 | `domain.upstream_factor` / `downstream_factor` / `lateral_factor` / `top_factor` | float | auto-domain padding in body lengths, widths and heights | `4` / `8` / `4` / `4` |
-| `domain.blockage` | float / null | opt-in: move the auto domain's side and top walls out (same clearance from the body on each, never inward) until the body's frontal area inside the domain ÷ the domain cross-section ≤ this fraction, e.g. `0.005`; the area is rasterised from the STLs and recorded in `case_config.json` (`domain_blockage`). Ignored with an explicit `domain_box` | `null` |
+| `domain.blockage` | float / null | opt-in: move the auto domain's side and top walls out (same clearance from the body on each, never inward) until the body's frontal area inside the domain ÷ the domain cross-section ≤ this fraction, e.g. `0.005`; the area is rasterised from the STLs and recorded in `case_config.json` (`domain_blockage`) and remembered per STL version in `cases/.cache/frontal_area.json`. Ignored with an explicit `domain_box` | `null` |
 | `domain_faces` | object | role of each box face (`inlet`, `outlet`, `ground`, `farField`, `symmetry`) | derived |
 | `symmetry_plane` | float / null | symmetry coordinate for a half model | `null` |
 | `wheels.parts` | list | wheel STL stems, or objects `{"stl", "rotating", "centre", "axis", "radius"}`. A rotating part (default) gets `rotatingWallVelocity` with ω = U / r so the tread moves with the ground; it must hold one wheel. Centre, axis and radius are derived from the STL bounding box (radius = half its length along the flow, axis = flow × up) unless given | unset |
@@ -420,8 +426,8 @@ OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
 | `mesh_params.grading` / `grading_ratio` | string, list / float | background grading `"off"`, `"auto"` (grade toward the ground/symmetry planes from the first cell), `"core"` (keep cells uniform and cubic over everything refined plus 4 cells, then grade outward on all three axes, upstream and downstream included) or `[gx,gy,gz]` / far-near ratio | `"off"` / `3.0` |
 | `mesh_params.near_wake_length` / `far_wake_length` | float | wake box lengths, m (or `*_factor` × the model's length along the flow) | max(0.4 m, 1.2 × flow length) / max(1.0 m, 3.5 × flow length) |
 | `mesh_params.wake_padding_floors` | string | smallest side/top padding of the near and far wake boxes (0.10 / 0.15 / 0.20 / 0.25): `"absolute"` reads them as metres, `"relative"` as multiples of the model's length along the flow, so small and large models get the same proportions | `"absolute"` |
-| `mesh_params.extra_refinement_regions` | list | extra `searchableBox` regions (optional gap level) | `[]` |
-| `mesh_params.ground_gap` | object | opt-in box refining the gap between the body's underside and the ground: `enabled`, `level` (null: `surface_level[0]`), `parts` (null: every STL except wheels; leave supports such as stilts out), `max_gap_ratio` (applied only when the smallest gap / flow length is below this), `height_cap_ratio` (box top ≤ lowest underside + this × parts height), `grid` (underside sample columns) | `enabled: false`, `0.5`, `0.3`, `[64, 32]` |
+| `mesh_params.extra_refinement_regions` | list | extra `searchableBox` regions (optional gap level); `{name, min, max, level}` each, editable in the Studio under Overrides → Refinement boxes | `[]` |
+| `mesh_params.ground_gap` | object | opt-in box refining the gap between the body's underside and the ground: `enabled`, `level` (null: `surface_level[0]`), `parts` (null: every STL except wheels; leave supports such as stilts out), `max_gap_ratio` (applied only when the smallest gap / flow length is below this), `height_cap_ratio` (box top ≤ lowest underside + this × parts height), `grid` (underside sample columns). `enabled`, `level` and `parts` are also in the Studio under Overrides → Refinement boxes | `enabled: false`, `0.5`, `0.3`, `[64, 32]` |
 | `mesh_regions.<stem>` | object | per-part `surface_level`, `edge_level`, `n_layers` (0 = none), `gap_level`, `gap_mode` | — |
 | `mesh_params.cells_per_length` | float | base cell = longest STL extent / this (5–100) | preset (28 / 30 / 37.5) |
 | `mesh_params.base_cell_size` | float | background cell size, m (wins over `cells_per_length`) | from `cells_per_length` |

@@ -81,6 +81,7 @@
               <div class="view-toggles">
                 <label title="Toggle 3D coordinate axes"><input type="checkbox" id="chk-show-axes" checked> Axes</label>
                 <label title="Toggle wind tunnel domain box"><input type="checkbox" id="chk-show-domain" checked> Domain</label>
+                <label title="Toggle refinement boxes (wake, ground gap, your own)"><input type="checkbox" id="chk-show-regions" checked> Boxes</label>
                 <label title="Toggle model bounding box"><input type="checkbox" id="chk-show-bounds" checked> Bounds</label>
                 <label title="Toggle ground reference plane"><input type="checkbox" id="chk-show-ground" checked> Ground</label>
                 <label title="Toggle freestream flow vector"><input type="checkbox" id="chk-show-flow" checked> Flow</label>
@@ -341,6 +342,13 @@
                     <option value="custom">Custom domain coordinates (explicit min/max bounds)</option>
                   </select>
                   <span class="field-hint">L = flow length, H = height, W = width (or half-width from symmetry). Unified across all fidelity presets; override via <code>domain.*_factor</code>.</span>
+                </div>
+
+                <div class="form-group col-span-2" id="group-domain-blockage">
+                  <label for="cfg-domain-blockage">Blockage target (%)</label>
+                  <input type="number" id="cfg-domain-blockage" class="input" step="0.1" min="0.1" max="20" placeholder="Off (e.g. 0.5)">
+                  <span class="field-hint">Moves the side and top walls out (never in) until the body's frontal area is at most this share of the domain cross-section. Empty: off, the walls follow the factors above. 0.5 % is the usual target for open-road cars; the length is not changed.</span>
+                  <span id="cfg-domain-blockage-preview" class="field-hint"></span>
                 </div>
 
                 <div id="custom-domain-container" class="col-span-2 form-grid" style="display: none;">
@@ -949,6 +957,74 @@
 
                   <div class="form-group col-span-2">
                     <span id="cfg-auto-size-preview" class="field-hint"></span>
+                  </div>
+
+                  <!-- Refinement boxes: RapidFOAM's own (wake, ground gap) and the user's extra_refinement_regions -->
+                  <div class="form-group col-span-2 overrides-section-header">
+                    <h4 class="section-subtitle">Refinement boxes</h4>
+                    <span class="field-hint">Boxes refined to a level, drawn in the 3D view (toggle "Boxes"). Wake and ground-gap boxes come from the settings above; add your own for a wing, a wheel wake or a diffuser. Cell size = base cell / 2<sup>level</sup>.</span>
+                  </div>
+                  <div class="form-group col-span-2 table-responsive">
+                    <table class="data-table mini-table" id="cfg-refbox-table">
+                      <thead>
+                        <tr><th>Box</th><th>Level</th><th>Cell</th><th>Size (m)</th><th>Source</th><th></th></tr>
+                      </thead>
+                      <tbody id="cfg-refbox-tbody">
+                        <tr><td colspan="6" class="text-center text-muted">No geometry</td></tr>
+                      </tbody>
+                    </table>
+                    <span id="cfg-refbox-shells" class="field-hint"></span>
+                  </div>
+                  <div class="form-group">
+                    <label for="cfg-override-groundgap">Ground-gap box</label>
+                    <select id="cfg-override-groundgap" class="input">
+                      <option value="auto" selected>Default (off)</option>
+                      <option value="on">On (refine from the ground to the underside)</option>
+                      <option value="off">Off</option>
+                    </select>
+                    <span class="field-hint">Adds groundGapBox under the body, front to rear, 15 % wider each side. Only applied when the smallest gap is under half the body length. Off by default until the preset study settles it.</span>
+                  </div>
+                  <div class="form-group">
+                    <label for="cfg-override-groundgap-level">Ground-gap level</label>
+                    <input type="number" id="cfg-override-groundgap-level" class="input" min="0" max="12" step="1" placeholder="Bulk surface level">
+                    <span class="field-hint">Refinement level inside the box; empty uses the bulk surface level (surface_level[0]).</span>
+                  </div>
+                  <div class="form-group col-span-2">
+                    <label for="cfg-override-groundgap-parts">Ground-gap parts</label>
+                    <input type="text" id="cfg-override-groundgap-parts" class="input" placeholder="All parts except wheels" autocomplete="off">
+                    <span class="field-hint" id="cfg-groundgap-parts-hint">STL names the box is built from, comma-separated. List the body only: leave out stilts, pins, plinths and wheels, or the box sits too low.</span>
+                  </div>
+                  <div class="form-group">
+                    <label for="cfg-refbox-name">Box name</label>
+                    <input type="text" id="cfg-refbox-name" class="input" placeholder="e.g. rearWingBox" autocomplete="off">
+                  </div>
+                  <div class="form-group">
+                    <label for="cfg-refbox-level">Level</label>
+                    <input type="number" id="cfg-refbox-level" class="input" min="0" max="10" step="1" placeholder="e.g. 3">
+                  </div>
+                  <div class="form-group">
+                    <label>Min corner (x, y, z) m</label>
+                    <div class="dual-input-row">
+                      <input type="number" id="cfg-refbox-min-x" class="input" step="any" placeholder="x">
+                      <input type="number" id="cfg-refbox-min-y" class="input" step="any" placeholder="y">
+                      <input type="number" id="cfg-refbox-min-z" class="input" step="any" placeholder="z">
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label>Max corner (x, y, z) m</label>
+                    <div class="dual-input-row">
+                      <input type="number" id="cfg-refbox-max-x" class="input" step="any" placeholder="x">
+                      <input type="number" id="cfg-refbox-max-y" class="input" step="any" placeholder="y">
+                      <input type="number" id="cfg-refbox-max-z" class="input" step="any" placeholder="z">
+                    </div>
+                  </div>
+                  <div class="form-group col-span-2">
+                    <div class="dual-input-row">
+                      <button type="button" class="btn btn-outline" id="cfg-refbox-new" title="Fill the fields with a box around the geometry">New box around geometry</button>
+                      <button type="button" class="btn btn-outline" id="cfg-refbox-save">Add / update box</button>
+                      <button type="button" class="btn btn-ghost" id="cfg-refbox-cancel">Clear fields</button>
+                    </div>
+                    <span id="cfg-refbox-status" class="field-hint"></span>
                   </div>
 
                   <!-- 5. Fluid Property Overrides -->
