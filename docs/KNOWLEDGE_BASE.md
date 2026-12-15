@@ -119,8 +119,11 @@ CLI, the Studio and external drivers (`build_case_from_dict`, the benchmarks):
 4. **Faces** — `core.faces.face_assignments` maps the 6 box faces to
    inlet/outlet/ground/farField/symmetry (explicit `domain_faces` wins,
    otherwise derived from flow/up axes).
-5. **Analyse geometry** — one streaming pass per STL (`stl_analyze_full`):
-   bbox, triangle count, `EdgeStats`, `FeatureAngleStats` (O(1) memory).
+5. **Analyse geometry** — one streaming pass per STL. With `mesh_params.auto_size` or
+   `auto_feature_angle` (`meshing.plan.needs_stl_statistics`) the full analysis
+   (`stl_analyze_full`: bbox, triangle count, `EdgeStats`, `FeatureAngleStats`, O(1) memory);
+   otherwise only bbox and triangle count (`stl_info`), which nothing else reads, for the same case
+   (DrivAer benchmark dry run 60 s → 14 s).
 6. **Domain** — `meshing.domain.compute_domain_box`: wall distances are
    `DOMAIN_PADDING_FACTORS` (4 L up, 8 L down, 4 W lateral, 4 H top; the same
    for every preset) unless `domain.*_factor` is set; extents under 0.1 m count
@@ -324,7 +327,8 @@ input set) and the reply says `domain_blockage.pending`; the Studio asks again e
 (`_scheduleBlockageRecheck`). `frontal_area` fills each triangle by column strips (`_fill_triangle`), the
 same pixels as the per-pixel test (`StripRasterTest` keeps that test as the reference): a 30 MB car with
 large triangles takes 1.7 s instead of 11 s. The preview reads the full STLs only when `mesh_params.auto_size` or
-`auto_feature_angle` needs their edge or angle statistics (`_needs_stl_statistics`); otherwise it takes
+`auto_feature_angle` needs their edge or angle statistics (`meshing.plan.needs_stl_statistics`, the rule
+generation uses too); otherwise it takes
 the exact bounds from the library cache (`routers/stl._stl_info_cached`, kept on disk). A large upload
 asks for the domain as soon as the file is saved, before its display copy is drawn.
 

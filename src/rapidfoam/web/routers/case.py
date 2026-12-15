@@ -16,6 +16,7 @@ from rapidfoam.config import effective_config, find_stl, validate
 from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index
 from rapidfoam.geometry.stl import EdgeStats, FeatureAngleStats, stl_analyze_full
 from rapidfoam.meshing.domain import compute_domain_box
+from rapidfoam.meshing.plan import needs_stl_statistics as _needs_stl_statistics
 from rapidfoam.web.routers.stl import _stl_info_cached
 from rapidfoam.web.schemas import (
     CaseDownloadRequest,
@@ -112,12 +113,6 @@ def _analyze_stls(names: list[str], full: bool = True) -> list[tuple[str, Any]]:
             except Exception:
                 continue
     return out
-
-
-def _needs_stl_statistics(merged: dict[str, Any]) -> bool:
-    """Whether the plan reads the STLs' edge or angle statistics (only these two opt-in options do)."""
-    mesh = merged.get("mesh_params") or {}
-    return bool(mesh.get("auto_size")) or bool(mesh.get("auto_feature_angle"))
 
 
 @router.post("/api/geometry/domain-box")

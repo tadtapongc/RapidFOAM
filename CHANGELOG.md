@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Case generation reads the full STL statistics only when an option uses them.** Every generation ran
+  the full analysis (edge lengths and crease angles) on every STL, although only `mesh_params.auto_size`
+  and `auto_feature_angle` read it; without them it now reads just the bounds and triangle count, as the
+  Studio preview already did (one rule for both, `meshing.plan.needs_stl_statistics`). Generated cases
+  are byte-for-byte the same; generating the DrivAer benchmark (2 GB of ASCII STL) takes 14 s instead of
+  60 s, before the STLs are copied into the case.
 - **Web Studio: the frontal area is exact, shared with generation, and never holds the domain up.** The
   blockage readout and the blockage-sized domain used to measure the frontal area on the full STL for files
   up to 40 MB and on the simplified display copy above (thin parts such as a wing lost a few percent), kept

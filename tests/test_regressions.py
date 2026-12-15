@@ -1622,3 +1622,62 @@ class NodeFitBannerSpacingTest(unittest.TestCase):
         top, bottom = values[0], values[2] if len(values) > 2 else values[0]
         self.assertEqual(top, bottom)
 
+
+
+class GenerationSkipsFullAnalysisTest(unittest.TestCase):
+    """Generation ran the full STL analysis (edge lengths and crease angles) on every STL for every case,
+    although only mesh_params.auto_size / auto_feature_angle read it: about 27 s for the 650 MB DrivAer
+    body against 4.9 s for its bounds. It now reads only the bounds without them, for an identical case."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        from tests.test_binary_stl import BODY, WING, _box, write_binary_stl
+
+        stl = self.root / "stl"
+        write_stl(stl / "body.stl", "body", BODY)
+        write_stl(stl / "wing.stl", "wing", WING)
+        write_binary_stl(stl / "wheel.stl", _box((0.25, 0.0, 0.5), (0.375, 0.25, 0.75)))  # binary input too
+
+    def generate(self, name, extra, force_full=False):
+        from rapidfoam.casegen.builder import build_case_from_dict
+        from rapidfoam.meshing import plan
+
+        raw = {"case_name": name, "stl_files": ["body.stl", "wing.stl", "wheel.stl"], "fidelity": "fast",
+               "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"}, **extra}
+        with contextlib.ExitStack() as stack:
+            if force_full:
+                stack.enter_context(patch.object(plan, "needs_stl_statistics", return_value=True))
+            return build_case_from_dict(raw, self.root, reporter=lambda _: None)
+
+    def test_cases_are_identical_with_and_without_the_full_analysis(self):
+        variants = {
+            "plain": {},
+            "blockage": {"domain": {"blockage": 0.005}},
+            "ground_gap_and_wheels": {"mesh_params": {"ground_gap": {"enabled": True, "parts": ["body"]}},
+                                      "wheels": {"parts": ["wheel"]}},
+            "core_grading": {"mesh_params": {"grading": "core"}},
+        }
+        for name, extra in variants.items():
+            with self.subTest(name):
+                fast = self.generate(f"{name}_fast", extra)
+                full = self.generate(f"{name}_full", extra, force_full=True)
+                files = sorted(p.relative_to(fast) for p in fast.rglob("*") if p.is_file())
+                self.assertEqual(files, sorted(p.relative_to(full) for p in full.rglob("*") if p.is_file()))
+                for rel in files:
+                    a = (fast / rel).read_bytes().replace(f"{name}_fast".encode(), b"CASE")
+                    b = (full / rel).read_bytes().replace(f"{name}_full".encode(), b"CASE")
+                    self.assertEqual(a, b, str(rel))
+
+    def test_full_analysis_runs_only_for_the_options_that_read_it(self):
+        import rapidfoam.geometry.stl as stl_mod
+
+        for extra, want in (({}, 0),
+                            ({"mesh_params": {"auto_size": True}}, 3),
+                            ({"mesh_params": {"auto_feature_angle": True}}, 3),
+                            ({"overrides": {"mesh_params": {"auto_size": True}}}, 3)):
+            with self.subTest(extra=extra):
+                with patch.object(stl_mod, "stl_analyze_full", wraps=stl_mod.stl_analyze_full) as spy:
+                    self.generate("c", extra)
+                self.assertEqual(spy.call_count, want)

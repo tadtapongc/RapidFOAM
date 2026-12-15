@@ -79,11 +79,11 @@ def build_case(
     from rapidfoam.core.fields import turbulence_values, velocity_vector
     from rapidfoam.core.wheels import include_wheels_in_forces, wheel_motion, wheel_parts, wheel_stems
     from rapidfoam.geometry.frontal import cached_frontal_area
-    from rapidfoam.geometry.stl import EdgeStats, FeatureAngleStats, copy_stl, read_stl, stl_analyze_full
+    from rapidfoam.geometry.stl import EdgeStats, FeatureAngleStats, copy_stl, read_stl, stl_analyze_full, stl_info
     from rapidfoam.meshing.context import build_mesh_context
     from rapidfoam.meshing.domain import compute_domain_box
     from rapidfoam.meshing.pipeline import emit_mesh_files
-    from rapidfoam.meshing.plan import apply_plan_to_cfg, build_mesh_plan
+    from rapidfoam.meshing.plan import apply_plan_to_cfg, build_mesh_plan, needs_stl_statistics
     from rapidfoam.meshing.presets import FIDELITY_PRESETS, apply_fidelity_preset
 
     explicit_stls: dict[str, Path] = {}
@@ -147,13 +147,19 @@ def build_case(
     edge_stats = EdgeStats()
     angle_stats = FeatureAngleStats()
     edge_stats_by_stem: dict[str, EdgeStats] = {}
+    # The edge and crease-angle statistics feed only mesh_params.auto_size / auto_feature_angle: without
+    # them read just the bounds and triangle count (650 MB DrivAer body: 4.9 s instead of 27 s), same case.
+    full_analysis = needs_stl_statistics(cfg)
     for stem, path in stl_pairs:
         try:
-            solid_name, n_triangles, bbox, stats, angles = stl_analyze_full(path)
+            if full_analysis:
+                solid_name, n_triangles, bbox, stats, angles = stl_analyze_full(path)
+                edge_stats_by_stem[stem] = stats
+                edge_stats.merge(stats)
+                angle_stats.merge(angles)
+            else:
+                solid_name, n_triangles, bbox = stl_info(path)
             stl_info_map[stem] = (solid_name, n_triangles, bbox)
-            edge_stats_by_stem[stem] = stats
-            edge_stats.merge(stats)
-            angle_stats.merge(angles)
             smin, smax = bbox
         except (OSError, ValueError) as exc:
             raise CaseGenerationError(f"ERROR: {exc}") from exc
@@ -294,13 +300,13 @@ def build_case(
     plan = build_mesh_plan(
         cfg,
         combined_bounds,
-        feature_stats=edge_stats,
-        angle_stats=angle_stats,
+        feature_stats=edge_stats if full_analysis else None,
+        angle_stats=angle_stats if full_analysis else None,
         explicit_feature_angle=_is_set("feature_extract", "includedAngle"),
         explicit_first_layer=_is_set("layers", "first_layer_thickness"),
         explicit_min_thickness=_is_set("layers", "min_thickness"),
         stl_names=stl_names,
-        per_surface_stats=edge_stats_by_stem,
+        per_surface_stats=edge_stats_by_stem if full_analysis else None,
         per_surface_extents=extents_by_stem,
         base_surface_level=base_surface_level,
         base_edge_level=base_edge_level,
