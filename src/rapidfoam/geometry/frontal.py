@@ -22,7 +22,9 @@ import threading
 from pathlib import Path
 from typing import Iterable
 
+from rapidfoam.geometry import stl as _stl_mod
 from rapidfoam.geometry.preview import iter_triangles
+from rapidfoam.geometry.stl import is_binary_stl
 
 DEFAULT_PIXELS_ACROSS = 1000
 
@@ -84,6 +86,210 @@ def _fill_triangle(mask: bytearray, na: int, nb: int, ones: bytes, x0, y0, x1, y
             mask[row + js:row + je + 1] = ones[:je - js + 1]
 
 
+# Batch size (in triangle-column pairs) for the vectorised strip rasteriser: ~1.6 MB per float64 array.
+_NP_COL_BATCH = 200_000
+
+
+def _inside_np(px, py, x0, y0, x1, y1, x2, y2, det):
+    """Vectorised equivalent of :func:`_inside` (identical float64 operations)."""
+    l1 = ((y1 - y2) * px + (x2 - x1) * py) / det
+    l2 = ((y2 - y0) * px + (x0 - x2) * py) / det
+    return (l1 >= 0.0) & (l2 >= 0.0) & (l1 + l2 <= 1.0)
+
+
+def _rasterize_strips_np(np, diff, nb: int, x0, y0, x1, y1, x2, y2, i_lo, i_hi, j_lo, j_hi, det) -> None:
+    """Vectorised column-strip rasteriser matching :func:`_fill_triangle` pixel for pixel.
+
+    Expands multi-pixel triangles into ``(triangle, column)`` pairs in bounded batches, computes
+    the exact tightened ``[js, je]`` row run per column, and stamps runs into the 1D difference
+    array ``diff`` (stride ``nb + 1``) with no Python per-triangle or per-column loops.
+    """
+    counts = i_hi - i_lo + 1
+    cum = np.cumsum(counts)
+    total_cols = int(cum[-1])
+    stride = nb + 1
+
+    # Split triangles into batches of at most _NP_COL_BATCH triangle-column pairs.
+    start_tri = 0
+    n_tris = int(counts.shape[0])
+    while start_tri < n_tris:
+        base_cum = int(cum[start_tri - 1]) if start_tri > 0 else 0
+        if total_cols - base_cum <= _NP_COL_BATCH:
+            end_tri = n_tris
+        else:
+            end_tri = int(np.searchsorted(cum, base_cum + _NP_COL_BATCH, side="right"))
+            if end_tri <= start_tri:
+                end_tri = start_tri + 1
+
+        sl = slice(start_tri, end_tri)
+        c_b = counts[sl]
+        n_cols = int(c_b.sum())
+        local_idx = np.repeat(np.arange(end_tri - start_tri, dtype=np.int64), c_b)
+        offsets = np.cumsum(c_b) - c_b
+        col_i = np.repeat(i_lo[sl], c_b) + (np.arange(n_cols, dtype=np.int64) - np.repeat(offsets, c_b))
+
+        tx0 = x0[sl][local_idx]
+        ty0 = y0[sl][local_idx]
+        tx1 = x1[sl][local_idx]
+        ty1 = y1[sl][local_idx]
+        tx2 = x2[sl][local_idx]
+        ty2 = y2[sl][local_idx]
+        tdet = det[sl][local_idx]
+        tj_lo = j_lo[sl][local_idx]
+        tj_hi = j_hi[sl][local_idx]
+
+        px = col_i + 0.5 - tx2
+        a1 = (ty1 - ty2) * px / tdet
+        a2 = (ty2 - ty0) * px / tdet
+        b1 = (tx2 - tx1) / tdet
+        b2 = (tx0 - tx2) / tdet
+        b3 = -(b1 + b2)
+
+        lo = np.full(n_cols, -np.inf, dtype=np.float64)
+        hi = np.full(n_cols, np.inf, dtype=np.float64)
+        empty = np.zeros(n_cols, dtype=bool)
+        for a_e, b_e in ((a1, b1), (a2, b2), (1.0 - a1 - a2, b3)):
+            pos = b_e > 0.0
+            neg = b_e < 0.0
+            if np.any(pos):
+                ratio = np.divide(-a_e, b_e, out=np.zeros_like(a_e), where=pos)
+                lo = np.where(pos, np.maximum(lo, ratio), lo)
+            if np.any(neg):
+                ratio = np.divide(-a_e, b_e, out=np.zeros_like(a_e), where=neg)
+                hi = np.where(neg, np.minimum(hi, ratio), hi)
+            empty |= (~pos) & (~neg) & (a_e < 0.0)
+
+        keep = (~empty) & (lo <= hi + 2.0)
+        if np.any(keep):
+            col_i = col_i[keep]
+            px = px[keep]
+            tx0, ty0 = tx0[keep], ty0[keep]
+            tx1, ty1 = tx1[keep], ty1[keep]
+            tx2, ty2 = tx2[keep], ty2[keep]
+            tdet = tdet[keep]
+            tj_lo, tj_hi = tj_lo[keep], tj_hi[keep]
+            lo, hi = lo[keep], hi[keep]
+
+            lo_fin = np.isfinite(lo)
+            hi_fin = np.isfinite(hi)
+            js_est = np.ceil(np.where(lo_fin, lo + ty2 - 0.5, 0.0)).astype(np.int64) - 1
+            je_est = np.floor(np.where(hi_fin, hi + ty2 - 0.5, 0.0)).astype(np.int64) + 1
+            js = np.where(lo_fin, np.maximum(tj_lo, js_est), tj_lo)
+            je = np.where(hi_fin, np.minimum(tj_hi, je_est), tj_hi)
+
+            # Tighten js up and je down using the exact _inside predicate (usually 1-2 iterations).
+            active = np.flatnonzero(js <= je)
+            while active.size > 0:
+                ins = _inside_np(px[active], js[active] + 0.5 - ty2[active],
+                                 tx0[active], ty0[active], tx1[active], ty1[active],
+                                 tx2[active], ty2[active], tdet[active])
+                miss = active[~ins]
+                if miss.size == 0:
+                    break
+                js[miss] += 1
+                active = miss[js[miss] <= je[miss]]
+
+            active = np.flatnonzero(je > js)
+            while active.size > 0:
+                ins = _inside_np(px[active], je[active] + 0.5 - ty2[active],
+                                 tx0[active], ty0[active], tx1[active], ty1[active],
+                                 tx2[active], ty2[active], tdet[active])
+                miss = active[~ins]
+                if miss.size == 0:
+                    break
+                je[miss] -= 1
+                active = miss[je[miss] > js[miss]]
+
+            valid_run = js <= je
+            if np.any(valid_run):
+                base = col_i[valid_run] * stride
+                np.add.at(diff, base + js[valid_run], 1)
+                np.add.at(diff, base + je[valid_run] + 1, -1)
+
+        start_tri = end_tri
+
+
+def _rasterize_binary_np(
+    mask: bytearray,
+    na: int,
+    nb: int,
+    path: Path,
+    ia: int,
+    ib: int,
+    a0: float,
+    b0: float,
+    h: float,
+) -> bool:
+    """Vectorised pixel-exact rasteriser for a binary STL.
+
+    Single-pixel candidates use one direct barycentric check; multi-pixel triangles use the
+    vectorised column-strip rasteriser and a difference array. Returns ``False`` if non-finite
+    coordinates appear so the caller can fall back to pure Python.
+    """
+    np = _stl_mod._np
+    mask_2d = np.frombuffer(mask, dtype=np.uint8).reshape(na, nb)
+    diff = None
+
+    for verts in _stl_mod._iter_binary_vert_chunks_np(path):
+        x = (verts[:, :, ia].astype(np.float64) - a0) / h
+        y = (verts[:, :, ib].astype(np.float64) - b0) / h
+        if not (np.all(np.isfinite(x)) and np.all(np.isfinite(y))):
+            return False
+
+        i_lo = np.maximum(0, np.ceil(x.min(axis=1) - 0.5).astype(np.int64))
+        i_hi = np.minimum(na - 1, np.floor(x.max(axis=1) - 0.5).astype(np.int64))
+        j_lo = np.maximum(0, np.ceil(y.min(axis=1) - 0.5).astype(np.int64))
+        j_hi = np.minimum(nb - 1, np.floor(y.max(axis=1) - 0.5).astype(np.int64))
+        valid = (i_lo <= i_hi) & (j_lo <= j_hi)
+        if not np.any(valid):
+            continue
+
+        x = x[valid]
+        y = y[valid]
+        i_lo = i_lo[valid]
+        i_hi = i_hi[valid]
+        j_lo = j_lo[valid]
+        j_hi = j_hi[valid]
+
+        x0, x1, x2 = x[:, 0], x[:, 1], x[:, 2]
+        y0, y1, y2 = y[:, 0], y[:, 1], y[:, 2]
+        det = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+        nonzero = det != 0.0
+        if not np.any(nonzero):
+            continue
+
+        x0, x1, x2 = x0[nonzero], x1[nonzero], x2[nonzero]
+        y0, y1, y2 = y0[nonzero], y1[nonzero], y2[nonzero]
+        i_lo, i_hi = i_lo[nonzero], i_hi[nonzero]
+        j_lo, j_hi = j_lo[nonzero], j_hi[nonzero]
+        det = det[nonzero]
+
+        single = (i_lo == i_hi) & (j_lo == j_hi)
+        if np.any(single):
+            px = i_lo[single] + 0.5 - x2[single]
+            py = j_lo[single] + 0.5 - y2[single]
+            hit = _inside_np(px, py, x0[single], y0[single], x1[single], y1[single],
+                             x2[single], y2[single], det[single])
+            if np.any(hit):
+                mask_2d[i_lo[single][hit], j_lo[single][hit]] = 1
+
+        multi = ~single
+        if np.any(multi):
+            if diff is None:
+                diff = np.zeros(na * (nb + 1), dtype=np.int32)
+            _rasterize_strips_np(
+                np, diff, nb,
+                x0[multi], y0[multi], x1[multi], y1[multi], x2[multi], y2[multi],
+                i_lo[multi], i_hi[multi], j_lo[multi], j_hi[multi], det[multi],
+            )
+
+    if diff is not None:
+        covered = np.cumsum(diff.reshape(na, nb + 1), axis=1)[:, :nb] > 0
+        mask_2d[covered] = 1
+
+    return True
+
+
 def frontal_mask(
     paths: Iterable[str | Path],
     axes: tuple[int, int],
@@ -104,7 +310,11 @@ def frontal_mask(
     mask = bytearray(na * nb)
     ones = b"\x01" * nb
     for path in paths:
-        for tri in iter_triangles(Path(path)):
+        p = Path(path)
+        if _stl_mod._np is not None and is_binary_stl(p):
+            if _rasterize_binary_np(mask, na, nb, p, ia, ib, a0, b0, h):
+                continue
+        for tri in iter_triangles(p):
             # Pixel coordinates; pixel (i, j) has its centre at (i + 0.5, j + 0.5).
             _fill_triangle(mask, na, nb, ones,
                            (tri[0][ia] - a0) / h, (tri[0][ib] - b0) / h,

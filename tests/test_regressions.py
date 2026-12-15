@@ -1575,7 +1575,7 @@ class LauncherDependencyCheckTest(unittest.TestCase):
             with self.subTest(launcher=name):
                 text = (root / name).read_text(encoding="utf-8")
                 check = next(line for line in text.splitlines() if "import fastapi" in line)
-                for module in ("uvicorn", "paramiko", "multipart"):
+                for module in ("uvicorn", "paramiko", "multipart", "numpy"):
                     self.assertIn(module, check)
 
     def test_no_path_write_text_newline_keyword(self):

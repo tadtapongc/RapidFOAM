@@ -32,7 +32,7 @@ Two front ends share one engine:
 The `cfd-*` console scripts are backward-compatible aliases.
 
 **Runtime dependencies: none** (stdlib only). Extras: `[web]` = fastapi,
-uvicorn, paramiko, python-multipart; `[plot]` = matplotlib. Python ≥ 3.9 —
+uvicorn, paramiko, python-multipart, numpy; `[plot]` = matplotlib. Python ≥ 3.9 —
 keep code 3.9-compatible (`from __future__ import annotations`, no `match`,
 no `X | Y` at runtime).
 
@@ -435,7 +435,10 @@ target / Custom coordinates (`updateDomainModeUI`; option labels from the factor
   allocated (`RealMemory − AllocMem`), not the OS's free memory. A node can
   have idle cores and still not fit a job's memory request.
 - **STL** must be in metres. ASCII and binary are both read (`_iter_binary_facets` in `geometry/stl.py`
-  is the one binary reader; `iter_triangles` in `preview.py` uses it). A binary file has no solid name:
+  is the pure-Python binary reader; `iter_triangles` in `preview.py` uses it; when NumPy is installed,
+  `_iter_binary_vert_chunks_np` accelerates binary `stl_info`, `write_preview_stl`, and pixel-exact
+  `frontal_mask` in bounded chunks with automatic fallback to pure Python so core stays zero-dependency).
+  A binary file has no solid name:
   its name is the file stem, so one binary file is one part. `copy_stl` always writes the case copy as
   ASCII (nine significant digits: every float32 reads back exactly), so a case built from a binary export matches the ASCII one
   except for number formatting in `constant/triSurface` (`tests/test_binary_stl.py`). Writing the case

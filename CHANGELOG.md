@@ -19,6 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Optional NumPy fast-path for binary STLs.** When NumPy is installed, binary STL bounds (`stl_info`),
+  display copies (`write_preview_stl`) and frontal-area rasterisation (`frontal_mask`) now stream chunks
+  through NumPy (O(1) memory) instead of per-triangle Python loops, with an automatic pure-Python
+  fallback so the core package keeps zero runtime dependencies. `numpy>=1.21` is included in the `[web]`
+  extra and checked by `run_app.bat`/`run_app.sh` so Studio users get it automatically. Results match pure
+  Python (pixel-exact frontal masks, same preview clusters and exact bounds): on a 40.4 MB
+  (848k-triangle) binary mesh, bounds drop from 0.50 s to 0.16 s (3.1×), display copy from 1.18 s to
+  0.26 s (4.6×), and frontal area from 1.12 s to 0.29 s (3.8×); on a real binary FSAE car (112k large
+  triangles), frontal area drops from 1.61 s to 0.53 s (3.0×).
 - **Case generation reads the full STL statistics only when an option uses them.** Every generation ran
   the full analysis (edge lengths and crease angles) on every STL, although only `mesh_params.auto_size`
   and `auto_feature_angle` read it; without them it now reads just the bounds and triangle count, as the

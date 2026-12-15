@@ -53,6 +53,7 @@ web = [
     "uvicorn>=0.22.0",
     "paramiko>=3.0.0",
     "python-multipart>=0.0.6",
+    "numpy>=1.21",
 ]
 
 [project.scripts]

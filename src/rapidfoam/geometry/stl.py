@@ -16,6 +16,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator, Sequence
 
+try:
+    import numpy as _np
+except ImportError:  # pragma: no cover - optional accelerator
+    _np = None
+
+_NP_BINARY_FACET = (
+    _np.dtype([("normal", "<f4", (3,)), ("verts", "<f4", (3, 3)), ("attr", "<u2")])
+    if _np is not None
+    else None
+)
+# 250k binary facets = 12.5 MB per chunk: fast sequential I/O with bounded O(1) memory.
+_NP_CHUNK_TRIANGLES = 250_000
+
 Triangle = tuple[
     tuple[float, float, float],  # normal
     tuple[float, float, float],  # v1
@@ -215,6 +228,42 @@ def _iter_binary_facets(filepath: Path) -> Iterator[Triangle]:
                 yield (r[0], r[1], r[2]), (r[3], r[4], r[5]), (r[6], r[7], r[8]), (r[9], r[10], r[11])
 
 
+def _iter_binary_vert_chunks_np(filepath: Path):
+    """Yield ``(k, 3, 3)`` float32 vertex chunks from a binary STL via NumPy (O(1) memory)."""
+    with open(filepath, "rb") as f:
+        f.seek(80)
+        n_triangles = struct.unpack("<I", f.read(4))[0]
+        remaining = n_triangles
+        while remaining > 0:
+            take = min(remaining, _NP_CHUNK_TRIANGLES)
+            chunk = _np.fromfile(f, dtype=_NP_BINARY_FACET, count=take)
+            if chunk.size == 0:
+                break
+            yield chunk["verts"]
+            remaining -= int(chunk.size)
+
+
+def _stl_info_binary_np(filepath: Path) -> tuple[str, int, BBox] | None:
+    """Fast NumPy bounding box and triangle count for a binary STL.
+
+    Returns ``None`` if non-finite coordinates require the pure-Python fallback.
+    """
+    lo = None
+    hi = None
+    n = 0
+    for verts in _iter_binary_vert_chunks_np(filepath):
+        c_lo = verts.min(axis=(0, 1))
+        c_hi = verts.max(axis=(0, 1))
+        if not (_np.all(_np.isfinite(c_lo)) and _np.all(_np.isfinite(c_hi))):
+            return None
+        lo = c_lo if lo is None else _np.minimum(lo, c_lo)
+        hi = c_hi if hi is None else _np.maximum(hi, c_hi)
+        n += int(verts.shape[0])
+    if n < 1:
+        raise ValueError(f"No triangles found in {filepath}")
+    return filepath.stem, n, ((float(lo[0]), float(lo[1]), float(lo[2])), (float(hi[0]), float(hi[1]), float(hi[2])))
+
+
 def _not_an_stl(filepath: Path) -> ValueError:
     return ValueError(f"Not a valid STL (neither ASCII nor binary): {filepath}")
 
@@ -364,6 +413,10 @@ def stl_info(filepath: str | Path) -> tuple[str, int, BBox]:
         raise FileNotFoundError(f"STL file not found: {filepath}")
 
     if is_binary_stl(filepath):
+        if _np is not None:
+            fast = _stl_info_binary_np(filepath)
+            if fast is not None:
+                return fast
         lo = [float("inf")] * 3
         hi = [float("-inf")] * 3
         n = 0
