@@ -468,7 +468,7 @@ test('buildConfigFromVisualForm writes patches, surface_check, vehicle and gradi
   doc.getElementById('cfg-surface-enforce').checked = true;
   doc.getElementById('cfg-vehicle-wheelbase').value = '1.6';
   doc.getElementById('cfg-vehicle-frontpct').value = '45';
-  doc.getElementById('cfg-override-grading').value = 'on';
+  doc.getElementById('cfg-override-grading').value = 'core';
   doc.getElementById('cfg-override-grading-ratio').value = '4';
 
   app.activeConfig = { case_name: 'c' };
@@ -480,13 +480,13 @@ test('buildConfigFromVisualForm writes patches, surface_check, vehicle and gradi
   assert.equal(app.activeConfig.surface_check.enabled, false); // stub checkbox unchecked
   assert.equal(app.activeConfig.vehicle.wheelbase, 1.6);
   assert.equal(app.activeConfig.vehicle.front_weight_pct, 45);
-  assert.equal(app.activeConfig.overrides.mesh_params.grading, 'auto');
+  assert.equal(app.activeConfig.overrides.mesh_params.grading, 'core');
   assert.equal(app.activeConfig.overrides.mesh_params.grading_ratio, 4);
 });
 
 test('core background grading survives a load and save through the form', async () => {
-  // Regression: an unknown grading mode loaded as 'auto' (preset default) and was
-  // dropped on save, so a config with grading 'core' lost it in the Studio.
+  // Regression: an unknown grading mode loaded as default and was dropped on save,
+  // so a config with grading 'core' lost it in the Studio.
   const app = await makeApp(`
     <div id="custom-domain-container" style="display:none"></div>
     <div id="group-ground-relative" style="display:none"></div>
@@ -499,6 +499,27 @@ test('core background grading survives a load and save through the form', async 
   assert.equal(app._window.document.getElementById('cfg-override-grading').value, 'core');
   app.buildConfigFromVisualForm();
   assert.equal(app.activeConfig.overrides.mesh_params.grading, 'core');
+});
+
+test('legacy JSON grading modes (auto or vector) survive untouched form saves and clear on reset', async () => {
+  const app = await makeApp(`
+    <div id="custom-domain-container" style="display:none"></div>
+    <div id="group-ground-relative" style="display:none"></div>
+    <div id="group-ground-absolute" style="display:none"></div>
+  ` + buildStubBody());
+  installFormStubs(app);
+  seedForm(app);
+  app.updateLayerModeUI = () => {};
+  app.showToast = () => {};
+
+  app.activeConfig = { case_name: 'c', overrides: { mesh_params: { grading: 'auto' } } };
+  app.updateVisualFormFromConfig(app.activeConfig);
+  assert.equal(app._window.document.getElementById('cfg-override-grading').value, 'uniform');
+  app.buildConfigFromVisualForm();
+  assert.equal(app.activeConfig.overrides.mesh_params.grading, 'auto');
+
+  app.clearAllOverrides();
+  assert.equal(app.activeConfig.overrides?.mesh_params?.grading, undefined);
 });
 
 test('buildConfigFromVisualForm omits vehicle when both fields are blank', async () => {
@@ -2559,17 +2580,17 @@ test('clearAllOverrides resets grading, grading ratio and feature angle', async 
   const grading = doc.getElementById('cfg-override-grading');
   const sel = doc.createElement('select');
   sel.id = 'cfg-override-grading';
-  ['auto', 'on', 'off'].forEach((v) => {
+  ['uniform', 'core'].forEach((v) => {
     const o = doc.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o);
   });
   grading.replaceWith(sel);
-  sel.value = 'on';
+  sel.value = 'core';
   doc.getElementById('cfg-override-grading-ratio').value = '5';
   doc.getElementById('cfg-override-feature-angle').value = '120';
 
   app.clearAllOverrides();
 
-  assert.equal(doc.getElementById('cfg-override-grading').value, 'auto');
+  assert.equal(doc.getElementById('cfg-override-grading').value, 'uniform');
   assert.equal(doc.getElementById('cfg-override-grading-ratio').value, '');
   assert.equal(doc.getElementById('cfg-override-feature-angle').value, '');
 });

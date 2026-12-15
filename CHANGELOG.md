@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Web Studio: background grading dropdown simplified to Uniform and Core.** Replaced the four-way
+  `Auto / On / Core / Off` selector with `Uniform (default)` and `Core (cubic around body, graded outside)`
+  and updated the grading hints; legacy JSON configs using `"auto"` or explicit grading vectors remain
+  supported by the generator and are preserved unless reset.
 - **DrivAer and Windsor `prepare_geometry.py` write binary STL by default.** The three benchmark
   preparation scripts (`drivaer_notchback`, `windsor_squareback_nw`, `windsor_squareback_ww`) now output
   binary STLs with a non-`solid` 80-byte header by default (`--ascii` restores ASCII), shrinking the

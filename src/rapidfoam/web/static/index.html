@@ -785,18 +785,16 @@
                   <div class="form-group">
                     <label for="cfg-override-grading">Background grading</label>
                     <select id="cfg-override-grading" class="input">
-                      <option value="auto" selected>Auto (preset: off)</option>
-                      <option value="on">On (grade to ground/symmetry)</option>
-                      <option value="core">Core (uniform around the body, graded outside)</option>
-                      <option value="off">Off (uniform)</option>
+                      <option value="uniform" selected>Uniform (default)</option>
+                      <option value="core">Core (cubic around body, graded outside)</option>
                     </select>
-                    <span class="field-hint">Coarsen the background away from the ground/symmetry planes (~10-30% fewer cells; raises non-orthogonality/aspect ratio).</span>
+                    <span class="field-hint">Uniform keeps every background cell cubic; Core keeps a cubic region around the body and wake and grades outward to the domain walls.</span>
                   </div>
 
                   <div class="form-group">
                     <label for="cfg-override-grading-ratio">Grading ratio</label>
                     <input type="number" id="cfg-override-grading-ratio" class="input" step="0.1" min="1" max="20" placeholder="Auto (3.0)">
-                    <span class="field-hint">Far/near cell-size ratio used by auto grading</span>
+                    <span class="field-hint">Far/near cell-size ratio used by core grading</span>
                   </div>
 
                   <div class="form-group">

@@ -803,11 +803,9 @@ class CFDApp {
     this.setSelectValue('cfg-override-autogap', autoGapMode);
     this.setVal('cfg-override-featurecells', meshParams?.feature_cells ?? '');
     this.setVal('cfg-override-maxsurflevel', meshParams?.max_surface_level ?? '');
-    const gradingMode = meshParams?.grading === 'core' ? 'core'
-      : meshParams?.grading === 'auto' || Array.isArray(meshParams?.grading)
-        ? 'on'
-        : (meshParams?.grading === 'off' ? 'off' : 'auto');
-    this.setSelectValue('cfg-override-grading', gradingMode);
+    const rawGrading = meshParams?.grading;
+    this._preservedGrading = (rawGrading === 'auto' || Array.isArray(rawGrading)) ? rawGrading : null;
+    this.setSelectValue('cfg-override-grading', rawGrading === 'core' ? 'core' : 'uniform');
     this.setVal('cfg-override-grading-ratio', meshParams?.grading_ratio ?? '');
     const groundGap = meshParams?.ground_gap && typeof meshParams.ground_gap === 'object' ? meshParams.ground_gap : {};
     this.setSelectValue('cfg-override-groundgap',
@@ -1134,11 +1132,15 @@ class CFDApp {
     if (featureCells !== null) meshOverrides.feature_cells = featureCells; else delete meshOverrides.feature_cells;
     const maxSurfLevel = getOptionalInt('cfg-override-maxsurflevel');
     if (maxSurfLevel !== null) meshOverrides.max_surface_level = maxSurfLevel; else delete meshOverrides.max_surface_level;
-    const gradingMode = this.getVal('cfg-override-grading') || 'auto';
-    if (gradingMode === 'on') meshOverrides.grading = 'auto';
-    else if (gradingMode === 'core') meshOverrides.grading = 'core';
-    else if (gradingMode === 'off') meshOverrides.grading = 'off';
-    else delete meshOverrides.grading;
+    const gradingMode = this.getVal('cfg-override-grading') || 'uniform';
+    if (gradingMode === 'core') {
+      this._preservedGrading = null;
+      meshOverrides.grading = 'core';
+    } else if (this._preservedGrading !== null && this._preservedGrading !== undefined) {
+      meshOverrides.grading = this._preservedGrading;
+    } else {
+      delete meshOverrides.grading;
+    }
     const gradingRatio = getOptionalFloat('cfg-override-grading-ratio');
     if (gradingRatio !== null) meshOverrides.grading_ratio = gradingRatio; else delete meshOverrides.grading_ratio;
     // Ground-gap box: the form owns enabled, level and parts; other keys set in JSON
@@ -2119,7 +2121,8 @@ class CFDApp {
       'cfg-override-turb-nut-ratio',
     ];
     overrideIds.forEach((id) => this.setVal(id, ''));
-    this.setSelectValue('cfg-override-grading', 'auto');
+    this._preservedGrading = null;
+    this.setSelectValue('cfg-override-grading', 'uniform');
     this.setSelectValue('cfg-override-groundgap', 'auto');
     this.setSelectValue('cfg-override-layer-mode', 'auto');
     this.setSelectValue('cfg-override-layer-ground', 'auto');
