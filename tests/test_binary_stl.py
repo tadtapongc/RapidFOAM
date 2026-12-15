@@ -1,8 +1,9 @@
-"""Binary STL input (stage 1, 2026-12-15): every reader accepts it and gives the ASCII answer.
+"""Binary STL input (stage 2, 2026-12-16): every reader accepts it and keeps case copies binary.
 
 A binary STL holds one part and has no solid name, so its name is the file stem, the patch name
-RapidFOAM uses anyway. Generation still writes an ASCII copy into the case, so a case built from a
-binary export is the case built from the same geometry exported as ASCII.
+RapidFOAM uses anyway. ``copy_stl`` keeps binary inputs binary (replacing only the 80-byte header
+with a non-"solid" label so SolidWorks headers never crash OpenFOAM v2606's STLReader), so a case
+built from a binary export matches the ASCII twin identically outside ``constant/triSurface/``.
 """
 
 from __future__ import annotations
@@ -98,25 +99,27 @@ class BinaryReadersTest(unittest.TestCase):
         self.assertEqual(stl_info(other)[0], "front_wing")
         self.assertEqual(read_stl(other)[0], "front_wing")
 
-    def test_case_copy_is_ascii_with_the_patch_name(self):
+    def test_case_copy_stays_binary_with_safe_header(self):
+        # SolidWorks starts binary headers with "solid ..."; OpenFOAM v2606 misdetects that as
+        # ASCII and segfaults in STLAsciiParseFlex::lex(). copy_stl must replace the 80-byte header
+        # while streaming all triangle bytes verbatim.
+        sw = self.tmp / "sw_body.stl"
+        write_binary_stl(sw, BODY, header=b"solid WrongHeaderFromCAD")
         dst = self.tmp / "case" / "body.stl"
-        n = copy_stl(self.binary, dst, "body")
+        n = copy_stl(sw, dst, "body")
         self.assertEqual(n, len(BODY))
-        self.assertFalse(is_binary_stl(dst))
-        text = dst.read_text(encoding="utf-8")
-        self.assertTrue(text.startswith("solid body\n"))
-        self.assertTrue(text.rstrip().endswith("endsolid body"))
+        self.assertTrue(is_binary_stl(dst))
+        raw = dst.read_bytes()
+        self.assertFalse(raw[:80].lstrip().lower().startswith(b"solid"))
+        self.assertIn(b"body", raw[:80])
+        self.assertEqual(raw[80:], sw.read_bytes()[80:])
         self.assertEqual(read_stl(dst)[1], read_stl(self.ascii)[1])
-        # Every float32 value reads back as the same float32 from the ASCII copy.
-        odd = self.tmp / "odd.stl"
-        tri = [((0.0, 0.0, 1.0), (0.1, 0.2, 0.3), (1.1, 0.2, 0.3), (0.1, 1.7, 0.3)),
-               ((0.6, 0.8, 0.0), (1e-7, -123.456789, 3.3333333), (4.4878, -1.0157, 1.4997), (7e-38, 2e5, -0.0))]
-        write_binary_stl(odd, tri)
-        copy_stl(odd, self.tmp / "odd_copy.stl", "odd")
-        as_f32 = struct.Struct("<24f").pack
-        flat = [x for t in read_stl(odd)[1] for v in t for x in v]
-        flat_copy = [x for t in read_stl(self.tmp / "odd_copy.stl")[1] for v in t for x in v]
-        self.assertEqual(as_f32(*flat_copy), as_f32(*flat))
+
+        # In-place copy (src == dst) also works safely without truncating the source.
+        self.assertEqual(copy_stl(sw, sw, "sw_body"), len(BODY))
+        self.assertTrue(is_binary_stl(sw))
+        self.assertFalse(sw.read_bytes()[:80].lstrip().lower().startswith(b"solid"))
+        self.assertEqual(read_stl(sw)[1], read_stl(self.ascii)[1])
 
     def test_empty_binary_is_rejected(self):
         empty = self.tmp / "empty.stl"
@@ -193,8 +196,9 @@ class BinaryGenerationTest(unittest.TestCase):
             for rel in files_a:
                 with self.subTest(str(rel)):
                     if rel in stl_copies:
-                        # Same geometry and solid name; only the number formatting differs.
-                        self.assertFalse(is_binary_stl(case_b / rel))
+                        # Binary input stays binary with a safe non-"solid" header (OpenFOAM v2606).
+                        self.assertTrue(is_binary_stl(case_b / rel))
+                        self.assertFalse((case_b / rel).read_bytes()[:80].lstrip().lower().startswith(b"solid"))
                         self.assertEqual(read_stl(case_b / rel), read_stl(case_a / rel))
                     else:
                         self.assertEqual((case_b / rel).read_bytes(), (case_a / rel).read_bytes())

@@ -438,11 +438,12 @@ target / Custom coordinates (`updateDomainModeUI`; option labels from the factor
   is the pure-Python binary reader; `iter_triangles` in `preview.py` uses it; when NumPy is installed,
   `_iter_binary_vert_chunks_np` accelerates binary `stl_info`, `write_preview_stl`, and pixel-exact
   `frontal_mask` in bounded chunks with automatic fallback to pure Python so core stays zero-dependency).
-  A binary file has no solid name:
-  its name is the file stem, so one binary file is one part. `copy_stl` always writes the case copy as
-  ASCII (nine significant digits: every float32 reads back exactly), so a case built from a binary export matches the ASCII one
-  except for number formatting in `constant/triSurface` (`tests/test_binary_stl.py`). Writing the case
-  copy as binary is a possible stage 2: it needs a cluster check of snappyHexMesh's patch naming.
+  A binary file has no solid name: its name is the file stem, so one binary file is one part. `copy_stl`
+  keeps binary inputs binary in `constant/triSurface/` (5× smaller and streamed verbatim), replacing only
+  the 80-byte header with a non-`solid` label (`RapidFOAM binary STL (<name>)`) because SolidWorks-style
+  `solid ...` headers make OpenFOAM v2606's `STLReader` misdetect the file as ASCII and segfault; verified
+  end-to-end on OpenFOAM v2606 (`snappyHexMesh` names patches `<stem>`, `forces_<stem>` and layers match;
+  `tests/test_binary_stl.py`). ASCII inputs stay ASCII.
 - **OpenFOAM version** is hard-coded as v2606 in `core/foam.py` headers and
   the default `slurm.openfoam_source`.
 

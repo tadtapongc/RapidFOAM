@@ -2,7 +2,7 @@
 
 Supports:
   - Reading ASCII and binary STL files (a binary file holds one part; its name is the file stem)
-  - Writing ASCII STL (the case copy is always ASCII, named for OpenFOAM patch matching)
+  - Writing ASCII STL and keeping binary case copies binary (with a safe non-"solid" 80-byte header)
   - Solid name rewriting for OpenFOAM patch matching
   - Bounding box computation
 """
@@ -579,11 +579,13 @@ def copy_stl(
 ) -> int:
     """Copy STL to destination, optionally rewriting solid name.
 
-    A binary source is always written out as ASCII (named ``name``, or the file stem), so the case
-    copy snappyHexMesh reads is the same format whichever the user exported. Each float32 value is
-    written with nine significant digits, which always reads back as the same float32.
+    A binary source is kept binary (5x smaller on disk and streamed verbatim at OS speed; verified on
+    OpenFOAM v2606 to name the patch from ``snappyHexMeshDict``'s geometry ``name``). Only the 80-byte
+    header is replaced with a non-``solid`` label, because CAD exports such as SolidWorks start binary
+    headers with ``solid ...``, which causes OpenFOAM v2606's ``STLReader`` to misdetect the file as
+    ASCII and segfault in ``STLAsciiParseFlex::lex()``.
 
-    Uses a zero-memory fast OS copy only when no rename is requested; otherwise
+    For ASCII sources, uses a zero-memory fast OS copy only when no rename is requested; otherwise
     streams header/footer substitution with verbatim coordinate preservation so
     that every ``solid``/``endsolid`` line is rewritten. The fast path must not
     be taken merely because the requested name equals the *first* solid name:
@@ -603,16 +605,13 @@ def copy_stl(
 
     if is_binary_stl(src):
         solid = name or src.stem
-        with open(dst, "w", encoding="utf-8", newline="\n") as fout:
-            fout.write(f"solid {solid}\n")
-            facet = (
-                "  facet normal %.9g %.9g %.9g\n    outer loop\n"
-                "      vertex %.9g %.9g %.9g\n      vertex %.9g %.9g %.9g\n      vertex %.9g %.9g %.9g\n"
-                "    endloop\n  endfacet\n"
-            )
-            for n, a, b, c in _iter_binary_facets(src):
-                fout.write(facet % (*n, *a, *b, *c))
-            fout.write(f"endsolid {solid}\n")
+        header = f"RapidFOAM binary STL ({solid})".encode("ascii", errors="replace")[:80].ljust(80, b" ")
+        tmp = dst.with_suffix(dst.suffix + ".part")
+        with open(src, "rb") as fin, open(tmp, "wb") as fout:
+            fin.seek(80)
+            fout.write(header)
+            shutil.copyfileobj(fin, fout, length=1024 * 1024)
+        tmp.replace(dst)
         return n_triangles
 
     if name is None:

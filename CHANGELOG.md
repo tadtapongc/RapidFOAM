@@ -9,13 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Binary STL input.** Every STL reader (case generation, frontal area, ground gap, the Studio's library,
-  upload, domain preview and display copy) now accepts binary STL as well as ASCII; it used to be rejected
-  with "Convert to ASCII". Binary is what most CAD tools export by default, about 5× smaller, and 3–6×
-  faster to read (223 MB ASCII car body: 41 MB binary; bounds 1.9 s → 0.7 s, display copy 6.9 s → 2.2 s).
-  A binary file has no solid name, so it holds one part and its patch name is the file name, as for ASCII.
-  The case copy in `constant/triSurface` is still written as ASCII, so cases from ASCII input are
-  byte-for-byte unchanged and a case from a binary export differs only in the number formatting there.
+- **Binary STL input and binary case copies.** Every STL reader (case generation, frontal area, ground
+  gap, the Studio's library, upload, domain preview and display copy) now accepts binary STL as well as
+  ASCII; it used to be rejected with "Convert to ASCII". Binary is what most CAD tools export by default,
+  about 5× smaller, and much faster to read. A binary file has no solid name, so it holds one part and its
+  patch name is the file name, as for ASCII. `copy_stl` keeps binary inputs binary in
+  `constant/triSurface/` (5× smaller case folders and SSH uploads, streamed verbatim in milliseconds
+  instead of expanding to ASCII), replacing only the 80-byte header with a non-`solid` label because
+  SolidWorks-style `solid ...` headers make OpenFOAM v2606's `STLReader` segfault. Verified end-to-end on
+  OpenFOAM v2606 (exact `<stem>` patch names, per-part forces and prism layers); ASCII inputs remain
+  byte-for-byte unchanged.
 
 ### Changed
 

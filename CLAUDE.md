@@ -51,7 +51,8 @@ npm ci && npm test                                              # JSDOM front-en
 - Default frame: flow `-z`, downforce `-y` (up `+y`), symmetry at `x = 0`. Derive axes via
   `core.axes`; never hard-code indices.
 - STL in metres, ASCII or binary; the STL stem is the OpenFOAM patch name. Binary input is read through
-  `geometry.stl` (one part per file, name = stem) and generation always writes the case copy as ASCII.
+  `geometry.stl` (one part per file, name = stem); `copy_stl` keeps binary case copies binary while
+  replacing the 80-byte header with a non-`solid` label (SolidWorks `solid ...` headers crash OpenFOAM v2606).
 - Auto domain: built-in factors are 4 L upstream / 8 L downstream / 4 W / 4 H
   (`meshing/domain.py`). They move to 5 L / 10 L only together with the rebuilt presets;
   until then `configs/config.json` sets 5 / 10 itself. Blockage sizing stays opt-in.
