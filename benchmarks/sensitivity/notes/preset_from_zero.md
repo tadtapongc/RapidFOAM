@@ -623,6 +623,41 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
     1,000 iterations) at most twice uniform's. If `core` fails any result rule here, `core` is
     reconsidered before Phase 1 (fall back to testing `auto` on the wing or no grading); any mesh
     failure is reported verbatim alongside the result.
+  - *Wing check results (2026-12-15/16, `cpu-sr850-01`, 16 cores).* Under the original §3.2 settings
+    (`layers.nRelaxIter 3`, `nLayerIter 50`), `uniform` (339251) **failed `checkMesh`** in 1 min 58 s
+    with **9 negative-volume cells** (66 illegal faces at layer iteration 32, `Removed extrusion at 0 faces`,
+    max non-orthogonality 179.4°, max skewness 31.9; stopped before `simpleFoam`, kept intact on disk).
+    Cause: at `displacementMedialAxis` iteration 3, `nRelaxIter 3` (a `D (weak)` single-layer tutorial value,
+    §3.2) dropped displacement scaling abruptly to 0, inverting internal cells that snappy could not undo.
+    `core` (339250) cleared on iteration 49 of `nLayerIter 50` and solved cleanly.
+    *Deviation (2026-12-16, user):* to obtain a paired wing comparison without changing the failed `339251`
+    case, `uniform` was retried in a new folder with `layers.nRelaxIter 15` (`gradechk_A_tyrrell026_ground_h0112_uniform_r15`,
+    job 339253), followed by a matched `core` run at `layers.nRelaxIter 15` (`gradechk_A_tyrrell026_ground_h0112_core_r15`,
+    job 339258; all other §3.2 values, including `nLayerIter 50`, unchanged).
+
+    | | `core` (`339250`, `nRelax 3`) | `uniform` (`339251`, `nRelax 3`) | `core_r15` (`339258`, `nRelax 15`) | `uniform_r15` (`339253`, `nRelax 15`) |
+    |---|---|---|---|---|
+    | Background / final cells | 89,000 / 455,582 | 254,592 / 610,344 | 89,000 / 510,611 | 254,592 / 654,414 |
+    | Snappy layering pass | 0 illegal (iter 49/50) | 66 illegal (stalled iter 32) | 2 illegal (hit `nLayerIter 50`) | 0 illegal (iter 19/50) |
+    | Failed `checkMesh` checks | 2 (`usable: true`) | 10 (9 neg-vol; stopped) | 3 (2 face tets; `usable: false`) | 2 (`usable: true`) |
+    | Max non-orthogonality / skewness | 64.99° / 1.79 | 179.4° / 31.9 | 78.30° / 2.03 | 65.00° / 2.77 |
+    | First-layer coverage (snappy) | 86.26 % (wing 83.2 %) | 81.86 % (aborted) | 96.59 % (wing 97.7 %) | 91.22 % (wing 89.5 %) |
+    | C<sub>L</sub> (last 1,000 its; std) | 1.2949 (0.00110) | — | 1.1540 (0.00014) | 1.1088 (0.00031) |
+    | C<sub>D</sub> (last 1,000 its; std) | 0.08402 (0.000072) | — | 0.07694 (0.000047) | 0.07602 (0.000050) |
+    | Area-weighted mean y⁺ / buffer (5–30) | 55.0 / 22.7 % | — | 38.6 / 39.6 % | 50.5 / 32.8 % |
+    | Job wall time (16c, indicative) | 38 min 45 s | 1 min 58 s (failed) | 45 min 15 s | 57 min 54 s |
+
+    **Verdict (`core_r15` vs `uniform_r15`): FAIL** on both mesh rules (`core_r15` hit `nLayerIter 50`
+    leaving 2 illegal faces, 2 face-tet errors, max non-orthogonality +13.3° above uniform, and layer
+    coverage +5.37 pp outside ±2 pp) and result rules (|ΔC<sub>L</sub>| = +4.07 % > 1 %, |ΔC<sub>D</sub>| =
+    +1.22 % > 1 %; force std ratios passed at 0.46× and 0.95×). Note two separate findings: (1) both §3.2
+    `D (weak)` tutorial layer caps (`nRelaxIter 3`, `nLayerIter 50`) proved too weak on multi-layer wing
+    stacks (`nRelaxIter 3 → 15` alone shifted `core` C<sub>L</sub> by −10.9 %, 1.2949 → 1.1540, and broke
+    `339251`; `nLayerIter 50` stopped `339258` 2 faces short of clean) — flagged for Phase 1; (2) on this
+    compact explicit-tunnel domain, `uniform` adds only ~144 k cells over `core` while `core` shifts the
+    vertical background spacing inside the 23 mm ground gap (38.93 mm vs 38.46 mm). Final grading decision
+    waits for the Ahmed runs (339240, 339241), including the option of applying `core` only on open-road
+    0.5 % blockage domains and keeping compact explicit-tunnel benchmarks uniform.
   - *Also reported, not judged.* Cells, wall time (shared node, indicative only), and the change
     from the old domain (3.5 %) to the new one (0.5 %) in C<sub>D</sub> and C<sub>L</sub>.
 - **Optimiser dry run**: the BoTorch pipeline is run on a synthetic two-objective test problem
