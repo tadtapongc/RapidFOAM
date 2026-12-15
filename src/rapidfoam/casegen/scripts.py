@@ -483,6 +483,8 @@ trap cleanup EXIT"""
     nodelist_val = hostlist_value(slurm.get("nodelist"))
     exclude_line = f"#SBATCH --exclude={exclude_val}\n" if exclude_val else ""
     nodelist_line = f"#SBATCH --nodelist={nodelist_val}\n" if nodelist_val else ""
+    if slurm.get("exclusive") is True:
+        nodelist_line += "#SBATCH --exclusive\n"
 
     _write_script(case_dir / "run.sh", f"""\
 #!/bin/bash
@@ -503,6 +505,12 @@ echo "Cores    : $SLURM_NTASKS"
 echo "QoS      : {qos}"
 echo "Started  : $(date)"
 echo "=============================================="
+
+# Stage clock (epoch seconds) for the budget wall time: job start to the end of the
+# solver, so queue wait, reconstruction and post-processing are not counted.
+rm -f log.timing
+mark() {{ echo "$1 $(date +%s)" >> log.timing; }}
+mark job_start
 
 # Load environment
 module purge
@@ -535,6 +543,7 @@ if [ -f system/controlDict ]; then
 fi
 {surface_block}
 # ======================== MESH ========================
+mark mesh_start
 echo ">>> Running surfaceFeatureExtract"
 surfaceFeatureExtract > log.surfaceFeatureExtract 2>&1
 
@@ -563,6 +572,7 @@ rm -rf processor*
 {slurm_split_ground}
 echo ">>> Renumbering mesh"
 renumberMesh -overwrite -noFunctionObjects > log.renumberMesh 2>&1
+mark mesh_end
 
 # ======================== SOLVE ========================
 SOLVER_PHASE=1
@@ -582,7 +592,9 @@ MONITOR_PID=$!
 
 echo ">>> Running simpleFoam"
 SOLVER_STATUS=0
+mark solver_start
 mpirun -np $SLURM_NTASKS simpleFoam -parallel > log.simpleFoam 2>&1 || SOLVER_STATUS=$?
+mark solver_end
 
 # Stop monitor
 stop_monitor

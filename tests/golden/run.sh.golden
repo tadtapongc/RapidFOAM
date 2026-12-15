@@ -17,6 +17,12 @@ echo "QoS      : cu_hpc"
 echo "Started  : $(date)"
 echo "=============================================="
 
+# Stage clock (epoch seconds) for the budget wall time: job start to the end of the
+# solver, so queue wait, reconstruction and post-processing are not counted.
+rm -f log.timing
+mark() { echo "$1 $(date +%s)" >> log.timing; }
+mark job_start
+
 # Load environment
 module purge
 source $HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc
@@ -93,6 +99,7 @@ echo "Surface check: report-only (surface_check.enforce is off) - see log.surfac
 
 
 # ======================== MESH ========================
+mark mesh_start
 echo ">>> Running surfaceFeatureExtract"
 surfaceFeatureExtract > log.surfaceFeatureExtract 2>&1
 
@@ -138,6 +145,7 @@ rm -rf processor*
 
 echo ">>> Renumbering mesh"
 renumberMesh -overwrite -noFunctionObjects > log.renumberMesh 2>&1
+mark mesh_end
 
 # ======================== SOLVE ========================
 SOLVER_PHASE=1
@@ -157,7 +165,9 @@ MONITOR_PID=$!
 
 echo ">>> Running simpleFoam"
 SOLVER_STATUS=0
+mark solver_start
 mpirun -np $SLURM_NTASKS simpleFoam -parallel > log.simpleFoam 2>&1 || SOLVER_STATUS=$?
+mark solver_end
 
 # Stop monitor
 stop_monitor

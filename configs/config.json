@@ -127,6 +127,8 @@
         "exclude": "cpu-dx360m4-[01-02]",
         "_nodelist_comment": "Optional SLURM --nodelist: pin the job to a node (string or list). SLURM must use EVERY listed node, so name at most slurm.nodes nodes (one for RapidFOAM's single-node jobs); the job waits until that node has room. Rename _nodelist to nodelist to use it.",
         "_nodelist": "cpu-sr850-01",
+        "_exclusive_comment": "Optional SLURM --exclusive (default false): the whole node with no other jobs, so a timed run is not slowed by neighbours. The job waits for an empty node, and the QoS may count every core of it.",
+        "_exclusive": false,
         "nodes": 1,
         "_time_comment": "Optional walltime. Omit to follow the fidelity preset (fast 04:00, standard 08:00, fine 14:00).",
         "_mem_per_cpu_comment": "Optional memory per CPU. Omit to follow the fidelity preset (fast 2G, standard 2G, fine 4G).",

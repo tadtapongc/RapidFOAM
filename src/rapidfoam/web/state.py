@@ -49,6 +49,7 @@ ALLOWED_LOG_TYPES = {
     "topoSet",
     "createPatch",
     "renumberMesh",
+    "timing",
     "decomposePar.solver",
     "potentialFoam",
     "simpleFoam",

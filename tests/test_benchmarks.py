@@ -732,6 +732,28 @@ class SensitivityStudyTest(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertAlmostEqual(_read_clock_hours(case_dir), 1.0, places=2)
+            # The stage clock, when the case has one, wins: job start to the end of the solver.
+            (case_dir / "log.timing").write_text(
+                "job_start 1000\nmesh_start 1060\nmesh_end 4660\nsolver_start 4900\nsolver_end 8200\n",
+                encoding="utf-8",
+            )
+            self.assertAlmostEqual(_read_clock_hours(case_dir), 2.0, places=2)
+
+    def test_stage_hours_follow_the_budget_run_protocol(self):
+        # From-zero plan §6: wall time = job start to the last solver iteration.
+        from benchmarks.sensitivity import read_stage_hours
+
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp)
+            self.assertIsNone(read_stage_hours(case_dir))
+            (case_dir / "log.timing").write_text(
+                "job_start 1000\nmesh_start 1060\nmesh_end 4660\nsolver_start 4900\nsolver_end 8200\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(read_stage_hours(case_dir), {"wall": 2.0, "mesh": 1.0, "solve": 0.917})
+            # A job that died while meshing has no wall or solve time.
+            (case_dir / "log.timing").write_text("job_start 1000\nmesh_start 1060\n", encoding="utf-8")
+            self.assertIsNone(read_stage_hours(case_dir))
 
     def _grid_study(self):
         return {

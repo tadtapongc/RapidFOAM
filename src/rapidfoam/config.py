@@ -121,6 +121,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "cpus_per_task": 1,
         "exclude": None,          # optional SLURM --exclude node list (str or list of str)
         "nodelist": None,         # optional SLURM --nodelist: pin the job to these node(s) (str or list of str)
+        "exclusive": False,       # SLURM --exclusive: the whole node, no other jobs (for timed budget runs)
         "openfoam_module": None,
         "openfoam_source": "$HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc",
     },
@@ -734,6 +735,9 @@ def validate(
         both = sorted(set(pinned) & set(expand_hostlist(slurm_cfg.get("exclude"))))
         if both:
             errors.append(f"slurm.nodelist and slurm.exclude both name {', '.join(both)}")
+
+    if isinstance(slurm_cfg, dict) and "exclusive" in slurm_cfg and not isinstance(slurm_cfg["exclusive"], bool):
+        errors.append("slurm.exclusive must be true or false")
 
     monitor_cfg = cfg.get("monitor", {})
     if isinstance(monitor_cfg, dict):

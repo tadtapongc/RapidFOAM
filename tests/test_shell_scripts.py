@@ -369,6 +369,16 @@ esac
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertFalse((self.case / "processor0").exists())
 
+    def test_run_sh_writes_the_stage_clock(self):
+        # From-zero plan §6: the budget wall time runs from job start to the end of the solver.
+        self.generate()
+        result = self.run_script("run.sh")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        marks = [line.split() for line in (self.case / "log.timing").read_text().splitlines()]
+        self.assertEqual([m[0] for m in marks], ["job_start", "mesh_start", "mesh_end", "solver_start", "solver_end"])
+        times = [int(m[1]) for m in marks]
+        self.assertEqual(times, sorted(times))
+
     def test_reconstruct_latest_runs_reconstruct_with_latest_flag(self):
         self.generate(solver={"reconstruct": "latest"})
         result = self.run_script("run.sh")

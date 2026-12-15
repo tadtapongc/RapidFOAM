@@ -817,6 +817,17 @@ class OptimizationHooksTest(unittest.TestCase):
                                       self.root, reporter=lambda _: None)
         self.assertIn("#SBATCH --nodelist=cpu-sr850-01\n", (listed / "run.sh").read_text(encoding="utf-8"))
 
+    def test_slurm_exclusive_only_when_set(self):
+        # From-zero plan §6: timed budget runs may take the whole node.
+        self.assertFalse(DEFAULT_CONFIG["slurm"]["exclusive"])
+        write_stl(self.root / "stl" / "wing.stl", "wing", _tri())
+        plain = build_case_from_dict(self._slurm_case("ex_none", {}), self.root, reporter=lambda _: None)
+        self.assertNotIn("--exclusive", (plain / "run.sh").read_text(encoding="utf-8"))
+        whole = build_case_from_dict(self._slurm_case("ex_on", {"exclusive": True}), self.root,
+                                     reporter=lambda _: None)
+        self.assertIn("#SBATCH --exclusive\n#SBATCH --nodes=1\n", (whole / "run.sh").read_text(encoding="utf-8"))
+        self.assertEqual(self._slurm_errors({"exclusive": "yes"}), ["slurm.exclusive must be true or false"])
+
     def test_slurm_nodelist_validation(self):
         self.assertEqual(self._slurm_errors({"nodelist": "cpu-sr850-01"}), [])
         self.assertEqual(self._slurm_errors({"nodelist": ["cpu-sr850-01"]}), [])

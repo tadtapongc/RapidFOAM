@@ -293,10 +293,47 @@ def _pct(value: float | None, ref: float | None) -> float | None:
     return (value / ref - 1.0) * 100.0
 
 
+def read_stage_hours(case_dir: Path | None) -> dict[str, float] | None:
+    """Wall hours by stage from the ``log.timing`` stage clock written by ``run.sh``.
+
+    ``wall`` is the budget-run wall time of the from-zero plan (§6): job start to the end
+    of the solver, so queue wait, reconstruction and post-processing are excluded.
+    ``mesh`` and ``solve`` are the meshing stages and the solver alone. Each is present
+    only when both of its marks are; None without a readable clock.
+    """
+    if case_dir is None:
+        return None
+    path = Path(case_dir) / "log.timing"
+    if not path.is_file():
+        return None
+    marks: dict[str, int] = {}
+    try:
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            parts = line.split()
+            if len(parts) == 2 and parts[1].isdigit():
+                marks[parts[0]] = int(parts[1])
+    except OSError:
+        return None
+    out: dict[str, float] = {}
+    for name, start, end in (("wall", "job_start", "solver_end"), ("mesh", "mesh_start", "mesh_end"),
+                             ("solve", "solver_start", "solver_end")):
+        if start in marks and end in marks and marks[end] >= marks[start]:
+            out[name] = round((marks[end] - marks[start]) / 3600.0, 3)
+    return out or None
+
+
 def _read_clock_hours(case_dir: Path | None) -> float | None:
-    """Estimate total mesh + solve wall-clock hours from OpenFOAM logs if present."""
+    """Mesh + solve wall-clock hours of a run.
+
+    The budget wall time from the ``log.timing`` stage clock when the case has one
+    (:func:`read_stage_hours`); otherwise, for cases generated before it, the sum of the
+    snappyHexMesh passes and the simpleFoam ClockTime from the OpenFOAM logs.
+    """
     if case_dir is None or not case_dir.is_dir():
         return None
+    stages = read_stage_hours(case_dir)
+    if stages and "wall" in stages:
+        return round(stages["wall"], 2)
     total_s = 0.0
     found = False
     for log_name, pattern in (
@@ -1811,6 +1848,7 @@ def _search_run_entry(study: dict[str, Any], case: dict[str, Any], combo: dict[s
         "mesh_fatal": res.get("mesh_fatal") or [],
         "cells": res.get("mesh_cells"),
         "hours": _read_clock_hours(case_dir),
+        "stage_hours": read_stage_hours(case_dir),
         "layer_coverage": read_layer_extrusion(case_dir),
         "provenance": run_provenance(case_dir),
     })
