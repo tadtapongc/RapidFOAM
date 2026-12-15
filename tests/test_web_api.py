@@ -2421,7 +2421,8 @@ class TestWebAPI(unittest.TestCase):
         checkmesh = "    cells:            2000\n    Max skewness = 1.2 OK.\nMesh OK.\n\nEnd\n"
 
         def mock_run(cmd, timeout=30.0):
-            if "wc -c" in cmd:
+            # The size probe of the layer fields (the telemetry bundle also uses wc -c now).
+            if "nSurfaceLayers" in cmd:
                 body = f"{FILE_BEGIN}cases/big_mesh/meshDiagnostics/p0/nSurfaceLayers\n{200 * 1024 * 1024}\n"
             else:
                 body = f"{FILE_BEGIN}cases/big_mesh/log.checkMesh\n{checkmesh}"

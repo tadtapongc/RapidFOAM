@@ -10,6 +10,7 @@ import json
 import logging
 import math
 import re
+import shlex
 import tempfile
 import threading
 import time
@@ -18,6 +19,7 @@ from typing import Any, Optional
 
 from rapidfoam.config import DEFAULT_CONFIG
 from rapidfoam.core import caseconfig
+from rapidfoam.web.ssh_client import SINCE_SUFFIX
 from rapidfoam.web.state import ssh_client
 
 log = logging.getLogger("rapidfoam.web")
@@ -426,9 +428,9 @@ def _remote_telemetry_key(case_name: str) -> str:
 
 
 class _RemoteEntry:
-    """Per-case cache slot: last bundle + freshness + a single-flight lock."""
+    """Per-case cache slot: last bundle + freshness + a single-flight lock + incremental file state."""
 
-    __slots__ = ("bundle", "fetched_at", "ttl", "lock", "status")
+    __slots__ = ("bundle", "fetched_at", "ttl", "lock", "status", "files")
 
     def __init__(self) -> None:
         self.bundle: dict[str, str] = {}
@@ -436,6 +438,110 @@ class _RemoteEntry:
         self.ttl = 0.0
         self.lock = asyncio.Lock()
         self.status: dict[str, Any] = {}
+        self.files: dict[str, _GrowingFile] = {}
+
+
+# Incremental reads of the files a run only appends to (force.dat, solverInfo.dat, the solver
+# log...). A 4,000-iteration case re-sent ~6.6 MB on every 5 s poll; now a poll asks each such
+# file only for the bytes past what it already holds, and merges them here, so consumers still
+# see whole files. Every partial read starts this many bytes early: the overlap must equal the
+# bytes already held, otherwise the file was replaced (a new run) and is read whole again.
+_SINCE_OVERLAP_BYTES = 1024
+
+
+class _GrowingFile:
+    """What is held of one append-only remote file: its merged text and where it ended."""
+
+    __slots__ = ("size", "text", "tail", "exact")
+
+    def __init__(self, size: int, text: str, tail: bytes, exact: bool) -> None:
+        self.size = size  # remote size in bytes when last read
+        self.text = text  # merged content (capped to the spec's tail lines)
+        self.tail = tail  # last _SINCE_OVERLAP_BYTES bytes of the file, to check the overlap
+        # False when the text may not stand for the bytes (see _transport_safe): the next read
+        # of that file is then a whole one, as before incremental reads.
+        self.exact = exact
+
+
+# Characters the bundle transport does not carry byte for byte: str.splitlines() in the
+# bundle parser turns these line breaks into "\n", and U+FFFD marks bytes that were not UTF-8
+# (or a character cut at the size boundary). Text without them re-encodes to the exact bytes.
+_UNSAFE_TRANSPORT_CHARS = re.compile("[\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029\ufffd]")
+
+
+def _transport_safe(text: str) -> bool:
+    return _UNSAFE_TRANSPORT_CHARS.search(text) is None
+
+
+def _tail_lines(text: str, lines: int) -> str:
+    """The last ``lines`` lines of ``text``, like ``tail -n``."""
+    end = len(text) - 1 if text.endswith("\n") else len(text)
+    pos = end
+    for _ in range(lines):
+        pos = text.rfind("\n", 0, pos)
+        if pos < 0:
+            return text
+    return text[pos + 1:]
+
+
+def _since_offsets(files: dict[str, _GrowingFile]) -> dict[str, tuple[int, int]]:
+    """``{path: (size, offset)}`` to send with mode ``"since"`` specs."""
+    known: dict[str, tuple[int, int]] = {}
+    for path, state in files.items():
+        if state.exact and state.size > _SINCE_OVERLAP_BYTES:
+            known[path] = (state.size, state.size - _SINCE_OVERLAP_BYTES)
+    return known
+
+
+def _merge_since(
+    files: dict[str, _GrowingFile], raw: dict[str, str], ok: bool,
+) -> tuple[dict[str, str], list[tuple[str, int]]]:
+    """Merge a bundle read into the held files.
+
+    Returns the bundle for consumers (plain path keys, whole files) and the
+    ``(path, tail_lines)`` of partial reads whose overlap did not match: the file
+    changed under us and must be read whole. Updates ``files`` in place; after a
+    successful read, files no longer on the cluster are forgotten.
+    """
+    bundle: dict[str, str] = {}
+    refetch: list[tuple[str, int]] = []
+    seen: set[str] = set()
+    for key, text in raw.items():
+        path, sep, meta = key.partition(SINCE_SUFFIX)
+        if not sep:
+            bundle[key] = text
+            continue
+        try:
+            size, offset, lines = (int(part) for part in meta.split(":"))
+        except ValueError:
+            continue
+        seen.add(path)
+        data = text.encode("utf-8")
+        state = files.get(path)
+        if offset == 0:
+            # Whole file (or its last `lines` lines): replaces whatever was held.
+            exact = _transport_safe(text) and (len(data) <= size if lines else len(data) == size)
+            files[path] = _GrowingFile(size, text, data[-_SINCE_OVERLAP_BYTES:], exact)
+        else:
+            overlap = state.size - offset if state is not None else -1
+            if (state is None or not 0 < overlap <= len(data) or len(state.tail) < overlap
+                    or data[:overlap] != state.tail[len(state.tail) - overlap:]
+                    or not _transport_safe(text)):
+                if state is not None:
+                    state.exact = False
+                refetch.append((path, lines))
+                continue
+            fresh = data[overlap:]
+            merged = state.text + fresh.decode("utf-8", errors="replace")
+            state.text = _tail_lines(merged, lines) if lines else merged
+            state.tail = (state.tail + fresh)[-_SINCE_OVERLAP_BYTES:]
+            state.size = size
+        bundle[path] = files[path].text
+    if ok:
+        for path in list(files):
+            if path not in seen:
+                del files[path]
+    return bundle, refetch
 
 
 _remote_telemetry_entries: dict[str, _RemoteEntry] = {}
@@ -546,7 +652,18 @@ async def _read_remote_telemetry(case_name: str) -> dict[str, str]:
             if entry.ttl and now - entry.fetched_at < entry.ttl:
                 return entry.bundle
             report: dict[str, Any] = {}
-            bundle = await _read_remote_bundle(_remote_bundle_specs(case_name), report=report)
+            raw = await _read_remote_bundle(_remote_bundle_specs(case_name, entry.files), report=report)
+            bundle, refetch = _merge_since(entry.files, raw, bool(report.get("ok")))
+            if refetch:
+                # A partial read that did not continue what we held: read those files whole.
+                again = await _read_remote_bundle(
+                    [(shlex.quote(path), lines or None, "since", {}) for path, lines in refetch],
+                )
+                more, _ = _merge_since(entry.files, again, False)
+                bundle.update(more)
+                for path, _lines in refetch:
+                    if path not in more:
+                        entry.files.pop(path, None)
             entry.status = report
             entry.bundle = bundle
             entry.ttl = _REMOTE_TELEMETRY_TTL if report.get("ok") else _REMOTE_TELEMETRY_EMPTY_TTL
@@ -598,16 +715,24 @@ def cached_first_layer_coverage(paths: list[Path]) -> dict[str, Any]:
     return result
 
 
-def _remote_bundle_specs(case_name: str) -> list[tuple[str, Any]]:
-    """The glob specs the telemetry bundle fetches for a case."""
+def _remote_bundle_specs(
+    case_name: str, files: Optional[dict[str, _GrowingFile]] = None,
+) -> list[tuple[str, Any]]:
+    """The glob specs the telemetry bundle fetches for a case.
+
+    Files a run only appends to use mode ``"since"``: given what ``files`` already
+    holds, only their new bytes come back (see ``_merge_since``).
+    """
+    known = _since_offsets(files or {})
     return [
-        (f"cases/{case_name}/postProcessing/forces/*/force.dat", None),
-        (f"cases/{case_name}/postProcessing/forces_*/*/force.dat", None),
-        (f"cases/{case_name}/postProcessing/forces/*/moment.dat", None),
-        (f"cases/{case_name}/postProcessing/forceCoeffs/*/coefficient.dat", None),
-        (f"cases/{case_name}/postProcessing/residuals/*/solverInfo.dat", None),
-        (f"cases/{case_name}/postProcessing/residuals/*/residuals.dat", None),
-        (f"cases/{case_name}/log.simpleFoam", 20000),
+        (f"cases/{case_name}/postProcessing/forces/*/force.dat", None, "since", known),
+        (f"cases/{case_name}/postProcessing/forces_*/*/force.dat", None, "since", known),
+        (f"cases/{case_name}/postProcessing/forces/*/moment.dat", None, "since", known),
+        (f"cases/{case_name}/postProcessing/forceCoeffs/*/coefficient.dat", None, "since", known),
+        (f"cases/{case_name}/postProcessing/residuals/*/solverInfo.dat", None, "since", known),
+        (f"cases/{case_name}/postProcessing/residuals/*/residuals.dat", None, "since", known),
+        # The solver log is held as its last 20,000 lines, as the plain tail it replaces.
+        (f"cases/{case_name}/log.simpleFoam", 20000, "since", known),
         # Mesh-quality inputs: checkMesh is small; the final snappy layer table
         # sits near the end of the log, so a modest tail is enough. Glob the
         # snappy log so two-pass cases also fetch log.snappyHexMesh.layering.
@@ -619,8 +744,8 @@ def _remote_bundle_specs(case_name: str) -> list[tuple[str, Any]]:
         # log for it (at most 3 short lines back, keyed "<path>::refinement_cap").
         (f"cases/{case_name}/log.snappyHexMesh*", None, "refinement_cap"),
         (f"cases/{case_name}/log.surfaceCheck", None),
-        (f"cases/{case_name}/postProcessing/yPlus/*/yPlus.dat", None),
-        (f"cases/{case_name}/postProcessing/fieldMinMax/*/fieldMinMax.dat", None),
+        (f"cases/{case_name}/postProcessing/yPlus/*/yPlus.dat", None, "since", known),
+        (f"cases/{case_name}/postProcessing/fieldMinMax/*/fieldMinMax.dat", None, "since", known),
         (f"cases/{case_name}/case_config.json", None),
         # The convergence monitor's verdict (converged / diverged), for the trust card.
         (f"cases/{case_name}/monitor_status.json", None),

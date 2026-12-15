@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Web Studio: fast cluster commands and telemetry polls.** Every cluster command used to open its own SSH
+  exec channel, whose login shell sourced `~/.bashrc` (OpenFOAM's bashrc and a `module load`): 1.33 s
+  even for `true`. Commands now run through one persistent shell per session (`~/.bashrc` sourced once),
+  each in a subshell with framed stdout, stderr and exit status: 0.10 s. A timeout or a dead shell closes it
+  (the command is never replayed) and the next command starts a new one; a session that cannot run the
+  shell falls back to one exec channel per command; a reconnect starts a new shell; downloads keep their own
+  channel. Telemetry polls now ask the files a run appends to (force/moment/coefficient/solverInfo/residuals/
+  yPlus/fieldMinMax `.dat`, `log.simpleFoam`) only for their new bytes, checked against a 1 kB overlap, and
+  read a file whole again when it shrank or was replaced; consumers still see whole files and the solver log
+  keeps its 20,000-line cap. Measured on the cluster with a 4,000-iteration case (5.5 MB of telemetry): a
+  poll went from 1.7–2.8 s and 5.5 MB to 0.14–0.16 s and 14 kB after the first read.
+
 - **Windsor benchmark: pins in their own STL.** `windsor_squareback_nw/prepare_geometry.py` now writes
   `windsor_nw_body.stl` and `windsor_nw_pins.stl` (the four shells reaching below the body's underside,
   checked: 4 pins, 5,760 of 2,498,748 facets) instead of one `windsor_nw.stl`, so a refinement under the

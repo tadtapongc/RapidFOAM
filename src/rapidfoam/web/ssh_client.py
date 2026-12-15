@@ -16,6 +16,7 @@ import tarfile
 import tempfile
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Optional
 
@@ -67,6 +68,129 @@ SSH_KEEPALIVE_INTERVAL_S = 30
 SSH_RECONNECT_BACKOFF_S = 30.0
 # The line snappyHexMesh prints when refinement stops at maxGlobalCells (fixed text, grep -F).
 _REFINEMENT_CAP_LINE = "No cells marked for refinement since reached limit"
+# Key suffix for mode "since" entries: "<path>::since:<size>:<offset>" (see read_remote_bundle).
+SINCE_SUFFIX = "::since:"
+
+# Persistent shell. Every exec channel makes sshd start a new login shell, and on the cluster
+# that shell sources ~/.bashrc (OpenFOAM's etc/bashrc plus a `module load`): ~0.9 s of the
+# ~1.2 s every command cost. Short commands therefore go through one long-lived channel that
+# runs the loop below in the login shell, so ~/.bashrc is sourced once per session. Each
+# command arrives as one line "<token> <base64 script>"; it runs in a subshell (cwd and
+# variables start fresh every time, `exit` ends only the subshell) with stdin from /dev/null,
+# so it can never read the protocol stream. Its end is framed by "<marker><token>:<status>"
+# on stdout and "<marker><token>" on stderr; the token is random per command.
+_SHELL_MARKER = "__RAPIDFOAM_CMD_END__"
+_SHELL_LOOP = (
+    "while IFS= read -r __rf_line; do "
+    "__rf_tok=${__rf_line%% *}; "
+    '( eval "$(printf %s "${__rf_line#* }" | base64 -d)" ) </dev/null; '
+    "__rf_rc=$?; "
+    f'printf "{_SHELL_MARKER}%s:%s\\n" "$__rf_tok" "$__rf_rc"; '
+    f'printf "{_SHELL_MARKER}%s\\n" "$__rf_tok" >&2; '
+    "done"
+)
+# Budget (s) for starting the persistent shell (login shell + ~/.bashrc + one probe command).
+SSH_SHELL_START_TIMEOUT_S = 30.0
+# Idle wait (s) between checks of the shell channel while a command runs.
+_SHELL_POLL_S = 0.002
+
+
+class _ShellUnavailable(Exception):
+    """The persistent shell could not take the command; it was not started, so exec it instead."""
+
+
+class _PersistentShell:
+    """One long-lived exec channel running ``_SHELL_LOOP`` (caller holds the session lock)."""
+
+    def __init__(self, client: Any, start_timeout: float = SSH_SHELL_START_TIMEOUT_S) -> None:
+        self.client = client
+        self.channel = client.get_transport().open_session()
+        try:
+            self.channel.exec_command(_SHELL_LOOP)
+            # The first command also waits out ~/.bashrc; whatever it printed is discarded.
+            code, _out, _err = self.run("true", start_timeout)
+        except Exception:
+            self.close()
+            raise
+        if code != 0:
+            self.close()
+            raise RuntimeError(f"persistent shell probe exited {code}")
+
+    @property
+    def alive(self) -> bool:
+        channel = self.channel
+        return not (channel.closed or channel.exit_status_ready())
+
+    def close(self) -> None:
+        try:
+            self.channel.close()
+        except Exception:
+            pass
+
+    def run(self, command: str, timeout: Optional[float]) -> tuple[int, str, str]:
+        """Run one command; ``_ShellUnavailable`` if it could not be sent (so it never ran)."""
+        channel = self.channel
+        token = uuid.uuid4().hex
+        line = f"{token} {base64.b64encode(command.encode('utf-8')).decode('ascii')}\n"
+        if not self.alive:
+            raise _ShellUnavailable("shell channel is closed")
+        try:
+            channel.sendall(line.encode("ascii"))
+        except Exception as exc:
+            raise _ShellUnavailable(f"could not send to the shell: {exc}") from exc
+
+        deadline = (time.monotonic() + timeout) if timeout else None
+        out_end = f"{_SHELL_MARKER}{token}:".encode("ascii")
+        err_end = f"{_SHELL_MARKER}{token}\n".encode("ascii")
+        out = bytearray()
+        err = bytearray()
+        out_scan = err_scan = 0
+        out_len: Optional[int] = None
+        err_len: Optional[int] = None
+        exit_code: Optional[int] = None
+        while exit_code is None or err_len is None:
+            progressed = False
+            if channel.recv_ready():
+                chunk = channel.recv(1 << 16)
+                if chunk:
+                    out += chunk
+                    progressed = True
+            if channel.recv_stderr_ready():
+                chunk = channel.recv_stderr(1 << 16)
+                if chunk:
+                    err += chunk
+                    progressed = True
+            if exit_code is None:
+                index = out.find(out_end, out_scan)
+                if index >= 0:
+                    newline = out.find(b"\n", index)
+                    if newline >= 0:
+                        out_len = index
+                        try:
+                            exit_code = int(out[index + len(out_end):newline])
+                        except ValueError:
+                            exit_code = -1
+                else:
+                    out_scan = max(0, len(out) - len(out_end))
+            if err_len is None:
+                index = err.find(err_end, err_scan)
+                if index >= 0:
+                    err_len = index
+                else:
+                    err_scan = max(0, len(err) - len(err_end))
+            if progressed:
+                continue
+            if channel.closed or (channel.exit_status_ready() and not channel.recv_ready()
+                                  and not channel.recv_stderr_ready()):
+                raise ConnectionError("the remote shell closed while the command ran")
+            if deadline is not None and time.monotonic() > deadline:
+                raise TimeoutError(f"remote command timed out after {timeout}s")
+            time.sleep(_SHELL_POLL_S)
+        return (
+            exit_code,
+            bytes(out[:out_len]).decode("utf-8", errors="replace"),
+            bytes(err[:err_len]).decode("utf-8", errors="replace"),
+        )
 
 
 def _parse_marked_bundle(text: str) -> dict[str, str]:
@@ -88,6 +212,29 @@ def _parse_marked_bundle(text: str) -> dict[str, str]:
     return files
 
 
+def _since_segment(pattern: str, tail_lines: Optional[int], known: dict[str, tuple[int, int]]) -> str:
+    """Shell loop of one ``read_remote_bundle`` spec in mode ``"since"``."""
+    lines = max(1, int(tail_lines)) if tail_lines else 0
+    whole = f'head -c "$s" "$f" | tail -n {lines}' if lines else 'head -c "$s" "$f"'
+    cases = "".join(
+        f"{shlex.quote(path)}) c={int(size)}; o={int(offset)};; "
+        for path, (size, offset) in sorted(known.items())
+        if int(offset) > 0
+    )
+    lookup = f'case "$f" in {cases}esac; ' if cases else ""
+    return (
+        f"for f in {pattern}; do "
+        f'if [ -f "$f" ]; then '
+        f's=$(wc -c < "$f"); s=$((s + 0)); c=0; o=0; {lookup}'
+        # A file smaller than what was read before was rewritten: read it whole.
+        f'if [ "$s" -lt "$c" ]; then o=0; fi; '
+        f'printf "{FILE_BEGIN}%s{SINCE_SUFFIX}%s:%s:{lines}\\n" "$f" "$s" "$o"; '
+        f'if [ "$o" -gt 0 ]; then tail -c +$((o + 1)) "$f" | head -c $((s - o)); else {whole}; fi; '
+        f'printf "\\n{FILE_END}\\n"; '
+        f"fi; done"
+    )
+
+
 class ClusterSSHClient:
     """Manages an SSH/SFTP session to the OpenFOAM compute cluster."""
 
@@ -104,6 +251,11 @@ class ClusterSSHClient:
         # never written to disk or logged.
         self._reconnect_params: Optional[dict[str, Any]] = None
         self._last_reconnect_failure: float = 0.0
+        # The persistent shell short commands run through (None until first used), and the
+        # client on which it could not start: that session then runs every command with its
+        # own exec channel, as before. A reconnect brings a new client, so it tries again.
+        self._shell: Optional[_PersistentShell] = None
+        self._shell_refused_by: Optional[Any] = None
 
     @property
     def is_connected(self) -> bool:
@@ -267,7 +419,9 @@ class ClusterSSHClient:
         self._close()
 
     def _close(self) -> None:
-        """Close the SFTP and SSH handles (caller holds the lock)."""
+        """Close the shell, SFTP and SSH handles (caller holds the lock)."""
+        self._close_shell()
+        self._shell_refused_by = None
         if self._sftp:
             try:
                 self._sftp.close()
@@ -293,7 +447,53 @@ class ClusterSSHClient:
 
     @_synchronized
     def run_command(self, command: str, timeout: Optional[float] = 60.0) -> tuple[int, str, str]:
-        """Execute a command on the remote cluster.
+        """Execute a command on the remote cluster; returns ``(exit_code, stdout, stderr)``.
+
+        Runs through the session's persistent shell (``~/.bashrc`` sourced once, not per
+        command), in a subshell started from the home directory with stdin at EOF. If the
+        shell cannot start, or cannot take the command, the command gets its own exec
+        channel instead. A timeout (``TimeoutError``) or a shell that dies while the command
+        runs (``ConnectionError``) closes the shell; it is never replayed, because it may
+        have run, and the next command starts a fresh shell.
+        """
+        if not self.ensure_connected():
+            raise ConnectionError("Not connected to cluster SSH server.")
+        shell = self._get_shell()
+        if shell is not None:
+            try:
+                return shell.run(command, timeout)
+            except _ShellUnavailable as exc:
+                log.info("persistent shell unavailable (%s); running the command on its own channel", exc)
+                self._close_shell()
+            except Exception:
+                self._close_shell()
+                raise
+        return self._exec_command(command, timeout)
+
+    def _get_shell(self) -> Optional[_PersistentShell]:
+        """The live persistent shell of the current client, started if needed (caller holds the lock)."""
+        client = self._client
+        shell = self._shell
+        if shell is not None and shell.client is client and shell.alive:
+            return shell
+        self._close_shell()
+        if client is None or self._shell_refused_by is client:
+            return None
+        try:
+            self._shell = _PersistentShell(client, SSH_SHELL_START_TIMEOUT_S)
+        except Exception as exc:
+            log.warning("could not start a persistent remote shell (%s); using one channel per command", exc)
+            self._shell_refused_by = client
+            return None
+        return self._shell
+
+    def _close_shell(self) -> None:
+        shell, self._shell = self._shell, None
+        if shell is not None:
+            shell.close()
+
+    def _exec_command(self, command: str, timeout: Optional[float]) -> tuple[int, str, str]:
+        """Run a command on its own exec channel (caller holds the lock).
 
         Reads stdout/stderr *before* ``recv_exit_status()`` so the SSH channel
         window is drained; calling ``recv_exit_status`` first deadlocks once the
@@ -302,9 +502,6 @@ class ClusterSSHClient:
         caps the total time so a stalled transport cannot hang the shared lock
         forever.
         """
-        if not self.ensure_connected():
-            raise ConnectionError("Not connected to cluster SSH server.")
-
         deadline = (time.time() + timeout) if timeout else None
         _stdin, stdout, stderr = self._client.exec_command(command, timeout=timeout)
         channel = stdout.channel
@@ -588,7 +785,15 @@ class ClusterSSHClient:
                 snappyHexMesh prints when it stops at ``maxGlobalCells`` (it
                 sits mid-log, out of reach of a tail) and keys the result
                 ``<path>::refinement_cap`` so it never replaces a tail of the
-                same file.
+                same file. Mode ``"since"`` takes a fourth item, ``{path:
+                (known_size, offset)}``, and returns only the bytes from
+                ``offset`` on for a listed file that has not shrunk below
+                ``known_size``; any other file comes back whole, or as its last
+                ``tail_lines`` lines. Each entry is keyed
+                ``<path>::since:<size>:<offset>:<tail_lines or 0>``, where size is
+                the file's size in bytes when read and offset 0 means not a
+                partial read. Size and content come from one ``wc -c`` so bytes
+                appended meanwhile wait for the next read.
             report: optional dict populated with diagnostics on failure, e.g.
                 ``{"ok": False, "reason": "cd failed", "stderr": "..."}``.
 
@@ -612,6 +817,9 @@ class ClusterSSHClient:
             pattern, tail_lines = spec[0], spec[1]
             encoding = spec[2] if len(spec) > 2 else None
             key_suffix = ""
+            if encoding == "since":
+                segments.append(_since_segment(pattern, tail_lines, spec[3] if len(spec) > 3 else {}))
+                continue
             if encoding == "base64":
                 cat_cmd = 'base64 -w0 "$f"'
             elif encoding == "size":
