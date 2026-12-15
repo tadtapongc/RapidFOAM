@@ -485,13 +485,16 @@ class CFDApp {
       });
     }
 
-    // Domain box selector (auto vs custom)
+    // Domain selector: auto, auto + blockage target, or custom coordinates. Picking the blockage
+    // option with an empty target fills in the usual 0.5 % before the form is read (this listener
+    // runs before the form-wide one the event bubbles to).
     const domainBoxSel = document.getElementById('cfg-domain-box');
-    const customDomainDiv = document.getElementById('custom-domain-container');
-    if (domainBoxSel && customDomainDiv) {
+    if (domainBoxSel) {
       domainBoxSel.addEventListener('change', () => {
-        customDomainDiv.style.display = domainBoxSel.value === 'custom' ? 'block' : 'none';
-        this.updateBlockageFieldVisibility();
+        if (domainBoxSel.value === 'blockage' && !this.getVal('cfg-domain-blockage')) {
+          this.setVal('cfg-domain-blockage', CFDApp.DEFAULT_BLOCKAGE_PCT);
+        }
+        this.updateDomainModeUI();
       });
     }
 
@@ -639,21 +642,19 @@ class CFDApp {
     this.setSelectValue('cfg-outputs-drag', outputs.drag_axis || '-z');
     this.setSelectValue('cfg-outputs-downforce', outputs.downforce_axis || '-y');
 
-    // Domain & Boundaries
+    // Domain & Boundaries: custom coordinates win (generation ignores blockage then); otherwise a
+    // domain.blockage target selects the blockage option. The fraction is shown as percent.
+    const blockage = Number(cfg.domain?.blockage);
+    const hasBlockage = cfg.domain?.blockage != null && Number.isFinite(blockage) && blockage > 0;
+    this.setVal('cfg-domain-blockage', hasBlockage ? Number((blockage * 100).toPrecision(10)) : '');
     if (typeof cfg.domain_box === 'object' && cfg.domain_box !== null) {
       this.setSelectValue('cfg-domain-box', 'custom');
-      document.getElementById('custom-domain-container').style.display = 'block';
       this.setVal('cfg-domain-min', JSON.stringify(cfg.domain_box.min || []));
       this.setVal('cfg-domain-max', JSON.stringify(cfg.domain_box.max || []));
     } else {
-      this.setSelectValue('cfg-domain-box', 'auto');
-      document.getElementById('custom-domain-container').style.display = 'none';
+      this.setSelectValue('cfg-domain-box', hasBlockage ? 'blockage' : 'auto');
     }
-    // domain.blockage is a fraction; the field shows percent.
-    const blockage = Number(cfg.domain?.blockage);
-    this.setVal('cfg-domain-blockage',
-      cfg.domain?.blockage != null && Number.isFinite(blockage) ? Number((blockage * 100).toPrecision(10)) : '');
-    this.updateBlockageFieldVisibility();
+    this.updateDomainModeUI();
 
     const sym = cfg.symmetry_plane !== undefined ? cfg.symmetry_plane : cfg._symmetry_plane;
     this.setVal('cfg-symmetry-plane', (sym === null || sym === undefined) ? '' : sym);
@@ -942,12 +943,14 @@ class CFDApp {
     } else {
       cfg.domain_box = 'auto';
     }
-    // Blockage target: percent in the form, a fraction in the config; other domain.* keys are kept.
+    // Blockage target, only with the blockage option: percent in the form, a fraction in the config
+    // (an empty or invalid field means the usual 0.5 %). Other domain.* keys are kept.
     const domainSection = cfg.domain && typeof cfg.domain === 'object' ? { ...cfg.domain } : {};
-    const blockageRaw = this.getVal('cfg-domain-blockage');
-    const blockagePct = blockageRaw === '' || blockageRaw === null || blockageRaw === undefined ? NaN : Number(blockageRaw);
-    if (Number.isFinite(blockagePct) && blockagePct > 0) {
-      domainSection.blockage = Number((blockagePct / 100).toPrecision(10));
+    if (domainChoice === 'blockage') {
+      const raw = this.getVal('cfg-domain-blockage');
+      const pct = raw === '' || raw === null || raw === undefined ? NaN : Number(raw);
+      const use = Number.isFinite(pct) && pct > 0 ? pct : Number(CFDApp.DEFAULT_BLOCKAGE_PCT);
+      domainSection.blockage = Number((use / 100).toPrecision(10));
     } else {
       delete domainSection.blockage;
     }
@@ -1272,7 +1275,38 @@ class CFDApp {
 
     this.activeConfig = cfg;
     this.syncConfigToJsonDrawer();
+    this.updateAutoDomainLabel();
     this.scheduleDomainBoxRefresh();
+  }
+
+  /**
+   * The auto-domain option text: the factors actually used (the config's domain.*_factor over the
+   * preset's) and the blockage target when one is set, so it never shows stale preset defaults.
+   */
+  updateAutoDomainLabel() {
+    const opt = document.querySelector('#cfg-domain-box option[value="auto"]');
+    const optBlockage = document.querySelector('#cfg-domain-box option[value="blockage"]');
+    if (!opt && !optBlockage) return;
+    const preset = this._presetDomainFactors || { up: 4, down: 8, lat: 4, top: 4 };
+    const domain = this.activeConfig?.domain && typeof this.activeConfig.domain === 'object'
+      ? this.activeConfig.domain : {};
+    const pick = (key, fallback) => {
+      const v = Number(domain[key]);
+      return domain[key] != null && Number.isFinite(v) && v > 0 ? v : fallback;
+    };
+    const f = {
+      up: pick('upstream_factor', preset.up),
+      down: pick('downstream_factor', preset.down),
+      top: pick('top_factor', preset.top),
+      lat: pick('lateral_factor', preset.lat),
+    };
+    if (opt) opt.textContent = `Auto: ${f.up}L upstream, ${f.down}L downstream, ${f.top}H above, ${f.lat}W to the side`;
+    if (optBlockage) {
+      const blockage = Number(domain.blockage);
+      const target = domain.blockage != null && Number.isFinite(blockage) && blockage > 0
+        ? `≤ ${Number((blockage * 100).toPrecision(6))} %` : 'the target';
+      optBlockage.textContent = `Auto + blockage target: ${f.up}L upstream, ${f.down}L downstream, sides and top for ${target}`;
+    }
   }
 
   syncConfigToJsonDrawer() {
@@ -1507,10 +1541,8 @@ class CFDApp {
       if (el) el.placeholder = text;
     };
 
-    const autoDomainOpt = document.querySelector('#cfg-domain-box option[value="auto"]');
-    if (autoDomainOpt) {
-      autoDomainOpt.textContent = `auto (derive automatically: ${p.dom_up}L upstream, ${p.dom_down}L wake, ${p.dom_top}H ceiling, ${p.dom_lat}W sides)`;
-    }
+    this._presetDomainFactors = { up: p.dom_up, down: p.dom_down, lat: p.dom_lat, top: p.dom_top };
+    this.updateAutoDomainLabel();
 
     setPlaceholder('cfg-slurm-time', `Auto / preset (${p.slurm_time})`);
     setPlaceholder('cfg-slurm-mem', `Auto / preset (${p.slurm_mem})`);
@@ -1824,10 +1856,13 @@ class CFDApp {
     if (this._editingRefBox !== undefined) this.previewDraftRefBox();
   }
 
-  /** Blockage only sizes the auto domain: hide the field for a custom domain_box (it would be ignored). */
-  updateBlockageFieldVisibility() {
+  /** Show the fields of the chosen domain option: the target for blockage, min/max for custom. */
+  updateDomainModeUI() {
+    const mode = this.getVal('cfg-domain-box') || 'auto';
     const group = document.getElementById('group-domain-blockage');
-    if (group) group.style.display = this.getVal('cfg-domain-box') === 'custom' ? 'none' : '';
+    if (group) group.style.display = mode === 'blockage' ? '' : 'none';
+    const custom = document.getElementById('custom-domain-container');
+    if (custom) custom.style.display = mode === 'custom' ? 'block' : 'none';
   }
 
   renderBlockage(info) {
@@ -6070,6 +6105,8 @@ class CFDApp {
 
 // Quiet period before a form edit refreshes the domain box / layer preview.
 CFDApp.DOMAIN_BOX_DEBOUNCE_MS = 250;
+// Blockage target (%) filled in when the "Auto + blockage target" domain option is picked.
+CFDApp.DEFAULT_BLOCKAGE_PCT = '0.5';
 // Inputs of the refinement-box editor (Mesh overrides → Refinement boxes).
 CFDApp.REFBOX_FIELDS = [
   'cfg-refbox-name', 'cfg-refbox-level',

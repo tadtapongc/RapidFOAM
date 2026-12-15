@@ -1539,7 +1539,7 @@ test('override placeholders follow the study base preset in grid mode', async ()
   assert.ok(app._window.document.getElementById('cfg-override-solver-endtime').placeholder.includes('2500'));
   assert.equal(
     app._window.document.querySelector('#cfg-domain-box option[value="auto"]').textContent,
-    'auto (derive automatically: 4L upstream, 8L wake, 4H ceiling, 4W sides)',
+    'Auto: 4L upstream, 8L downstream, 4H above, 4W to the side',
   );
   app._window.document.getElementById('cfg-study-base-preset').value = 'fast';
   app.updateOverridePlaceholders('standard');
@@ -1548,13 +1548,13 @@ test('override placeholders follow the study base preset in grid mode', async ()
   assert.ok(app._window.document.getElementById('cfg-override-layer-yplus').placeholder.includes('30'));
   assert.equal(
     app._window.document.querySelector('#cfg-domain-box option[value="auto"]').textContent,
-    'auto (derive automatically: 4L upstream, 8L wake, 4H ceiling, 4W sides)',
+    'Auto: 4L upstream, 8L downstream, 4H above, 4W to the side',
   );
   app._window.document.getElementById('cfg-study-base-preset').value = 'fine';
   app.updateOverridePlaceholders('standard');
   assert.equal(
     app._window.document.querySelector('#cfg-domain-box option[value="auto"]').textContent,
-    'auto (derive automatically: 4L upstream, 8L wake, 4H ceiling, 4W sides)',
+    'Auto: 4L upstream, 8L downstream, 4H above, 4W to the side',
   );
   assert.equal(app._window.document.getElementById('cfg-slurm-time').placeholder, 'Auto / preset (14:00:00)');
   assert.equal(app._window.document.getElementById('cfg-slurm-mem').placeholder, 'Auto / preset (4G)');
@@ -2841,52 +2841,83 @@ test('the refinement panel warns about ground-gap parts that are not loaded', as
   assert.ok(el.classList.contains('text-danger'));
 });
 
-test('the blockage field saves domain.blockage as a fraction and loads it as percent', async () => {
-  const app = await makeApp(`
-    <div id="custom-domain-container" style="display:none"></div>
-    <div id="group-ground-relative" style="display:none"></div>
-    <div id="group-ground-absolute" style="display:none"></div>
-    <div id="group-domain-blockage"></div>
-  ` + buildStubBody());
+const DOMAIN_FORM_HTML = `
+  <div id="custom-domain-container" style="display:none"></div>
+  <div id="group-ground-relative" style="display:none"></div>
+  <div id="group-ground-absolute" style="display:none"></div>
+  <div id="group-domain-blockage" style="display:none"></div>
+  <input id="cfg-domain-min"><input id="cfg-domain-max">
+`;
+
+test('a config with domain.blockage opens on the blockage option with its percent', async () => {
+  const app = await makeApp(DOMAIN_FORM_HTML + buildStubBody());
   installFormStubs(app);
   seedForm(app);
   const doc = app._window.document;
   app.activeConfig = { case_name: 'c', domain: { upstream_factor: 5, blockage: 0.005 } };
   app.updateVisualFormFromConfig(app.activeConfig);
+  assert.equal(doc.getElementById('cfg-domain-box').value, 'blockage');
   assert.equal(doc.getElementById('cfg-domain-blockage').value, '0.5');
+  assert.equal(doc.getElementById('group-domain-blockage').style.display, '');
+  assert.equal(doc.getElementById('custom-domain-container').style.display, 'none');
 
   doc.getElementById('cfg-domain-blockage').value = '0.7';
   app.buildConfigFromVisualForm();
   assert.deepEqual(JSON.parse(JSON.stringify(app.activeConfig.domain)), { upstream_factor: 5, blockage: 0.007 });
+  assert.equal(app.activeConfig.domain_box, 'auto');
+});
 
-  doc.getElementById('cfg-domain-blockage').value = '';
+test('switching the domain option to auto or custom drops the blockage target', async () => {
+  const app = await makeApp(DOMAIN_FORM_HTML + buildStubBody());
+  installFormStubs(app);
+  seedForm(app);
+  const doc = app._window.document;
+  app.activeConfig = { case_name: 'c', domain: { upstream_factor: 5, blockage: 0.005 } };
+  app.updateVisualFormFromConfig(app.activeConfig);
+
+  doc.getElementById('cfg-domain-box').value = 'auto';
   app.buildConfigFromVisualForm();
   assert.deepEqual(JSON.parse(JSON.stringify(app.activeConfig.domain)), { upstream_factor: 5 });
 
   app.activeConfig = { case_name: 'c', domain: { blockage: 0.005 } };
   app.updateVisualFormFromConfig(app.activeConfig);
-  doc.getElementById('cfg-domain-blockage').value = '';
+  doc.getElementById('cfg-domain-box').value = 'custom';
+  doc.getElementById('cfg-domain-min').value = '[0, 0, 0]';
+  doc.getElementById('cfg-domain-max').value = '[1, 1, 1]';
   app.buildConfigFromVisualForm();
   assert.equal(app.activeConfig.domain, undefined, 'an emptied domain section is removed');
+  assert.deepEqual(JSON.parse(JSON.stringify(app.activeConfig.domain_box)), { min: [0, 0, 0], max: [1, 1, 1] });
 });
 
-test('the blockage field is hidden for a custom domain box, which ignores it', async () => {
+test('picking the blockage option fills in 0.5 % and shows only its own field', async () => {
   const app = await makeApp(`
-    <div id="custom-domain-container" style="display:none"></div>
-    <div id="group-ground-relative" style="display:none"></div>
-    <div id="group-ground-absolute" style="display:none"></div>
-    <div id="group-domain-blockage"></div>
-    <input id="cfg-domain-min"><input id="cfg-domain-max">
-  ` + buildStubBody());
+    <select id="cfg-domain-box"><option value="auto">a</option><option value="blockage">b</option><option value="custom">c</option></select>
+    <div id="group-domain-blockage" style="display:none"></div><div id="custom-domain-container" style="display:none"></div>
+    <input id="cfg-domain-blockage">
+  `);
+  installFormStubs(app);
+  app.activeConfig = { case_name: 'c' };
+  app.bindConfigFormInputs();
+  const doc = app._window.document;
+  const sel = doc.getElementById('cfg-domain-box');
+  sel.value = 'blockage';
+  sel.dispatchEvent(new app._window.Event('change', { bubbles: true }));
+  assert.equal(doc.getElementById('cfg-domain-blockage').value, '0.5');
+  assert.equal(doc.getElementById('group-domain-blockage').style.display, '');
+  sel.value = 'custom';
+  sel.dispatchEvent(new app._window.Event('change', { bubbles: true }));
+  assert.equal(doc.getElementById('group-domain-blockage').style.display, 'none');
+  assert.equal(doc.getElementById('custom-domain-container').style.display, 'block');
+});
+
+test('a custom domain box wins over a blockage target when loading', async () => {
+  const app = await makeApp(DOMAIN_FORM_HTML + buildStubBody());
   installFormStubs(app);
   seedForm(app);
-  const group = app._window.document.getElementById('group-domain-blockage');
-  app.activeConfig = { case_name: 'c', domain_box: { min: [0, 0, 0], max: [1, 1, 1] } };
+  app.activeConfig = { case_name: 'c', domain: { blockage: 0.005 }, domain_box: { min: [0, 0, 0], max: [1, 1, 1] } };
   app.updateVisualFormFromConfig(app.activeConfig);
-  assert.equal(group.style.display, 'none');
-  app.activeConfig = { case_name: 'c' };
-  app.updateVisualFormFromConfig(app.activeConfig);
-  assert.equal(group.style.display, '');
+  assert.equal(app._window.document.getElementById('cfg-domain-box').value, 'custom');
+  assert.equal(app._window.document.getElementById('group-domain-blockage').style.display, 'none');
 });
 
 test('without a target the readout still shows the blockage of the drawn domain', async () => {
@@ -2894,4 +2925,19 @@ test('without a target the readout still shows the blockage of the drawn domain'
   app.renderBlockage({ target: null, blockage: 0.0274, frontal_area: 0.0315, preview: true });
   assert.match(app._window.document.getElementById('cfg-domain-blockage-preview').textContent,
     /Blockage of this domain ≈ 2\.74 % .*No target set/);
+});
+
+test('the domain option labels show the factors in use and the blockage target', async () => {
+  const app = await makeApp(`<select id="cfg-domain-box"><option value="auto"></option>
+    <option value="blockage"></option><option value="custom"></option></select>`);
+  const doc = app._window.document;
+  const text = (v) => doc.querySelector(`#cfg-domain-box option[value="${v}"]`).textContent;
+  app.activeConfig = { case_name: 'c' };
+  app.updateAutoDomainLabel();
+  assert.equal(text('auto'), 'Auto: 4L upstream, 8L downstream, 4H above, 4W to the side');
+  assert.equal(text('blockage'), 'Auto + blockage target: 4L upstream, 8L downstream, sides and top for the target');
+  app.activeConfig = { case_name: 'c', domain: { upstream_factor: 5, downstream_factor: 10, blockage: 0.005 } };
+  app.updateAutoDomainLabel();
+  assert.equal(text('auto'), 'Auto: 5L upstream, 10L downstream, 4H above, 4W to the side');
+  assert.equal(text('blockage'), 'Auto + blockage target: 5L upstream, 10L downstream, sides and top for ≤ 0.5 %');
 });

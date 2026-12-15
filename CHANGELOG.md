@@ -200,12 +200,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Web Studio: the auto-domain label showed preset defaults.** It always read "4L upstream, 8L wake, 4H
+  ceiling, 4W sides", even when the config set its own `domain.*_factor`. The domain options now show the
+  factors in use (and the blockage target), and the hint says what L, H and W are measured from, including
+  the 0.1 m minimum.
+
 - **Web Studio: the domain preview ignored `domain.blockage`.** It drew the factor-sized domain while
   generation moved the walls out, so the Studio showed a smaller domain than the one meshed. The preview now
   applies the same rule, with the frontal area from the display copy (cached per file version), and shows
-  the resulting blockage under the domain setting. A **Blockage target (%)** field under Domain & ground sets
-  `domain.blockage` (hidden for a custom domain box, which ignores it); with it empty, the readout shows the
-  blockage of the factor-sized domain once the display copy exists.
+  the resulting blockage under the domain setting. The domain choice gains a third option, **Auto + blockage
+  target** (a percent field, 0.5 % when first picked; sets `domain.blockage`), between Auto and Custom
+  coordinates; switching to either removes the target. With plain Auto the readout shows the blockage of
+  the factor-sized domain once the display copy exists.
 
 - **Web Studio no longer loses the cluster connection when idle.** The SSH session now sends a keepalive every
   30 s (`SSH_KEEPALIVE_INTERVAL_S`), and a session that drops anyway is restored once, transparently, before

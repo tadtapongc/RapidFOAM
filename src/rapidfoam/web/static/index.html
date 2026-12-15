@@ -338,17 +338,18 @@
                 <div class="form-group col-span-2">
                   <label for="cfg-domain-box">Virtual wind tunnel domain</label>
                   <select id="cfg-domain-box" class="input">
-                    <option value="auto" selected>auto (derive automatically: 4L upstream, 8L wake, 4H ceiling, 4W sides)</option>
-                    <option value="custom">Custom domain coordinates (explicit min/max bounds)</option>
+                    <option value="auto" selected>Auto: 4L upstream, 8L downstream, 4H above, 4W to the side</option>
+                    <option value="blockage">Auto + blockage target: 4L upstream, 8L downstream, sides and top for the target</option>
+                    <option value="custom">Custom coordinates (explicit min/max)</option>
                   </select>
-                  <span class="field-hint">L = flow length, H = height, W = width (or half-width from symmetry). Unified across all fidelity presets; override via <code>domain.*_factor</code>.</span>
+                  <span class="field-hint">Auto places each wall at a multiple of the body's own size: L = its length along the flow, H = its height, W = its width (half-width from a symmetry plane); sizes under 0.1 m count as 0.1 m. Same for every preset; change with <code>domain.*_factor</code> in JSON. With a blockage target the side and top walls move further out (never in) until the frontal area is at most that share of the cross-section; the length is not changed.</span>
+                  <span id="cfg-domain-blockage-preview" class="field-hint"></span>
                 </div>
 
-                <div class="form-group col-span-2" id="group-domain-blockage">
+                <div class="form-group col-span-2" id="group-domain-blockage" style="display: none;">
                   <label for="cfg-domain-blockage">Blockage target (%)</label>
-                  <input type="number" id="cfg-domain-blockage" class="input" step="0.1" min="0.1" max="20" placeholder="Off (e.g. 0.5)">
-                  <span class="field-hint">Moves the side and top walls out (never in) until the body's frontal area is at most this share of the domain cross-section. Empty: off, the walls follow the factors above. 0.5 % is the usual target for open-road cars; the length is not changed.</span>
-                  <span id="cfg-domain-blockage-preview" class="field-hint"></span>
+                  <input type="number" id="cfg-domain-blockage" class="input" step="0.1" min="0.1" max="20" placeholder="0.5">
+                  <span class="field-hint">0.5 % is the usual target for open-road cars (Altair external-aero guidance).</span>
                 </div>
 
                 <div id="custom-domain-container" class="col-span-2 form-grid" style="display: none;">

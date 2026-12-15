@@ -296,9 +296,11 @@ rapidfoam-studio        # or: python -m rapidfoam.web.app   (--port, --no-browse
 1. **Upload geometry**: drop ASCII STL files into the 3D viewer. Multiple parts (chassis, wings…)
    are shown together.
 2. **Configure**: set velocity, fidelity, ground clearance and symmetry. The yellow domain box
-   updates live. **Blockage target (%)** under Domain & ground sets `domain.blockage` and moves the walls
-   out to meet it; empty, the readout still shows the blockage of the domain drawn (the frontal area is read
-   from the viewer's display copy, within about 0.1 % on DrivAer; generation measures the full STLs). The refinement boxes
+   updates live. The domain choice under Domain & ground is **Auto** (walls at multiples of the body's
+   size), **Auto + blockage target** (sets `domain.blockage`, 0.5 % unless you change it, and moves the side
+   and top walls out to meet it) or **Custom coordinates**. With plain Auto the readout still shows the
+   blockage of the domain drawn (the frontal area is read from the viewer's display copy, within about
+   0.1 % on DrivAer; generation measures the full STLs). The refinement boxes
    the mesher will use (near and far wake, ground gap, your own) are drawn too, coloured by level and
    labelled with their cell size; toggle them with **Boxes**. Under **Overrides → Refinement boxes**
    add your own (`mesh_params.extra_refinement_regions`): **New box around geometry** starts one, the
