@@ -226,6 +226,35 @@ feasible; by y⁺ band, 80 % of points with y⁺ 30–47.5, 40 % at 47.5–65, 1
 above 82.5, so the draft upper bound of 100 is unreachable on the wings; this informs the y⁺ upper
 bound still to be set in Phase 0 (§12, item 3).
 
+**`standard` window check (Phase 0 result, 2026-12-15).** Four points of the draft ranges
+(`sensitivity/spaces/standard_window_check.json`) were meshed on the DrivAer half car, set up as
+the draft study's budget case, on 64 cores of `cpu-x3850x6-01` (the slower node type, the proposed
+reference, §6), with a one-iteration solve; SLURM jobs 338928–338931, all completed.
+
+| Point | Cells | Job wall time | snappyHexMesh: refine and snap / layers | Car faces with layers | checkMesh |
+| :--- | ---: | ---: | :--- | ---: | :--- |
+| finest, level depth 3 | 23.9 M | 2 h 05 | 45 / 64 min | 69 % | 4 checks failed, max skewness 7.7 |
+| finest, level depth 6 | 23.1 M | 1 h 51 | 38 / 59 min | 70 % | 4 failed, max skewness 17.5 |
+| middle | 2.2 M | 14 min | 4.5 / 3.7 min | 74 % | 3 failed, max skewness 6.9 |
+| coarsest | 1.3 M | 12 min | 3.9 / 2.4 min | 0 % | 4 failed, max skewness 4.2 |
+
+Findings:
+- **Decision A does not remove the `standard` window.** At y⁺ ≥ 30 the space spans about 1.3 M to
+  24 M half-car cells, so the 10–15 M target lies inside it. The upper end is cut by wall time,
+  not by y⁺: the finest corners use about 2 of the 4 hours on meshing and case preparation alone.
+  Where the 4 h limit falls in cells needs solve timings (the cost model, §6); a one-iteration run
+  does not give them.
+- **No prism layers at the coarsest corner** (0 of 77,287 car faces; 3 layers, expansion 1.3, first
+  layer 0.65 mm on 16 mm surface cells). Cause not yet diagnosed; points near this corner would fail
+  a layer-coverage gate, which matters for the low end of the `fast` window. To check in Phase 1.
+- **Shell-refinement iteration limit.** Both finest meshes ran snappyHexMesh's 100 shell-refinement
+  iterations, still adding 2–10 cells per iteration at the end; the cell counts are effectively
+  final, but the tail costs minutes per run.
+- **Mesh quality.** Every case fails 3–4 checkMesh checks (concave cells, small-determinant cells,
+  high skewness). The coarse background at level depth 6 gives a maximum skewness of 17.5. Mesh
+  quality limits are fixed by best practice (§3.2); whether such cases pass the study's gates is
+  settled with the Phase 1 rules.
+
 **Initial-design spread (finding, trial pool).** The greedy maximin pick of 64 points from the
 trial pool favours the ends of each range: level depth 3/4/5/6 got 25/13/5/21 points, layer counts
 3, 11 and 12 got 13, 11 and 14 while 6 got 1. One-dimensional balance matters for the per-setting
@@ -354,7 +383,7 @@ study tooling):
 | DrivAer mesh per point | snappyHexMesh only (no solve) on the DrivAer half car for every evaluated point, for its realised cell count | small (adds cost, §10) |
 | Optimiser container | Apptainer image with Python, PyTorch (CPU) and BoTorch at pinned versions, built from a definition file kept in the repository; the optimiser step runs as a short SLURM job inside it | small–medium |
 | GCI per Celik et al. (2008) | `postproc/gridstudy.py` uses one ratio from background cells; needs h from realised cell counts, unequal ratios, oscillatory convergence | small–medium |
-| `standard` window reachable at y⁺ ≥ 30 | decision A (§3.4) bounds the finest surface cell at about 0.0014 L; mesh-only DrivAer runs at that bound with the finest wake, edge and depth settings in range show whether the `standard` window (10–15 M cells target, ≤ 4 h on 64 cores) contains feasible points. Prepared: four named points (finest corner at level depth 3 and 6, middle, coarsest) in `sensitivity/spaces/standard_window_check.json`, built by `preset_space.py window` with the draft study's DrivAer set-up (half model, ground-gap body parts) and a one-iteration solve; the far-wake level now follows l0 (l0 − 2, as the outer shell), where the presets set an absolute level. Runs need a go-ahead | small (cluster, mesh only) |
+| `standard` window reachable at y⁺ ≥ 30 | decision A (§3.4) bounds the finest surface cell at about 0.0014 L; mesh-only DrivAer runs at that bound with the finest wake, edge and depth settings in range show whether the `standard` window (10–15 M cells target, ≤ 4 h on 64 cores) contains feasible points. **Done 2026-12-15:** 1.3–23.9 M cells across the four points, so the target lies inside the space (§3.4, `standard` window check); layer failure at the coarsest corner to diagnose in Phase 1. Set-up: four named points (finest corner at level depth 3 and 6, middle, coarsest) in `sensitivity/spaces/standard_window_check.json`, built by `preset_space.py window` with the draft study's DrivAer set-up (half model, ground-gap body parts) and a one-iteration solve; the far-wake level now follows l0 (l0 − 2, as the outer shell), where the presets set an absolute level. Runs need a go-ahead | small (cluster, mesh only) |
 | Realised y⁺ distribution per run | area-weighted distribution and fraction of 5 < y⁺ < 30 | small |
 | Fields kept on an early stop | a clean early stop with `reconstruct: none` deletes fields (forces survive) | small |
 
