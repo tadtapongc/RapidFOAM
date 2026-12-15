@@ -60,6 +60,11 @@ FILE_BEGIN = "__RAPIDFOAM_FILE_BEGIN__"
 FILE_END = "__RAPIDFOAM_FILE_END__"
 # Key suffix for mode "refinement_cap" entries, so they never collide with a tail of the same file.
 REFINEMENT_CAP_SUFFIX = "::refinement_cap"
+# SSH keepalive interval (s): an idle session otherwise gets dropped by NAT, firewalls or the server.
+SSH_KEEPALIVE_INTERVAL_S = 30
+# After a failed automatic reconnect, wait this long (s) before trying again, so a dead
+# network does not hold the shared session lock for a connect timeout on every call.
+SSH_RECONNECT_BACKOFF_S = 30.0
 # The line snappyHexMesh prints when refinement stops at maxGlobalCells (fixed text, grep -F).
 _REFINEMENT_CAP_LINE = "No cells marked for refinement since reached limit"
 
@@ -94,6 +99,11 @@ class ClusterSSHClient:
         self.port: int = 22
         self.username: str = ""
         self.remote_repo_path: str = ""
+        # Parameters of the last successful key-based connect, kept in memory only so a
+        # dropped session can come back by itself. Never set after a password login and
+        # never written to disk or logged.
+        self._reconnect_params: Optional[dict[str, Any]] = None
+        self._last_reconnect_failure: float = 0.0
 
     @property
     def is_connected(self) -> bool:
@@ -117,13 +127,83 @@ class ClusterSSHClient:
         remote_repo_path: str = "",
         timeout: float = 15.0,
     ) -> dict[str, Any]:
-        """Connect to the remote cluster via SSH."""
+        """Connect to the remote cluster via SSH.
+
+        A key-based login (no password or passphrase given) is remembered in memory so
+        ``ensure_connected`` can restore a dropped session without asking again.
+        """
+        # A new login replaces whatever the last one was; a failed one leaves nothing to reuse.
+        self._reconnect_params = None
+        self._last_reconnect_failure = 0.0
+        result = self._open(
+            host=host,
+            username=username,
+            password=password,
+            key_path=key_path,
+            key_data=key_data,
+            port=port,
+            remote_repo_path=remote_repo_path,
+            timeout=timeout,
+        )
+        if not password:
+            self._reconnect_params = {
+                "host": host,
+                "username": username,
+                "key_path": key_path,
+                "key_data": key_data,
+                "port": port,
+                "remote_repo_path": remote_repo_path,
+                "timeout": timeout,
+            }
+        return result
+
+    @property
+    def can_auto_reconnect(self) -> bool:
+        """True when a dropped session would be restored by ``ensure_connected`` (last login used a key)."""
+        return self._reconnect_params is not None
+
+    @_synchronized
+    def ensure_connected(self) -> bool:
+        """True if the session is up, reconnecting once with the remembered key if it dropped.
+
+        Only a key-based login is restored: after a password login this returns False so the
+        user enters it again. A failed attempt is not retried for ``SSH_RECONNECT_BACKOFF_S``.
+        """
+        if self.is_connected:
+            return True
+        params = self._reconnect_params
+        if not params:
+            return False
+        if time.time() - self._last_reconnect_failure < SSH_RECONNECT_BACKOFF_S:
+            return False
+        log.info("SSH session to %s@%s dropped; reconnecting with the saved key", params["username"], params["host"])
+        try:
+            self._open(**params)
+        except Exception as exc:
+            self._last_reconnect_failure = time.time()
+            log.warning("SSH auto-reconnect to %s@%s failed: %s", params["username"], params["host"], exc)
+            return False
+        self._last_reconnect_failure = 0.0
+        return self.is_connected
+
+    def _open(
+        self,
+        host: str,
+        username: str,
+        password: Optional[str] = None,
+        key_path: Optional[str] = None,
+        key_data: Optional[str] = None,
+        port: int = 22,
+        remote_repo_path: str = "",
+        timeout: float = 15.0,
+    ) -> dict[str, Any]:
+        """Open a new session (caller holds the lock); keeps ``_reconnect_params`` untouched."""
         if not PARAMIKO_AVAILABLE:
             raise RuntimeError(
                 "Paramiko is not installed. Please install it using: pip install paramiko"
             )
 
-        self.disconnect()
+        self._close()
 
         client = paramiko.SSHClient()
         client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
@@ -169,6 +249,9 @@ class ClusterSSHClient:
             log.error("SSH connection failed to %s@%s: %s", username, host, exc)
             raise ConnectionError(f"Failed to connect to {username}@{host}: {exc}") from exc
 
+        transport = client.get_transport()
+        if transport is not None:
+            transport.set_keepalive(SSH_KEEPALIVE_INTERVAL_S)
         self._client = client
         self.host = host
         self.port = port
@@ -179,7 +262,12 @@ class ClusterSSHClient:
 
     @_synchronized
     def disconnect(self) -> None:
-        """Close SFTP and SSH connections."""
+        """Close SFTP and SSH connections; a session closed on purpose is not restored."""
+        self._reconnect_params = None
+        self._close()
+
+    def _close(self) -> None:
+        """Close the SFTP and SSH handles (caller holds the lock)."""
         if self._sftp:
             try:
                 self._sftp.close()
@@ -197,7 +285,7 @@ class ClusterSSHClient:
     @_synchronized
     def get_sftp(self) -> Any:
         """Get or create SFTP client."""
-        if not self.is_connected:
+        if not self.ensure_connected():
             raise ConnectionError("Not connected to cluster SSH server.")
         if self._sftp is None:
             self._sftp = self._client.open_sftp()
@@ -214,7 +302,7 @@ class ClusterSSHClient:
         caps the total time so a stalled transport cannot hang the shared lock
         forever.
         """
-        if not self.is_connected:
+        if not self.ensure_connected():
             raise ConnectionError("Not connected to cluster SSH server.")
 
         deadline = (time.time() + timeout) if timeout else None
@@ -358,7 +446,7 @@ class ClusterSSHClient:
         a long time and must not hold the shared session lock. Only the initial
         ``exec_command`` is briefly locked.
         """
-        if not self.is_connected:
+        if not self.ensure_connected():
             raise ConnectionError("Not connected to cluster SSH server.")
 
         remote_root = remote_dir.rstrip("/")
@@ -514,7 +602,7 @@ class ClusterSSHClient:
                 report.update({"ok": False, "reason": reason, **extra})
             return {}
 
-        if not self.is_connected:
+        if not self.ensure_connected():
             return _fail("not connected")
         if not specs:
             return _fail("no specs")
@@ -599,7 +687,7 @@ class ClusterSSHClient:
     @_synchronized
     def remote_file_exists(self, remote_path: str) -> bool:
         """Check if a remote file or directory exists via SFTP."""
-        if not self.is_connected:
+        if not self.ensure_connected():
             return False
         try:
             sftp = self.get_sftp()
@@ -615,7 +703,7 @@ class ClusterSSHClient:
     @_synchronized
     def is_case_running(self, case_name: str) -> bool:
         """Check if a case currently has an active (RUNNING or PENDING) SLURM job."""
-        if not self.is_connected:
+        if not self.ensure_connected():
             return False
         try:
             jobs = self.get_slurm_queue()
@@ -782,7 +870,7 @@ class ClusterSSHClient:
     @_synchronized
     def list_remote_cases_detailed(self) -> list[dict[str, Any]]:
         """Extract detailed metadata, simulation status, and aerodynamic forces for all remote cases."""
-        if not self.is_connected:
+        if not self.ensure_connected():
             return []
 
         # Locate the script without importing it: it is a standalone program for

@@ -163,6 +163,8 @@ class CFDApp {
     this.viewer = null;
     this.charts = null;
     this.clusterConnected = false;
+    // The session was up and the server now reports it down: keep polling so it can come back.
+    this.clusterLost = false;
     this.pollInterval = null;
     this.telemetryPollingActive = true;
     this.telemetryRefOverrides = {};
@@ -356,7 +358,7 @@ class CFDApp {
 
     // 5. Start background queue polling
     this.pollInterval = setInterval(() => {
-      if (this.clusterConnected) {
+      if (this.clusterConnected || this.clusterLost) {
         this.refreshQueue();
       }
       const activeTab = document.querySelector('.nav-tab.active');
@@ -368,7 +370,13 @@ class CFDApp {
       }
     }, 5000);
 
-    // 6. Release WebGL contexts / timers when the page goes away.
+    // 6. Browsers throttle timers in hidden tabs: check the session once when the tab is shown again.
+    this._onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') this.checkClusterStatus();
+    };
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
+
+    // 7. Release WebGL contexts / timers when the page goes away.
     window.addEventListener('beforeunload', () => this.destroy());
   }
 
@@ -2912,24 +2920,70 @@ class CFDApp {
     try {
       const res = await fetch('/api/cluster/status');
       const data = await res.json();
-      this.updateClusterStatusBadge(data.connected, data.username, data.host);
-      if (data.connected) {
-        this.renderQueueTable(data.active_jobs || []);
-      }
+      this.applyClusterStatus(data);
     } catch {
+      // The Studio server itself is unreachable: the cluster state is unknown, not lost.
+      if (!this.clusterLost) this.updateClusterStatusBadge(false);
+    }
+  }
+
+  // One /api/cluster/status answer. A session that was up and is now reported down is "lost" (the
+  // server reconnects a key-based login by itself), not silently dropped: polling continues.
+  applyClusterStatus(data) {
+    if (data && data.connected) {
+      const wasLost = this.clusterLost;
+      this.updateClusterStatusBadge(true, data.username, data.host);
+      this.renderQueueTable(data.active_jobs || []);
+      if (wasLost) this.showToast('Reconnected to the cluster', 'success');
+      return;
+    }
+    if (this.clusterConnected || this.clusterLost) {
+      this.setClusterLost(!!(data && data.auto_reconnect));
+    } else {
       this.updateClusterStatusBadge(false);
+    }
+  }
+
+  setClusterLost(autoReconnect) {
+    const firstTime = !this.clusterLost;
+    this.clusterConnected = false;
+    this.clusterLost = true;
+    const badge = document.getElementById('btn-open-ssh-modal');
+    if (badge) {
+      badge.classList.remove('is-connected');
+      badge.classList.add('is-lost');
+      const dot = badge.querySelector('.status-dot');
+      const text = badge.querySelector('.status-text');
+      const action = badge.querySelector('.conn-action');
+      if (dot) dot.className = 'status-dot lost';
+      if (text) text.textContent = autoReconnect ? 'Connection lost — reconnecting' : 'Connection lost';
+      if (action) action.textContent = 'Reconnect';
+      badge.title = autoReconnect
+        ? 'The cluster session dropped; retrying with your SSH key. Click to reconnect now.'
+        : 'The cluster session dropped. Click to reconnect.';
+    }
+    this.setValText('disp-slurm-status', 'Connection lost');
+    if (firstTime) {
+      this.showToast(
+        autoReconnect ? 'Cluster connection lost — reconnecting' : 'Cluster connection lost — reconnect to continue',
+        'warning',
+      );
     }
   }
 
   updateClusterStatusBadge(connected, user = '', host = '') {
     this.clusterConnected = connected;
+    this.clusterLost = false;
     // The header's cluster control: state in words plus a dot, and it opens the SSH dialog.
     const badge = document.getElementById('btn-open-ssh-modal');
     if (!badge) return;
 
     const dot = badge.querySelector('.status-dot');
     const text = badge.querySelector('.status-text');
+    const action = badge.querySelector('.conn-action');
     badge.classList.toggle('is-connected', !!connected);
+    badge.classList.remove('is-lost');
+    if (action) action.textContent = 'Connect';
 
     if (connected) {
       dot.className = 'status-dot connected';
@@ -2951,14 +3005,14 @@ class CFDApp {
   // SLURM Queue Monitoring
   // -------------------------------------------------------------
   async refreshQueue() {
-    if (!this.clusterConnected) return;
+    if (!this.clusterConnected && !this.clusterLost) return;
     // Guard against overlapping polls piling up on the (serialised) SSH session.
     if (this._queueRefreshInFlight) return;
     this._queueRefreshInFlight = true;
     try {
       const res = await this.fetchWithTimeout('/api/cluster/status', 12000);
       const data = await res.json();
-      this.renderQueueTable(data.active_jobs || []);
+      this.applyClusterStatus(data);
     } catch {
       // transient failure: keep the last table, retry next tick
     } finally {
@@ -5670,6 +5724,10 @@ class CFDApp {
 
   /** Tear down polling, timers and both WebGL viewers. */
   destroy() {
+    if (this._onVisibilityChange) {
+      document.removeEventListener('visibilitychange', this._onVisibilityChange);
+      this._onVisibilityChange = null;
+    }
     if (this.pollInterval) {
       clearInterval(this.pollInterval);
       this.pollInterval = null;

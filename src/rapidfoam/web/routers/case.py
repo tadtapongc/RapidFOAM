@@ -254,7 +254,7 @@ async def api_case_generate_and_submit(req: GenerateCaseRequest) -> dict[str, An
 
     # 4. Cluster synchronization and remote execution
     if req.upload_to_cluster:
-        if not ssh_client.is_connected:
+        if not await asyncio.to_thread(ssh_client.ensure_connected):
             raise HTTPException(status_code=400, detail="Not connected to cluster. Please connect via SSH first.")
 
         remote_repo = ssh_client.remote_repo_path
@@ -369,7 +369,7 @@ async def api_case_submit(req: JobSubmitRequest) -> dict[str, Any]:
     """Submit sbatch for an existing case on the cluster."""
     if not CASE_NAME_REGEX.match(req.case_name):
         raise HTTPException(status_code=400, detail="Invalid case_name")
-    if not ssh_client.is_connected:
+    if not await asyncio.to_thread(ssh_client.ensure_connected):
         raise HTTPException(status_code=400, detail="Not connected to cluster")
     res = await asyncio.to_thread(ssh_client.submit_job, req.case_name)
     if not res.get("success"):
@@ -384,7 +384,7 @@ async def api_case_cancel(req: JobCancelRequest) -> dict[str, Any]:
     job_id = str(req.job_id).strip()
     if not JOB_ID_REGEX.match(job_id):
         raise HTTPException(status_code=400, detail="job_id must be numeric")
-    if not ssh_client.is_connected:
+    if not await asyncio.to_thread(ssh_client.ensure_connected):
         raise HTTPException(status_code=400, detail="Not connected to cluster")
     res = await asyncio.to_thread(ssh_client.cancel_job, job_id)
     return res
@@ -400,7 +400,7 @@ async def api_case_download(req: CaseDownloadRequest) -> dict[str, Any]:
     """
     if not CASE_NAME_REGEX.match(req.case_name):
         raise HTTPException(status_code=400, detail="Invalid case_name")
-    if not ssh_client.is_connected:
+    if not await asyncio.to_thread(ssh_client.ensure_connected):
         raise HTTPException(status_code=400, detail="Not connected to cluster")
 
     remote_case = f"{ssh_client.remote_repo_path}/cases/{req.case_name}"

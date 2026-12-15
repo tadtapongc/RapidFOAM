@@ -2562,3 +2562,78 @@ test('loadCasesArchive escapes the error message', async () => {
   assert.ok(!html.includes('<img'), 'raw tag must not survive');
   assert.ok(html.includes('&lt;img'));
 });
+
+// ---------------------------------------------------------------- Idle SSH disconnect
+
+const CLUSTER_BADGE_HTML = `
+  <button id="btn-open-ssh-modal" class="conn-control">
+    <span class="status-dot disconnected"></span><span class="status-text">Disconnected</span>
+    <span class="conn-action">Connect</span>
+  </button>
+  <span id="disp-slurm-status"></span>
+  <table><tbody id="slurm-queue-tbody"></tbody></table>`;
+
+function stubStatus(app, data) {
+  app._window.fetch = async () => ({ ok: true, json: async () => data });
+}
+
+test('queue poll shows a lost connection instead of going quiet, then recovers', async () => {
+  const app = await makeApp(CLUSTER_BADGE_HTML);
+  const toasts = [];
+  app.showToast = (msg, kind) => toasts.push([msg, kind]);
+  const doc = app._window.document;
+  app.updateClusterStatusBadge(true, 'u', 'hpc.example');
+
+  stubStatus(app, { connected: false, auto_reconnect: true, active_jobs: [] });
+  await app.refreshQueue();
+  assert.equal(app.clusterConnected, false);
+  assert.equal(app.clusterLost, true, 'polling continues while lost');
+  assert.equal(doc.querySelector('.status-text').textContent, 'Connection lost — reconnecting');
+  assert.equal(doc.querySelector('.conn-action').textContent, 'Reconnect');
+  assert.equal(doc.querySelector('.status-dot').className, 'status-dot lost');
+  assert.equal(toasts.length, 1);
+
+  await app.refreshQueue(); // still lost: no repeat toast
+  assert.equal(toasts.length, 1);
+
+  stubStatus(app, { connected: true, username: 'u', host: 'hpc.example', active_jobs: [] });
+  await app.refreshQueue();
+  assert.equal(app.clusterConnected, true);
+  assert.equal(app.clusterLost, false);
+  assert.equal(doc.querySelector('.status-text').textContent, 'Connected to hpc');
+  assert.equal(toasts.at(-1)[1], 'success');
+});
+
+test('a lost password session asks the user to reconnect', async () => {
+  const app = await makeApp(CLUSTER_BADGE_HTML);
+  app.showToast = () => {};
+  app.updateClusterStatusBadge(true, 'u', 'hpc');
+  stubStatus(app, { connected: false, auto_reconnect: false, active_jobs: [] });
+  await app.checkClusterStatus();
+  const doc = app._window.document;
+  assert.equal(doc.querySelector('.status-text').textContent, 'Connection lost');
+  assert.equal(doc.querySelector('.conn-action').textContent, 'Reconnect');
+  assert.equal(doc.getElementById('disp-slurm-status').textContent, 'Connection lost');
+});
+
+test('a never-connected Studio stays plainly disconnected', async () => {
+  const app = await makeApp(CLUSTER_BADGE_HTML);
+  stubStatus(app, { connected: false, auto_reconnect: false });
+  await app.checkClusterStatus();
+  assert.equal(app.clusterLost, false);
+  assert.equal(app._window.document.querySelector('.status-text').textContent, 'Disconnected');
+});
+
+test('destroy removes the visibilitychange listener', async () => {
+  const app = await makeApp();
+  let removed = null;
+  const handler = () => {};
+  app._onVisibilityChange = handler;
+  const doc = app._window.document;
+  const orig = doc.removeEventListener.bind(doc);
+  doc.removeEventListener = (type, fn) => { if (type === 'visibilitychange') removed = fn; orig(type, fn); };
+  app.disposeTelemetryViewer = () => {};
+  app.destroy();
+  assert.equal(removed, handler);
+  assert.equal(app._onVisibilityChange, null);
+});

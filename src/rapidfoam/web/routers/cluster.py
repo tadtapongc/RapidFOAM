@@ -69,8 +69,11 @@ async def api_cluster_connect(req: SSHConnectRequest) -> dict[str, Any]:
 
 @router.get("/api/cluster/status")
 async def api_cluster_status() -> dict[str, Any]:
-    """Get active SSH session and SLURM queue status."""
-    connected = ssh_client.is_connected
+    """Get active SSH session and SLURM queue status.
+
+    A dropped key-based session is reconnected here, so the Studio's queue poll brings it back.
+    """
+    connected = await asyncio.to_thread(ssh_client.ensure_connected)
     jobs = []
     if connected:
         try:
@@ -83,6 +86,8 @@ async def api_cluster_status() -> dict[str, Any]:
         "host": ssh_client.host,
         "username": ssh_client.username,
         "remote_repo_path": ssh_client.remote_repo_path,
+        # True when a dropped session comes back by itself (key login); else the user reconnects.
+        "auto_reconnect": ssh_client.can_auto_reconnect,
         "active_jobs": jobs,
     }
 
@@ -94,7 +99,7 @@ async def api_cluster_resources(payload: dict[str, Any] = _OPTIONAL_JSON_BODY) -
     ``payload["config"]`` is the active (raw) config: its SLURM request is resolved as generation would, to say
     whether that case would start now and where. One SSH round trip.
     """
-    if not ssh_client.is_connected:
+    if not await asyncio.to_thread(ssh_client.ensure_connected):
         return {"connected": False}
     try:
         request = slurm.case_request(payload.get("config") if isinstance(payload, dict) else None)

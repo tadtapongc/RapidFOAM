@@ -152,6 +152,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Web Studio no longer loses the cluster connection when idle.** The SSH session now sends a keepalive every
+  30 s (`SSH_KEEPALIVE_INTERVAL_S`), and a session that drops anyway is restored once, transparently, before
+  the next cluster call if the last login used a key (parameters kept in memory only, retried at most every
+  30 s). A password login (or a key with a passphrase) is never replayed: the user reconnects. The header
+  now shows "Connection lost — reconnecting" / "Reconnect" instead of going quiet, keeps polling until the
+  session is back, and rechecks the status when a hidden tab is shown again.
 - **Divergence guard no longer stops a run whose lift swings through zero.** The guard compared lift with 50 ×
   its own rolling median (floored at 1 N); on a full car, lift crosses zero early in the run, its median is near
   zero, and an ordinary swing read as a blow-up. Three DrivAer runs (round-1 budget step) were stopped at about

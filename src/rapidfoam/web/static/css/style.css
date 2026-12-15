@@ -262,6 +262,10 @@ body.dark-theme {
   background-color: var(--text-tertiary);
 }
 
+.status-dot.lost {
+  background-color: var(--accent-warning);
+}
+
 /* ============================================================
    Buttons
    ============================================================ */
