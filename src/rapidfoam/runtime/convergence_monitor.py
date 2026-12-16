@@ -307,31 +307,37 @@ def trigger_stop(case_dir=None):
 def detect_blowup(drags, downforces, factor=BLOWUP_FACTOR, window=BLOWUP_WINDOW):
     """Return (name, value, reference) when a force has blown up, else None.
 
-    Compares the latest sample against the median of the trailing window: a
-    smooth transient tracks its own median, while an exponential divergence
-    outruns it by orders of magnitude within a few iterations. The 1 N floor
-    keeps a near-zero reference from turning numerical noise into a trigger.
+    Compares the latest sample against two medians:
+    1. The trailing ``window`` median — catches sudden spikes even after a
+       noisy start.
+    2. The full-run median — catches slow exponential blow-ups (e.g. +2 %/iter)
+       that drag the short rolling median upward with them without ever
+       outrunning it by ``factor``.
 
-    Downforce is also floored at 25 % of the drag median, as in
+    The 1 N floor keeps a near-zero reference from turning numerical noise into
+    a trigger. Downforce is also floored at 25 % of the drag median, as in
     :func:`check_convergence`: on a body whose lift swings through zero early in
     the run (a full car), its own median is near zero, and an ordinary lift
     swing would otherwise read as a blow-up while drag is steady. A real blow-up
     still trips, either on drag or on a lift far beyond the drag scale.
     """
-    if factor <= 0 or window < 2 or len(drags) < window:
+    if factor <= 0 or window < 2 or len(drags) < window or len(downforces) < window:
         return None
-    drag_scale = 0.0
-    for name, series in (("drag", drags), ("downforce", downforces)):
-        recent = series[-window:]
-        if not all(math.isfinite(v) for v in recent):
-            return name, float("nan"), 0.0
-        value = recent[-1]
-        reference = statistics.median(recent)
-        floor = max(1.0, 0.25 * drag_scale) if name == "downforce" else 1.0
-        if abs(value) > factor * max(abs(reference), floor):
-            return name, value, reference
-        if name == "drag":
-            drag_scale = abs(reference)
+    slices = [(drags[-window:], downforces[-window:])]
+    if len(drags) > window or len(downforces) > window:
+        slices.append((drags, downforces))
+    for d_slice, f_slice in slices:
+        drag_scale = 0.0
+        for name, series in (("drag", d_slice), ("downforce", f_slice)):
+            if not all(math.isfinite(v) for v in series):
+                return name, float("nan"), 0.0
+            value = series[-1]
+            reference = statistics.median(series)
+            floor = max(1.0, 0.25 * drag_scale) if name == "downforce" else 1.0
+            if abs(value) > factor * max(abs(reference), floor):
+                return name, value, reference
+            if name == "drag":
+                drag_scale = abs(reference)
     return None
 
 
@@ -391,7 +397,7 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
     if drag_axis and df_axis:
         print("    Drag axis: %s | Downforce axis: %s" % (drag_axis, df_axis))
     if blowup_factor > 0:
-        print("    Divergence guard: |force| > %sx rolling median" % blowup_factor)
+        print("    Divergence guard: |force| > %sx rolling/run median" % blowup_factor)
     if symmetry_factor != 1.0:
         print("    Symmetry plane: forces reported for the full model (x%g)" % symmetry_factor)
     print()
@@ -412,7 +418,7 @@ def monitor(case_dir=None, interval=INTERVAL, min_iters=MIN_ITERS, threshold=THR
         if blowup is not None:
             name, value, reference = blowup
             print()
-            print("  DIVERGING at iteration %d: %s = %.4g N (rolling median %.4g N)"
+            print("  DIVERGING at iteration %d: %s = %.4g N (reference median %.4g N)"
                   % (len(times), name, value * symmetry_factor, reference * symmetry_factor))
             print("  -> Triggering solver stop (writeNow) to preserve the state...")
             print("     Next: check the mesh (read_forces.py --mesh) and the y+ tail;")

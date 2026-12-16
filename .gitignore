@@ -16,9 +16,10 @@ stl/*
 !stl/geometry.stl
 !stl/geometry.STL
 
-# Configuration files (ignore custom configs, keep default template)
+# Configuration files (ignore custom configs & exported cluster profiles, keep default template)
 configs/*
 !configs/config.json
+*.rapidfoam-cluster.json
 
 # ============================================================
 # OpenFOAM generated files (safety net)

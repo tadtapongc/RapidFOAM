@@ -380,8 +380,18 @@ class CFDApp {
     this.bindCasesArchiveEvents();
 
     // 3. Load initial data from backend
-    await this.loadLocalClusterConfig();
+    const savedClusterCfg = await this.loadLocalClusterConfig();
     await this.checkClusterStatus();
+    if (
+      !this.clusterConnected
+      && savedClusterCfg
+      && savedClusterCfg.auto_connect !== false
+      && savedClusterCfg.host
+      && savedClusterCfg.username
+      && (savedClusterCfg.key_path || savedClusterCfg.has_saved_password)
+    ) {
+      this.tryAutoConnectCluster();
+    }
     await this.loadTemplatesList();
     // List the library only: the default config below picks and loads the STLs,
     // so loading them here as well would download and parse every file twice.
@@ -390,6 +400,7 @@ class CFDApp {
     // Automatically load configs/config.json as the default config
     const configLoaded = await this.loadConfigFile('config.json', true);
     if (!configLoaded) await this.loadAllActiveSTLsFromServer(true);
+    this.applyClusterSlurmDefaults();
     await this.loadCasesArchive();
     await this.resumeActiveDownloads();
     this.loadAppInfo();
@@ -2817,6 +2828,9 @@ class CFDApp {
       if (!res.ok) throw new Error(await res.text());
       const data = await res.json();
       this.activeConfig = data.raw_config;
+      if (filename === 'config.json' && this._clusterSlurmDefaults && Object.keys(this._clusterSlurmDefaults).length) {
+        this.activeConfig.slurm = { ...(this.activeConfig.slurm || {}), ...this._clusterSlurmDefaults };
+      }
       this.updateVisualFormFromConfig(this.activeConfig);
       this.syncConfigToJsonDrawer();
       const select = document.getElementById('select-template');
@@ -3358,15 +3372,113 @@ class CFDApp {
     const cancelBtn = document.getElementById('btn-cancel-ssh');
     const backdrop = document.getElementById('modal-backdrop');
     const connectSubmitBtn = document.getElementById('btn-connect-ssh-submit');
-    const reconnectBtn = document.getElementById('btn-reconnect-ssh');
 
     openBtn?.addEventListener('click', () => this.openSSHModal());
     closeBtn?.addEventListener('click', () => this.closeSSHModal());
     cancelBtn?.addEventListener('click', () => this.closeSSHModal());
     backdrop?.addEventListener('click', () => this.closeSSHModal());
-    reconnectBtn?.addEventListener('click', () => this.openSSHModal());
 
     connectSubmitBtn?.addEventListener('click', () => this.submitSSHConnect());
+
+    // Auth method tabs (Password | Private Key)
+    document.querySelectorAll('.ssh-auth-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        this.setSSHAuthTab(tab.dataset.authTab || 'password');
+      });
+    });
+
+    // Smart paste of `ssh user@host -p 2222` into Cluster address
+    const hostInput = document.getElementById('ssh-host');
+    hostInput?.addEventListener('change', () => this.applySmartHostParse());
+    hostInput?.addEventListener('blur', () => this.applySmartHostParse());
+
+    // Live workspace preview updates
+    ['ssh-username', 'ssh-basepath', 'ssh-remotepath'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', () => this.updateWorkspacePreview());
+    });
+
+    // Detected ~/.ssh/ key picker
+    document.getElementById('ssh-key-select')?.addEventListener('change', (e) => {
+      const chosen = e.target.value;
+      if (!chosen) return;
+      this._uploadedKeyData = null;
+      this.setVal('ssh-keypath', chosen);
+      const badge = document.getElementById('ssh-key-file-badge');
+      if (badge) badge.style.display = 'none';
+    });
+
+    // Browse local key file via browser FileReader
+    const keyFileInput = document.getElementById('ssh-key-file');
+    document.getElementById('btn-browse-ssh-key')?.addEventListener('click', () => keyFileInput?.click());
+    keyFileInput?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const errAlert = document.getElementById('ssh-error-alert');
+      const badge = document.getElementById('ssh-key-file-badge');
+      if (file.name.toLowerCase().endsWith('.pub')) {
+        if (errAlert) {
+          errAlert.textContent = `'${file.name}' is a public key (.pub). Pick the matching private key file without .pub.`;
+          errAlert.style.display = 'block';
+        }
+        keyFileInput.value = '';
+        return;
+      }
+      if (file.name.toLowerCase().endsWith('.ppk')) {
+        if (errAlert) {
+          errAlert.textContent = `'${file.name}' is a PuTTY (.ppk) key. Export as OpenSSH format in PuTTYgen, or use Password login.`;
+          errAlert.style.display = 'block';
+        }
+        keyFileInput.value = '';
+        return;
+      }
+      try {
+        const text = await file.text();
+        if (errAlert) errAlert.style.display = 'none';
+        this._uploadedKeyData = text;
+        this.setVal('ssh-keypath', '');
+        if (badge) {
+          badge.textContent = `Loaded key file: ${file.name} (used in memory for this login)`;
+          badge.style.display = 'block';
+        }
+      } catch (_err) {
+        if (errAlert) {
+          errAlert.textContent = `Could not read key file '${file.name}'.`;
+          errAlert.style.display = 'block';
+        }
+      }
+      keyFileInput.value = '';
+    });
+
+    // Import / Export credential-free Cluster Profile (.json)
+    const profileFileInput = document.getElementById('ssh-profile-file');
+    document.getElementById('btn-import-cluster-profile')?.addEventListener('click', () => profileFileInput?.click());
+    profileFileInput?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        this.importClusterProfile(parsed);
+      } catch (_err) {
+        const errAlert = document.getElementById('ssh-error-alert');
+        if (errAlert) {
+          errAlert.textContent = `Could not parse cluster profile '${file.name}' (expected JSON).`;
+          errAlert.style.display = 'block';
+        }
+      }
+      profileFileInput.value = '';
+    });
+    document.getElementById('btn-export-cluster-profile')?.addEventListener('click', () => this.exportClusterProfile());
+
+    // Post-connect quick actions
+    document.getElementById('btn-setup-ssh-key')?.addEventListener('click', () => this.setupPasswordlessKey());
+    document.getElementById('btn-switch-member')?.addEventListener('click', () => this.switchMemberWorkspace());
+    document.getElementById('ssh-existing-member-select')?.addEventListener('change', () => this.syncMemberSwitcherMode());
+    document.getElementById('ssh-new-member-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.switchMemberWorkspace();
+      }
+    });
 
     document.getElementById('btn-refresh-queue')?.addEventListener('click', () => {
       if (!this.clusterConnected) {
@@ -3376,6 +3488,208 @@ class CFDApp {
       this.refreshQueue();
       this.refreshResources(true);
     });
+  }
+
+  static normalizeMemberName(raw) {
+    return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^[_-]+|[_-]+$/g, '').slice(0, 32);
+  }
+
+  static parseSSHCommandInput(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return null;
+    // Match `ssh [-p 2222] user@host [-p 2222]` or `user@host[:port]`
+    const cleaned = text.replace(/^ssh\s+/i, '').trim();
+    const portMatch = cleaned.match(/(?:^|\s)-p\s*(\d{1,5})(?:\s|$)/);
+    let port = portMatch ? Number(portMatch[1]) : null;
+    const withoutFlags = cleaned
+      .replace(/(?:^|\s)-[A-Za-z]\s+\S+/g, ' ')
+      .replace(/(?:^|\s)-[A-Za-z]+/g, ' ')
+      .trim();
+    const token = withoutFlags.split(/\s+/)[0] || '';
+    if (!token) return null;
+    let username = '';
+    let host = token;
+    if (token.includes('@')) {
+      const idx = token.lastIndexOf('@');
+      username = token.slice(0, idx).trim();
+      host = token.slice(idx + 1).trim();
+    }
+    if (host.includes(':') && !host.startsWith('[')) {
+      const [h, p] = host.split(':', 2);
+      if (/^\d{1,5}$/.test(p)) {
+        host = h;
+        port = Number(p);
+      }
+    }
+    if (!username && !portMatch && host === text) return null;
+    return { host, username, port };
+  }
+
+  applySmartHostParse() {
+    const raw = this.getVal('ssh-host');
+    const parsed = CFDApp.parseSSHCommandInput(raw);
+    if (!parsed) return;
+    if (parsed.host) this.setVal('ssh-host', parsed.host);
+    if (parsed.username && !this.getVal('ssh-username')) {
+      this.setVal('ssh-username', parsed.username);
+    }
+    if (parsed.port) {
+      this.setVal('ssh-port', String(parsed.port));
+    }
+    this.updateWorkspacePreview();
+  }
+
+  setSSHAuthTab(mode) {
+    const next = mode === 'key' ? 'key' : 'password';
+    this._sshAuthTab = next;
+    const pwPanel = document.getElementById('ssh-auth-password-panel');
+    const keyPanel = document.getElementById('ssh-auth-key-panel');
+    if (pwPanel) pwPanel.style.display = next === 'password' ? '' : 'none';
+    if (keyPanel) keyPanel.style.display = next === 'key' ? '' : 'none';
+    document.querySelectorAll('.ssh-auth-tab').forEach((tab) => {
+      const active = tab.dataset.authTab === next;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+  }
+
+  updateWorkspacePreview() {
+    const preview = document.getElementById('ssh-workspace-preview');
+    if (!preview) return;
+    const user = (this.getVal('ssh-username') || '').trim();
+    const member = CFDApp.normalizeMemberName(this.clusterMemberName || '');
+    const baseRaw = (this.getVal('ssh-basepath') || '').trim().replace(/\/+$/, '');
+    const explicitRaw = (this.getVal('ssh-remotepath') || '').trim().replace(/\/+$/, '');
+    const expand = (s) => {
+      let out = s;
+      if (user) out = out.replace(/\{username\}|\{user\}/g, user);
+      if (member) out = out.replace(/\{member\}/g, member);
+      return out;
+    };
+    let resolved = '~/RapidFOAM';
+    if (baseRaw) {
+      const base = expand(baseRaw);
+      resolved = (member && !baseRaw.includes('{member}') && !base.endsWith(`/${member}`))
+        ? `${base}/${member}`
+        : base;
+    } else if (explicitRaw) {
+      resolved = expand(explicitRaw);
+    }
+    preview.textContent = `Workspace: ${resolved}`;
+  }
+
+  buildClusterProfileObject() {
+    const host = (this.getVal('ssh-host') || '').trim();
+    const username = (this.getVal('ssh-username') || '').trim();
+    const port = Number(this.getVal('ssh-port') || 22) || 22;
+    const basePath = (this.getVal('ssh-basepath') || '').trim();
+    const remotePath = (this.getVal('ssh-remotepath') || '').trim();
+    const slurmCfg = (this.activeConfig && this.activeConfig.slurm) || {};
+    const slurmExport = {};
+    ['qos', 'partition', 'openfoam_module', 'openfoam_source', 'mem_per_cpu', 'exclude'].forEach((k) => {
+      if (slurmCfg[k] != null && slurmCfg[k] !== '') slurmExport[k] = slurmCfg[k];
+    });
+    const profile = {
+      schema: 'rapidfoam-cluster-profile/v1',
+      name: this._clusterProfileName || (host ? `${host} cluster` : 'RapidFOAM Cluster'),
+      host,
+      port,
+      username,
+      remote_base_path: basePath || remotePath,
+      shared_account: Boolean(basePath),
+    };
+    if (Object.keys(slurmExport).length) profile.slurm = slurmExport;
+    return profile;
+  }
+
+  exportClusterProfile() {
+    const profile = this.buildClusterProfileObject();
+    if (!profile.host) {
+      this.showToast('Enter a cluster address before exporting a profile', 'warning');
+      return;
+    }
+    const slug = (profile.name || profile.host).toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'cluster';
+    const blob = new Blob([JSON.stringify(profile, null, 2) + '\n'], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slug}.rapidfoam-cluster.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    this.showToast(`Exported ${slug}.rapidfoam-cluster.json (no passwords included)`, 'success');
+  }
+
+  applyClusterSlurmDefaults() {
+    const defaults = this._clusterSlurmDefaults;
+    if (!defaults || typeof defaults !== 'object' || !Object.keys(defaults).length) return false;
+    if (!this.activeConfig || typeof this.activeConfig !== 'object') return false;
+    this.activeConfig.slurm = { ...(this.activeConfig.slurm || {}), ...defaults };
+    this.updateVisualFormFromConfig(this.activeConfig);
+    this.syncConfigToJsonDrawer();
+    return true;
+  }
+
+  importClusterProfile(profile) {
+    if (!profile || typeof profile !== 'object') return false;
+    this._clusterProfileName = String(profile.name || '').trim();
+    if (profile.host) this.setVal('ssh-host', String(profile.host));
+    if (profile.port) this.setVal('ssh-port', String(profile.port));
+    if (profile.username) this.setVal('ssh-username', String(profile.username));
+    if (profile.remote_base_path) {
+      this.setVal('ssh-basepath', String(profile.remote_base_path));
+      this.setVal('ssh-remotepath', '');
+    } else if (profile.remote_repo_path) {
+      this.setVal('ssh-remotepath', String(profile.remote_repo_path));
+    }
+    if (profile.slurm && typeof profile.slurm === 'object') {
+      this._clusterSlurmDefaults = { ...profile.slurm };
+      this.applyClusterSlurmDefaults();
+    }
+    // Persist imported profile defaults immediately so they survive reload even before clicking Connect.
+    if (typeof fetch === 'function') {
+      fetch('/api/cluster/save-profile-defaults', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: this._clusterProfileName,
+          profile_name: this._clusterProfileName,
+          host: profile.host || '',
+          port: profile.port || 22,
+          username: profile.username || '',
+          remote_base_path: profile.remote_base_path || '',
+          slurm: profile.slurm && typeof profile.slurm === 'object' ? profile.slurm : null,
+        }),
+      }).catch(() => {});
+    }
+    const hint = document.getElementById('ssh-profile-hint');
+    if (hint && this._clusterProfileName) {
+      hint.textContent = `Loaded profile "${this._clusterProfileName}" — log in below, then choose your nickname.`;
+    }
+    this.updateWorkspacePreview();
+    this.showToast(`Loaded cluster profile${this._clusterProfileName ? `: ${this._clusterProfileName}` : ''}`, 'success');
+    return true;
+  }
+
+  async loadLocalSSHOptions() {
+    try {
+      const res = await fetch('/api/cluster/local-keys');
+      if (!res.ok) return;
+      const data = await res.json();
+      const keys = Array.isArray(data.keys) ? data.keys : [];
+
+      const keyGroup = document.getElementById('ssh-key-select-group');
+      const keySelect = document.getElementById('ssh-key-select');
+      if (keyGroup && keySelect) {
+        keySelect.innerHTML = '<option value="">Choose a detected key…</option>' + keys.map((k) => (
+          `<option value="${this.escapeHtml(k.path)}">${this.escapeHtml(k.display_path || k.name)}</option>`
+        )).join('');
+        keyGroup.style.display = keys.length ? '' : 'none';
+      }
+    } catch {
+      // Optional discovery; ignore quietly.
+    }
   }
 
   async loadLocalClusterConfig() {
@@ -3392,10 +3706,21 @@ class CFDApp {
       if (cfg.username) this.setValText('disp-cluster-user', cfg.username);
       if (cfg.remote_repo_path) this.setValText('disp-remote-repo', cfg.remote_repo_path);
 
+      this.clusterMemberName = CFDApp.normalizeMemberName(cfg.member_name || '');
+      this._clusterProfileName = cfg.profile_name || '';
+      if (cfg.slurm_defaults && typeof cfg.slurm_defaults === 'object') {
+        this._clusterSlurmDefaults = { ...cfg.slurm_defaults };
+      }
+
       this.setVal('ssh-host', cfg.host || '');
+      this.setVal('ssh-port', String(cfg.port || 22));
       this.setVal('ssh-username', cfg.username || '');
-      this.setVal('ssh-remotepath', cfg.remote_repo_path || '');
+      this.setVal('ssh-basepath', cfg.remote_base_path || '');
+      this.setVal('ssh-remotepath', cfg.remote_base_path ? '' : (cfg.remote_repo_path || ''));
       this.setVal('ssh-keypath', cfg.key_path || '');
+      const autoConnEl = document.getElementById('ssh-auto-connect');
+      if (autoConnEl) autoConnEl.checked = cfg.auto_connect !== false;
+      this.setSSHAuthTab(cfg.key_path ? 'key' : 'password');
 
       const pwHint = document.getElementById('ssh-saved-pw-hint');
       if (pwHint) {
@@ -3406,6 +3731,7 @@ class CFDApp {
       this.setValText('disp-cluster-user', '--');
       this.setValText('disp-remote-repo', '--');
     }
+    this.updateWorkspacePreview();
     return cfg;
   }
 
@@ -3414,9 +3740,12 @@ class CFDApp {
     if (!modal) return;
 
     await this.loadLocalClusterConfig();
+    this.loadLocalSSHOptions();
 
-    document.getElementById('ssh-error-alert').style.display = 'none';
-    document.getElementById('ssh-success-alert').style.display = 'none';
+    const err = document.getElementById('ssh-error-alert');
+    const succ = document.getElementById('ssh-success-alert');
+    if (err) err.style.display = 'none';
+    if (succ) succ.style.display = 'none';
     modal.style.display = 'flex';
   }
 
@@ -3460,7 +3789,13 @@ class CFDApp {
     const checkBtn = document.getElementById('btn-check-updates');
     const installBtn = document.getElementById('btn-install-update');
     openBtn?.addEventListener('click', () => this.openAboutModal());
-    updatePill?.addEventListener('click', () => this.openAboutModal());
+    updatePill?.addEventListener('click', () => {
+      if (this._updateState?.ready_to_restart && this._updateState?.can_auto_install) {
+        this.installAppUpdate();
+      } else {
+        this.openAboutModal();
+      }
+    });
     closeBtn?.addEventListener('click', () => this.closeAboutModal());
     doneBtn?.addEventListener('click', () => this.closeAboutModal());
     backdrop?.addEventListener('click', () => this.closeAboutModal());
@@ -3501,23 +3836,98 @@ class CFDApp {
     }
   }
 
+  _stopUpdatePoll() {
+    if (this._updatePollTimer) {
+      clearInterval(this._updatePollTimer);
+      this._updatePollTimer = null;
+    }
+  }
+
+  _ensureUpdatePoll() {
+    if (this._updatePollTimer) return;
+    this._updatePollTimer = setInterval(async () => {
+      try {
+        const res = await fetch('/api/app/update-status');
+        if (!res.ok) return;
+        const data = await res.json();
+        this.renderUpdateState(data);
+        if (data.state !== 'downloading') {
+          this._stopUpdatePoll();
+        }
+      } catch (_err) {
+        this._stopUpdatePoll();
+      }
+    }, 800);
+  }
+
   renderUpdateState(data) {
     const pill = document.getElementById('btn-update-pill');
     const statusEl = document.getElementById('about-update-status');
     const installBtn = document.getElementById('btn-install-update');
     const dlLink = document.getElementById('link-download-update');
     if (!data) return;
+    this._updateState = data;
 
     if (data.available && data.latest_version) {
+      const ver = data.latest_version;
+      const pct = Number.isFinite(Number(data.progress)) ? Math.max(0, Math.min(100, Math.round(Number(data.progress)))) : 0;
+      const state = data.state || (data.ready_to_restart ? 'ready' : 'available');
+
+      if (data.can_auto_install && state === 'downloading') {
+        if (pill) {
+          pill.textContent = pct > 0 ? `Updating v${ver} · ${pct}%` : `Updating v${ver}…`;
+          pill.title = 'Downloading update in the background';
+          pill.style.display = '';
+        }
+        if (statusEl) {
+          statusEl.textContent = pct > 0
+            ? `Downloading v${ver} in the background (${pct}%)...`
+            : `Downloading v${ver} in the background...`;
+        }
+        if (installBtn) {
+          installBtn.textContent = pct > 0 ? `Downloading (${pct}%)` : 'Downloading…';
+          installBtn.disabled = true;
+          installBtn.style.display = '';
+        }
+        if (dlLink) dlLink.style.display = 'none';
+        this._ensureUpdatePoll();
+        return;
+      }
+
+      if (data.can_auto_install && (state === 'ready' || data.ready_to_restart)) {
+        this._stopUpdatePoll();
+        if (pill) {
+          pill.textContent = `Restart to update (v${ver})`;
+          pill.title = `v${ver} is downloaded — click to restart and apply`;
+          pill.style.display = '';
+        }
+        if (statusEl) {
+          statusEl.textContent = `v${ver} ready — restart to apply (or installs automatically on exit)`;
+        }
+        if (installBtn) {
+          installBtn.textContent = 'Restart to update';
+          installBtn.disabled = false;
+          installBtn.style.display = '';
+        }
+        if (dlLink) dlLink.style.display = 'none';
+        return;
+      }
+
+      this._stopUpdatePoll();
       if (pill) {
-        pill.textContent = `Update v${data.latest_version}`;
+        pill.textContent = `Update v${ver}`;
+        pill.title = `A newer version (v${ver}) of RapidFOAM Studio is available`;
         pill.style.display = '';
       }
       if (statusEl) {
-        statusEl.textContent = `Update available: v${data.latest_version} (current v${data.current_version || ''})`;
+        statusEl.textContent = `Update available: v${ver} (current v${data.current_version || ''})`;
       }
       if (data.can_auto_install) {
-        if (installBtn) installBtn.style.display = '';
+        if (installBtn) {
+          installBtn.textContent = 'Install & restart';
+          installBtn.disabled = false;
+          installBtn.style.display = '';
+        }
         if (dlLink) dlLink.style.display = 'none';
       } else {
         if (installBtn) installBtn.style.display = 'none';
@@ -3529,6 +3939,7 @@ class CFDApp {
       return;
     }
 
+    this._stopUpdatePoll();
     if (pill) pill.style.display = 'none';
     if (installBtn) installBtn.style.display = 'none';
     if (dlLink) dlLink.style.display = 'none';
@@ -3559,23 +3970,34 @@ class CFDApp {
   }
 
   async installAppUpdate() {
+    const pill = document.getElementById('btn-update-pill');
     const installBtn = document.getElementById('btn-install-update');
     const statusEl = document.getElementById('about-update-status');
+    const isStaged = Boolean(this._updateState?.ready_to_restart);
     if (installBtn) installBtn.disabled = true;
-    if (statusEl) statusEl.textContent = 'Downloading update...';
+    if (pill) {
+      pill.disabled = true;
+      pill.textContent = isStaged ? 'Restarting…' : 'Updating…';
+    }
+    if (statusEl) {
+      statusEl.textContent = isStaged ? 'Applying update and restarting...' : 'Downloading update...';
+    }
     try {
       const res = await fetch('/api/app/update-install', { method: 'POST' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.started) {
         if (statusEl) statusEl.textContent = data.detail || 'Could not install update automatically.';
         if (installBtn) installBtn.disabled = false;
+        if (pill) pill.disabled = false;
         return;
       }
+      this._stopUpdatePoll();
       if (statusEl) statusEl.textContent = 'Installing update and restarting...';
-      this.showToast('Update downloaded — restarting RapidFOAM Studio', 'success');
+      this.showToast('Applying update — restarting RapidFOAM Studio', 'success');
     } catch (_err) {
       if (statusEl) statusEl.textContent = 'Update download failed.';
       if (installBtn) installBtn.disabled = false;
+      if (pill) pill.disabled = false;
     }
   }
 
@@ -3626,13 +4048,173 @@ class CFDApp {
     container.innerHTML = cards.join('');
   }
 
+  syncMemberSwitcherMode() {
+    const select = document.getElementById('ssh-existing-member-select');
+    const newInput = document.getElementById('ssh-new-member-input');
+    const btn = document.getElementById('btn-switch-member');
+    if (!select) return;
+    const creating = select.value === '__new__';
+    if (newInput) {
+      newInput.style.display = creating ? '' : 'none';
+      if (creating) newInput.focus();
+    }
+    if (btn) btn.textContent = creating ? 'Create & switch' : 'Switch';
+  }
+
+  renderSSHPostConnect(data) {
+    const box = document.getElementById('ssh-post-connect');
+    const badgesEl = document.getElementById('ssh-health-badges');
+    const switcherRow = document.getElementById('ssh-member-switcher-row');
+    const memberSelect = document.getElementById('ssh-existing-member-select');
+    const keyUpgradeRow = document.getElementById('ssh-key-upgrade-row');
+    if (!box || !data) return;
+
+    const badge = (ok, label) => (
+      `<span class="ssh-health-badge ${ok ? 'is-ok' : 'is-warn'}">${ok ? '✓' : '!'} ${this.escapeHtml(label)}</span>`
+    );
+    if (badgesEl) {
+      badgesEl.innerHTML = [
+        badge(true, `Connected (${data.remote_host || data.host})`),
+        badge(Boolean(data.workspace_ready), data.workspace_ready ? 'Workspace ready' : 'Workspace missing'),
+        badge(Boolean(data.slurm_available), data.slurm_available ? 'Slurm ready' : 'Slurm not found'),
+        badge(Boolean(data.openfoam_found), data.openfoam_found ? 'OpenFOAM found' : 'OpenFOAM path not auto-detected'),
+      ].join('');
+    }
+
+    const members = Array.isArray(data.existing_members) ? data.existing_members : [];
+    const showSwitcher = Boolean(data.remote_base_path);
+    if (switcherRow && memberSelect) {
+      if (showSwitcher) {
+        const opts = members.map((m) => (
+          `<option value="${this.escapeHtml(m)}"${m === data.member_name ? ' selected' : ''}>${this.escapeHtml(m)}</option>`
+        ));
+        const selectNewByDefault = !members.length || (data.member_name && !members.includes(data.member_name));
+        opts.push(`<option value="__new__"${selectNewByDefault ? ' selected' : ''}>+ Create new member…</option>`);
+        memberSelect.innerHTML = opts.join('');
+        switcherRow.style.display = '';
+        this.syncMemberSwitcherMode();
+      } else {
+        switcherRow.style.display = 'none';
+      }
+    }
+
+    if (keyUpgradeRow) {
+      keyUpgradeRow.style.display = data.auth_mode === 'password' ? 'flex' : 'none';
+    }
+    box.style.display = 'flex';
+  }
+
+  async setupPasswordlessKey() {
+    const btn = document.getElementById('btn-setup-ssh-key');
+    const errAlert = document.getElementById('ssh-error-alert');
+    const succAlert = document.getElementById('ssh-success-alert');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Setting up key…';
+    }
+    try {
+      const res = await fetch('/api/cluster/setup-key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ member_name: this.clusterMemberName || '' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Could not configure SSH key');
+
+      this._uploadedKeyData = null;
+      this.setVal('ssh-keypath', data.key_path || '');
+      this.setSSHAuthTab('key');
+      const keyUpgradeRow = document.getElementById('ssh-key-upgrade-row');
+      if (keyUpgradeRow) keyUpgradeRow.style.display = 'none';
+      if (succAlert) {
+        succAlert.textContent = `Passwordless login enabled (${data.display_path || data.key_path}).`;
+        succAlert.style.display = 'block';
+      }
+      this.showToast('Passwordless SSH key configured for this laptop', 'success');
+    } catch (err) {
+      if (errAlert) {
+        errAlert.textContent = err.message;
+        errAlert.style.display = 'block';
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Enable passwordless login';
+      }
+    }
+  }
+
+  maybePrefixCaseName() {
+    const member = this.clusterMemberName || '';
+    if (!member) return;
+    const current = (this.getVal('cfg-case-name') || '').trim();
+    const starters = new Set(['', 'my_case', 'fsae_car', 'new_case']);
+    if (starters.has(current.toLowerCase())) {
+      const next = `${member}_${current || 'case'}`;
+      this.setVal('cfg-case-name', next);
+      if (this.activeConfig) this.activeConfig.case_name = next;
+    }
+  }
+
+  async switchMemberWorkspace() {
+    const select = document.getElementById('ssh-existing-member-select');
+    const newInput = document.getElementById('ssh-new-member-input');
+    const creating = select?.value === '__new__';
+    const rawMember = creating ? (newInput?.value || '') : (select?.value || '');
+    const member = CFDApp.normalizeMemberName(rawMember);
+    if (!member) {
+      this.showToast('Enter a valid member name (letters, digits, _ or -)', 'warning');
+      if (creating && newInput) newInput.focus();
+      return;
+    }
+    const btn = document.getElementById('btn-switch-member');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await fetch('/api/cluster/switch-workspace', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ member_name: member, auto_create: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Could not switch workspace');
+
+      if (newInput) newInput.value = '';
+      this.clusterMemberName = CFDApp.normalizeMemberName(data.member_name || member);
+      this.maybePrefixCaseName();
+      if (data.remote_repo_path) this.setValText('disp-remote-repo', data.remote_repo_path);
+      this.updateWorkspacePreview();
+      this.renderSSHPostConnect(data);
+      this.showToast(
+        creating ? `Created & switched to workspace ${this.clusterMemberName}` : `Switched workspace to ${this.clusterMemberName}`,
+        'success',
+      );
+      this.refreshQueue();
+      this.loadCasesArchive?.();
+    } catch (err) {
+      this.showToast(err.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   async submitSSHConnect() {
+    this.applySmartHostParse();
     const host = this.getVal('ssh-host');
+    const port = Number(this.getVal('ssh-port') || 22) || 22;
     const username = this.getVal('ssh-username');
-    const password = this.getVal('ssh-password');
-    const keyPath = this.getVal('ssh-keypath');
+    const memberName = CFDApp.normalizeMemberName(this.clusterMemberName || '');
+    const authTab = this._sshAuthTab || (this.getVal('ssh-keypath') || this._uploadedKeyData ? 'key' : 'password');
+    const password = authTab === 'password' ? this.getVal('ssh-password') : '';
+    const passphrase = authTab === 'key' ? this.getVal('ssh-passphrase') : '';
+    const keyPath = authTab === 'key' ? this.getVal('ssh-keypath') : '';
+    const keyData = authTab === 'key' ? (this._uploadedKeyData || null) : null;
+    const remoteBase = this.getVal('ssh-basepath');
     const remoteRepo = this.getVal('ssh-remotepath');
-    const savePw = this.getCheck('ssh-save-pw');
+    const autoCreateEl = document.getElementById('ssh-auto-create');
+    const autoCreate = autoCreateEl ? Boolean(autoCreateEl.checked) : true;
+    const autoConnectEl = document.getElementById('ssh-auto-connect');
+    const autoConnect = autoConnectEl ? Boolean(autoConnectEl.checked) : true;
+    const savePw = authTab === 'password' ? this.getCheck('ssh-save-pw') : false;
 
     const errAlert = document.getElementById('ssh-error-alert');
     const succAlert = document.getElementById('ssh-success-alert');
@@ -3654,32 +4236,78 @@ class CFDApp {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           host,
+          port,
           username,
           password: password || null,
+          passphrase: passphrase || null,
           key_path: keyPath || null,
+          key_data: keyData,
           remote_repo_path: remoteRepo,
+          remote_base_path: remoteBase,
+          member_name: memberName,
+          profile_name: this._clusterProfileName || '',
+          auto_create_workspace: autoCreate,
+          auto_connect: autoConnect,
+          slurm_defaults: this._clusterSlurmDefaults || null,
           save_password: savePw,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Connection failed');
 
-      succAlert.textContent = `Connected to ${data.remote_host || host}. Python ${data.remote_python}`;
+      this.clusterMemberName = CFDApp.normalizeMemberName(data.member_name || memberName);
+      this.maybePrefixCaseName();
+      if (data.remote_repo_path) this.setValText('disp-remote-repo', data.remote_repo_path);
+      this.updateWorkspacePreview();
+      this.renderSSHPostConnect(data);
+
+      succAlert.textContent = `Connected to ${data.remote_host || host} · workspace ${data.remote_repo_path || remoteRepo}`;
       succAlert.style.display = 'block';
       this.updateClusterStatusBadge(true, username, host);
       this.showToast(`Connected to ${host}`, 'success');
+      this.refreshQueue();
+      this.loadCasesArchive?.();
 
-      setTimeout(() => {
-        this.closeSSHModal();
-        this.refreshQueue();
-      }, 1000);
+      // Keep modal open briefly if the user can upgrade to a passwordless key or pick/create a member folder.
+      const hasFollowUpActions = data.auth_mode === 'password'
+        || (Boolean(data.remote_base_path) && !data.member_name);
+      if (!hasFollowUpActions) {
+        setTimeout(() => {
+          this.closeSSHModal();
+        }, 900);
+      }
     } catch (err) {
-      errAlert.textContent = `Connection error: ${err.message}`;
+      errAlert.textContent = err.message;
       errAlert.style.display = 'block';
       this.updateClusterStatusBadge(false);
     } finally {
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Connect & Test';
+      submitBtn.textContent = 'Connect';
+    }
+  }
+
+  async tryAutoConnectCluster() {
+    if (this.clusterConnected || this._autoConnectInFlight) return;
+    this._autoConnectInFlight = true;
+    try {
+      const res = await fetch('/api/cluster/auto-connect', { method: 'POST' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.connected) {
+        if (data.member_name) {
+          this.clusterMemberName = CFDApp.normalizeMemberName(data.member_name);
+          this.maybePrefixCaseName();
+        }
+        if (data.remote_repo_path) this.setValText('disp-remote-repo', data.remote_repo_path);
+        this.updateClusterStatusBadge(true, data.username, data.host);
+        this.showToast(`Auto-connected to ${data.host}`, 'success');
+        this.refreshQueue();
+        this.loadCasesArchive?.();
+      }
+    } catch {
+      // Quietly stay disconnected when offline or off-VPN.
+    } finally {
+      this._autoConnectInFlight = false;
     }
   }
 
@@ -3699,6 +4327,8 @@ class CFDApp {
   applyClusterStatus(data) {
     if (data && data.connected) {
       const wasLost = this.clusterLost;
+      if (data.member_name) this.clusterMemberName = CFDApp.normalizeMemberName(data.member_name);
+      if (data.remote_repo_path) this.setValText('disp-remote-repo', data.remote_repo_path);
       this.updateClusterStatusBadge(true, data.username, data.host);
       this.renderQueueTable(data.active_jobs || []);
       if (wasLost) this.showToast('Reconnected to the cluster', 'success');
@@ -3812,9 +4442,16 @@ class CFDApp {
         ? this.escapeHtml(job.reason || '')
         : `<span class="queue-reason">${this.escapeHtml(res.reason || CFDApp.pendingReasonText(job.reason))}</span>`;
 
+      const member = this.clusterMemberName || '';
+      const jobNameStr = String(job.name || '');
+      const isMine = member ? jobNameStr.toLowerCase().startsWith(`${member}_`) : false;
+      const ownerTag = member
+        ? `<span class="job-owner-tag${isMine ? ' is-mine' : ''}">${isMine ? 'Yours' : 'Teammate'}</span>`
+        : '';
+
       tr.innerHTML = `
         <td><strong>${this.escapeHtml(job.job_id)}</strong></td>
-        <td>${this.escapeHtml(job.name)}</td>
+        <td>${this.escapeHtml(job.name)}${ownerTag}</td>
         <td>${this.escapeHtml(job.partition)}</td>
         <td>${stateBadge}</td>
         <td class="nowrap">${this.escapeHtml(size)}</td>
@@ -3825,7 +4462,7 @@ class CFDApp {
       `;
 
       tr.querySelector('.btn-cancel-job').addEventListener('click', () => {
-        this.cancelJob(job.job_id);
+        this.cancelJob(job.job_id, job.name);
       });
 
       tbody.appendChild(tr);
@@ -3945,9 +4582,14 @@ class CFDApp {
     }).join('');
   }
 
-  async cancelJob(jobId) {
+  async cancelJob(jobId, jobName = '') {
+    const member = this.clusterMemberName || '';
+    const isOtherMember = Boolean(member && jobName && !String(jobName).toLowerCase().startsWith(`${member}_`));
+    const teammateWarn = isOtherMember
+      ? `WARNING: "${jobName}" does not start with your prefix (${member}_) — it may belong to a teammate!\n\n`
+      : '';
     const proceed = confirm(
-      `Stop SLURM job ${jobId}?\n\n` +
+      `${teammateWarn}Stop SLURM job ${jobId}${jobName ? ` (${jobName})` : ''}?\n\n` +
       `If it is solving, RapidFOAM asks simpleFoam to write the current iteration ` +
       `and reconstruct the results, then force-cancels if it does not stop within 60s.`
     );
@@ -4005,6 +4647,7 @@ class CFDApp {
       clearInterval(this.downloadPollTimer);
       this.downloadPollTimer = null;
     }
+    this._stopUpdatePoll();
   }
 
   async pollDownloads() {
@@ -6559,6 +7202,11 @@ class CFDApp {
         </div>
       `;
 
+      const isBusy = ['solving', 'meshing', 'queued', 'completing'].includes(statusLower);
+      const deleteTitle = isBusy
+        ? 'Stop the running SLURM job before deleting this case'
+        : `Delete '${c.name}' from ${hasCluster && hasLocal ? 'your cluster workspace and local cases/' : hasCluster ? 'your cluster workspace' : 'local cases/'}`;
+
       tr.innerHTML = `
         <td>
           <div class="case-name-cell">
@@ -6575,6 +7223,7 @@ class CFDApp {
           <div class="action-btn-group">
             <button class="btn btn-outline btn-xs btn-inspect-case" title="Open this case in Telemetry">Open in Telemetry</button>
             ${isClusterOnly ? `<button class="btn btn-outline btn-xs btn-download-case" title="Download case from cluster to local cases/">Download</button>` : ''}
+            <button class="btn btn-ghost btn-xs btn-delete-case" title="${this.escapeHtml(deleteTitle)}"${isBusy ? ' disabled' : ''}>Delete</button>
           </div>
         </td>
       `;
@@ -6593,9 +7242,45 @@ class CFDApp {
         downloadBtn.dataset.name = c.name;
         downloadBtn.addEventListener('click', () => this.downloadCase(c.name));
       }
+      const deleteBtn = tr.querySelector('.btn-delete-case');
+      if (deleteBtn && !isBusy) {
+        deleteBtn.dataset.name = c.name;
+        deleteBtn.addEventListener('click', () => this.deleteCase(c));
+      }
 
       tbody.appendChild(tr);
     });
+  }
+
+  async deleteCase(caseEntry) {
+    const caseName = typeof caseEntry === 'string' ? caseEntry : caseEntry?.name;
+    if (!caseName) return;
+    const loc = typeof caseEntry === 'object' ? (caseEntry.location || '') : '';
+    const hasLocal = loc.includes('Local');
+    const hasCluster = loc.includes('Cluster');
+    const member = this.clusterMemberName ? ` (${this.clusterMemberName})` : '';
+    const where = hasLocal && hasCluster
+      ? `both your cluster workspace${member} and local cases/`
+      : hasCluster
+        ? `your cluster workspace${member}`
+        : 'local cases/';
+
+    const ok = confirm(
+      `Delete case "${caseName}" from ${where}?\n\nThis permanently removes the case folder and cannot be undone.`
+    );
+    if (!ok) return;
+
+    try {
+      const res = await fetch(`/api/cases/${encodeURIComponent(caseName)}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `Could not delete '${caseName}'`);
+      this.archiveCases = (this.archiveCases || []).filter((c) => c.name !== caseName);
+      this.renderCasesArchiveTable();
+      this.showToast(`Deleted case '${caseName}'`, 'info');
+      this.loadCasesArchive();
+    } catch (err) {
+      this.showToast(err.message, 'error');
+    }
   }
 
   // -------------------------------------------------------------
@@ -6696,6 +7381,7 @@ class CFDApp {
       clearInterval(this.downloadPollTimer);
       this.downloadPollTimer = null;
     }
+    this._stopUpdatePoll();
     if (this.layerPreviewTimer) {
       clearTimeout(this.layerPreviewTimer);
       this.layerPreviewTimer = null;

@@ -1205,7 +1205,6 @@
         <div class="panel">
           <div class="panel-header">
             <h3>HPC cluster status</h3>
-            <button class="btn btn-secondary btn-sm" id="btn-reconnect-ssh">Test connection</button>
           </div>
           <div class="cluster-summary-grid">
             <div class="metric-card">
@@ -1991,46 +1990,141 @@
   <!-- SSH Connection Modal Dialog -->
   <div class="modal" id="ssh-modal" style="display: none;">
     <div class="modal-backdrop" id="modal-backdrop"></div>
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-ssh">
       <div class="modal-header">
-        <h3>Cluster SSH credentials</h3>
+        <h3>Connect to HPC cluster</h3>
         <button class="btn-close" id="btn-close-ssh-modal" aria-label="Close">✕</button>
       </div>
-      <div class="modal-body">
-        <p class="text-muted small">Configure direct SSH transport to the cluster login node.</p>
-        
+      <div class="modal-body modal-body-scroll">
+        <div class="ssh-profile-bar">
+          <div class="ssh-profile-actions">
+            <button type="button" class="btn btn-outline btn-xs" id="btn-import-cluster-profile"
+                    title="Load a shared club/lab .json cluster profile (no passwords included)">
+              Import profile
+            </button>
+            <button type="button" class="btn btn-ghost btn-xs" id="btn-export-cluster-profile"
+                    title="Export a credential-free .json profile to share with teammates">
+              Export profile
+            </button>
+            <input type="file" id="ssh-profile-file" accept=".json,application/json" style="display: none;">
+          </div>
+        </div>
+        <p class="text-muted small ssh-profile-hint" id="ssh-profile-hint">
+          Paste a cluster hostname (or <code>ssh user@host</code>), or import your team's profile file.
+        </p>
+
         <form id="ssh-connect-form" onsubmit="return false;">
-          <div class="form-group">
-            <label for="ssh-host">Cluster hostname</label>
-            <input type="text" id="ssh-host" class="input" placeholder="e.g. cluster.university.edu" required>
+          <div class="ssh-grid-2">
+            <div class="form-group">
+              <label for="ssh-host">Cluster address</label>
+              <input type="text" id="ssh-host" class="input" placeholder="cluster.university.edu or ssh user@host" required>
+            </div>
+            <div class="form-group">
+              <label for="ssh-username">Username</label>
+              <input type="text" id="ssh-username" class="input" placeholder="e.g. jdoe" required>
+            </div>
           </div>
 
           <div class="form-group">
-            <label for="ssh-username">Username</label>
-            <input type="text" id="ssh-username" class="input" placeholder="e.g. jdoe" required>
+            <label>Login method</label>
+            <div class="ssh-auth-tabs" role="tablist" aria-label="SSH login method">
+              <button type="button" class="ssh-auth-tab active" id="btn-auth-tab-password" data-auth-tab="password" role="tab" aria-selected="true">
+                Password
+              </button>
+              <button type="button" class="ssh-auth-tab" id="btn-auth-tab-key" data-auth-tab="key" role="tab" aria-selected="false">
+                Private Key
+              </button>
+            </div>
           </div>
 
-          <div class="form-group">
-            <label for="ssh-password">Password</label>
-            <input type="password" id="ssh-password" class="input" placeholder="Enter password (leave blank to use saved session)">
-            <span class="field-hint" id="ssh-saved-pw-hint" style="display:none;">Saved password available in local session</span>
+          <div id="ssh-auth-password-panel">
+            <div class="form-group">
+              <label for="ssh-password">Password</label>
+              <input type="password" id="ssh-password" class="input" placeholder="Enter password (leave blank to reuse saved)">
+              <span class="field-hint" id="ssh-saved-pw-hint" style="display:none;">Saved encrypted password available on this PC</span>
+            </div>
+            <div class="form-group">
+              <label class="checkbox-control">
+                <input type="checkbox" id="ssh-save-pw" checked>
+                <span>Remember password encrypted on this PC</span>
+              </label>
+            </div>
           </div>
 
-          <div class="form-group">
-            <label for="ssh-keypath">Private key path (optional)</label>
-            <input type="text" id="ssh-keypath" class="input" placeholder="e.g. ~/.ssh/id_rsa">
-          </div>
-
-          <div class="form-group">
-            <label for="ssh-remotepath">Remote repository root</label>
-            <input type="text" id="ssh-remotepath" class="input" placeholder="e.g. /home/user/RapidFOAM" required>
+          <div id="ssh-auth-key-panel" style="display: none;">
+            <div class="form-group" id="ssh-key-select-group" style="display: none;">
+              <label for="ssh-key-select">Detected keys in ~/.ssh</label>
+              <select id="ssh-key-select" class="input">
+                <option value="">Choose a detected key…</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="ssh-keypath">Private key file</label>
+              <div class="ssh-key-row">
+                <input type="text" id="ssh-keypath" class="input" placeholder="e.g. ~/.ssh/id_ed25519">
+                <button type="button" class="btn btn-outline btn-xs" id="btn-browse-ssh-key">Browse…</button>
+                <input type="file" id="ssh-key-file" style="display: none;">
+              </div>
+              <span class="field-hint" id="ssh-key-file-badge" style="display: none;"></span>
+            </div>
+            <div class="form-group">
+              <label for="ssh-passphrase">Key passphrase <span class="text-muted">(leave blank if unencrypted)</span></label>
+              <input type="password" id="ssh-passphrase" class="input" placeholder="Optional passphrase for encrypted key">
+            </div>
           </div>
 
           <div class="form-group">
             <label class="checkbox-control">
-              <input type="checkbox" id="ssh-save-pw" checked>
-              <span>Store credentials in local session</span>
+              <input type="checkbox" id="ssh-auto-connect" checked>
+              <span>Auto-connect when Studio opens</span>
             </label>
+          </div>
+
+          <details class="ssh-advanced" id="ssh-advanced-details">
+            <summary>Advanced (port &amp; remote workspace path)</summary>
+            <div class="ssh-advanced-body">
+              <div class="ssh-grid-2">
+                <div class="form-group">
+                  <label for="ssh-port">SSH port</label>
+                  <input type="number" id="ssh-port" class="input" value="22" min="1" max="65535">
+                </div>
+                <div class="form-group">
+                  <label for="ssh-basepath">Shared club folder (optional)</label>
+                  <input type="text" id="ssh-basepath" class="input" placeholder="e.g. /work/project/team">
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="ssh-remotepath">Remote workspace folder override (optional)</label>
+                <input type="text" id="ssh-remotepath" class="input" placeholder="Auto: ~/RapidFOAM or <club folder>/<your name>">
+              </div>
+              <div class="form-group">
+                <label class="checkbox-control">
+                  <input type="checkbox" id="ssh-auto-create" checked>
+                  <span>Create remote workspace folder automatically if missing</span>
+                </label>
+              </div>
+            </div>
+          </details>
+
+          <div class="ssh-post-connect" id="ssh-post-connect" style="display: none;">
+            <div class="ssh-health-badges" id="ssh-health-badges"></div>
+            <div class="ssh-member-switcher" id="ssh-member-switcher-row" style="display: none;">
+              <label for="ssh-existing-member-select">Member workspace (choose existing or create new)</label>
+              <div class="ssh-key-row">
+                <select id="ssh-existing-member-select" class="input"></select>
+                <input type="text" id="ssh-new-member-input" class="input" placeholder="New member name (e.g. somchai)" style="display: none;">
+                <button type="button" class="btn btn-outline btn-xs" id="btn-switch-member">Switch</button>
+              </div>
+            </div>
+            <div class="ssh-key-upgrade" id="ssh-key-upgrade-row" style="display: none;">
+              <div class="ssh-key-upgrade-text">
+                <strong>Skip typing your password next time</strong>
+                <span>Creates a private key for this laptop only (removable anytime without changing the club password).</span>
+              </div>
+              <button type="button" class="btn btn-outline btn-xs" id="btn-setup-ssh-key">
+                Enable passwordless login
+              </button>
+            </div>
           </div>
 
           <div class="alert alert-danger" id="ssh-error-alert" style="display: none;"></div>
@@ -2038,8 +2132,8 @@
         </form>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-outline" id="btn-cancel-ssh">Cancel</button>
-        <button class="btn btn-primary" id="btn-connect-ssh-submit">Connect & test</button>
+        <button class="btn btn-outline" id="btn-cancel-ssh">Close</button>
+        <button class="btn btn-primary" id="btn-connect-ssh-submit">Connect</button>
       </div>
     </div>
   </div>
@@ -2080,7 +2174,7 @@
           <div class="about-hero-text">
             <div class="about-title-row">
               <span class="about-name">RapidFOAM Studio</span>
-              <span class="about-pill" id="about-app-version">v1.10.0</span>
+              <span class="about-pill" id="about-app-version">v1.11.0</span>
               <span class="about-pill">MIT</span>
             </div>
             <p class="about-desc">OpenFOAM external aerodynamics automation &amp; HPC workflow studio built for Formula Student.</p>

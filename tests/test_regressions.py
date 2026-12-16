@@ -337,6 +337,31 @@ class ProjectTest(unittest.TestCase):
             # So does drag.
             self.assertEqual(detect(drags[:-1] + [1.0e6], lift)[0], "drag")
 
+    def test_blowup_guard_catches_slow_exponential_drift(self):
+        """Job 339302 (DrivAer upwind k/omega) grew ~2.3%/iter from ~300 N to 5.3M N
+        without ever exceeding 50x of its 50-iter rolling median (~1.8x). Checking the
+        full-run median catches gradual exponential blowups while ignoring normal decay."""
+        cfg = load_config(self.config())
+        namespace = {"__name__": "standalone_slow_blowup_test"}
+        exec(_convergence_monitor_script(cfg), namespace)
+        for detect in (namespace["detect_blowup"], convergence_monitor.detect_blowup):
+            # Normal decaying transient (1000 -> 250 N) + lift crossing zero: must not trip.
+            normal_d = [250.0 + 750.0 * (0.99 ** i) for i in range(600)]
+            normal_l = [-100.0 + 0.35 * i for i in range(600)]
+            self.assertIsNone(detect(normal_d, normal_l))
+            # Settled run followed by smooth +2.3%/iter blowup (ratio to last-50 median stays < 2x).
+            settled = [300.0] * 1500
+            runaway = [300.0 * (1.023 ** i) for i in range(1, 200)]  # ends ~28,300 N (> 50x of 300)
+            drags = settled + runaway
+            lifts = [-50.0] * len(drags)
+            blown = detect(drags, lifts)
+            self.assertIsNotNone(blown)
+            self.assertEqual(blown[0], "drag")
+            self.assertAlmostEqual(blown[2], 300.0, places=3)
+            # Even an exponential blowup starting right at iteration 1 eventually trips.
+            early = [100.0 * (1.025 ** i) for i in range(400)]
+            self.assertEqual(detect(early, [-20.0] * 400)[0], "drag")
+
     def test_generated_monitor_shares_the_postproc_kernel(self):
         """The generated cluster script and the postproc CLI use one kernel."""
         cfg = load_config(self.config())

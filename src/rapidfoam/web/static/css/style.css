@@ -2825,6 +2825,23 @@ input[type="checkbox"]:disabled {
   vertical-align: middle;
 }
 
+.archive-table th:last-child,
+.archive-table td:last-child {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.archive-table td:last-child .action-btn-group {
+  justify-content: flex-end;
+}
+
+.archive-table .btn-delete-case:not(:disabled):hover {
+  background: var(--accent-danger-subtle);
+  border-color: var(--accent-danger-line);
+  color: var(--accent-danger);
+}
+
 .archive-table tr:hover td {
   background: rgba(255, 255, 255, 0.02);
 }
@@ -3531,4 +3548,194 @@ input[type="checkbox"]:disabled {
 
 .about-links a.btn {
   text-decoration: none;
+}
+
+/* ---- Easy Cluster Connect modal ---- */
+.modal-dialog-ssh {
+  max-width: 540px;
+}
+
+.ssh-profile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.ssh-profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ssh-profile-hint {
+  margin: 0 0 12px;
+}
+
+.ssh-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ssh-workspace-preview {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  word-break: break-all;
+}
+
+.ssh-auth-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 3px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.ssh-auth-tab {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.ssh-auth-tab.active {
+  background: var(--bg-surface-raised);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.ssh-key-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ssh-key-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ssh-advanced {
+  margin: 8px 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+}
+
+.ssh-advanced summary {
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ssh-advanced-body {
+  padding: 4px 10px 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ssh-post-connect {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-raised);
+}
+
+.ssh-health-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ssh-health-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+}
+
+.ssh-health-badge.is-ok {
+  border-color: var(--accent-success-line);
+  background: var(--accent-success-subtle);
+  color: var(--accent-success);
+}
+
+.ssh-health-badge.is-warn {
+  border-color: var(--accent-warning-line);
+  background: var(--accent-warning-subtle);
+  color: var(--accent-warning);
+}
+
+.ssh-member-switcher label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.ssh-key-upgrade {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ssh-key-upgrade-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.ssh-key-upgrade-text strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.job-owner-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+}
+
+.job-owner-tag.is-mine {
+  border-color: var(--accent-success-line);
+  background: var(--accent-success-subtle);
+  color: var(--accent-success);
 }

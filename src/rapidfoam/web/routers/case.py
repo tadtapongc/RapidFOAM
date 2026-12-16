@@ -334,11 +334,13 @@ async def api_case_generate_and_submit(req: GenerateCaseRequest) -> dict[str, An
 
         remote_repo = ssh_client.remote_repo_path
 
-        # Upload STLs used in this config. Existence was verified above, so any
-        # miss here is a genuine race (file deleted mid-request) and must fail
-        # loudly instead of shipping a config with missing geometry.
+        # Upload STLs used in this config (SHA-256 cached + atomically replaced so
+        # unchanged geometry transfers 0 bytes and revised same-name STLs never
+        # mutate older cases).
         stl_files = cfg.get("stl_files", [])
         uploaded_stls = []
+        cached_stls = []
+        linked_stls: dict[str, str] = {}
         for sname in stl_files:
             safe_sname = Path(sname).name
             local_stl = find_stl(PROJECT_ROOT / "stl", safe_sname)
@@ -348,18 +350,31 @@ async def api_case_generate_and_submit(req: GenerateCaseRequest) -> dict[str, An
                     detail=f"STL '{safe_sname}' disappeared before upload; re-upload the geometry.",
                 )
             remote_stl = f"{remote_repo}/stl/{local_stl.name}"
-            await asyncio.to_thread(ssh_client.upload_file, local_stl, remote_stl)
-            uploaded_stls.append(sname)
+            did_upload = await asyncio.to_thread(ssh_client.upload_file_if_changed, local_stl, remote_stl)
+            if did_upload:
+                uploaded_stls.append(sname)
+            else:
+                cached_stls.append(sname)
+            linked_stls[local_stl.name] = remote_stl
 
         cluster_actions["uploaded_stls"] = uploaded_stls
+        cluster_actions["cached_stls"] = cached_stls
 
         # Upload config JSON
         remote_cfg = f"{remote_repo}/configs/{case_name}.json"
         await asyncio.to_thread(ssh_client.upload_text, json.dumps(cfg, indent=4) + "\n", remote_cfg)
         cluster_actions["uploaded_config"] = remote_cfg
 
-        # Execute setup_case.py remotely
+        # Prefer remote setup_case.py only when explicitly requested AND a cluster
+        # RapidFOAM checkout exists; otherwise generate locally (if needed) and
+        # upload the complete self-contained case folder directly (zero code on cluster).
+        use_remote_setup = False
         if req.generate_remotely:
+            use_remote_setup = await asyncio.to_thread(
+                ssh_client.remote_file_exists, f"{remote_repo}/setup_case.py"
+            )
+
+        if use_remote_setup:
             remote_cfg_arg = shlex.quote(f"configs/{case_name}.json")
             gen_cmd = f"cd {shlex.quote(remote_repo)} && python3 setup_case.py {remote_cfg_arg}"
             code, out, err = await asyncio.to_thread(ssh_client.run_command, gen_cmd, timeout=45)
@@ -372,6 +387,26 @@ async def api_case_generate_and_submit(req: GenerateCaseRequest) -> dict[str, An
                     status_code=500,
                     detail=f"Remote setup_case.py failed with exit code {code}: {err or out}",
                 )
+        elif req.generate_locally or req.generate_remotely or req.submit_slurm:
+            local_case_dir = PROJECT_ROOT / "cases" / case_name
+            if not local_actions.get("generated_locally"):
+                from rapidfoam.casegen.builder import build_case
+                try:
+                    await asyncio.to_thread(build_case, local_cfg_path, PROJECT_ROOT, False)
+                    clear_cluster_submission(local_case_dir)
+                    local_actions["generated_locally"] = True
+                    local_actions["case_path"] = str(local_case_dir)
+                except Exception as exc:
+                    raise HTTPException(status_code=500, detail=f"Local case generation failed: {exc}") from exc
+            remote_case_dir = f"{remote_repo}/cases/{case_name}"
+            uploaded_bytes = await asyncio.to_thread(
+                ssh_client.upload_case_directory,
+                local_case_dir,
+                remote_case_dir,
+                linked_stls,
+            )
+            cluster_actions["uploaded_case"] = remote_case_dir
+            cluster_actions["uploaded_case_bytes"] = uploaded_bytes
 
         # Submit SLURM job
         if req.submit_slurm:

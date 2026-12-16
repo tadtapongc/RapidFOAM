@@ -12,9 +12,26 @@ class SSHConnectRequest(BaseModel):
     port: int = 22
     username: str = ""
     password: Optional[str] = None
+    passphrase: Optional[str] = None
     key_path: Optional[str] = None
+    key_data: Optional[str] = None
     remote_repo_path: str = ""
+    remote_base_path: str = ""
+    member_name: str = ""
+    profile_name: str = ""
+    auto_create_workspace: bool = True
+    auto_connect: bool = True
     save_password: bool = True
+    slurm_defaults: Optional[dict[str, Any]] = None
+
+
+class SSHSetupKeyRequest(BaseModel):
+    member_name: str = ""
+
+
+class SSHSwitchWorkspaceRequest(BaseModel):
+    member_name: str = ""
+    auto_create: bool = True
 
 
 class JobSubmitRequest(BaseModel):
@@ -56,6 +73,8 @@ class RefinementStudyRequest(BaseModel):
 
 __all__ = [
     "SSHConnectRequest",
+    "SSHSetupKeyRequest",
+    "SSHSwitchWorkspaceRequest",
     "JobSubmitRequest",
     "JobCancelRequest",
     "CaseDownloadRequest",

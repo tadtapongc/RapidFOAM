@@ -127,21 +127,22 @@
 
     "_section_slurm": "--- 6. SLURM Cluster Configuration ---",
     "slurm": {
-        "_comment": "SLURM cluster configuration for HPC / compute cluster",
-        "qos": "cu_hpc",
+        "_comment": "Generic SLURM cluster defaults. Import a team .rapidfoam-cluster.json profile in Studio to auto-fill cluster-specific QoS, modules, excluded nodes, and shared OpenFOAM path.",
+        "qos": "normal",
         "partition": "cpu",
-        "_exclude_comment": "Optional SLURM --exclude node list (string or list of strings). Excludes old non-AVX2 nodes that trigger SIGILL on OpenMPI/OpenFOAM.",
-        "exclude": "cpu-dx360m4-[01-02]",
-        "_nodelist_comment": "Optional SLURM --nodelist: pin the job to a node (string or list). SLURM must use EVERY listed node, so name at most slurm.nodes nodes (one for RapidFOAM's single-node jobs); the job waits until that node has room. Rename _nodelist to nodelist to use it.",
-        "_nodelist": "cpu-sr850-01",
-        "_exclusive_comment": "Optional SLURM --exclusive (default false): the whole node with no other jobs, so a timed run is not slowed by neighbours. The job waits for an empty node, and the QoS may count every core of it.",
+        "_exclude_comment": "Optional SLURM --exclude node list (string or list of strings), e.g. to skip older non-AVX2 nodes. Rename _exclude to exclude to activate.",
+        "_exclude": "node-old-[01-02]",
+        "_nodelist_comment": "Optional SLURM --nodelist: pin the job to a node (string or list). Rename _nodelist to nodelist to activate.",
+        "_nodelist": "node-01",
+        "_exclusive_comment": "Optional SLURM --exclusive (default false): reserve the whole node with no other jobs.",
         "_exclusive": false,
         "nodes": 1,
         "_time_comment": "Optional walltime. Omit to follow the fidelity preset (fast 04:00, standard 08:00, fine 14:00).",
         "_mem_per_cpu_comment": "Optional memory per CPU. Omit to follow the fidelity preset (fast 2G, standard 2G, fine 4G).",
         "_cpus_per_task_comment": "Optional: CPUs per SLURM task (default 1).",
         "_cpus_per_task": 1,
-        "openfoam_module": [
+        "_openfoam_module_comment": "Optional environment modules to load before sourcing OpenFOAM (string or list). Rename _openfoam_module to openfoam_module to activate.",
+        "_openfoam_module": [
             "GCC/11.3.0",
             "OpenMPI/4.1.4-GCC-11.3.0"
         ],

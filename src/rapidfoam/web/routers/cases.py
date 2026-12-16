@@ -405,32 +405,71 @@ async def api_list_cases() -> list[dict[str, Any]]:
 
 
 @router.delete("/api/cases/{case_name}")
-async def api_case_delete(case_name: str) -> dict[str, Any]:
-    """Delete a simulation case directory."""
+async def api_case_delete(case_name: str, scope: str = "both") -> dict[str, Any]:
+    """Delete a simulation case directory from local and/or the user's own cluster workspace."""
     if not CASE_NAME_REGEX.match(case_name):
         raise HTTPException(status_code=400, detail="Invalid case_name")
+    if scope not in ("both", "local", "cluster"):
+        raise HTTPException(status_code=400, detail="scope must be 'both', 'local', or 'cluster'")
 
-    target_dir = PROJECT_ROOT / "cases" / case_name
-    cases_root = (PROJECT_ROOT / "cases").resolve()
-    deleted = False
-    if target_dir.is_dir() and target_dir.resolve().is_relative_to(cases_root):
-        # A solved case holds tens of thousands of files: delete in a worker
-        # thread so the rest of the Studio keeps answering meanwhile.
-        await asyncio.to_thread(shutil.rmtree, target_dir)
-        deleted = True
-    # A deleted case must not linger in the archive list for the cache TTL.
-    _invalidate_local_cases_cache()
+    delete_local = scope in ("both", "local")
+    delete_remote = scope in ("both", "cluster") and ssh_client.is_connected
 
-    if ssh_client.is_connected:
+    if delete_remote:
+        base_path = (getattr(ssh_client, "remote_base_path", "") or "").rstrip("/")
+        member = (getattr(ssh_client, "member_name", "") or "").strip()
+        repo_path = (ssh_client.remote_repo_path or "").rstrip("/")
+        if base_path:
+            if not member:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Select your member workspace before deleting cluster cases.",
+                )
+            expected_own = f"{base_path}/{member}"
+            if repo_path != expected_own:
+                raise HTTPException(
+                    status_code=403,
+                    detail="You can only delete cases inside your own member workspace.",
+                )
+        try:
+            running = await asyncio.to_thread(ssh_client.is_case_running, case_name)
+        except Exception:
+            running = False
+        if running:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Case '{case_name}' is currently running on SLURM — stop the job before deleting.",
+            )
+
+    deleted_local = False
+    deleted_remote = False
+
+    if delete_local:
+        target_dir = PROJECT_ROOT / "cases" / case_name
+        cases_root = (PROJECT_ROOT / "cases").resolve()
+        if target_dir.is_dir() and target_dir.resolve().is_relative_to(cases_root):
+            # A solved case holds tens of thousands of files: delete in a worker
+            # thread so the rest of the Studio keeps answering meanwhile.
+            await asyncio.to_thread(shutil.rmtree, target_dir)
+            deleted_local = True
+        # A deleted case must not linger in the archive list for the cache TTL.
+        _invalidate_local_cases_cache()
+
+    if delete_remote:
         quoted_remote = shlex.quote(f"{ssh_client.remote_repo_path}/cases/{case_name}")
         code, out, _ = await asyncio.to_thread(
             ssh_client.run_command,
             f"[ -e {quoted_remote} ] && rm -rf {quoted_remote} && echo __DELETED__",
         )
         if code == 0 and "__DELETED__" in out:
-            deleted = True
+            deleted_remote = True
 
-    if not deleted:
+    if not (deleted_local or deleted_remote):
         raise HTTPException(status_code=404, detail=f"Case '{case_name}' not found")
 
-    return {"success": True, "case_name": case_name}
+    return {
+        "success": True,
+        "case_name": case_name,
+        "deleted_local": deleted_local,
+        "deleted_remote": deleted_remote,
+    }

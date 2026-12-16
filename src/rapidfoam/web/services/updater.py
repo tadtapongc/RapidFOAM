@@ -27,7 +27,12 @@ _UPDATE_CACHE_TTL_S = 600.0
 _lock = threading.Lock()
 _cached_result: Optional[dict[str, Any]] = None
 _cached_at: float = 0.0
-_pending_velopack: Optional[tuple[Any, Any]] = None  # (UpdateManager, UpdateInfo)
+_pending_velopack: Optional[tuple[Any, Any]] = None  # (UpdateManager, UpdateInfo | VelopackAsset)
+_download_state: str = "idle"  # idle | downloading | ready | restarting | error
+_download_progress: int = 0
+_download_error: Optional[str] = None
+_download_thread: Optional[threading.Thread] = None
+_exit_apply_registered: bool = False
 
 _SEMVER_RE = re.compile(r"^\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?")
 
@@ -78,7 +83,8 @@ def can_auto_update() -> bool:
         return False
     try:
         mgr = vp.UpdateManager(VELOPACK_FEED_URL)
-        return bool(getattr(mgr, "is_installed", True))
+        app_id = mgr.get_app_id() if hasattr(mgr, "get_app_id") else getattr(mgr, "is_installed", True)
+        return bool(app_id)
     except Exception:
         return False
 
@@ -96,9 +102,111 @@ def app_info() -> dict[str, Any]:
     }
 
 
-def _check_via_velopack() -> Optional[dict[str, Any]]:
+def _decorate_status(result: dict[str, Any]) -> dict[str, Any]:
+    """Attach live download/staging fields onto an update-check payload."""
+    out = dict(result)
+    with _lock:
+        state = _download_state
+        progress = _download_progress
+        dl_error = _download_error
+    if not out.get("available"):
+        out["state"] = "up_to_date" if out.get("checked") else "error"
+        out["progress"] = 0
+        out["ready_to_restart"] = False
+        return out
+    if not out.get("can_auto_install"):
+        out["state"] = "available"
+        out["progress"] = 0
+        out["ready_to_restart"] = False
+        return out
+    out["state"] = state if state != "idle" else "available"
+    out["progress"] = progress
+    out["ready_to_restart"] = state == "ready"
+    if dl_error and not out.get("error"):
+        out["error"] = dl_error
+    return out
+
+
+def _register_apply_on_exit(manager: Any, target: Any) -> None:
+    """Stage the downloaded update to apply silently if the user closes the app normally."""
+    global _exit_apply_registered
+    with _lock:
+        if _exit_apply_registered:
+            return
+        _exit_apply_registered = True
+    fn = getattr(manager, "wait_exit_then_apply_updates", None)
+    if callable(fn):
+        try:
+            fn(target, silent=True, restart=False)
+        except TypeError:
+            try:
+                fn(target)
+            except Exception as exc:
+                log.debug("wait_exit_then_apply_updates skipped: %s", exc)
+        except Exception as exc:
+            log.debug("wait_exit_then_apply_updates skipped: %s", exc)
+
+
+def _download_with_progress(manager: Any, info: Any) -> None:
+    """Download ``info`` via Velopack while updating module-level progress."""
+    global _download_state, _download_progress, _download_error
+
+    def _on_progress(pct: Any) -> None:
+        global _download_progress
+        try:
+            val = max(0, min(100, int(pct)))
+        except (TypeError, ValueError):
+            return
+        with _lock:
+            _download_progress = val
+
+    with _lock:
+        _download_state = "downloading"
+        _download_progress = 0
+        _download_error = None
+    try:
+        try:
+            manager.download_updates(info, _on_progress)
+        except TypeError:
+            manager.download_updates(info)
+    except Exception as exc:
+        with _lock:
+            _download_state = "error"
+            _download_error = str(exc)
+        raise
+
+    with _lock:
+        _download_state = "ready"
+        _download_progress = 100
+        _download_error = None
+    _register_apply_on_exit(manager, info)
+
+
+def _start_background_download(manager: Any, info: Any) -> None:
+    """Kick off a single silent background download (Antigravity / VS Code style)."""
+    global _download_thread, _download_state, _download_progress, _download_error
+    with _lock:
+        if _download_state in ("downloading", "ready", "restarting"):
+            return
+        _download_state = "downloading"
+        _download_progress = 0
+        _download_error = None
+
+    def _worker() -> None:
+        try:
+            _download_with_progress(manager, info)
+        except Exception as exc:
+            log.warning("Background Velopack update download failed: %s", exc)
+
+    t = threading.Thread(target=_worker, name="rapidfoam-update-download", daemon=True)
+    with _lock:
+        _download_thread = t
+    t.start()
+
+
+def _check_via_velopack(auto_download: bool = True) -> Optional[dict[str, Any]]:
     """Attempt an update check using Velopack when installed in a frozen app."""
-    global _pending_velopack
+    global _pending_velopack, _download_state, _download_progress, _download_error, _exit_apply_registered
     if not web_state.is_frozen():
         return None
     vp = _velopack_module()
@@ -106,15 +214,24 @@ def _check_via_velopack() -> Optional[dict[str, Any]]:
         return None
     try:
         manager = vp.UpdateManager(VELOPACK_FEED_URL)
+        pending_restart = (
+            manager.get_update_pending_restart()
+            if hasattr(manager, "get_update_pending_restart")
+            else None
+        )
         info = manager.check_for_updates()
     except Exception as exc:
         log.debug("Velopack update check fell back to GitHub API: %s", exc)
         return None
 
-    if info is None:
+    if info is None and pending_restart is None:
         with _lock:
             _pending_velopack = None
-        return {
+            _download_state = "idle"
+            _download_progress = 0
+            _download_error = None
+            _exit_apply_registered = False
+        return _decorate_status({
             "checked": True,
             "available": False,
             "current_version": __version__,
@@ -124,24 +241,46 @@ def _check_via_velopack() -> Optional[dict[str, Any]]:
             "can_auto_install": False,
             "source": "velopack",
             "error": None,
-        }
+        })
 
-    target = getattr(info, "TargetFullRelease", None) or getattr(info, "target_full_release", None)
-    latest = str(getattr(target, "Version", None) or getattr(target, "version", "") or "")
+    target = (
+        getattr(info, "TargetFullRelease", None)
+        or getattr(info, "target_full_release", None)
+        or pending_restart
+    )
+    latest = str(getattr(target, "Version", None) or getattr(target, "version", "") or "").lstrip("v")
     notes = str(getattr(target, "NotesMarkdown", None) or getattr(target, "notes_markdown", "") or "")
+
+    pending_ver = (
+        str(getattr(pending_restart, "Version", None) or getattr(pending_restart, "version", "") or "").lstrip("v")
+        if pending_restart is not None
+        else ""
+    )
+    already_staged = bool(pending_restart is not None and (not latest or pending_ver == latest))
+
     with _lock:
-        _pending_velopack = (manager, info)
-    return {
+        _pending_velopack = (manager, pending_restart if already_staged else info)
+        if already_staged:
+            _download_state = "ready"
+            _download_progress = 100
+            _download_error = None
+
+    if already_staged:
+        _register_apply_on_exit(manager, pending_restart)
+    elif auto_download and info is not None:
+        _start_background_download(manager, info)
+
+    return _decorate_status({
         "checked": True,
         "available": True,
         "current_version": __version__,
-        "latest_version": latest.lstrip("v") or __version__,
-        "release_url": f"{GITHUB_REPO_URL}/releases/tag/v{latest.lstrip('v')}" if latest else GITHUB_RELEASES_PAGE,
+        "latest_version": latest or __version__,
+        "release_url": f"{GITHUB_REPO_URL}/releases/tag/v{latest}" if latest else GITHUB_RELEASES_PAGE,
         "release_notes": notes[:1200],
         "can_auto_install": True,
         "source": "velopack",
         "error": None,
-    }
+    })
 
 
 def _check_via_github_api(timeout: float = 5.0) -> dict[str, Any]:
@@ -159,7 +298,7 @@ def _check_via_github_api(timeout: float = 5.0) -> dict[str, Any]:
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             # Repository has no published GitHub Release yet — not an error.
-            return {
+            return _decorate_status({
                 "checked": True,
                 "available": False,
                 "current_version": __version__,
@@ -169,8 +308,8 @@ def _check_via_github_api(timeout: float = 5.0) -> dict[str, Any]:
                 "can_auto_install": False,
                 "source": "github",
                 "error": None,
-            }
-        return {
+            })
+        return _decorate_status({
             "checked": False,
             "available": False,
             "current_version": __version__,
@@ -180,9 +319,9 @@ def _check_via_github_api(timeout: float = 5.0) -> dict[str, Any]:
             "can_auto_install": False,
             "source": "github",
             "error": f"GitHub HTTP {exc.code}",
-        }
+        })
     except Exception as exc:
-        return {
+        return _decorate_status({
             "checked": False,
             "available": False,
             "current_version": __version__,
@@ -192,14 +331,14 @@ def _check_via_github_api(timeout: float = 5.0) -> dict[str, Any]:
             "can_auto_install": False,
             "source": "github",
             "error": str(exc),
-        }
+        })
 
     tag = str(payload.get("tag_name") or "").strip()
     latest = tag.lstrip("v") if tag else ""
     url = str(payload.get("html_url") or GITHUB_RELEASES_PAGE)
     notes = str(payload.get("body") or "")[:1200]
     available = bool(latest and is_newer_version(latest, __version__))
-    return {
+    return _decorate_status({
         "checked": True,
         "available": available,
         "current_version": __version__,
@@ -209,7 +348,7 @@ def _check_via_github_api(timeout: float = 5.0) -> dict[str, Any]:
         "can_auto_install": False,
         "source": "github",
         "error": None,
-    }
+    })
 
 
 def check_for_updates(force: bool = False) -> dict[str, Any]:
@@ -218,33 +357,64 @@ def check_for_updates(force: bool = False) -> dict[str, Any]:
     now = time.monotonic()
     with _lock:
         if not force and _cached_result is not None and (now - _cached_at) < _UPDATE_CACHE_TTL_S:
-            return dict(_cached_result)
+            return _decorate_status(_cached_result)
 
-    result = _check_via_velopack()
+    result = _check_via_velopack(auto_download=True)
     if result is None:
         result = _check_via_github_api()
 
     with _lock:
         _cached_result = dict(result)
         _cached_at = time.monotonic()
-    return result
+    return _decorate_status(result)
+
+
+def get_update_status() -> dict[str, Any]:
+    """Return the latest cached update payload merged with live download progress."""
+    with _lock:
+        cached = dict(_cached_result) if _cached_result is not None else None
+    if cached is None:
+        return {
+            "checked": False,
+            "available": False,
+            "current_version": __version__,
+            "latest_version": None,
+            "release_url": GITHUB_RELEASES_PAGE,
+            "release_notes": "",
+            "can_auto_install": False,
+            "source": None,
+            "error": None,
+            "state": "idle",
+            "progress": 0,
+            "ready_to_restart": False,
+        }
+    return _decorate_status(cached)
 
 
 def clear_update_cache() -> None:
     """Clear cached update status (used by tests)."""
     global _cached_result, _cached_at, _pending_velopack
+    global _download_state, _download_progress, _download_error, _download_thread, _exit_apply_registered
     with _lock:
         _cached_result = None
         _cached_at = 0.0
         _pending_velopack = None
+        _download_state = "idle"
+        _download_progress = 0
+        _download_error = None
+        _download_thread = None
+        _exit_apply_registered = False
 
 
 def install_pending_update() -> dict[str, Any]:
-    """Download and apply a pending Velopack update, then restart the desktop app."""
+    """Apply a staged Velopack update (downloading first if needed), then restart."""
+    global _download_state
     with _lock:
         pending = _pending_velopack
+        state = _download_state
+        dl_thread = _download_thread
     if pending is None:
-        checked = _check_via_velopack()
+        checked = _check_via_velopack(auto_download=False)
         if not checked or not checked.get("can_auto_install"):
             return {
                 "started": False,
@@ -253,6 +423,8 @@ def install_pending_update() -> dict[str, Any]:
             }
         with _lock:
             pending = _pending_velopack
+            state = _download_state
+            dl_thread = _download_thread
     if pending is None:
         return {
             "started": False,
@@ -261,10 +433,21 @@ def install_pending_update() -> dict[str, Any]:
         }
 
     manager, info = pending
-    manager.download_updates(info)
+    if state == "downloading" and dl_thread is not None and dl_thread.is_alive():
+        dl_thread.join()
+        with _lock:
+            state = _download_state
+            dl_error = _download_error
+        if state != "ready":
+            raise RuntimeError(dl_error or "Background update download did not complete")
+    elif state != "ready":
+        _download_with_progress(manager, info)
+
+    with _lock:
+        _download_state = "restarting"
 
     def _apply_later() -> None:
-        time.sleep(0.4)
+        time.sleep(0.3)
         try:
             manager.apply_updates_and_restart(info)
         except Exception as exc:

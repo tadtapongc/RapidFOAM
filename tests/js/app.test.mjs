@@ -3448,4 +3448,209 @@ test('renderUpdateState shows navbar pill and Install vs Download button appropr
   assert.equal(pill.style.display, 'none');
   assert.equal(installBtn.style.display, 'none');
   assert.equal(dlLink.style.display, 'none');
+
+  // Background download shows live percentage and transitions to one-click Restart to update
+  app.renderUpdateState({
+    checked: true,
+    available: true,
+    current_version: '1.10.0',
+    latest_version: '1.11.0',
+    can_auto_install: true,
+    state: 'downloading',
+    progress: 64,
+    ready_to_restart: false,
+  });
+  assert.equal(pill.style.display, '');
+  assert.equal(pill.textContent, 'Updating v1.11.0 · 64%');
+  assert.equal(installBtn.disabled, true);
+  assert.ok(status.textContent.includes('64%'));
+
+  app.renderUpdateState({
+    checked: true,
+    available: true,
+    current_version: '1.10.0',
+    latest_version: '1.11.0',
+    can_auto_install: true,
+    state: 'ready',
+    progress: 100,
+    ready_to_restart: true,
+  });
+  assert.equal(pill.textContent, 'Restart to update (v1.11.0)');
+  assert.equal(installBtn.textContent, 'Restart to update');
+  assert.equal(installBtn.disabled, false);
+  assert.ok(status.textContent.includes('ready'));
+  app.destroy();
+});
+
+test('Easy Cluster Connect parses ssh commands, switches auth tabs, exports credential-free profile, and guards teammate jobs', async () => {
+  const app = await makeApp(`
+    <input id="ssh-host" value="">
+    <input id="ssh-port" value="22">
+    <input id="ssh-username" value="">
+    <input id="ssh-member" value="">
+    <input id="ssh-password" value="supersecret">
+    <input id="ssh-passphrase" value="secretpass">
+    <input id="ssh-keypath" value="">
+    <input id="ssh-basepath" value="">
+    <input id="ssh-remotepath" value="">
+    <span id="ssh-workspace-preview"></span>
+    <span id="ssh-profile-hint"></span>
+    <select id="cfg-slurm-qos"><option value="cu_hpc">cu_hpc</option><option value="normal" selected>normal</option></select>
+    <input id="cfg-slurm-partition" value="cpu">
+    <input id="cfg-slurm-exclude" value="">
+    <input id="cfg-slurm-source" value="">
+    <input id="cfg-slurm-modules" value="">
+    <button class="ssh-auth-tab active" data-auth-tab="password" aria-selected="true">Password</button>
+    <button class="ssh-auth-tab" data-auth-tab="key" aria-selected="false">Private Key</button>
+    <div id="ssh-auth-password-panel"></div>
+    <div id="ssh-auth-key-panel" style="display: none;"></div>
+    <table><tbody id="slurm-queue-tbody"></tbody></table>
+  `);
+  const doc = app._window.document;
+
+  // 1. Pasting `ssh user@host -p 2222` splits cleanly into host, username, port.
+  doc.getElementById('ssh-host').value = 'ssh clubuser@hpc.example.edu -p 2222';
+  app.applySmartHostParse();
+  assert.equal(doc.getElementById('ssh-host').value, 'hpc.example.edu');
+  assert.equal(doc.getElementById('ssh-username').value, 'clubuser');
+  assert.equal(doc.getElementById('ssh-port').value, '2222');
+
+  // 2. Importing a club profile fills fields, overlays Slurm defaults, and updates workspace preview.
+  app.activeConfig = { case_name: 'my_case', slurm: { qos: 'normal', partition: 'cpu' } };
+  app.importClusterProfile({
+    schema: 'rapidfoam-cluster-profile/v1',
+    name: 'Team Club',
+    host: 'hpc.example.edu',
+    port: 22,
+    username: 'clubuser',
+    remote_base_path: '/work/project/escience/cudr',
+    slurm: {
+      qos: 'cu_hpc',
+      exclude: 'cpu-dx360m4-[01-02]',
+      openfoam_source: '/work/project/escience/Rapidamente/software/OpenFOAM-v2606/etc/bashrc',
+    },
+  });
+  assert.equal(app.activeConfig.slurm.qos, 'cu_hpc');
+  assert.equal(app.activeConfig.slurm.exclude, 'cpu-dx360m4-[01-02]');
+  assert.equal(
+    app.activeConfig.slurm.openfoam_source,
+    '/work/project/escience/Rapidamente/software/OpenFOAM-v2606/etc/bashrc',
+  );
+  assert.equal(doc.getElementById('cfg-slurm-qos').value, 'cu_hpc');
+  assert.equal(doc.getElementById('cfg-slurm-exclude').value, 'cpu-dx360m4-[01-02]');
+  assert.equal(
+    doc.getElementById('cfg-slurm-source').value,
+    '/work/project/escience/Rapidamente/software/OpenFOAM-v2606/etc/bashrc',
+  );
+  app.clusterMemberName = 'Somchai';
+  app.updateWorkspacePreview();
+  assert.equal(doc.getElementById('ssh-workspace-preview').textContent, 'Workspace: /work/project/escience/cudr/somchai');
+
+  // 3. Exported profile must NEVER include passwords, passphrases, or key paths.
+  const exported = app.buildClusterProfileObject();
+  assert.equal(exported.host, 'hpc.example.edu');
+  assert.equal(exported.remote_base_path, '/work/project/escience/cudr');
+  assert.equal('password' in exported, false);
+  assert.equal('passphrase' in exported, false);
+  assert.equal('key_path' in exported, false);
+  assert.equal('key_data' in exported, false);
+
+  // 4. Auth tab switch toggles panels cleanly.
+  app.setSSHAuthTab('key');
+  assert.equal(doc.getElementById('ssh-auth-password-panel').style.display, 'none');
+  assert.equal(doc.getElementById('ssh-auth-key-panel').style.display, '');
+
+  // 5. Shared-account queue table tags own vs teammate jobs.
+  app.clusterMemberName = 'somchai';
+  app.renderQueueTable([
+    { job_id: '101', name: 'somchai_wing', partition: 'cpu', state: 'RUNNING', time_used: '5:00', time_limit: '4:00:00', reason: 'node1' },
+    { job_id: '102', name: 'ploy_diffuser', partition: 'cpu', state: 'PENDING', time_used: '0:00', time_limit: '4:00:00', reason: '(Priority)' },
+  ]);
+  const rows = doc.querySelectorAll('#slurm-queue-tbody tr');
+  assert.equal(rows.length, 2);
+  assert.ok(rows[0].textContent.includes('Yours'));
+  assert.ok(rows[1].textContent.includes('Teammate'));
+
+  app.destroy();
+});
+
+test('Member workspace dropdown lets users pick existing names or create a new member', async () => {
+  const app = await makeApp(`
+    <input id="ssh-member" list="ssh-member-datalist" value="">
+    <datalist id="ssh-member-datalist"></datalist>
+    <div id="ssh-post-connect" style="display: none;">
+      <div id="ssh-health-badges"></div>
+      <div id="ssh-member-switcher-row" style="display: none;">
+        <select id="ssh-existing-member-select"></select>
+        <input id="ssh-new-member-input" style="display: none;" value="">
+        <button id="btn-switch-member">Switch</button>
+      </div>
+      <div id="ssh-key-upgrade-row" style="display: none;"></div>
+    </div>
+  `);
+  const doc = app._window.document;
+
+  app.renderSSHPostConnect({
+    host: 'hpc.chula.ac.th',
+    remote_host: 'login01',
+    remote_base_path: '/work/project/escience/Rapidamente',
+    member_name: 'somchai',
+    workspace_ready: true,
+    slurm_available: true,
+    openfoam_found: true,
+    auth_mode: 'key',
+    existing_members: ['ploy', 'somchai'],
+  });
+
+  const select = doc.getElementById('ssh-existing-member-select');
+  const newInput = doc.getElementById('ssh-new-member-input');
+  const btn = doc.getElementById('btn-switch-member');
+  const values = Array.from(select.options).map((o) => o.value);
+  assert.deepEqual(values, ['ploy', 'somchai', '__new__']);
+  assert.equal(select.value, 'somchai');
+  assert.equal(newInput.style.display, 'none');
+  assert.equal(btn.textContent, 'Switch');
+
+  // Selecting "+ Create new member…" reveals the inline input and updates button label.
+  select.value = '__new__';
+  app.syncMemberSwitcherMode();
+  assert.equal(newInput.style.display, '');
+  assert.equal(btn.textContent, 'Create & switch');
+
+  // Even when the club folder is empty (no members yet), the dropdown appears in create mode.
+  app.renderSSHPostConnect({
+    host: 'hpc.chula.ac.th',
+    remote_base_path: '/work/project/escience/Rapidamente',
+    member_name: '',
+    workspace_ready: true,
+    slurm_available: true,
+    openfoam_found: true,
+    auth_mode: 'password',
+    existing_members: [],
+  });
+  assert.equal(doc.getElementById('ssh-member-switcher-row').style.display, '');
+  assert.equal(select.value, '__new__');
+  assert.equal(newInput.style.display, '');
+  assert.equal(btn.textContent, 'Create & switch');
+
+  app.destroy();
+});
+
+test('Cases Archive renders Delete button enabled on finished cases and disabled while running', async () => {
+  const app = await makeApp(`
+    <span id="archive-count-badge"></span>
+    <table><tbody id="archive-tbody"></tbody></table>
+  `);
+  const doc = app._window.document;
+  app.archiveCases = [
+    { name: 'somchai_done', status: 'Converged', converged: true, location: 'Cluster', modified: '2026-12-16' },
+    { name: 'somchai_busy', status: 'Solving', converged: false, location: 'Cluster', modified: '2026-12-16' },
+  ];
+  app.renderCasesArchiveTable();
+
+  const btns = doc.querySelectorAll('#archive-tbody .btn-delete-case');
+  assert.equal(btns.length, 2);
+  assert.equal(btns[0].disabled, false);
+  assert.equal(btns[1].disabled, true);
+  app.destroy();
 });

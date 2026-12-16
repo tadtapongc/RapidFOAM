@@ -40,7 +40,10 @@ def _init_velopack_hooks() -> None:
         return
     try:
         import velopack  # type: ignore[import-not-found]
-        velopack.App().run()
+        app_builder = velopack.App()
+        if hasattr(app_builder, "set_auto_apply_on_startup"):
+            app_builder = app_builder.set_auto_apply_on_startup(True)
+        app_builder.run()
     except Exception:
         # Unpacked / non-Velopack frozen build: continue normal launch.
         pass
