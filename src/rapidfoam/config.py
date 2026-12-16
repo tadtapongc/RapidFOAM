@@ -10,6 +10,7 @@ import copy
 import json
 import logging
 import math
+import re
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -17,6 +18,63 @@ from rapidfoam.core.hostlist import expand_hostlist
 from rapidfoam.meshing.quality import LAYERING_LIMITS, QUALITY_LIMITS, RELAXED_LIMITS
 
 log = logging.getLogger(__name__)
+
+_SAFE_CASE_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+_SAFE_SLURM_TOKEN_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+_SAFE_SLURM_TIME_RE = re.compile(r"^(auto|\d+(-\d{1,2})?(:\d{1,2}){0,2})$")
+_SAFE_SLURM_MEM_RE = re.compile(r"^\d+[KMGTP]?$", re.IGNORECASE)
+_SAFE_SLURM_HOSTLIST_RE = re.compile(r"^[A-Za-z0-9_.,\[\]-]+$")
+_SAFE_MODULE_NAME_RE = re.compile(r"^[A-Za-z0-9_.+/:-]+$")
+_SAFE_SOURCE_PATH_RE = re.compile(
+    r"^(?:\$HOME|\$\{HOME\}|\$[A-Za-z_][A-Za-z0-9_]*|\$\{[A-Za-z_][A-Za-z0-9_]*\})?[A-Za-z0-9_./+-]+$"
+)
+
+
+def validate_slurm_fields(slurm_cfg: Mapping[str, Any]) -> list[str]:
+    """Validate SLURM string fields interpolated into ``run.sh`` (prevents shell injection)."""
+    errors: list[str] = []
+    if not isinstance(slurm_cfg, Mapping):
+        return errors
+
+    for key in ("qos", "partition"):
+        val = slurm_cfg.get(key)
+        if val is not None and (not isinstance(val, str) or not _SAFE_SLURM_TOKEN_RE.match(val.strip())):
+            errors.append(f"slurm.{key} must contain only letters, digits, '.', '_', or '-' (got {val!r})")
+
+    time_val = slurm_cfg.get("time")
+    if time_val is not None and (not isinstance(time_val, str) or not _SAFE_SLURM_TIME_RE.match(time_val.strip())):
+        errors.append(f"slurm.time must be 'auto' or a SLURM time string like '04:00:00' (got {time_val!r})")
+
+    mem_val = slurm_cfg.get("mem_per_cpu")
+    if mem_val is not None and (not isinstance(mem_val, str) or not _SAFE_SLURM_MEM_RE.match(mem_val.strip())):
+        errors.append(f"slurm.mem_per_cpu must be a memory size like '2G' or '4096M' (got {mem_val!r})")
+
+    for key in ("exclude", "nodelist"):
+        val = slurm_cfg.get(key)
+        if val is None:
+            continue
+        items = val if isinstance(val, list) else [val]
+        if isinstance(val, (str, list)) and items:
+            for item in items:
+                if isinstance(item, str) and item.strip() and not _SAFE_SLURM_HOSTLIST_RE.match(item.strip()):
+                    errors.append(f"slurm.{key} contains invalid characters: {item!r}")
+
+    mod_val = slurm_cfg.get("openfoam_module")
+    if mod_val is not None:
+        mods = mod_val if isinstance(mod_val, list) else [mod_val]
+        if not isinstance(mod_val, (str, list)) or any(
+            not isinstance(m, str) or not _SAFE_MODULE_NAME_RE.match(m.strip()) for m in mods
+        ):
+            errors.append("slurm.openfoam_module entries must be safe module names (e.g. 'GCC/11.3.0')")
+
+    src_val = slurm_cfg.get("openfoam_source")
+    if src_val is not None and src_val != "":
+        if not isinstance(src_val, str) or not _SAFE_SOURCE_PATH_RE.match(src_val.strip()):
+            errors.append(
+                "slurm.openfoam_source must be a clean bashrc path (e.g. '$HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc')"
+            )
+
+    return errors
 
 # ============================================================
 # UNIVERSAL DEFAULTS — Settings that work for any geometry
@@ -512,8 +570,8 @@ def validate(
         stl_files = []
 
     name = cfg.get("case_name")
-    if not isinstance(name, str) or not name or name in (".", "..") or any(c in name for c in '/\\\r\n'):
-        errors.append("'case_name' must be a nonempty folder name without path separators")
+    if not isinstance(name, str) or not name or name in (".", "..") or not _SAFE_CASE_NAME_RE.match(name):
+        errors.append("'case_name' must be a nonempty folder name using only letters, digits, '.', '_', or '-'")
     if not isinstance(cfg.get("fidelity", "standard"), str) or cfg.get("fidelity", "standard") not in FIDELITY_PRESETS:
         errors.append("fidelity must be fast, standard, or fine")
 
@@ -738,6 +796,7 @@ def validate(
 
     if isinstance(slurm_cfg, dict) and "exclusive" in slurm_cfg and not isinstance(slurm_cfg["exclusive"], bool):
         errors.append("slurm.exclusive must be true or false")
+    errors.extend(validate_slurm_fields(slurm_cfg))
 
     monitor_cfg = cfg.get("monitor", {})
     if isinstance(monitor_cfg, dict):

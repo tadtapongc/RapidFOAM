@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import hmac
 import os
 import re
 import sys
 import threading
 import time
+import urllib.parse
 import webbrowser
+from http.cookies import SimpleCookie
 from pathlib import Path
 from typing import Optional
 
@@ -16,7 +19,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from rapidfoam import __version__
@@ -88,10 +91,31 @@ def _extract_host_name(host_header: str) -> str:
 
 
 class _LocalSecurityMiddleware:
-    """Protect the local Studio API against DNS rebinding and cross-site mutating requests."""
+    """Protect the local Studio API against DNS rebinding, cross-site requests, and local processes."""
 
-    def __init__(self, app: ASGIApp) -> None:
+    _COOKIE_NAME = "rf_session"
+
+    def __init__(self, app: ASGIApp, session_token: str = "") -> None:
         self.app = app
+        self.session_token = session_token
+
+    def _has_valid_token(self, headers: dict[str, str]) -> bool:
+        if not self.session_token:
+            return True
+        header_tok = headers.get("x-rapidfoam-token", "").strip()
+        if header_tok and hmac.compare_digest(header_tok, self.session_token):
+            return True
+        cookie_hdr = headers.get("cookie", "")
+        if cookie_hdr:
+            jar: SimpleCookie = SimpleCookie()
+            try:
+                jar.load(cookie_hdr)
+            except Exception:
+                return False
+            morsel = jar.get(self._COOKIE_NAME)
+            if morsel is not None and hmac.compare_digest(morsel.value, self.session_token):
+                return True
+        return False
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -104,6 +128,28 @@ class _LocalSecurityMiddleware:
             resp = JSONResponse({"detail": "Blocked non-local Host header"}, status_code=403)
             await resp(scope, receive, send)
             return
+
+        path = str(scope.get("path", ""))
+        if self.session_token:
+            qs = scope.get("query_string", b"").decode("latin-1")
+            if path == "/" and "rf_token=" in qs:
+                params = urllib.parse.parse_qs(qs, keep_blank_values=False)
+                candidate = (params.get("rf_token") or [""])[0]
+                if candidate and hmac.compare_digest(candidate, self.session_token):
+                    redir = RedirectResponse(url="/", status_code=302)
+                    redir.set_cookie(
+                        self._COOKIE_NAME,
+                        self.session_token,
+                        httponly=True,
+                        samesite="strict",
+                        path="/",
+                    )
+                    await redir(scope, receive, send)
+                    return
+            if path.startswith("/api/") and not self._has_valid_token(headers):
+                resp = JSONResponse({"detail": "Unauthorized local session"}, status_code=401)
+                await resp(scope, receive, send)
+                return
 
         method = str(scope.get("method", "GET")).upper()
         if method in _MUTATING_METHODS:
@@ -132,7 +178,7 @@ class _LocalSecurityMiddleware:
         await self.app(scope, receive, _send_with_headers)
 
 
-def create_app() -> FastAPI:
+def create_app(*, session_token: Optional[str] = None) -> FastAPI:
     """Assemble the FastAPI app: security guard, CORS, compression, routers and static UI."""
     application = FastAPI(title="RapidFOAM Studio", version=__version__)
     application.add_middleware(_TextGZipMiddleware)
@@ -145,7 +191,12 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    application.add_middleware(_LocalSecurityMiddleware)
+    resolved_token = (
+        session_token
+        if session_token is not None
+        else os.environ.get("RAPIDFOAM_SESSION_TOKEN", "")
+    )
+    application.add_middleware(_LocalSecurityMiddleware, session_token=resolved_token)
     for module in _ROUTERS:
         application.include_router(module.router)
 

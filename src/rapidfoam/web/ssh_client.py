@@ -502,7 +502,7 @@ def _known_hosts_path() -> Path:
 
 def _load_known_hosts(client: Any, known_hosts: Path) -> None:
     """Load existing ``known_hosts`` entries without crashing on exotic/malformed lines."""
-    if not known_hosts.is_file():
+    if not known_hosts.is_file() or not hasattr(client, "load_host_keys"):
         return
     try:
         client.load_host_keys(str(known_hosts))

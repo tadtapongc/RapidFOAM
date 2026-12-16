@@ -22,11 +22,17 @@ from rapidfoam.web.routers import stl as stl_router  # noqa: E402
 STATIC = Path(__file__).resolve().parents[1] / "src" / "rapidfoam" / "web" / "static"
 
 
-def _request(app, method: str, path: str, headers: dict[str, str] | None = None) -> tuple[int, dict[str, str], bytes]:
+def _request(
+    app,
+    method: str,
+    path: str,
+    headers: dict[str, str] | None = None,
+    query: str = "",
+) -> tuple[int, dict[str, str], bytes]:
     """One HTTP request through the ASGI app: (status, lower-cased headers, body)."""
     scope = {
         "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method,
-        "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": b"", "root_path": "",
+        "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": query.encode(), "root_path": "",
         "headers": [(k.lower().encode(), v.encode()) for k, v in (headers or {}).items()],
         "client": ("127.0.0.1", 50000), "server": ("127.0.0.1", 8000),
     }
@@ -88,6 +94,44 @@ class LocalSecurityMiddlewareTest(unittest.TestCase):
             status, _, body = get(self.app, f"/vendor/{name}", {"Host": "127.0.0.1:8000"})
             self.assertEqual(status, 200, name)
             self.assertGreater(len(body), 1000, name)
+
+    def test_desktop_session_token_requires_cookie_or_header_for_api(self):
+        tok = "secret-desktop-session-token-123"
+        sec_app = create_app(session_token=tok)
+
+        # Unauthenticated API call is blocked with 401.
+        s_unauth, _, _ = _request(sec_app, "GET", "/api/app/info", {"Host": "127.0.0.1:8000"})
+        self.assertEqual(s_unauth, 401)
+
+        # Wrong token is blocked with 401.
+        s_bad, _, _ = _request(
+            sec_app, "GET", "/api/app/info",
+            {"Host": "127.0.0.1:8000", "X-RapidFOAM-Token": "wrong"},
+        )
+        self.assertEqual(s_bad, 401)
+
+        # Matching header token succeeds.
+        s_hdr, _, _ = _request(
+            sec_app, "GET", "/api/app/info",
+            {"Host": "127.0.0.1:8000", "X-RapidFOAM-Token": tok},
+        )
+        self.assertEqual(s_hdr, 200)
+
+        # Visiting /?rf_token=<tok> redirects to / and sets HttpOnly SameSite=Strict cookie.
+        s_redir, head, _ = _request(sec_app, "GET", "/", {"Host": "127.0.0.1:8000"}, query=f"rf_token={tok}")
+        self.assertEqual(s_redir, 302)
+        self.assertEqual(head.get("location"), "/")
+        cookie_hdr = head.get("set-cookie", "")
+        self.assertIn(f"rf_session={tok}", cookie_hdr)
+        self.assertIn("httponly", cookie_hdr.lower())
+        self.assertIn("samesite=strict", cookie_hdr.lower())
+
+        # Subsequent API call with that cookie succeeds.
+        s_cookie, _, _ = _request(
+            sec_app, "GET", "/api/app/info",
+            {"Host": "127.0.0.1:8000", "Cookie": f"rf_session={tok}"},
+        )
+        self.assertEqual(s_cookie, 200)
 
 
 class StaticFrontEndTest(unittest.TestCase):

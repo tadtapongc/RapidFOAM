@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.10] - 2026-12-16
+
+### Security
+
+- **SLURM & cluster profile shell-injection validation.** Added `validate_slurm_fields()` in
+  `config.py` (enforced in both `config.validate()` and `POST /api/cluster/save-profile-defaults`)
+  and tightened `case_name` validation so untrusted `config.json` / `.rapidfoam-cluster.json` files
+  cannot inject shell commands into generated `run.sh` scripts.
+- **Per-launch desktop session token.** Desktop mode (`desktop.py` + `app.py`) now generates a
+  256-bit in-memory session token, exchanges `/?rf_token=...` for an `HttpOnly; SameSite=Strict`
+  cookie via `302 /`, and rejects unauthenticated `/api/*` requests from other local processes
+  with `401`.
+
 ## [1.11.9] - 2026-12-16
 
 ### Security

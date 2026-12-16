@@ -7,6 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter, Body, HTTPException
 
+from rapidfoam.config import validate_slurm_fields
 from rapidfoam.web import state as _state
 from rapidfoam.web.schemas import (
     SSHConnectRequest,
@@ -63,6 +64,12 @@ async def api_cluster_save_profile_defaults(payload: dict[str, Any] = _OPTIONAL_
         except (TypeError, ValueError):
             pass
     if isinstance(payload.get("slurm"), dict):
+        slurm_errors = validate_slurm_fields(payload["slurm"])
+        if slurm_errors:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid cluster profile SLURM settings: {'; '.join(slurm_errors)}",
+            )
         updated["slurm_defaults"] = dict(payload["slurm"])
     await asyncio.to_thread(save_cluster_config, updated)
     return {"saved": True, "slurm_defaults": updated.get("slurm_defaults")}

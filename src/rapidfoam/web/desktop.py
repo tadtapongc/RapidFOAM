@@ -19,6 +19,7 @@ import argparse
 import logging
 import multiprocessing
 import os
+import secrets
 import shutil
 import signal
 import socket
@@ -61,12 +62,13 @@ def pick_port(preferred: int = 8000, host: str = "127.0.0.1") -> int:
     raise RuntimeError("Could not bind a local port for RapidFOAM Studio")
 
 
-def wait_for_server(url: str, timeout: float = 15.0) -> bool:
+def wait_for_server(url: str, timeout: float = 15.0, headers: Optional[dict[str, str]] = None) -> bool:
     """Poll ``url`` until it answers HTTP 200 or ``timeout`` seconds elapse."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
-            with urllib.request.urlopen(url, timeout=1.0) as resp:
+            req = urllib.request.Request(url, headers=headers or {})
+            with urllib.request.urlopen(req, timeout=1.0) as resp:
                 if resp.status == 200:
                     return True
         except Exception:
@@ -178,6 +180,8 @@ def main(argv: Optional[list[str]] = None) -> None:
     args = parser.parse_args(argv)
 
     os.environ["RAPIDFOAM_DESKTOP"] = "1"
+    session_token = secrets.token_urlsafe(32)
+    os.environ["RAPIDFOAM_SESSION_TOKEN"] = session_token
     if args.data_dir:
         os.environ["RAPIDFOAM_DATA_DIR"] = str(Path(args.data_dir).expanduser().resolve())
 
@@ -206,7 +210,8 @@ def main(argv: Optional[list[str]] = None) -> None:
     server_thread = threading.Thread(target=server.run, name="rapidfoam-uvicorn", daemon=True)
     server_thread.start()
 
-    if not wait_for_server(f"{url}/api/app/info", timeout=15.0):
+    token_headers = {"X-RapidFOAM-Token": session_token}
+    if not wait_for_server(f"{url}/api/app/info", timeout=15.0, headers=token_headers):
         server.should_exit = True
         raise SystemExit("RapidFOAM Studio backend failed to start within 15 seconds.")
 
@@ -236,7 +241,8 @@ def main(argv: Optional[list[str]] = None) -> None:
                     log_file.write_text(msg + "\n", encoding="utf-8")
                     raise SystemExit(msg)
             for endpoint in ("/", "/api/app/info", "/api/config/schema-defaults", "/api/stl/list"):
-                with urllib.request.urlopen(f"{url}{endpoint}", timeout=5.0) as resp:
+                req = urllib.request.Request(f"{url}{endpoint}", headers=token_headers)
+                with urllib.request.urlopen(req, timeout=5.0) as resp:
                     if resp.status != 200:
                         msg = f"Smoke test failed for {endpoint}: HTTP {resp.status}"
                         log_file.write_text(msg + "\n", encoding="utf-8")
@@ -267,11 +273,12 @@ def main(argv: Optional[list[str]] = None) -> None:
         except Exception:
             pass
 
+    launch_url = f"{url}/?rf_token={session_token}"
     use_native = not args.browser and (args.window or sys.platform in ("win32", "darwin"))
     try:
-        opened_native = _launch_native_window(url, data_dir / ".webview") if use_native else False
+        opened_native = _launch_native_window(launch_url, data_dir / ".webview") if use_native else False
         if not opened_native:
-            _launch_browser_mode(url, data_dir, stop_event)
+            _launch_browser_mode(launch_url, data_dir, stop_event)
     finally:
         server.should_exit = True
         server_thread.join(timeout=3.0)
