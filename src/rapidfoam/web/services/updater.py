@@ -74,6 +74,14 @@ def is_desktop_mode() -> bool:
     return web_state.is_frozen() or os.environ.get("RAPIDFOAM_DESKTOP") == "1"
 
 
+def _velopack_source(vp: Any) -> Any:
+    """Build an explicit ``HttpSource`` so Velopack doesn't mis-detect github.com URLs as GithubSource."""
+    http_cls = getattr(vp, "HttpSource", None)
+    if callable(http_cls):
+        return http_cls(VELOPACK_FEED_URL)
+    return VELOPACK_FEED_URL
+
+
 def can_auto_update() -> bool:
     """True when running inside a frozen Velopack-managed installation."""
     if not web_state.is_frozen():
@@ -82,7 +90,7 @@ def can_auto_update() -> bool:
     if vp is None:
         return False
     try:
-        mgr = vp.UpdateManager(VELOPACK_FEED_URL)
+        mgr = vp.UpdateManager(_velopack_source(vp))
         app_id = mgr.get_app_id() if hasattr(mgr, "get_app_id") else getattr(mgr, "is_installed", True)
         return bool(app_id)
     except Exception:
@@ -213,7 +221,7 @@ def _check_via_velopack(auto_download: bool = True) -> Optional[dict[str, Any]]:
     if vp is None:
         return None
     try:
-        manager = vp.UpdateManager(VELOPACK_FEED_URL)
+        manager = vp.UpdateManager(_velopack_source(vp))
         pending_restart = (
             manager.get_update_pending_restart()
             if hasattr(manager, "get_update_pending_restart")

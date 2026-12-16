@@ -3462,9 +3462,15 @@ class DesktopAndUpdaterTests(unittest.TestCase):
         fake_asset = SimpleNamespace(Version="99.1.0", NotesMarkdown="Delta update")
         fake_info = SimpleNamespace(TargetFullRelease=fake_asset)
 
+        seen_sources: list[object] = []
+
+        class _FakeHttpSource:
+            def __init__(self, url: str):
+                self.url = url
+
         class _FakeManager:
-            def __init__(self, _url: str):
-                pass
+            def __init__(self, source):
+                seen_sources.append(source)
 
             def get_app_id(self) -> str:
                 return "RapidFOAMStudio"
@@ -3490,10 +3496,12 @@ class DesktopAndUpdaterTests(unittest.TestCase):
                 calls["apply_restart"] += 1
                 applied.set()
 
-        fake_vp = SimpleNamespace(UpdateManager=_FakeManager)
+        fake_vp = SimpleNamespace(UpdateManager=_FakeManager, HttpSource=_FakeHttpSource)
         with patch("rapidfoam.web.state.is_frozen", return_value=True), \
                 patch.object(updater, "_velopack_module", return_value=fake_vp):
             self.assertTrue(updater.can_auto_update())
+            self.assertIsInstance(seen_sources[-1], _FakeHttpSource)
+            self.assertEqual(seen_sources[-1].url, updater.VELOPACK_FEED_URL)
             res = asyncio.run(api_app_update_check(force=True))
             self.assertTrue(res["available"])
             self.assertTrue(res["can_auto_install"])

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-16
+
+### Fixed
+
+- **Velopack in-app updater feed URL (`HttpSource`).** Pass an explicit `velopack.HttpSource` for
+  `releases/latest/download` instead of a raw string so Velopack does not mis-detect the `github.com`
+  host as a `GithubSource` API URL (which caused a 404 and fell back to the manual Download link).
+
 ## [1.11.0] - 2026-12-16
 
 ### Added
