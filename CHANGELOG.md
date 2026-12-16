@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Benchmarks `ev_car` (the team's EV half car, private geometry pinned by SHA-256, cost-only budget
+  case) and `motorbike` (OpenFOAM v2606 tutorial `motorBike`, converted from its OBJ, cost-only
+  published reference). Both have `"cost_only": true` references (no experimental data).
+- `benchmarks/sensitivity.py`: a `reference` search role, reported but never a gate.
+
+### Changed
+- Finished sensitivity studies (specs, results, notes) and the cfMesh trial results moved to
+  `benchmarks/sensitivity/archive/` and `benchmarks/cfmesh/archive/`; `discover_studies()` still
+  finds them by name and `--record` writes next to the spec. The `fast` preset's evidence path now
+  points to `sensitivity/archive/results/search_fast_r2.json`.
+- Preset rebuild plan (`sensitivity/notes/preset_from_zero.md`): DrivAer §3.2 check recorded; budget
+  cases changed to the EV car (binding) and `motorBike` (reference); `auto_gap` kept on; Phase 1
+  drafted as ten dependency-ordered steps testing every result-affecting fixed setting (mesh
+  controls, both quality gates, two layer stacks, schemes, wall function, solver robustness,
+  refinement geometry, benchmark assumptions). No generated output changed.
+
 ## [1.11.10] - 2026-12-16
 
 ### Security

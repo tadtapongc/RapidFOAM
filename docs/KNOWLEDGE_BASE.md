@@ -55,8 +55,10 @@ src/rapidfoam/
 tests/              unittest suite, golden snapshots, js/ JSDOM tests
 benchmarks/         wind-tunnel validation cases (<name>/config.json + reference.json) + run_benchmark.py
   sensitivity.py    study tool: presets / variants / grid / mesh screens / preset searches
-  sensitivity/      study files (*.json), notes/ (run logs, plans), results/ (recorded reports)
-  cfmesh/           cfMesh twin and hybrid mesher experiments, wall_cells.py (first-cell heights)
+  sensitivity/      current study only: notes/preset_from_zero.md (plan), drafts/, spaces/, layer_map.py;
+                    finished studies (specs, results/, notes/) in sensitivity/archive/ (still loadable by name)
+  cfmesh/           cfMesh twin tool and wall_cells.py (first-cell heights); finished trial in cfmesh/archive/
+  ev_car/, motorbike/  cost-only budget / reference cases (no tunnel data; prepare_geometry.py pins a SHA-256)
 configs/config.json the documented example config the Studio loads first (other configs/ files are git-ignored);
                     ships with `stl_files: []` and a 5 L / 10 L domain
 stl/, cases/        user geometry and generated cases (git-ignored)
@@ -473,7 +475,7 @@ target / Custom coordinates (`updateDomainModeUI`; option labels from the factor
 
 | Suite | Command | Notes |
 | --- | --- | --- |
-| Python | `python -m unittest discover -s tests` | ~1,086 tests, a few seconds. Use the project `.venv` — the web tests fail to import without fastapi. Shell-script tests skip on Windows ("Requires Linux bash"); a plot test skips without matplotlib |
+| Python | `python -m unittest discover -s tests` | ~1,098 tests, a few seconds. Use the project `.venv` — the web tests fail to import without fastapi. Shell-script tests skip on Windows ("Requires Linux bash"); a plot test skips without matplotlib |
 | Coverage (CI gate) | `coverage run -m unittest discover tests && coverage report --fail-under=65` | |
 | Lint (CI gate) | `ruff check src tests` | rules E, W, F, I, B; line length 120; target py39 |
 | Types (informational) | `mypy` | `core`, `meshing`, `casegen` only; not blocking |
@@ -544,14 +546,24 @@ sides.
 `reference.json` (cite sources; tolerance fixed before the first run), the
 geometry (an analytic STL generator, or a dataset STL kept out of git when its
 licence requires), then `run_benchmark.py generate`, solve on HPC,
-`evaluate --record`, and a row in `benchmarks/README.md`.
+`evaluate --record`, and a row in `benchmarks/README.md`. A case with no
+experimental data sets `"cost_only": true` (null `cd`/`cl`; it measures cells and
+time only, e.g. `ev_car`, `motorbike`). External geometry is rebuilt by the
+case's `prepare_geometry.py`, which refuses any file whose SHA-256 differs from
+the frozen one. The team EV car is **private**: its STL is never committed or
+published (only its hash and measured numbers).
 
 **Run a sensitivity study or preset search** — write
 `benchmarks/sensitivity/<study>.json` with its question, decision rule and
 thresholds fixed before any run, then `sensitivity.py plan|generate|evaluate
 <study> [--record]` (generation of large studies on the cluster, with
 `--cases-root`). Keep a dated log in `sensitivity/notes/<study>.md`; the
-rules are in `benchmarks/README.md` §9–10.
+rules are in `benchmarks/README.md` §9–10. Search studies give each case a
+role: `tuning`, `heldback`, `budget` (gates cost) or `reference` (reported,
+never a gate). `discover_studies()` also finds `sensitivity/archive/*.json`
+(a current study of the same name wins); `--record` writes next to the spec.
+The active preset rebuild is `sensitivity/notes/preset_from_zero.md`: its
+Phase 1 (10 steps, pre-registered rules) must be followed as written.
 
 **Release** — bump `__version__` in `src/rapidfoam/__init__.py` (hatch reads
 it), move `[Unreleased]` in CHANGELOG to a dated version.

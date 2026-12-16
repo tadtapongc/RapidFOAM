@@ -18,7 +18,7 @@ npm ci && npm test                                              # JSDOM front-en
 ```
 
 - 32 tests skip on Windows, mostly shell scripts ("Requires Linux bash") — CI runs them on Ubuntu.
-  Expect 1,086 Python tests and 182 JS tests (2026-12-16).
+  Expect 1,098 Python tests and 182 JS tests (2026-12-16).
 - OpenFOAM is not installed locally; nothing here can run a real mesh/solve. Verify
   generation with tests, dry runs and goldens; real runs happen on the SLURM cluster.
 
@@ -69,5 +69,10 @@ npm ci && npm test                                              # JSDOM front-en
 - `configs/config.json` is the config the Studio loads first: keep its `stl_files` empty,
   Slurm settings generic (no institution-specific QoS/paths; club specifics live in `.rapidfoam-cluster.json`
   profiles), and every optional key either documented or `_`-prefixed (inactive).
+- Benchmarks and the preset study: `benchmarks/sensitivity/notes/preset_from_zero.md` is the
+  pre-registered plan (Phase 1 = 10 steps, still a draft awaiting run approval). Never change a rule,
+  threshold or reference value after seeing a result; record every run. Finished studies live in
+  `benchmarks/sensitivity/archive/` (still loadable by name). The team EV car (`benchmarks/ev_car`) is
+  **private**: never commit or publish its STL — only its SHA-256 and measured numbers.
 - Commits: conventional style (`feat(meshing): …`, `fix(postproc): …`, `docs: …`). Releases ship
   from annotated `v*` tags on `main` (`.github/workflows/release.yml`; `dev` branch was retired 2026-12-16).

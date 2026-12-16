@@ -6,9 +6,12 @@ layer studies, the cfMesh trial) are in `benchmarks/sensitivity/archive/` and
 `benchmarks/cfmesh/archive/`, unchanged. File names cited below without a path refer to them.
 
 **Status: approved by the user 2026-12-14 (revision 4, after three independent audits, §14). Search
-design and compute decided 2026-12-14 (one multi-objective search, §6 and §10). Nothing is built,
-generated or run. Decisions 2–7 in §12 are still open and are settled before the rules they feed are
-frozen.** It replaces the round 3 plan (`preset_bayes_search.md`), which
+design and compute decided 2026-12-14 (one multi-objective search, §6 and §10). **Phase 0 under
+way (2026-12-16):** the domain, grading, §3.2 DrivAer and window checks are run and recorded (§6);
+the budget cases changed to the team's EV car and `motorBike` (§4); Phase 1 is drafted as ten
+dependency-ordered steps with its bar adopted (§6, §12 item 10) and **awaits the user's approval to
+run**; no Phase 1, 2 or later run has started. The remaining open decisions are listed in §12 and
+are settled before the rules they feed are frozen.** It replaces the round 3 plan (`preset_bayes_search.md`), which
 is kept as the record of what was planned before, with only a superseded note added at its top. `search_standard_r1` was stopped by
 the user on 2026-12-14 at 9 of 210 runs (`search_standard_r1.md`); its runs are not used here
 (§2).
