@@ -1,7 +1,8 @@
 # RapidFOAM — guide for Claude
 
 STL + JSON config → runnable OpenFOAM **v2606** external-aero case (snappyHexMesh +
-simpleFoam, k-ω SST), plus post-processing and a FastAPI/JS Web Studio. Built for an
+simpleFoam, k-ω SST), plus post-processing and **RapidFOAM Studio** (FastAPI/JS web app and
+standalone Windows/Linux desktop app packaged with PyInstaller + Velopack). Built for an
 FSAE team. Architecture, data flow and how-tos: **[docs/KNOWLEDGE_BASE.md](docs/KNOWLEDGE_BASE.md)**
 — read the relevant section before non-trivial changes. User docs: README.md.
 
@@ -17,7 +18,7 @@ npm ci && npm test                                              # JSDOM front-en
 ```
 
 - 32 tests skip on Windows, mostly shell scripts ("Requires Linux bash") — CI runs them on Ubuntu.
-  Expect 1,057 Python tests and 167 JS tests (2026-12-15).
+  Expect 1,079 Python tests and 182 JS tests (2026-12-16).
 - OpenFOAM is not installed locally; nothing here can run a real mesh/solve. Verify
   generation with tests, dry runs and goldens; real runs happen on the SLURM cluster.
 
@@ -39,8 +40,13 @@ npm ci && npm test                                              # JSDOM front-en
   Python 3.6 (no annotations, stdlib only). Core package has zero runtime dependencies.
 - Ruff: E/W/F/I/B, line length 120. Keep imports sorted.
 - Mesh-changing heuristics stay **off by default** unless the user decides otherwise.
-- Web: validate `case_name`/job ids with the regexes in `web/state.py`, `shlex.quote`
-  remote paths, keep CORS and the bind host local-only.
+- Web & Desktop: validate `case_name`/job ids with the regexes in `web/state.py`, `shlex.quote`
+  remote paths, keep CORS and the bind host local-only. Pass `creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)`
+  on Windows `subprocess` calls in `web/` (windowed `console=False` builds). Use Studio's themed
+  `showConfirmDialog()` instead of native browser `confirm()`/`alert()`/`prompt()`. In
+  `web/services/updater.py`, always pass explicit `velopack.HttpSource(VELOPACK_FEED_URL)` and never
+  spawn `wait_exit_then_apply_updates(..., restart=False)` during background download (apply-on-exit
+  runs only from `desktop.py`'s normal-exit `finally` block).
 - Every bug fix gets a regression test (`tests/test_regressions.py` or the module's test); Studio
   behaviour gets a JSDOM test in `tests/js/`.
 - New config option checklist: default + `validate()` + consumer + test + README table +
@@ -56,7 +62,8 @@ npm ci && npm test                                              # JSDOM front-en
 - Auto domain: built-in factors are 4 L upstream / 8 L downstream / 4 W / 4 H
   (`meshing/domain.py`). They move to 5 L / 10 L only together with the rebuilt presets;
   until then `configs/config.json` sets 5 / 10 itself. Blockage sizing stays opt-in.
-- `configs/config.json` is the config the Studio loads first: keep its `stl_files` empty
-  and every optional key either documented or `_`-prefixed (inactive).
+- `configs/config.json` is the config the Studio loads first: keep its `stl_files` empty,
+  Slurm settings generic (no institution-specific QoS/paths; club specifics live in `.rapidfoam-cluster.json`
+  profiles), and every optional key either documented or `_`-prefixed (inactive).
 - Commits: conventional style (`feat(meshing): …`, `fix(postproc): …`, `docs: …`). Releases ship
-  from annotated `v*` tags on `main`.
+  from annotated `v*` tags on `main` (`.github/workflows/release.yml`; `dev` branch was retired 2026-12-16).

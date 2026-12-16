@@ -22,7 +22,8 @@ Then read, as needed:
 
 - Commit only when the owner asks. A requested commit also pushes `main` and fast-forwards the
   cluster checkout — only when each is a clean fast-forward; otherwise stop and ask.
-- Never commit `.claude/`, `datasets/`, `docs/poster/`, thesis PDFs, DrivAer geometry or secrets.
+- Never commit `.claude/`, `datasets/`, `docs/poster/`, `*.rapidfoam-cluster.json`, thesis PDFs,
+  DrivAer geometry or secrets.
 - Ask before cancelling cluster jobs, deleting cases or folders, expensive submissions, downloads,
   and pushing tags or releases. Never ask for, type or store a password.
 - Report honestly: say what was verified (tests, dry run, Studio check) and what was not

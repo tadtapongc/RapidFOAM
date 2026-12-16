@@ -263,13 +263,23 @@ Files that run **outside** this package, on the cluster:
   `Cache-Control: no-cache` because the script URLs have no version — the
   browser revalidates every load (304 when unchanged), so an updated Studio
   never runs a stale `app.js`.
-- `routers/` — `config` (schema defaults, templates), `stl` (list/upload),
+- `routers/` — `app_meta` (desktop version/runtime info, Velopack/GitHub update status & install),
+  `config` (schema defaults, templates), `stl` (list/upload),
   `case` (domain-box preview, generate-and-submit, refinement study,
-  submit/cancel/download), `cases` (list/delete), `cluster` (SSH connect,
-  `POST /api/cluster/resources`), `telemetry` (forces, residuals, solver,
+  submit/cancel/download), `cases` (list/delete with own-workspace and running-job guards),
+  `cluster` (SSH connect, auto-connect, 1-click Ed25519 key setup, member workspace switcher,
+  cluster profile defaults, `POST /api/cluster/resources`), `telemetry` (forces, residuals, solver,
   mesh, surface, grid, logs, trust, export).
 - `services/` — FastAPI-free helpers (geometry preview, telemetry parsing,
-  download worker, `slurm`). Put logic here, keep routers thin.
+  download worker, `slurm`, `updater`). Put logic here, keep routers thin.
+- `desktop.py` + `packaging/` — standalone zero-terminal launcher (`pywebview` on Windows/macOS,
+  Chromium `--app=` / browser fallback on Linux), frozen writable workspace (`Documents/RapidFOAM`
+  on Windows, `~/RapidFOAM` on Linux/macOS), PyInstaller `--onedir` spec (`rapidfoam_studio.spec`
+  with Windows `VSVersionInfo`), and Velopack builder (`build_desktop.py`, `--packAuthors`,
+  binary delta `.nupkg` patches via `.github/workflows/release.yml`). `services/updater.py` uses
+  explicit `velopack.HttpSource(VELOPACK_FEED_URL)` for background downloads and defers
+  `wait_exit_then_apply_updates(..., restart=False)` strictly to `desktop.py`'s normal-exit
+  `finally` block so it never races with `apply_updates_and_restart`.
 - `services/slurm.py` — the Cluster & jobs resource picture. Pure parsers:
   the router runs `overview_command` (one SSH round trip: running and pending
   jobs, QoS limits, partition nodes, per-node allocation) and passes the text
@@ -290,12 +300,17 @@ Files that run **outside** this package, on the cluster:
   re-encrypted on the next save.
 - `ssh_client.py` — Paramiko wrapper; every method is serialised by a lock
   (Paramiko is not thread-safe). SLURM submit / graceful cancel
-  (`stopAt writeNow`, then wait) / atomic directory download. Downloads use
+  (`stopAt writeNow`, then wait) / atomic directory download / zero-code direct case upload
+  (`upload_case_directory()` with SHA-256 STL caching in `<workspace>/stl/` and atomic temp-file
+  `mv -f` + hardlinks into `constant/triSurface/`, requiring no RapidFOAM checkout on the cluster) /
+  per-device Ed25519 key setup (`setup_device_key()`). Downloads use
   `env GZIP=-1 tar -czf` — gzip level 1 halves the transfer, and the cluster's
-  tar 1.26 cannot take `--use-compress-program` options. Because of the lock,
+  tar 1.26 cannot take `--use-compress-program` options. All Windows `subprocess` calls (`icacls`,
+  `netstat`, `taskkill`) must pass `CREATE_NO_WINDOW`. Because of the lock,
   any SSH call blocks every other SSH call; keep them short.
 - `static/js/` — plain browser scripts, no bundler: `app.js` (main
-  controller `CFDApp`), `viewer.js` (`STLViewer`, Three.js r128),
+  controller `CFDApp`, themed `showConfirmDialog()` — never raw browser `confirm()`/`alert()`),
+  `viewer.js` (`STLViewer`, Three.js r128),
   `charts.js` (Chart.js), `telemetry2d.js`, `telemetry3d.js`. Classes attach
   to `window`.
 
@@ -453,13 +468,13 @@ target / Custom coordinates (`updateDomainModeUI`; option labels from the factor
 
 | Suite | Command | Notes |
 | --- | --- | --- |
-| Python | `python -m unittest discover -s tests` | ~690 tests, a few seconds. Use the project `.venv` — the web tests fail to import without fastapi. Shell-script tests skip on Windows ("Requires Linux bash"); a plot test skips without matplotlib |
+| Python | `python -m unittest discover -s tests` | ~1,079 tests, a few seconds. Use the project `.venv` — the web tests fail to import without fastapi. Shell-script tests skip on Windows ("Requires Linux bash"); a plot test skips without matplotlib |
 | Coverage (CI gate) | `coverage run -m unittest discover tests && coverage report --fail-under=65` | |
 | Lint (CI gate) | `ruff check src tests` | rules E, W, F, I, B; line length 120; target py39 |
 | Types (informational) | `mypy` | `core`, `meshing`, `casegen` only; not blocking |
-| Front end | `npm ci && npm test` | Node ≥ 18; JSDOM loads the real `static/js` files via `tests/js/harness.mjs` |
+| Front end | `npm ci && npm test` | Node ≥ 18; 182 JSDOM tests loading real `static/js` files via `tests/js/harness.mjs` |
 
-CI (`.github/workflows/ci.yml`), on pushes and PRs to `main` and `dev`:
+CI (`.github/workflows/ci.yml`), on pushes and PRs to `main` (and `.github/workflows/release.yml` on `v*` tags):
 one Linux / Python 3.12 job runs lint, mypy, the coverage gate and the
 package build (with the `plot` extra); the Ubuntu + Windows × Python 3.9–3.14
 matrix installs only `.[web]` and runs the tests; a separate Node 20 job runs
