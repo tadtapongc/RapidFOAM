@@ -16,7 +16,8 @@ coefficients, convergence, mesh quality, surface integrity and near-wall y+ — 
 reported instead of silently producing wrong numbers.
 
 It is the aerodynamics pipeline of **Rapidamente Formula Student** (Chulalongkorn University),
-used through a command line or a browser-based **Web Studio**.
+used through a standalone **RapidFOAM Studio** desktop app (Windows & Linux), a browser UI, or
+the command line.
 
 ![RapidFOAM Web Studio — Case setup](docs/screenshots/studio_case_setup.png)
 
@@ -247,12 +248,20 @@ Being honest about these is part of trusting the results:
 
 ### Desktop app (recommended — no Python or terminal required)
 
-Download the standalone **RapidFOAM Studio** desktop app (includes automatic updates from GitHub Releases; stores your `configs/`, `stl/`, and `cases/` in `Documents\RapidFOAM\` on Windows or `~/RapidFOAM/` on Linux):
+Download the standalone **RapidFOAM Studio** desktop app (no Python or terminal needed; downloads
+small binary delta updates automatically in the background and applies them on restart; stores your
+`configs/`, `stl/`, and `cases/` in `Documents\RapidFOAM\` on Windows or `~/RapidFOAM/` on Linux):
 
-- **Windows installer:** [RapidFOAMStudio-win-Setup.exe](https://github.com/tadtapongc/RapidFOAM/releases/latest/download/RapidFOAMStudio-win-Setup.exe) *(per-user install, Start Menu shortcut, built-in updater)*
+- **Windows installer:** [RapidFOAMStudio-win-Setup.exe](https://github.com/tadtapongc/RapidFOAM/releases/latest/download/RapidFOAMStudio-win-Setup.exe) *(per-user install, Start Menu shortcut, automatic background updates)*
 - **Windows portable:** [RapidFOAMStudio-win-Portable.zip](https://github.com/tadtapongc/RapidFOAM/releases/latest/download/RapidFOAMStudio-win-Portable.zip)
 - **Linux:** [RapidFOAMStudio.AppImage](https://github.com/tadtapongc/RapidFOAM/releases/latest/download/RapidFOAMStudio.AppImage) *(`chmod +x RapidFOAMStudio.AppImage && ./RapidFOAMStudio.AppImage`)*
 - **All releases & checksums:** [GitHub Releases](https://github.com/tadtapongc/RapidFOAM/releases/latest) (`SHA256SUMS.txt`)
+
+**Connecting a club / HPC cluster:** Click the **Cluster** button in the top-right bar, optionally
+import a shared `.rapidfoam-cluster.json` club profile (no credentials included), sign in with
+password or SSH key, enable **1-click passwordless login** if desired, and choose or create your
+**Member workspace**. RapidFOAM does not need to be installed on the cluster — generated cases
+upload directly with SHA-256 STL caching.
 
 ### From source (CLI or browser Web Studio)
 
@@ -301,14 +310,17 @@ Console scripts:
 
 ## Usage
 
-### Web Studio
+### Desktop & Web Studio
+
+Launch the installed **RapidFOAM Studio** desktop app, or run from source:
 
 ```bash
-rapidfoam-studio        # or: python -m rapidfoam.web.app   (--port, --no-browser, --restart)
+rapidfoam-desktop       # standalone desktop window (pip install -e ".[desktop]")
+rapidfoam-studio        # browser UI at http://127.0.0.1:8000 (--port, --no-browser, --restart)
 ```
 
 1. **Upload geometry**: drop STL files (ASCII or binary) into the 3D viewer. Multiple parts (chassis, wings…)
-   are shown together.
+   are shown together with per-part visibility toggles and a resizable viewport splitter.
 2. **Configure**: set velocity, fidelity, ground clearance and symmetry. The yellow domain box
    updates live. The domain choice under Domain & ground is **Auto** (walls at multiples of the body's
    size), **Auto + blockage target** (sets `domain.blockage`, 0.5 % unless you change it, and moves the side
@@ -323,11 +335,16 @@ rapidfoam-studio        # or: python -m rapidfoam.web.app   (--port, --no-browse
    add your own (`mesh_params.extra_refinement_regions`): **New box around geometry** starts one, the
    corner and level fields redraw it as you type, and **Add / update box** keeps it.
 3. **Run**: **Generate Case** writes `cases/<case_name>/`. **Cluster SSH** connects to a SLURM
-   cluster, uploads the case and submits the job. You can also cancel it gracefully and download the
-   finished case with progress shown; downloads finish completely or leave nothing behind.
-4. **Monitor**: force and residual histories, coefficients (Cd, Cl, Cs, moments), aero balance /
-   centre of pressure, per-part build-up, 2D/3D load views, and Mesh Quality and Surface panels.
-   Coefficients can be recomputed with new reference values without re-running.
+   cluster (supporting shareable `.rapidfoam-cluster.json` profiles, 1-click Ed25519 key setup,
+   per-member workspaces on shared accounts, and auto-connect), uploads the generated case directly
+   with SHA-256 STL caching (no RapidFOAM install required on the cluster), and submits the job.
+   You can cancel gracefully (with teammate-job guards), download finished cases atomically, and
+   delete finished cases in your own workspace from the **Archive** tab.
+4. **Monitor**: run-recipe and stage-timing strip (wall time & core-hours), force and residual
+   histories, coefficients (Cd, Cl, Cs, moments), aero balance / centre of pressure, per-part
+   build-up (drag/downforce share and pressure vs. viscous split), 2D/3D load views, inline
+   boundary-layer histograms, and Mesh Quality and Surface panels. Coefficients can be recomputed
+   with new reference values without re-running.
 
 ### Command line
 
@@ -660,14 +677,15 @@ RapidFOAM/
 │   ├── casegen/       # case assembly: solver dicts, fields, run scripts
 │   ├── runtime/       # scripts copied into cases / run on the cluster
 │   ├── postproc/      # parsers and verdicts (forces, checkMesh, surfaceCheck, y+, grid study)
-│   └── web/           # FastAPI Studio: routers, services, SSH client, static JS front end
+│   └── web/           # FastAPI Studio: desktop launcher, routers, services, SSH client, static JS UI
+├── packaging/         # PyInstaller spec, Velopack desktop builder, app icons
 ├── tests/             # unit, regression, golden-snapshot and architecture tests; js/ for the front end
 ├── benchmarks/        # validation cases, reference data, recorded results
-├── docs/              # KNOWLEDGE_BASE.md and Web Studio screenshots
-├── configs/           # case configs (config.json is the documented example)
+├── docs/              # KNOWLEDGE_BASE.md and Studio screenshots
+├── configs/           # generic starter config (config.json) and templates
 ├── stl/, cases/       # your geometry and generated cases (git-ignored)
 ├── setup_case.py, read_forces.py, run_app.bat, run_app.sh
-└── CHANGELOG.md
+└── CHANGELOG.md, SECURITY.md
 ```
 
 ---
