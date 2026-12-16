@@ -275,6 +275,12 @@ def main(argv: Optional[list[str]] = None) -> None:
     finally:
         server.should_exit = True
         server_thread.join(timeout=3.0)
+        try:
+            from rapidfoam.web.services.updater import apply_staged_update_on_exit
+
+            apply_staged_update_on_exit()
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":

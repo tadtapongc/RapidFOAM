@@ -3528,7 +3528,9 @@ class DesktopAndUpdaterTests(unittest.TestCase):
             self.assertEqual(st["progress"], 100)
             self.assertTrue(st["ready_to_restart"])
             self.assertEqual(calls["download"], 1)
-            self.assertEqual(calls["wait_exit"], 1)
+            # Must NOT spawn a premature Update.exe --norestart during background download
+            # (it would race with apply_updates_and_restart and prevent the app from relaunching).
+            self.assertEqual(calls["wait_exit"], 0)
 
             # Clicking "Restart to update" applies immediately without re-downloading.
             inst = asyncio.run(api_app_update_install())
@@ -3537,6 +3539,25 @@ class DesktopAndUpdaterTests(unittest.TestCase):
             self.assertTrue(applied.wait(timeout=2.0))
             self.assertEqual(calls["download"], 1)
             self.assertEqual(calls["apply_restart"], 1)
+            # Shutdown hook is a no-op once an explicit restart is underway.
+            self.assertFalse(updater.apply_staged_update_on_exit())
+            self.assertEqual(calls["wait_exit"], 0)
+
+        # Separate scenario: closing the app normally (X) with a staged update applies silently on exit.
+        updater.clear_update_cache()
+        dl_gate.set()
+        with patch("rapidfoam.web.state.is_frozen", return_value=True), \
+                patch.object(updater, "_velopack_module", return_value=fake_vp):
+            asyncio.run(api_app_update_check(force=True))
+            deadline = _time.monotonic() + 2.0
+            while _time.monotonic() < deadline:
+                if asyncio.run(api_app_update_status())["ready_to_restart"]:
+                    break
+                _time.sleep(0.01)
+            self.assertTrue(updater.apply_staged_update_on_exit())
+            self.assertEqual(calls["wait_exit"], 1)
+            self.assertFalse(updater.apply_staged_update_on_exit())
+            self.assertEqual(calls["wait_exit"], 1)
 
     def test_desktop_pick_port_returns_bindable_port(self):
         from rapidfoam.web.desktop import pick_port

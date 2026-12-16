@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.6] - 2026-12-16
+
+### Fixed
+
+- **Fix "Restart to update" shutting down instead of relaunching.** Stopped spawning a premature
+  `wait_exit_then_apply_updates(..., restart=False)` helper right after background download (which
+  raced with `apply_updates_and_restart` for Velopack's lock and won with `Restart: false`).
+  Moved silent apply-on-exit into `apply_staged_update_on_exit()` called only from `desktop.py`'s
+  normal-exit `finally` block when not already restarting.
+
 ## [1.11.5] - 2026-12-16
 
 ### Fixed

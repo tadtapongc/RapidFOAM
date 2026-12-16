@@ -28,11 +28,10 @@ _lock = threading.Lock()
 _cached_result: Optional[dict[str, Any]] = None
 _cached_at: float = 0.0
 _pending_velopack: Optional[tuple[Any, Any]] = None  # (UpdateManager, UpdateInfo | VelopackAsset)
-_download_state: str = "idle"  # idle | downloading | ready | restarting | error
+_download_state: str = "idle"  # idle | downloading | ready | restarting | exiting | error
 _download_progress: int = 0
 _download_error: Optional[str] = None
 _download_thread: Optional[threading.Thread] = None
-_exit_apply_registered: bool = False
 
 _SEMVER_RE = re.compile(r"^\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?")
 
@@ -135,24 +134,30 @@ def _decorate_status(result: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def _register_apply_on_exit(manager: Any, target: Any) -> None:
-    """Stage the downloaded update to apply silently if the user closes the app normally."""
-    global _exit_apply_registered
+def apply_staged_update_on_exit() -> bool:
+    """Apply an already-downloaded update silently when the user closes the window normally.
+
+    Called only from ``desktop.py``'s shutdown path — never during background download — so
+    no ``Update.exe --norestart`` helper can race with an explicit ``apply_updates_and_restart``.
+    """
+    global _download_state
     with _lock:
-        if _exit_apply_registered:
-            return
-        _exit_apply_registered = True
+        if _download_state != "ready" or _pending_velopack is None:
+            return False
+        manager, target = _pending_velopack
+        _download_state = "exiting"
     fn = getattr(manager, "wait_exit_then_apply_updates", None)
-    if callable(fn):
+    if not callable(fn):
+        return False
+    try:
         try:
             fn(target, silent=True, restart=False)
         except TypeError:
-            try:
-                fn(target)
-            except Exception as exc:
-                log.debug("wait_exit_then_apply_updates skipped: %s", exc)
-        except Exception as exc:
-            log.debug("wait_exit_then_apply_updates skipped: %s", exc)
+            fn(target)
+        return True
+    except Exception as exc:
+        log.debug("wait_exit_then_apply_updates on exit skipped: %s", exc)
+        return False
 
 
 def _download_with_progress(manager: Any, info: Any) -> None:
@@ -187,7 +192,6 @@ def _download_with_progress(manager: Any, info: Any) -> None:
         _download_state = "ready"
         _download_progress = 100
         _download_error = None
-    _register_apply_on_exit(manager, info)
 
 
 def _start_background_download(manager: Any, info: Any) -> None:
@@ -214,7 +218,7 @@ def _start_background_download(manager: Any, info: Any) -> None:
 
 def _check_via_velopack(auto_download: bool = True) -> Optional[dict[str, Any]]:
     """Attempt an update check using Velopack when installed in a frozen app."""
-    global _pending_velopack, _download_state, _download_progress, _download_error, _exit_apply_registered
+    global _pending_velopack, _download_state, _download_progress, _download_error
     if not web_state.is_frozen():
         return None
     vp = _velopack_module()
@@ -238,7 +242,6 @@ def _check_via_velopack(auto_download: bool = True) -> Optional[dict[str, Any]]:
             _download_state = "idle"
             _download_progress = 0
             _download_error = None
-            _exit_apply_registered = False
         return _decorate_status({
             "checked": True,
             "available": False,
@@ -273,9 +276,7 @@ def _check_via_velopack(auto_download: bool = True) -> Optional[dict[str, Any]]:
             _download_progress = 100
             _download_error = None
 
-    if already_staged:
-        _register_apply_on_exit(manager, pending_restart)
-    elif auto_download and info is not None:
+    if not already_staged and auto_download and info is not None:
         _start_background_download(manager, info)
 
     return _decorate_status({
@@ -402,7 +403,7 @@ def get_update_status() -> dict[str, Any]:
 def clear_update_cache() -> None:
     """Clear cached update status (used by tests)."""
     global _cached_result, _cached_at, _pending_velopack
-    global _download_state, _download_progress, _download_error, _download_thread, _exit_apply_registered
+    global _download_state, _download_progress, _download_error, _download_thread
     with _lock:
         _cached_result = None
         _cached_at = 0.0
@@ -411,7 +412,6 @@ def clear_update_cache() -> None:
         _download_progress = 0
         _download_error = None
         _download_thread = None
-        _exit_apply_registered = False
 
 
 def install_pending_update() -> dict[str, Any]:
