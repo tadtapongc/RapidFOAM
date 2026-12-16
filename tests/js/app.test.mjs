@@ -3636,6 +3636,62 @@ test('Member workspace dropdown lets users pick existing names or create a new m
   app.destroy();
 });
 
+test('SSH modal stays open after key connect when shared base path has member switcher', async () => {
+  const app = await makeApp(`
+    <div id="ssh-modal" style="display:flex"></div>
+    <input id="ssh-host" value="escience0.sc.chula.ac.th" />
+    <input id="ssh-port" value="22" />
+    <input id="ssh-username" value="tadtapongc" />
+    <input id="ssh-keypath" value="C:/Users/me/.ssh/id_ed25519" />
+    <input id="ssh-basepath" value="/work/project/escience/Rapidamente" />
+    <input id="ssh-remotepath" value="" />
+    <div id="ssh-error-alert" style="display:none"></div>
+    <div id="ssh-success-alert" style="display:none"></div>
+    <button id="btn-connect-ssh-submit">Connect</button>
+    <button id="btn-cancel-ssh">Cancel</button>
+    <div id="ssh-post-connect" style="display:none">
+      <div id="ssh-health-badges"></div>
+      <div id="ssh-member-switcher-row" style="display:none">
+        <select id="ssh-existing-member-select"></select>
+        <input id="ssh-new-member-input" style="display:none" />
+        <button id="btn-switch-member">Switch</button>
+      </div>
+      <div id="ssh-key-upgrade-row" style="display:none"></div>
+    </div>
+  `);
+  const doc = app._window.document;
+  app.clusterMemberName = 'tadtapongc';
+  app._sshAuthTab = 'key';
+  app.refreshQueue = () => {};
+  app.loadCasesArchive = () => {};
+  app.showToast = () => {};
+  let scheduledClose = false;
+  const origSetTimeout = globalThis.setTimeout;
+  app._window.setTimeout = (fn, ms) => { scheduledClose = true; return origSetTimeout(fn, ms); };
+  app._window.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      connected: true,
+      remote_host: 'escience0.sc.chula.ac.th',
+      remote_base_path: '/work/project/escience/Rapidamente',
+      remote_repo_path: '/work/project/escience/Rapidamente/tadtapongc',
+      member_name: 'tadtapongc',
+      existing_members: ['ploy', 'tadtapongc'],
+      workspace_ready: true,
+      slurm_available: true,
+      openfoam_found: true,
+      auth_mode: 'key',
+    }),
+  });
+
+  await app.submitSSHConnect();
+  assert.equal(scheduledClose, false, 'modal must stay open so user can switch/create member');
+  assert.equal(doc.getElementById('ssh-modal').style.display, 'flex');
+  assert.equal(doc.getElementById('ssh-member-switcher-row').style.display, '');
+  assert.equal(doc.getElementById('btn-cancel-ssh').textContent, 'Done');
+  app.destroy();
+});
+
 test('Cases Archive renders Delete button enabled on finished cases and disabled while running', async () => {
   const app = await makeApp(`
     <span id="archive-count-badge"></span>

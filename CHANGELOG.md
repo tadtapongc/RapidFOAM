@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.5] - 2026-12-16
+
+### Fixed
+
+- **Keep Cluster Connect modal open for Member workspace selection.** Stopped auto-closing the SSH
+  modal 900 ms after connecting when a shared base folder (`remote_base_path`) is configured, scrolled
+  the post-connect Member workspace switcher into view with a **Done** button, and cached the
+  auto-connect / connect payload so clicking the green **Connected** pill immediately shows the
+  Member workspace dropdown without reconnecting.
+
 ## [1.11.4] - 2026-12-16
 
 ### Fixed

@@ -3744,8 +3744,17 @@ class CFDApp {
 
     const err = document.getElementById('ssh-error-alert');
     const succ = document.getElementById('ssh-success-alert');
+    const cancelBtn = document.getElementById('btn-cancel-ssh');
+    const postConnect = document.getElementById('ssh-post-connect');
     if (err) err.style.display = 'none';
     if (succ) succ.style.display = 'none';
+    if (this.clusterConnected && this._lastClusterConnectData) {
+      this.renderSSHPostConnect(this._lastClusterConnectData);
+      if (cancelBtn) cancelBtn.textContent = 'Done';
+    } else {
+      if (postConnect) postConnect.style.display = 'none';
+      if (cancelBtn) cancelBtn.textContent = 'Cancel';
+    }
     modal.style.display = 'flex';
   }
 
@@ -4179,6 +4188,7 @@ class CFDApp {
       if (!res.ok) throw new Error(data.detail || 'Could not switch workspace');
 
       if (newInput) newInput.value = '';
+      this._lastClusterConnectData = data;
       this.clusterMemberName = CFDApp.normalizeMemberName(data.member_name || member);
       this.maybePrefixCaseName();
       if (data.remote_repo_path) this.setValText('disp-remote-repo', data.remote_repo_path);
@@ -4255,6 +4265,7 @@ class CFDApp {
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Connection failed');
 
+      this._lastClusterConnectData = data;
       this.clusterMemberName = CFDApp.normalizeMemberName(data.member_name || memberName);
       this.maybePrefixCaseName();
       if (data.remote_repo_path) this.setValText('disp-remote-repo', data.remote_repo_path);
@@ -4268,10 +4279,15 @@ class CFDApp {
       this.refreshQueue();
       this.loadCasesArchive?.();
 
-      // Keep modal open briefly if the user can upgrade to a passwordless key or pick/create a member folder.
+      // Keep the modal open whenever post-connect actions are shown (member workspace switcher or
+      // one-click passwordless key setup) so the user can pick/create a member before closing.
       const hasFollowUpActions = data.auth_mode === 'password'
-        || (Boolean(data.remote_base_path) && !data.member_name);
-      if (!hasFollowUpActions) {
+        || Boolean(data.remote_base_path);
+      const cancelBtn = document.getElementById('btn-cancel-ssh');
+      if (hasFollowUpActions) {
+        if (cancelBtn) cancelBtn.textContent = 'Done';
+        document.getElementById('ssh-post-connect')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      } else {
         setTimeout(() => {
           this.closeSSHModal();
         }, 900);
@@ -4294,11 +4310,13 @@ class CFDApp {
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.connected) {
+        this._lastClusterConnectData = data;
         if (data.member_name) {
           this.clusterMemberName = CFDApp.normalizeMemberName(data.member_name);
           this.maybePrefixCaseName();
         }
         if (data.remote_repo_path) this.setValText('disp-remote-repo', data.remote_repo_path);
+        this.renderSSHPostConnect(data);
         this.updateClusterStatusBadge(true, data.username, data.host);
         this.showToast(`Auto-connected to ${data.host}`, 'success');
         this.refreshQueue();
