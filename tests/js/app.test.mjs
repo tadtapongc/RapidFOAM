@@ -3236,6 +3236,16 @@ test('initFieldTooltips converts static hints to info buttons and keeps live rea
   assert.ok(tip.classList.contains('is-visible'));
   assert.equal(tip.textContent, 'Growth (standard 1.10).');
 
+  // Clicking pins the tooltip open across mouseleave until clicked again or Escape
+  helpBtn.click();
+  assert.ok(helpBtn.classList.contains('is-pinned'));
+  assert.ok(tip.classList.contains('is-visible'));
+  helpBtn.dispatchEvent(new app._window.Event('mouseleave'));
+  assert.ok(tip.classList.contains('is-visible'), 'pinned tooltip stays open on mouseleave');
+  helpBtn.click();
+  assert.ok(!helpBtn.classList.contains('is-pinned'));
+  assert.ok(!tip.classList.contains('is-visible'));
+
   app.destroy();
   assert.equal(doc.getElementById('studio-tooltip'), null, 'destroy removes floating tooltip');
 });
@@ -3261,4 +3271,128 @@ test('About modal opens from the navbar brand button and closes on button or Esc
   assert.equal(modal.style.display, 'flex');
   doc.dispatchEvent(new app._window.KeyboardEvent('keydown', { key: 'Escape' }));
   assert.equal(modal.style.display, 'none');
+});
+
+test('renderRunSummary populates recipe & timing chips and hides when unavailable', async () => {
+  const app = await makeApp(`
+    <div id="telemetry-run-strip" style="display: none;">
+      <div id="run-summary-recipe"></div>
+      <div id="run-summary-timing"></div>
+    </div>
+  `);
+  const doc = app._window.document;
+  app.renderRunSummary({
+    available: true,
+    fidelity: 'standard',
+    n_procs: 16,
+    turbulence_model: 'kOmegaSST',
+    blockage_pct: 0.5,
+    grading: 'core R=8',
+    base_cell_m: 0.102,
+    y_plus_target: 40,
+    ground_mode: 'moving',
+    div_u: 'limitedLinearV 1',
+    timing: { mesh_seconds: 660, solver_seconds: 3600, core_hours: 18.93 },
+  });
+  assert.equal(doc.getElementById('telemetry-run-strip').style.display, 'flex');
+  const recipeHtml = doc.getElementById('run-summary-recipe').innerHTML;
+  const timingHtml = doc.getElementById('run-summary-timing').innerHTML;
+  assert.ok(recipeHtml.includes('standard'), recipeHtml);
+  assert.ok(recipeHtml.includes('0.5% · core R=8'), recipeHtml);
+  assert.ok(recipeHtml.includes('102 mm'), recipeHtml);
+  assert.ok(timingHtml.includes('18.93 core-h'), timingHtml);
+
+  app.renderRunSummary(null);
+  assert.equal(doc.getElementById('telemetry-run-strip').style.display, 'none');
+});
+
+test('renderTelemetryAnalysis shows per-part share and pressure/viscous drag split', async () => {
+  const app = await makeApp(`
+    <table><tbody id="coeff-summary-tbody"></tbody></table>
+    <span id="coeff-source-badge"></span><span id="ref-source-badge"></span>
+    <table><tbody id="component-breakdown-tbody"></tbody></table>
+    <table><tbody id="per-part-tbody"></tbody></table>
+    <span id="reference-conditions"></span>
+    <input id="ref-aref"><input id="ref-lref"><input id="ref-rho"><input id="ref-velocity">
+    <input id="ref-cofr-x"><input id="ref-cofr-y"><input id="ref-cofr-z">
+  `);
+  app.renderTelemetryAnalysis({
+    coefficients: { summary: {}, source: 'forceCoeffs' },
+    components: {},
+    reference: {},
+    per_part: {
+      front_wing: {
+        drag: 10.0,
+        drag_share_pct: 25.0,
+        drag_pressure: 8.0,
+        drag_viscous: 2.0,
+        downforce: 120.0,
+        downforce_share_pct: 60.0,
+        ld: 12.0,
+      },
+    },
+  });
+  const rows = app._window.document.getElementById('per-part-tbody').innerHTML;
+  assert.ok(rows.includes('25.0%'), rows);
+  assert.ok(rows.includes('8.00 / 2.00'), rows);
+  assert.ok(rows.includes('60.0%'), rows);
+});
+
+test('renderMeshQuality renders inline layer histogram bar and Pass 2 illegal faces note', async () => {
+  const app = await makeApp(MESH_BODY);
+  app.renderMeshQuality({
+    ok: true,
+    verdict: 'good',
+    verdict_label: 'Good',
+    target_layers: 8,
+    stats: { cells: 1000 },
+    metrics: [],
+    layers: { body: { layers: 6.2, coverage: 0.78 } },
+    first_layer: {
+      available: true,
+      body: { coverage: 0.9, faces: 100, histogram: { 0: 10, 4: 40, 8: 50 } },
+      patches: { body: { coverage: 0.9, faces: 100, histogram: { 0: 10, 4: 40, 8: 50 } } },
+    },
+    layering: { available: true, illegal_faces: 3, has_illegal: true },
+    patches: {},
+    cell_types: {},
+    note: 'ok',
+  });
+  const layerHtml = app._window.document.getElementById('mesh-layer-tbody').innerHTML;
+  assert.ok(layerHtml.includes('layer-hist-bar'), layerHtml);
+  assert.ok(layerHtml.includes('width:50%'), layerHtml);
+  assert.ok(layerHtml.includes('width:40%'), layerHtml);
+  const note = app._window.document.getElementById('mesh-quality-note-yplus').textContent;
+  assert.ok(note.includes('Layering pass: 3 illegal faces remaining'), note);
+});
+
+test('initTelemetryHelp supports focus/hover preview and click-to-pin across mouseleave', async () => {
+  const app = await makeApp(`
+    <section id="telemetry-tab">
+      <div class="panel" data-help="mesh">
+        <div class="panel-header"><div class="panel-header-actions"></div></div>
+      </div>
+    </section>
+  `);
+  app.initTelemetryHelp();
+  const doc = app._window.document;
+  const btn = doc.querySelector('.info-btn');
+  const pop = doc.getElementById('telemetry-help-popover');
+  assert.ok(btn, 'info button injected');
+
+  // Focus preview opens popover
+  btn.dispatchEvent(new app._window.Event('focus'));
+  assert.equal(pop.style.display, 'block');
+  assert.ok(pop.textContent.includes('Mesh quality'));
+
+  // Click pins it open and mouseleave does not dismiss it
+  btn.click();
+  assert.ok(btn.classList.contains('is-pinned'));
+  btn.dispatchEvent(new app._window.Event('mouseleave'));
+  assert.equal(pop.style.display, 'block');
+
+  // Second click unpins and closes
+  btn.click();
+  assert.ok(!btn.classList.contains('is-pinned'));
+  assert.equal(pop.style.display, 'none');
 });

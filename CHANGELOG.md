@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Web Studio Telemetry: run summary & timing strip, richer component build-up, and layering diagnostics.**
+  Added a compact run-recipe and stage-timing strip (preset, cores, domain blockage/grading, base cell,
+  target `y+`, scheme, mesh/solve wall durations and core-hours from `log.timing`, included in the shared
+  remote bundle); expanded the **Build-up by component** table to full width with `% Drag`, `Drag P / V`
+  (pressure vs viscous split), and `% DF` columns; and added inline monochrome per-patch layer-stack
+  histogram bars plus Pass 2 illegal-face counts inside **Mesh quality**.
 - **Web Studio: About RapidFOAM dialog.** Clicking the navbar brand title now opens a minimal About
   modal showing the live package version (served from `rapidfoam.__version__` via
   `/api/config/schema-defaults`), MIT license, author/team info, email contact, and GitHub/website/LinkedIn

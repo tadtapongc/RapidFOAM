@@ -3252,6 +3252,88 @@ class TestSavedClusterPassword(unittest.TestCase):
         self.assertEqual(web_state.get_saved_cluster_config()["password"], self.FAKE_PASSWORD)
 
 
+class TelemetryEnrichmentTests(unittest.TestCase):
+    """Tests for run-summary strip, enriched per-part breakdown, and Pass 2 illegal-face parsing."""
+
+    def test_parse_stage_timing_and_recipe(self):
+        from rapidfoam.web.services.telemetry import parse_stage_timing, summarize_run_recipe
+
+        timing = parse_stage_timing(
+            "job_start 1000\nmesh_start 1020\nmesh_end 1680\nsolver_start 1700\nsolver_end 5300\n",
+            n_procs=16,
+        )
+        self.assertTrue(timing["available"])
+        self.assertEqual(timing["mesh_seconds"], 660.0)
+        self.assertEqual(timing["solver_seconds"], 3600.0)
+        self.assertEqual(timing["total_seconds"], 4300.0)
+        self.assertAlmostEqual(timing["core_hours"], round(4300.0 * 16 / 3600.0, 2), places=2)
+
+        recipe = summarize_run_recipe(
+            {
+                "fidelity": "standard",
+                "parallel": {"n_procs": 16},
+                "turbulence": {"model": "kOmegaSST"},
+                "flow": {"ground_mode": "moving"},
+                "domain_blockage": {"percent": 0.5},
+                "mesh_params": {"base_cell": 0.102, "grading_info": {"mode": "core", "ratio": 8.0}},
+                "layers": {"y_plus_target": 40, "two_pass": True},
+                "schemes": {"div_U": "bounded Gauss limitedLinearV 1"},
+            },
+            timing,
+        )
+        self.assertTrue(recipe["available"])
+        self.assertEqual(recipe["fidelity"], "standard")
+        self.assertEqual(recipe["grading"], "core R=8")
+        self.assertEqual(recipe["blockage_pct"], 0.5)
+        self.assertEqual(recipe["div_u"], "limitedLinearV 1")
+        self.assertEqual(recipe["timing"]["mesh_seconds"], 660.0)
+
+    def test_per_part_forces_includes_shares_and_pressure_viscous_split(self):
+        from rapidfoam.web.services.telemetry import _per_part_forces
+
+        seg = (
+            "# Time total_x total_y total_z pressure_x pressure_y pressure_z viscous_x viscous_y viscous_z\n"
+            "100 0.0 -60.0 -5.0 0.0 -58.0 -4.0 0.0 -2.0 -1.0\n"
+            "101 0.0 -60.0 -5.0 0.0 -58.0 -4.0 0.0 -2.0 -1.0\n"
+        )
+        parts = _per_part_forces(
+            {"front_wing": [seg]},
+            drag_idx=2,
+            drag_sign=-1,
+            df_idx=1,
+            df_sign=-1,
+            sym_scale=2.0,
+            total_drag=40.0,
+            total_downforce=200.0,
+        )
+        fw = parts["front_wing"]
+        self.assertAlmostEqual(fw["drag"], 10.0)
+        self.assertAlmostEqual(fw["drag_pressure"], 8.0)
+        self.assertAlmostEqual(fw["drag_viscous"], 2.0)
+        self.assertAlmostEqual(fw["drag_share_pct"], 25.0)
+        self.assertAlmostEqual(fw["downforce"], 120.0)
+        self.assertAlmostEqual(fw["downforce_share_pct"], 60.0)
+
+    def test_parse_layering_diagnostics_tracks_last_pass_illegal_faces(self):
+        from rapidfoam.postproc.checkmesh import parse_layering_diagnostics
+
+        text = (
+            "Detected 12 illegal faces (concave, zero area or negative cell pyramid volume)\n"
+            "Finished meshing in = 307.4 s.\n"
+            "Finished meshing with 3 illegal faces (concave, zero area or negative cell pyramid volume)\n"
+            "Finished meshing in = 660.2 s.\n"
+        )
+        diag = parse_layering_diagnostics(text)
+        self.assertTrue(diag["available"])
+        self.assertEqual(diag["illegal_faces"], 3)
+        self.assertTrue(diag["has_illegal"])
+        self.assertAlmostEqual(diag["snappy_time_s"], 660.2)
+
+        clean = parse_layering_diagnostics("Detected 0 illegal faces\nFinished meshing in = 250.0 s.\n")
+        self.assertEqual(clean["illegal_faces"], 0)
+        self.assertFalse(clean["has_illegal"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -21,6 +21,7 @@ from rapidfoam.postproc.checkmesh import (
     gate_limits,
     parse_checkmesh,
     parse_layer_coverage,
+    parse_layering_diagnostics,
     parse_refinement_cap,
     verdict_bands_from_dict,
 )
@@ -90,10 +91,12 @@ from rapidfoam.web.services.telemetry import (
     parse_solver_diagnostics_from_log,
     parse_solver_equations,
     parse_solver_info_text,
+    parse_stage_timing,
     prepare_study_root,
     read_remote_layer_fields,
     remote_telemetry_status,
     should_read_remote,
+    summarize_run_recipe,
 )
 from rapidfoam.web.ssh_client import REFINEMENT_CAP_SUFFIX
 from rapidfoam.web.state import ALLOWED_LOG_TYPES, CASE_NAME_REGEX, PROJECT_ROOT, ssh_client
@@ -326,9 +329,25 @@ async def api_telemetry_forces(
         df_sign,
     )
 
-    per_part = _per_part_forces(parts_segments, drag_idx, drag_sign, df_idx, df_sign, sym_scale)
+    case_cfg = _case_config(case_name, remote_bundle)
+    timing_text = next(
+        (v for p, v in remote_bundle.items() if p.endswith("/log.timing")), ""
+    )
+    if not timing_text and (local_case / "log.timing").is_file():
+        try:
+            timing_text = (local_case / "log.timing").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            timing_text = ""
+    cfg_procs = None
+    if isinstance(case_cfg, dict) and isinstance(case_cfg.get("parallel"), dict):
+        try:
+            cfg_procs = int(case_cfg["parallel"].get("n_procs"))
+        except (TypeError, ValueError):
+            cfg_procs = None
+    run_summary = summarize_run_recipe(case_cfg, parse_stage_timing(timing_text, n_procs=cfg_procs))
 
     if not times:
+        per_part = _per_part_forces(parts_segments, drag_idx, drag_sign, df_idx, df_sign, sym_scale)
         case_stage = "Generated"
         has_mesh = False
         remote_simple = next(
@@ -406,6 +425,7 @@ async def api_telemetry_forces(
             "coefficients": {"available": False, "summary": {}, "series": {}},
             "components": {"available": False},
             "per_part": per_part,
+            "run_summary": run_summary,
         }
 
     # Apply symmetry projection to full-car values: drag/downforce (in-plane)
@@ -416,10 +436,19 @@ async def api_telemetry_forces(
         force_cols = _project_force_columns_for_symmetry(force_cols, lateral_idx)
 
     # Same window/threshold as the case's convergence monitor (and evaluate_case).
-    case_cfg = _case_config(case_name, remote_bundle)
     mon_window, mon_threshold = caseconfig.monitor_settings(case_cfg)
     converged, d_pct, f_pct, d_avg, f_avg = check_convergence(
         drags, downforces, window=mon_window, threshold=mon_threshold, **caseconfig.monitor_rule(case_cfg)
+    )
+    per_part = _per_part_forces(
+        parts_segments,
+        drag_idx,
+        drag_sign,
+        df_idx,
+        df_sign,
+        sym_scale,
+        total_drag=d_avg,
+        total_downforce=f_avg,
     )
     # Run outcome by the rule of evaluate_case (and the trust card): a run that
     # reached endTime without converging is "completed", not still solving.
@@ -595,6 +624,7 @@ async def api_telemetry_forces(
             "moment": moment_components,
         },
         "per_part": per_part,
+        "run_summary": run_summary,
     }
 
 
@@ -982,6 +1012,7 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
         has_symmetry=caseconfig.has_symmetry(config_dict),
     )
     apply_refinement_cap(summary, parse_refinement_cap(snappy_text + "\n" + cap_text))
+    summary["layering"] = parse_layering_diagnostics(snappy_text)
 
     # Cross-reference the realised near-wall y+ (from the yPlus function object)
     # against the sizing target so "layers all present" is not mistaken for

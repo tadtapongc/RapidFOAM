@@ -129,6 +129,41 @@ const TELEMETRY_HELP = {
         <li>Forces are full-car (symmetry-corrected). Use <strong>Scale</strong> to resize the arrows.</li>
       </ul>`,
   },
+  'run-summary': {
+    title: 'Run summary & stage timing',
+    html: `<p>Snapshot of how this case was configured and how long each stage took.</p>
+      <ul>
+        <li><strong>Left (recipe)</strong> — fidelity preset, MPI cores, turbulence model, domain blockage &amp; background grading (<code>core R=N</code> or <code>uniform</code>), base cell size, target <code>y+</code>, ground BC, and momentum convection scheme from <code>case_config.json</code>.</li>
+        <li><strong>Right (timing)</strong> — wall-clock mesh time, solve time, and total compute cost (<code>wall × cores</code> in core-hours) read from <code>log.timing</code>.</li>
+      </ul>`,
+  },
+  'per-part': {
+    title: 'Build-up by component',
+    html: `<p>Per-part trailing-window aerodynamic contribution from each <code>forces_&lt;part&gt;</code> function object (multi-part STLs only).</p>
+      <ul>
+        <li><strong>% Drag / % DF</strong> — share of the case's total window-averaged drag and downforce (negative % means that part opposes the net force).</li>
+        <li><strong>Drag P / V</strong> — pressure vs viscous (skin-friction) drag split in N. Pressure-dominated drag indicates separation or induced drag.</li>
+        <li><strong>L/D</strong> — component aerodynamic efficiency (<code>|Downforce / Drag|</code>).</li>
+      </ul>`,
+  },
+  surface: {
+    title: 'Surface integrity',
+    html: `<p>Pre-meshing geometry check from OpenFOAM's <code>surfaceCheck</code> (report-only unless <em>Enforce</em> is enabled).</p>
+      <ul>
+        <li><strong>Surface</strong> — whether the STL is watertight (<code>closed</code>). Symmetry half-models are expected to be open along the cut plane.</li>
+        <li><strong>Illegal triangles / Self-intersections</strong> — degenerate or overlapping CAD triangles that can stall snapping or layer addition.</li>
+        <li><strong>Unconnected parts</strong> — separate closed shells detected inside the STL(s).</li>
+      </ul>`,
+  },
+  mesh: {
+    title: 'Mesh quality',
+    html: `<p>Final mesh health from <code>checkMesh</code>, <code>snappyHexMesh</code>, <code>first_layer.json</code>, and <code>yPlus</code>.</p>
+      <ul>
+        <li><strong>checkMesh metrics</strong> — non-orthogonality, skewness, aspect ratio, determinant, interpolation weight, volume ratio, and concave cells graded against the case's quality limits.</li>
+        <li><strong>Boundary layers</strong> — mean layers achieved vs target, <strong>First layer</strong> % of wetted faces carrying ≥ 1 prism layer (bar: light = full target, grey = partial, dark = 0 layers), thickness fraction, and realised <code>y+</code> vs target.</li>
+        <li><strong>Layering pass note</strong> — reports whether Pass 2 finished with <code>0 illegal faces</code> or left illegal faces behind.</li>
+      </ul>`,
+  },
   gridstudy: {
     title: 'Grid independence',
     html: `<p>Compares three meshes of a case to check the forces are mesh-converged.</p>
@@ -4092,7 +4127,7 @@ class CFDApp {
   }
 
   initTelemetryHelp() {
-    // One reusable popover for all "info" buttons.
+    // One reusable popover for all "info" buttons (hover preview + click-to-pin).
     let popover = document.getElementById('telemetry-help-popover');
     if (!popover) {
       popover = document.createElement('div');
@@ -4103,18 +4138,63 @@ class CFDApp {
     }
     this._helpPopover = popover;
     this._helpAnchor = null;
+    this._helpPinnedAnchor = null;
+    this._helpOpenTimer = null;
+    this._helpCloseTimer = null;
 
-    const hide = () => { if (popover) popover.style.display = 'none'; };
+    const clearTimers = () => {
+      if (this._helpOpenTimer) {
+        clearTimeout(this._helpOpenTimer);
+        this._helpOpenTimer = null;
+      }
+      if (this._helpCloseTimer) {
+        clearTimeout(this._helpCloseTimer);
+        this._helpCloseTimer = null;
+      }
+    };
+
+    const hide = (force = false) => {
+      clearTimers();
+      if (!force && this._helpPinnedAnchor) return;
+      if (this._helpPinnedAnchor) {
+        this._helpPinnedAnchor.classList.remove('is-pinned');
+        this._helpPinnedAnchor.setAttribute('aria-expanded', 'false');
+        this._helpPinnedAnchor = null;
+      }
+      if (popover) popover.style.display = 'none';
+      this._helpAnchor = null;
+    };
+
+    const scheduleHide = () => {
+      if (this._helpPinnedAnchor) return;
+      if (this._helpOpenTimer) {
+        clearTimeout(this._helpOpenTimer);
+        this._helpOpenTimer = null;
+      }
+      if (this._helpCloseTimer) clearTimeout(this._helpCloseTimer);
+      this._helpCloseTimer = setTimeout(() => hide(false), 160);
+    };
+
+    this._hideHelpPopover = hide;
+
+    popover.addEventListener('mouseenter', () => {
+      if (this._helpCloseTimer) {
+        clearTimeout(this._helpCloseTimer);
+        this._helpCloseTimer = null;
+      }
+    });
+    popover.addEventListener('mouseleave', () => scheduleHide());
+
     document.addEventListener('click', (event) => {
       if (popover.style.display !== 'block') return;
       if (!popover.contains(event.target) && !event.target.classList.contains('info-btn')) {
-        hide();
+        hide(true);
       }
     });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') hide();
+      if (event.key === 'Escape') hide(true);
     });
-    window.addEventListener('resize', hide);
+    window.addEventListener('resize', () => hide(true));
 
     document.querySelectorAll('#telemetry-tab [data-help]').forEach((el) => {
       const key = el.dataset.help;
@@ -4125,7 +4205,7 @@ class CFDApp {
       btn.className = 'info-btn';
       btn.textContent = 'i';
       btn.setAttribute('aria-label', `About: ${content.title}`);
-      btn.title = `About: ${content.title}`;
+      btn.setAttribute('aria-expanded', 'false');
 
       const header = el.classList.contains('panel-header') ? el : el.querySelector('.panel-header');
       if (header) {
@@ -4139,23 +4219,59 @@ class CFDApp {
 
       btn.addEventListener('click', (event) => {
         event.stopPropagation();
-        this.toggleHelpPopover(btn, content);
+        clearTimers();
+        if (this._helpPinnedAnchor === btn) {
+          hide(true);
+          return;
+        }
+        if (this._helpPinnedAnchor) {
+          this._helpPinnedAnchor.classList.remove('is-pinned');
+          this._helpPinnedAnchor.setAttribute('aria-expanded', 'false');
+        }
+        this._helpPinnedAnchor = btn;
+        btn.classList.add('is-pinned');
+        btn.setAttribute('aria-expanded', 'true');
+        this.showHelpPopover(btn, content);
       });
+      btn.addEventListener('mouseenter', () => {
+        if (this._helpPinnedAnchor) return;
+        if (this._helpCloseTimer) {
+          clearTimeout(this._helpCloseTimer);
+          this._helpCloseTimer = null;
+        }
+        if (popover.style.display === 'block' && this._helpAnchor === btn) return;
+        if (this._helpOpenTimer) clearTimeout(this._helpOpenTimer);
+        this._helpOpenTimer = setTimeout(() => {
+          if (!this._helpPinnedAnchor) this.showHelpPopover(btn, content);
+        }, 120);
+      });
+      btn.addEventListener('mouseleave', () => scheduleHide());
+      btn.addEventListener('focus', () => {
+        if (!this._helpPinnedAnchor) this.showHelpPopover(btn, content);
+      });
+      btn.addEventListener('blur', () => scheduleHide());
     });
+  }
+
+  showHelpPopover(anchor, content) {
+    const popover = this._helpPopover;
+    if (!popover) return;
+    popover.innerHTML = `<div class="help-popover-title">${content.title}</div>` +
+      `<div class="help-popover-body">${content.html}</div>`;
+    popover.style.display = 'block';
+    this._helpAnchor = anchor;
+    this.positionHelpPopover(anchor);
   }
 
   toggleHelpPopover(anchor, content) {
     const popover = this._helpPopover;
     if (!popover) return;
     if (popover.style.display === 'block' && this._helpAnchor === anchor) {
-      popover.style.display = 'none';
+      if (this._hideHelpPopover) this._hideHelpPopover(true);
+      else popover.style.display = 'none';
       return;
     }
-    popover.innerHTML = `<div class="help-popover-title">${content.title}</div>` +
-      `<div class="help-popover-body">${content.html}</div>`;
-    popover.style.display = 'block';
-    this._helpAnchor = anchor;
-    this.positionHelpPopover(anchor);
+    this.showHelpPopover(anchor, content);
   }
 
   positionHelpPopover(anchor) {
@@ -4797,6 +4913,7 @@ class CFDApp {
         const data = await res.json();
         if (isStale()) return;
         this.clearTelemetryError();
+        this.renderRunSummary(data.run_summary);
 
         this.ensureTelemetry3D(caseName, data.stl_files);
         this.ensureTelemetry2D(caseName, data.stl_files);
@@ -5086,6 +5203,94 @@ class CFDApp {
     if (list) {
       list.innerHTML = `<li class="trust-check text-muted">${this.escapeHtml(message || 'No run selected')}</li>`;
     }
+  }
+
+  renderRunSummary(summary) {
+    const strip = document.getElementById('telemetry-run-strip');
+    const recipeEl = document.getElementById('run-summary-recipe');
+    const timingEl = document.getElementById('run-summary-timing');
+    if (!strip || !recipeEl || !timingEl) return;
+
+    if (!summary || !summary.available) {
+      strip.style.display = 'none';
+      recipeEl.innerHTML = '';
+      timingEl.innerHTML = '';
+      return;
+    }
+
+    const chip = (label, value) => (
+      `<span class="run-summary-item"><span class="run-summary-key">${this.escapeHtml(label)}</span>`
+      + `<span class="run-summary-val">${this.escapeHtml(String(value))}</span></span>`
+    );
+
+    const recipeItems = [];
+    if (summary.fidelity) recipeItems.push(chip('Preset', summary.fidelity));
+    if (summary.n_procs) recipeItems.push(chip('Cores', summary.n_procs));
+    if (summary.turbulence_model) recipeItems.push(chip('Model', summary.turbulence_model));
+    const domainBits = [];
+    if (summary.blockage_pct !== null && summary.blockage_pct !== undefined) {
+      domainBits.push(`${Number(summary.blockage_pct).toFixed(2).replace(/\.?0+$/, '')}%`);
+    }
+    if (summary.grading) domainBits.push(summary.grading);
+    if (domainBits.length) recipeItems.push(chip('Domain', domainBits.join(' · ')));
+    if (summary.base_cell_m !== null && summary.base_cell_m !== undefined) {
+      const mm = Number(summary.base_cell_m) * 1000;
+      recipeItems.push(chip('Base cell', mm >= 10 ? `${mm.toFixed(0)} mm` : `${mm.toFixed(1)} mm`));
+    }
+    if (summary.y_plus_target !== null && summary.y_plus_target !== undefined) {
+      recipeItems.push(chip('Target y+', summary.y_plus_target));
+    }
+    if (summary.ground_mode) recipeItems.push(chip('Ground', summary.ground_mode));
+    if (summary.div_u) recipeItems.push(chip('div(U)', summary.div_u));
+
+    const timing = summary.timing || {};
+    const timingItems = [];
+    if (timing.mesh_seconds !== null && timing.mesh_seconds !== undefined) {
+      timingItems.push(chip('Mesh', this.formatDuration(timing.mesh_seconds)));
+    }
+    if (timing.solver_seconds !== null && timing.solver_seconds !== undefined) {
+      timingItems.push(chip('Solve', this.formatDuration(timing.solver_seconds)));
+    }
+    if (timing.core_hours !== null && timing.core_hours !== undefined) {
+      timingItems.push(chip('Cost', `${Number(timing.core_hours).toFixed(2)} core-h`));
+    }
+
+    if (!recipeItems.length && !timingItems.length) {
+      strip.style.display = 'none';
+      return;
+    }
+    recipeEl.innerHTML = recipeItems.join('');
+    timingEl.innerHTML = timingItems.join('');
+    strip.style.display = 'flex';
+  }
+
+  buildLayerHistogramBar(histogram, targetLayers) {
+    if (!histogram || typeof histogram !== 'object') return '';
+    let total = 0;
+    let zero = 0;
+    let full = 0;
+    const keys = Object.keys(histogram).map((k) => Number(k)).filter((k) => isFinite(k));
+    if (!keys.length) return '';
+    const fullThreshold = (targetLayers !== null && targetLayers !== undefined && isFinite(Number(targetLayers)) && Number(targetLayers) > 0)
+      ? Number(targetLayers)
+      : Math.max(...keys);
+    keys.forEach((layers) => {
+      const count = Number(histogram[String(layers)] ?? histogram[layers] ?? 0);
+      if (!isFinite(count) || count <= 0) return;
+      total += count;
+      if (layers <= 0) zero += count;
+      else if (layers >= fullThreshold) full += count;
+    });
+    if (total <= 0) return '';
+    const partial = Math.max(0, total - zero - full);
+    const fullPct = Math.round((full / total) * 100);
+    const partialPct = Math.round((partial / total) * 100);
+    const zeroPct = Math.max(0, 100 - fullPct - partialPct);
+    const title = `Full (≥${fullThreshold}): ${fullPct}% · Partial: ${partialPct}% · None (0): ${zeroPct}%`;
+    return `<span class="layer-hist-bar" title="${this.escapeHtml(title)}">`
+      + `<span class="layer-hist-full" style="width:${fullPct}%"></span>`
+      + `<span class="layer-hist-partial" style="width:${partialPct}%"></span>`
+      + '</span>';
   }
 
   renderTrust(data) {
@@ -5387,15 +5592,20 @@ class CFDApp {
           const thText = thickness === null
             ? '--'
             : `${Math.round(thickness * 100)}%${thicknessM === null ? '' : ` (${(thicknessM * 1000).toFixed(1)}mm)`}`;
-          // First-layer coverage: faces with >= 1 prism layer (nSurfaceLayers).
+          // First-layer coverage: faces with >= 1 prism layer (nSurfaceLayers), plus
+          // an inline monochrome distribution bar (full target / partial / zero layers).
           const firstInfo = firstLayerPatches[patch] || {};
           const firstCov = num(firstInfo.coverage);
-          let firstText = '--';
+          let firstCellHtml = '--';
           let firstCls = 'monospace';
           if (firstCov !== null) {
-            firstText = `${Math.round(firstCov * 100)}%`;
+            const pctText = `${Math.round(firstCov * 100)}%`;
             if (firstCov < 0.5) firstCls += ' mesh-metric-fail';
             else if (firstCov < 0.9) firstCls += ' mesh-metric-usable';
+            const barHtml = this.buildLayerHistogramBar(firstInfo.histogram, data.target_layers);
+            firstCellHtml = barHtml
+              ? `<span class="layer-cov-cell"><span>${pctText}</span>${barHtml}</span>`
+              : pctText;
           }
           const ypMin = num(yp.min);
           const ypMax = num(yp.max);
@@ -5404,7 +5614,7 @@ class CFDApp {
           return `<tr><td>${this.escapeHtml(patch)}</td>`
             + `<td class="monospace">${achieved === null ? '--' : achieved}${target}</td>`
             + `<td class="monospace">${coverage === null ? '--' : `${Math.round(coverage * 100)}%`}</td>`
-            + `<td class="${firstCls}">${firstText}</td>`
+            + `<td class="${firstCls}">${firstCellHtml}</td>`
             + `<td class="${thCls}">${thText}</td>`
             + `<td class="${ypCls}">${ypText}</td>`
             + `<td class="monospace">${ypRange}</td></tr>`;
@@ -5444,10 +5654,18 @@ class CFDApp {
       // Cluster case whose layer fields were too large to fetch live: say why.
       firstNote = `First layer: ${firstLayer.note}`;
     }
+    const layeringInfo = data.layering || {};
+    let layeringNote = '';
+    if (layeringInfo.available && layeringInfo.illegal_faces !== null && layeringInfo.illegal_faces !== undefined) {
+      const ill = Number(layeringInfo.illegal_faces);
+      layeringNote = ill > 0
+        ? `Layering pass: ${ill} illegal face${ill === 1 ? '' : 's'} remaining`
+        : 'Layering pass: 0 illegal faces';
+    }
     const fieldNote = fieldParts.length ? `Field diagnostics: ${fieldParts.join(' | ')}` : '';
     this.setValText(
       'mesh-quality-note-yplus',
-      [yPlusNote, firstNote, fieldNote].filter(Boolean).join('  |  '),
+      [yPlusNote, firstNote, layeringNote, fieldNote].filter(Boolean).join('  |  '),
     );
 
     // Boundary patches: closure status.
@@ -5509,7 +5727,7 @@ class CFDApp {
     }
     const empties = {
       'mesh-metrics-tbody': [4, 'No metrics'],
-      'mesh-layer-tbody': [5, 'No layer data'],
+      'mesh-layer-tbody': [7, 'No layer data'],
       'mesh-patch-tbody': [3, 'No patch data'],
       'mesh-celltype-tbody': [3, 'No cell-type data'],
     };
@@ -5585,8 +5803,9 @@ class CFDApp {
     }
     const perPartReset = document.getElementById('per-part-tbody');
     if (perPartReset) {
-      perPartReset.innerHTML = '<tr><td colspan="4" class="text-center text-muted">No per-part data</td></tr>';
+      perPartReset.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No per-part data</td></tr>';
     }
+    this.renderRunSummary(data && data.run_summary ? data.run_summary : null);
     this.setValText('coeff-source-badge', 'Source: --');
     this.setValText('ref-source-badge', 'Normalization: --');
     this.renderReferencePlaceholders((data && data.reference) || {});
@@ -5662,15 +5881,24 @@ class CFDApp {
       const perPart = data.per_part || {};
       const parts = Object.keys(perPart).sort();
       if (!parts.length) {
-        perPartTbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">No per-part data</td></tr>';
+        perPartTbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No per-part data</td></tr>';
       } else {
-        const fmt = (value, digits = 2) => (value === null || value === undefined)
+        const fmt = (value, digits = 2) => (value === null || value === undefined || !isFinite(Number(value)))
           ? '--' : Number(value).toFixed(digits);
+        const fmtPct = (value) => (value === null || value === undefined || !isFinite(Number(value)))
+          ? '--' : `${Number(value).toFixed(1)}%`;
         perPartTbody.innerHTML = parts.map((name) => {
           const p = perPart[name] || {};
+          const pvDrag = (p.drag_pressure !== null && p.drag_pressure !== undefined
+            && p.drag_viscous !== null && p.drag_viscous !== undefined)
+            ? `${fmt(p.drag_pressure, 2)} / ${fmt(p.drag_viscous, 2)}`
+            : '--';
           return `<tr><td>${this.escapeHtml(name)}</td>`
             + `<td class="monospace">${fmt(p.drag)}</td>`
+            + `<td class="monospace text-muted">${fmtPct(p.drag_share_pct)}</td>`
+            + `<td class="monospace text-muted">${pvDrag}</td>`
             + `<td class="monospace">${fmt(p.downforce)}</td>`
+            + `<td class="monospace text-muted">${fmtPct(p.downforce_share_pct)}</td>`
             + `<td class="monospace">${fmt(p.ld)}</td></tr>`;
         }).join('');
       }
@@ -6382,8 +6610,13 @@ class CFDApp {
     if (this._onFieldTooltipHide) {
       window.removeEventListener('scroll', this._onFieldTooltipHide, true);
       window.removeEventListener('keydown', this._onFieldTooltipKey);
+      if (this._onFieldTooltipDocClick) {
+        document.removeEventListener('click', this._onFieldTooltipDocClick);
+      }
       this._onFieldTooltipHide = null;
       this._onFieldTooltipKey = null;
+      this._onFieldTooltipDocClick = null;
+      this._pinnedFieldHelpBtn = null;
     }
     if (this._fieldTooltipEl) {
       this._fieldTooltipEl.remove();
@@ -6416,12 +6649,18 @@ class CFDApp {
     this._fieldTooltipEl = tip;
     this._fieldTooltipTimer = null;
 
-    const hideTip = () => {
+    const hideTip = (force = false) => {
       if (this._fieldTooltipTimer) {
         clearTimeout(this._fieldTooltipTimer);
         this._fieldTooltipTimer = null;
       }
-      tip.classList.remove('is-visible');
+      if (!force && this._pinnedFieldHelpBtn) return;
+      if (this._pinnedFieldHelpBtn) {
+        this._pinnedFieldHelpBtn.classList.remove('is-pinned');
+        this._pinnedFieldHelpBtn.setAttribute('aria-expanded', 'false');
+        this._pinnedFieldHelpBtn = null;
+      }
+      tip.classList.remove('is-visible', 'is-pinned');
     };
 
     const showTip = (btn, hintEl, immediate = false) => {
@@ -6430,6 +6669,7 @@ class CFDApp {
       const render = () => {
         tip.textContent = text;
         tip.classList.add('is-visible');
+        tip.classList.toggle('is-pinned', this._pinnedFieldHelpBtn === btn);
         const btnRect = btn.getBoundingClientRect();
         const tipRect = tip.getBoundingClientRect();
         const margin = 8;
@@ -6451,10 +6691,16 @@ class CFDApp {
     };
 
     if (!this._onFieldTooltipHide) {
-      this._onFieldTooltipHide = () => hideTip();
-      this._onFieldTooltipKey = (e) => { if (e.key === 'Escape') hideTip(); };
+      this._onFieldTooltipHide = () => hideTip(true);
+      this._onFieldTooltipKey = (e) => { if (e.key === 'Escape') hideTip(true); };
+      this._onFieldTooltipDocClick = (e) => {
+        if (!this._pinnedFieldHelpBtn) return;
+        if (tip.contains(e.target) || this._pinnedFieldHelpBtn.contains(e.target)) return;
+        hideTip(true);
+      };
       window.addEventListener('scroll', this._onFieldTooltipHide, true);
       window.addEventListener('keydown', this._onFieldTooltipKey);
+      document.addEventListener('click', this._onFieldTooltipDocClick);
     }
 
     form.querySelectorAll('.form-group').forEach((group) => {
@@ -6485,19 +6731,31 @@ class CFDApp {
       btn.className = 'field-help-btn';
       btn.textContent = 'i';
       btn.setAttribute('aria-label', 'Field info');
+      btn.setAttribute('aria-expanded', 'false');
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (tip.classList.contains('is-visible') && tip.textContent === (hint.textContent || '').replace(/\s+/g, ' ').trim()) {
-          hideTip();
+        if (this._pinnedFieldHelpBtn === btn) {
+          hideTip(true);
         } else {
+          if (this._pinnedFieldHelpBtn) {
+            this._pinnedFieldHelpBtn.classList.remove('is-pinned');
+            this._pinnedFieldHelpBtn.setAttribute('aria-expanded', 'false');
+          }
+          this._pinnedFieldHelpBtn = btn;
+          btn.classList.add('is-pinned');
+          btn.setAttribute('aria-expanded', 'true');
           showTip(btn, hint, true);
         }
       });
-      btn.addEventListener('mouseenter', () => showTip(btn, hint, false));
-      btn.addEventListener('mouseleave', () => hideTip());
-      btn.addEventListener('focus', () => showTip(btn, hint, true));
-      btn.addEventListener('blur', () => hideTip());
+      btn.addEventListener('mouseenter', () => {
+        if (!this._pinnedFieldHelpBtn) showTip(btn, hint, false);
+      });
+      btn.addEventListener('mouseleave', () => hideTip(false));
+      btn.addEventListener('focus', () => {
+        if (!this._pinnedFieldHelpBtn) showTip(btn, hint, true);
+      });
+      btn.addEventListener('blur', () => hideTip(false));
       label.appendChild(btn);
     });
   }

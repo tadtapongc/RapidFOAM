@@ -371,6 +371,8 @@ def _per_part_forces(
     df_idx: int,
     df_sign: int,
     sym_scale: float,
+    total_drag: Optional[float] = None,
+    total_downforce: Optional[float] = None,
 ) -> dict[str, dict[str, Any]]:
     """Trailing-window drag/downforce per component (forces_<part> outputs)."""
     from rapidfoam.postproc.forces import (
@@ -379,8 +381,22 @@ def _per_part_forces(
         window_stats,
     )
 
-    drag_key = f"total_{'xyz'[drag_idx]}"
-    df_key = f"total_{'xyz'[df_idx]}"
+    drag_axis = "xyz"[drag_idx]
+    df_axis = "xyz"[df_idx]
+    drag_key = f"total_{drag_axis}"
+    df_key = f"total_{df_axis}"
+    drag_p_key = f"pressure_{drag_axis}"
+    drag_v_key = f"viscous_{drag_axis}"
+    df_p_key = f"pressure_{df_axis}"
+    df_v_key = f"viscous_{df_axis}"
+
+    def _avg_col(cols: dict[str, list[float]], key: str, sign: int) -> Optional[float]:
+        values = cols.get(key)
+        if not values:
+            return None
+        avg, _ = window_stats([v * sign * sym_scale for v in values])
+        return round(avg, 3) if avg is not None else None
+
     result: dict[str, dict[str, Any]] = {}
     for part, segments in parts_segments.items():
         times, rows, header = parse_tabular_dat(segments)
@@ -391,6 +407,16 @@ def _per_part_forces(
         downforces = [value * df_sign * sym_scale for value in cols[df_key]]
         drag_avg, drag_pct = window_stats(drags)
         df_avg, df_pct = window_stats(downforces)
+        drag_share = (
+            round(100.0 * drag_avg / total_drag, 1)
+            if drag_avg is not None and total_drag is not None and abs(total_drag) > 1e-6
+            else None
+        )
+        df_share = (
+            round(100.0 * df_avg / total_downforce, 1)
+            if df_avg is not None and total_downforce is not None and abs(total_downforce) > 1e-6
+            else None
+        )
         result[part] = {
             "drag": round(drag_avg, 3) if drag_avg is not None else None,
             "downforce": round(df_avg, 3) if df_avg is not None else None,
@@ -398,9 +424,130 @@ def _per_part_forces(
             if drag_avg not in (None, 0) and df_avg is not None else None,
             "drag_pct": round(drag_pct, 3) if drag_pct is not None else None,
             "downforce_pct": round(df_pct, 3) if df_pct is not None else None,
+            "drag_pressure": _avg_col(cols, drag_p_key, drag_sign),
+            "drag_viscous": _avg_col(cols, drag_v_key, drag_sign),
+            "downforce_pressure": _avg_col(cols, df_p_key, df_sign),
+            "downforce_viscous": _avg_col(cols, df_v_key, df_sign),
+            "drag_share_pct": drag_share,
+            "downforce_share_pct": df_share,
             "iterations": len(times),
         }
     return result
+
+
+def parse_stage_timing(text: str, n_procs: Optional[int] = None) -> dict[str, Any]:
+    """Parse ``log.timing`` stage epoch markers into mesh/solver wall durations and core-hours."""
+    marks: dict[str, float] = {}
+    for line in (text or "").splitlines():
+        parts = line.strip().split()
+        if len(parts) < 2:
+            continue
+        try:
+            marks[parts[0]] = float(parts[1])
+        except ValueError:
+            continue
+
+    def _delta(start_key: str, end_key: str) -> Optional[float]:
+        s = marks.get(start_key)
+        e = marks.get(end_key)
+        if s is None or e is None or e < s:
+            return None
+        return round(e - s, 1)
+
+    mesh_s = _delta("mesh_start", "mesh_end")
+    solver_s = _delta("solver_start", "solver_end")
+    end_mark = marks.get("solver_end") or marks.get("mesh_end")
+    total_s: Optional[float] = None
+    if "job_start" in marks and end_mark is not None and end_mark >= marks["job_start"]:
+        total_s = round(end_mark - marks["job_start"], 1)
+    elif mesh_s is not None or solver_s is not None:
+        total_s = round((mesh_s or 0.0) + (solver_s or 0.0), 1)
+
+    core_hours: Optional[float] = None
+    if total_s is not None and n_procs and n_procs > 0:
+        core_hours = round(total_s * float(n_procs) / 3600.0, 2)
+
+    return {
+        "available": any(v is not None for v in (mesh_s, solver_s, total_s)),
+        "mesh_seconds": mesh_s,
+        "solver_seconds": solver_s,
+        "total_seconds": total_s,
+        "core_hours": core_hours,
+    }
+
+
+def summarize_run_recipe(
+    case_cfg: Optional[dict[str, Any]],
+    timing: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    """Compact case recipe + stage timing summary for the Telemetry header strip."""
+    cfg = case_cfg if isinstance(case_cfg, dict) else {}
+    parallel = cfg.get("parallel") if isinstance(cfg.get("parallel"), dict) else {}
+    flow = cfg.get("flow") if isinstance(cfg.get("flow"), dict) else {}
+    turb = cfg.get("turbulence") if isinstance(cfg.get("turbulence"), dict) else {}
+    mesh_params = cfg.get("mesh_params") if isinstance(cfg.get("mesh_params"), dict) else {}
+    layers = cfg.get("layers") if isinstance(cfg.get("layers"), dict) else {}
+    schemes = cfg.get("schemes") if isinstance(cfg.get("schemes"), dict) else {}
+    domain = cfg.get("domain") if isinstance(cfg.get("domain"), dict) else {}
+    blockage = cfg.get("domain_blockage") if isinstance(cfg.get("domain_blockage"), dict) else {}
+
+    n_procs = parallel.get("n_procs")
+    try:
+        n_procs_int = int(n_procs) if n_procs is not None else None
+    except (TypeError, ValueError):
+        n_procs_int = None
+
+    blockage_pct: Optional[float] = None
+    if isinstance(blockage.get("percent"), (int, float)):
+        blockage_pct = round(float(blockage["percent"]), 2)
+    elif isinstance(blockage.get("ratio"), (int, float)):
+        blockage_pct = round(float(blockage["ratio"]) * 100.0, 2)
+    elif isinstance(domain.get("blockage"), (int, float)):
+        blockage_pct = round(float(domain["blockage"]) * 100.0, 2)
+
+    grading_info = mesh_params.get("grading_info")
+    grading_label: Optional[str] = None
+    if isinstance(grading_info, dict) and grading_info.get("mode"):
+        mode = str(grading_info["mode"])
+        ratio = grading_info.get("ratio")
+        if mode == "core" and isinstance(ratio, (int, float)):
+            grading_label = f"core R={ratio:g}"
+        else:
+            grading_label = mode
+    elif mesh_params.get("grading") in (None, False, "off", "uniform"):
+        grading_label = "uniform" if mesh_params else None
+    elif isinstance(mesh_params.get("grading"), str):
+        grading_label = mesh_params["grading"]
+
+    base_cell = mesh_params.get("base_cell")
+    if base_cell is None:
+        base_cell = mesh_params.get("cell_size")
+    base_cell_m = round(float(base_cell), 4) if isinstance(base_cell, (int, float)) and base_cell > 0 else None
+
+    y_plus_target = layers.get("y_plus_target")
+    y_plus_val = round(float(y_plus_target), 1) if isinstance(y_plus_target, (int, float)) else None
+
+    div_u_raw = schemes.get("div_U")
+    div_u: Optional[str] = None
+    if isinstance(div_u_raw, str) and div_u_raw.strip():
+        div_u = div_u_raw.strip().replace("bounded Gauss ", "").replace("Gauss ", "")
+
+    timing_info = timing if isinstance(timing, dict) else {"available": False}
+    available = bool(cfg) or bool(timing_info.get("available"))
+    return {
+        "available": available,
+        "fidelity": cfg.get("fidelity"),
+        "n_procs": n_procs_int,
+        "turbulence_model": turb.get("model"),
+        "ground_mode": flow.get("ground_mode"),
+        "blockage_pct": blockage_pct,
+        "grading": grading_label,
+        "base_cell_m": base_cell_m,
+        "y_plus_target": y_plus_val,
+        "two_pass": layers.get("two_pass") if "two_pass" in layers else None,
+        "div_u": div_u,
+        "timing": timing_info,
+    }
 
 
 def _time_dir_key(path: str) -> float:
@@ -747,6 +894,8 @@ def _remote_bundle_specs(
         (f"cases/{case_name}/postProcessing/yPlus/*/yPlus.dat", None, "since", known),
         (f"cases/{case_name}/postProcessing/fieldMinMax/*/fieldMinMax.dat", None, "since", known),
         (f"cases/{case_name}/case_config.json", None),
+        # Stage clock (job_start, mesh_start/end, solver_start/end), ~120 bytes.
+        (f"cases/{case_name}/log.timing", None),
         # The convergence monitor's verdict (converged / diverged), for the trust card.
         (f"cases/{case_name}/monitor_status.json", None),
         (f"cases/{case_name}/log.convergenceMonitor", 400),

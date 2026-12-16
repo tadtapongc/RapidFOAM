@@ -1142,25 +1142,26 @@ body.is-resizing-split {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   padding: 0;
   border-radius: 50%;
-  background: transparent;
-  border: 1px solid var(--border-default);
-  color: var(--text-tertiary);
+  background: var(--bg-surface-active);
+  border: 1px solid var(--border-hover);
+  color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 500;
   font-style: italic;
   line-height: 1;
-  cursor: help;
+  cursor: pointer;
   flex-shrink: 0;
   transition: color var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
 }
 
 .field-help-btn:hover,
-.field-help-btn:focus-visible {
+.field-help-btn:focus-visible,
+.field-help-btn.is-pinned {
   color: var(--text-primary);
   border-color: var(--accent-primary);
   background: var(--accent-primary-subtle);
@@ -1190,6 +1191,10 @@ body.is-resizing-split {
 .studio-tooltip.is-visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+.studio-tooltip.is-pinned {
+  pointer-events: auto;
 }
 
 /* Per-part visibility eye toggle on active STL chips */
@@ -1868,6 +1873,10 @@ input[type="checkbox"]:disabled {
   min-height: 200px;
 }
 
+.analysis-panel-wide {
+  grid-column: 1 / -1;
+}
+
 .mini-table th {
   padding: 8px 12px;
 }
@@ -2016,6 +2025,76 @@ input[type="checkbox"]:disabled {
   font-size: 11px;
   font-weight: 600;
   color: var(--text-tertiary);
+}
+
+/* Run Summary & Stage Timing Strip */
+.run-summary-strip {
+  margin: 16px 16px 0;
+  padding: 8px 42px 8px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.run-summary-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.run-summary-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.run-summary-key {
+  color: var(--text-tertiary);
+}
+
+.run-summary-val {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inline per-patch layer histogram bar */
+.layer-cov-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.layer-hist-bar {
+  display: inline-flex;
+  width: 44px;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  overflow: hidden;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.layer-hist-full {
+  display: block;
+  height: 100%;
+  background: var(--accent-primary);
+}
+
+.layer-hist-partial {
+  display: block;
+  height: 100%;
+  background: var(--text-tertiary);
 }
 
 /* Can I trust this result? */
@@ -2218,10 +2297,13 @@ input[type="checkbox"]:disabled {
   transition: all 0.15s ease;
 }
 
-.info-btn:hover {
+.info-btn:hover,
+.info-btn:focus-visible,
+.info-btn.is-pinned {
   color: var(--text-primary);
   border-color: var(--accent-primary);
   background: var(--accent-primary-subtle);
+  outline: none;
 }
 
 .info-btn-float {

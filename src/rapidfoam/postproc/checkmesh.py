@@ -568,6 +568,29 @@ def read_checkmesh(files: Iterable[Path]) -> dict[str, Any]:
 
 # snappyHexMesh prints this when refinement stops at castellatedMeshControls.maxGlobalCells.
 _CELL_LIMIT_RE = re.compile(r"No cells marked for refinement since reached limit\s+(\d+)")
+# Layering summary lines at the tail of log.snappyHexMesh(.layering).
+_ILLEGAL_FACES_RE = re.compile(
+    r"(?:Detected|Finished meshing with)\s+(\d+)\s+illegal faces", re.IGNORECASE
+)
+_SNAPPY_TIME_RE = re.compile(r"Finished meshing in\s*=\s*([\d.]+)\s*s")
+
+
+def parse_layering_diagnostics(text: str) -> dict[str, Any]:
+    """Extract final illegal-face count and meshing wall time from snappyHexMesh logs.
+
+    Later matches win so two-pass concatenated logs report the layering pass outcome.
+    """
+    illegal_matches = _ILLEGAL_FACES_RE.findall(text or "")
+    time_matches = _SNAPPY_TIME_RE.findall(text or "")
+    illegal_faces = int(illegal_matches[-1]) if illegal_matches else None
+    snappy_time_s = _num(time_matches[-1]) if time_matches else None
+    available = illegal_faces is not None or snappy_time_s is not None
+    return {
+        "available": available,
+        "illegal_faces": illegal_faces,
+        "has_illegal": bool(illegal_faces and illegal_faces > 0),
+        "snappy_time_s": round(snappy_time_s, 1) if snappy_time_s is not None else None,
+    }
 
 
 def parse_refinement_cap(text: str) -> dict[str, Any]:
