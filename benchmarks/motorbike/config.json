@@ -1,0 +1,51 @@
+{
+  "case_name": "bench_motorbike",
+  "stl_files": ["motorbike_body.stl", "motorbike_wheels.stl", "motorbike_rider.stl"],
+  "fidelity": "standard",
+  "flow": {
+    "velocity": 20.0,
+    "direction": "+x",
+    "ground_mode": "moving"
+  },
+  "outputs": {
+    "drag_axis": "+x",
+    "downforce_axis": "-z"
+  },
+  "fluid": {
+    "nu": 1.5e-5,
+    "rho": 1.225
+  },
+  "turbulence": {
+    "model": "kOmegaSST",
+    "intensity": 0.02,
+    "nut_ratio": 10
+  },
+  "force_refs": {
+    "lRef": 1.42,
+    "Aref": 0.75,
+    "CofR": [0.72, 0.0, 0.0]
+  },
+  "domain_box": "auto",
+  "domain_faces": {
+    "-x": "inlet",
+    "+x": "outlet",
+    "-z": "ground",
+    "+z": "walls",
+    "-y": "walls",
+    "+y": "walls"
+  },
+  "ground_plane": 0.0,
+  "solver": {
+    "end_time": 2500,
+    "write_interval": 1250,
+    "purge_write": 1,
+    "reconstruct": "none"
+  },
+  "parallel": {
+    "n_procs": 32
+  },
+  "slurm": {
+    "time": "24:00:00",
+    "mem_per_cpu": "4G"
+  }
+}

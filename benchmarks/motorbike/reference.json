@@ -1,0 +1,40 @@
+{
+  "name": "motorbike",
+  "title": "OpenFOAM tutorial motorBike (motorcycle with rider), full model: published cost reference, no measured forces",
+  "category": "cost_reference",
+  "cost_only": true,
+  "geometry": {
+    "external": true,
+    "prepare": "benchmarks/motorbike/prepare_geometry.py",
+    "files": [
+      "motorbike_body.stl",
+      "motorbike_wheels.stl",
+      "motorbike_rider.stl"
+    ],
+    "source": "$FOAM_TUTORIALS/resources/geometry/motorBike.obj.gz (OpenFOAM v2606, SHA-256 3e4033d06f84b2ab845c7caf6f7f9ab4da30fa61dc1447512b3a2f103a08388f), distributed with OpenFOAM under GPL-3.0",
+    "note": "Not stored in git: every OpenFOAM installation has it. Run the prepare script to write the three STL files into this folder. Not mirror-symmetric (rider, exhaust), so it runs as a full model."
+  },
+  "conditions": {
+    "velocity_m_s": 20.0,
+    "nu_m2_s": 1.5e-05,
+    "rho_kg_m3": 1.225,
+    "length_m": 2.0428,
+    "reynolds_length": 2723733,
+    "aref_full_m2": 0.75,
+    "floor_z_m": 0.0,
+    "turbulence_intensity": 0.02
+  },
+  "reference": {
+    "cd": null,
+    "cd_tolerance_pct": null,
+    "cl": null,
+    "cl_tolerance_pct": null,
+    "note": "No measured forces exist: the case only measures cost (cells, layer coverage, stage times) and, when solved, whether it converges. Speed, viscosity, lRef, Aref and CofR are the tutorial's; the inlet turbulence intensity (2 %) matches the tutorial's k = 0.24 m2/s2 at 20 m/s. The tutorial's ground moves with the flow and its wheels are static, as here."
+  },
+  "sources": [
+    {
+      "citation": "OpenFOAM v2606 (ESI-OpenCFD), tutorial incompressible/simpleFoam/motorBike and its geometry resources/geometry/motorBike.obj.gz. GPL-3.0.",
+      "url": "https://develop.openfoam.com/Development/openfoam/-/tree/master/tutorials/incompressible/simpleFoam/motorBike"
+    }
+  ]
+}

@@ -29,8 +29,8 @@
       "mem_per_cpu": "2G"
     }
   },
-  "_fixed_overrides": "Plan section 3.2 values, set explicitly so neither a benchmark's config nor the preset table changes them (merged after the case overrides, before the searched settings). The searched div(phi,U) scheme is not here. Entries marked in _fixed_not_from_3_2 are not in section 3.2: they hold the current RapidFOAM value until Phase 1 decides them. The domain block (blockage 0.005, 5 L upstream, 10 L downstream) and wake_padding_floors relative are section 3.2 values decided 2026-12-15 and differ from the RapidFOAM defaults; the blockage rule acts only on auto-sized domains (open-road bodies and the car), so tunnel benchmarks keep their boxes. Background grading was finalised 2026-12-16 (user) after the DrivAer, EV, Tyrrell and Ahmed grading checks: common_overrides defaults grading to 'off' (uniform) for compact explicit-tunnel benchmarks, while open-road 0.5 %-blockage cases (Ahmed x4, DrivAer) set grading 'core' with grading_ratio 8.0 in their case overrides.",
-  "_fixed_not_from_3_2": "mesh_quality.relaxed (main pass in-iteration fallback), mesh_quality.layering_relaxed (the two-pass layer pass gate, all keys, so the main gate's 3.2 values do not change it), layers.two_pass, min_thickness_ratio, nRelaxedIter, nMedialAxisIter, nSmoothDisplacement, detectExtrusionIsland. snap.multiRegionFeatureSnap (3.2: false) is left to each benchmark, whose multi-part geometry sets it true.",
+  "_fixed_overrides": "Plan section 3.2 values, set explicitly so neither a benchmark's config nor the preset table changes them (merged after the case overrides, before the searched settings). The searched div(phi,U) scheme is not here. Entries marked in _fixed_not_from_3_2 are not in section 3.2: they hold the current RapidFOAM value until Phase 1 decides them. The domain block (blockage 0.005, 5 L upstream, 10 L downstream) and wake_padding_floors relative are section 3.2 values decided 2026-12-15 and differ from the RapidFOAM defaults; the blockage rule acts only on auto-sized domains (open-road bodies and the car), so tunnel benchmarks keep their boxes. Background grading was finalised 2026-12-16 (user) after the DrivAer, EV, Tyrrell and Ahmed grading checks: common_overrides defaults grading to 'off' (uniform) for compact explicit-tunnel benchmarks, while open-road 0.5 %-blockage cases (Ahmed x4, and since 2026-12-16 the budget cases EV car and motorBike in place of DrivAer) set grading 'core' with grading_ratio 8.0 in their case overrides.",
+  "_fixed_not_from_3_2": "mesh_params.auto_gap (set true explicitly, plan section 3.3, decided 2026-12-16 with a reopen rule, so a change of the RapidFOAM default cannot change the study), mesh_quality.relaxed (main pass in-iteration fallback), mesh_quality.layering_relaxed (the two-pass layer pass gate, all keys, so the main gate's 3.2 values do not change it), layers.two_pass, min_thickness_ratio, nRelaxedIter, nMedialAxisIter, nSmoothDisplacement, detectExtrusionIsland. snap.multiRegionFeatureSnap (3.2: false) is left to each benchmark, whose multi-part geometry sets it true.",
   "fixed_overrides": {
     "field_outputs": {"y_plus_distribution": true},
     "turbulence": {"model": "kOmegaSST"},
@@ -50,7 +50,7 @@
     "simple": {"nNonOrthogonalCorrectors": 2, "consistent": true},
     "relaxation": {"fields": {"p": 0.7}, "equations": {"U": 0.7, "k": 0.5, "omega": 0.5}},
     "mesh_params": {"nCellsBetweenLevels": 3, "resolveFeatureAngle": 30, "minRefinementCells": 10,
-                    "wake_padding_floors": "relative"},
+                    "wake_padding_floors": "relative", "auto_gap": true},
     "domain": {"upstream_factor": 5, "downstream_factor": 10, "blockage": 0.005},
     "feature_extract": {"includedAngle": 150},
     "snap": {
@@ -130,6 +130,7 @@
       "addLayersControls/nRelaxIter": 3, "addLayersControls/nLayerIter": 50
     }
   },
+  "_budget_cases": "Decided 2026-12-16 (user, plan section 4): the binding budget case is the team's EV half car (benchmarks/ev_car, private geometry frozen by SHA-256; the car crosses x = 0 and the generator cuts it there), and OpenFOAM's motorBike (benchmarks/motorbike, full model, not mirror-symmetric) is a published cost reference with role 'reference': generated, run and reported with every combination, never a gate. The DrivAer notchback is no longer a budget case. auto_gap stays on (the RapidFOAM default, plan section 3.3).",
   "_ground_gap_parts": "Body parts for the ground-gap box (plan section 3.4): supports, wheels, plinths and endplates excluded. The endplates are left out so the box follows the wing elements' underside; the box is applied only where the smallest gap is below half the flow length, so it is off on the free-air Tyrrell case.",
   "cases": [
     {"benchmark": "ahmed_0deg", "family": "ahmed", "n_procs": 16,
@@ -152,8 +153,10 @@
      "overrides": {"mesh_params": {"ground_gap": {"parts": ["wing", "flap"]}}}},
     {"benchmark": "windsor_squareback_nw", "family": "windsor", "n_procs": 16,
      "overrides": {"mesh_params": {"ground_gap": {"parts": ["windsor_nw_body"]}}}},
-    {"benchmark": "drivaer_notchback", "role": "budget", "full_model": false, "n_procs": 64,
-     "overrides": {"domain_faces": {"-y": "symmetry"}, "symmetry_plane": 0.0,
-                   "mesh_params": {"grading": "core", "grading_ratio": 8.0, "ground_gap": {"parts": ["drivaer_body"]}}}}
+    {"benchmark": "ev_car", "role": "budget", "full_model": false, "n_procs": 64,
+     "overrides": {"mesh_params": {"grading": "core", "grading_ratio": 8.0, "ground_gap": {"parts": ["ev_car"]}}}},
+    {"benchmark": "motorbike", "role": "reference", "full_model": true, "n_procs": 64,
+     "overrides": {"mesh_params": {"grading": "core", "grading_ratio": 8.0,
+                                   "ground_gap": {"parts": ["motorbike_body", "motorbike_rider"]}}}}
   ]
 }

@@ -1,0 +1,38 @@
+{
+  "name": "ev_car",
+  "title": "The team's FSAE EV car (frozen 2026-12-16), half model: binding budget case, no measured forces",
+  "category": "cost_reference",
+  "cost_only": true,
+  "geometry": {
+    "external": true,
+    "private": true,
+    "prepare": "benchmarks/ev_car/prepare_geometry.py",
+    "files": [
+      "ev_car.stl"
+    ],
+    "source": "the team's EV_assem_openfoam.STL (ASCII, 111,902 facets), SHA-256 f2b1e28561b21689a8b0dbfe0e0357b29df48147aa70e79565b0b8d13087b2d5",
+    "note": "Private: never committed or published (user, 2026-12-16). Run the prepare script with --source pointing at the team's copy; it refuses any other version."
+  },
+  "conditions": {
+    "velocity_m_s": 16.67,
+    "nu_m2_s": 1.516e-05,
+    "rho_kg_m3": 1.225,
+    "length_m": 3.1173,
+    "reynolds_length": 3427796,
+    "aref_full_m2": 1.0,
+    "floor_y_m": 0.0,
+    "turbulence_intensity": null
+  },
+  "reference": {
+    "cd": null,
+    "cd_tolerance_pct": null,
+    "cl": null,
+    "cl_tolerance_pct": null,
+    "note": "No tunnel data: the case only measures cost (cells, layer coverage, stage times) and convergence. Aref 1.0 m2 is a placeholder (the team's run set-up), so its coefficients are force / (q x 1 m2). Speed, frame and moving ground follow the team's configs/ev_car_fast.json; fluid and inlet turbulence are RapidFOAM's defaults."
+  },
+  "sources": [
+    {
+      "citation": "The team's FSAE EV car, internal CAD export (not published)."
+    }
+  ]
+}

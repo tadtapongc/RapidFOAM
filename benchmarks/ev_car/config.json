@@ -1,0 +1,42 @@
+{
+  "case_name": "bench_ev_car",
+  "stl_files": ["ev_car.stl"],
+  "fidelity": "standard",
+  "flow": {
+    "velocity": 16.67,
+    "direction": "-z",
+    "ground_mode": "moving"
+  },
+  "outputs": {
+    "drag_axis": "-z",
+    "downforce_axis": "-y"
+  },
+  "force_refs": {
+    "Aref": 1.0,
+    "lRef": 3.12,
+    "CofR": [0.0, 0.3, -0.4]
+  },
+  "domain_box": "auto",
+  "symmetry_plane": 0.0,
+  "domain_faces": {
+    "-x": "symmetry",
+    "+x": "farField",
+    "-y": "ground",
+    "+y": "farField",
+    "+z": "inlet",
+    "-z": "outlet"
+  },
+  "solver": {
+    "end_time": 2500,
+    "write_interval": 1250,
+    "purge_write": 1,
+    "reconstruct": "none"
+  },
+  "parallel": {
+    "n_procs": 64
+  },
+  "slurm": {
+    "time": "24:00:00",
+    "mem_per_cpu": "4G"
+  }
+}

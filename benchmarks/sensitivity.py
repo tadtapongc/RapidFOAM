@@ -1155,7 +1155,9 @@ def print_report(report: dict[str, Any]) -> None:
 # Preset search (benchmarks/README.md section 10): many settings at once, many benchmarks
 # --------------------------------------------------------------------------------------
 
-SEARCH_ROLES = ("tuning", "heldback", "budget")
+# "reference": generated, run and reported with every combination, never scored or gated
+# (a published cost reference such as OpenFOAM's motorBike, preset_from_zero.md section 4).
+SEARCH_ROLES = ("tuning", "heldback", "budget", "reference")
 _SEARCH_RESERVED = ("case_name", "parallel", "fidelity")
 _SEARCH_THRESHOLDS = ("cl_weight", "tie_pts")
 
@@ -1484,7 +1486,7 @@ def check_search(study: dict[str, Any]) -> list[str]:
         seen.add(bench)
         if case.get("role", "tuning") not in SEARCH_ROLES:
             problems.append(f"case {bench!r}: role must be one of {SEARCH_ROLES}")
-        if case.get("role", "tuning") != "budget" and not str(case.get("family", "")).strip():
+        if case.get("role", "tuning") not in ("budget", "reference") and not str(case.get("family", "")).strip():
             problems.append(f"case {bench!r} needs a 'family'")
         if "overrides" in case and not isinstance(case["overrides"], dict):
             problems.append(f"case {bench!r}: 'overrides' must be an object")
@@ -1738,6 +1740,9 @@ def score_search(study: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str,
             elif held_score is not None and entry["score"] is not None and limit is not None:
                 entry["heldback_flag"] = held_score > entry["score"] + float(limit)
         entry["budget"] = _search_budget([r for r in mine if r["role"] == "budget"], th)
+        refs = [r for r in mine if r["role"] == "reference"]
+        if refs:
+            entry["reference"] = _search_reference(refs)
         if gates:
             entry["status"] = "out (" + "; ".join(gates) + ")"
         elif entry["budget"]["verdict"] == "over":
@@ -1774,6 +1779,18 @@ def score_search(study: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str,
             leader and next(c for c in combos_out if c["name"] == leader)["budget"]["verdict"] == "ok"
         ),
     }
+
+
+def _search_reference(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Reported numbers of the reference cases: no limit applies and nothing here changes a status."""
+    out = []
+    for row in rows:
+        coverage = row.get("layer_coverage")
+        out.append({"benchmark": row["benchmark"], "cells": row.get("cells"), "hours": row.get("hours"),
+                    "n_procs": row.get("n_procs"), "core_hours": row.get("core_hours"),
+                    "status": row.get("status"),
+                    "layer_coverage": round(coverage, 4) if coverage is not None else None})
+    return out
 
 
 def _search_budget(rows: list[dict[str, Any]], th: dict[str, Any]) -> dict[str, Any]:

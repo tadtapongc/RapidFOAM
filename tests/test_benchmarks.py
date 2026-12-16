@@ -35,6 +35,8 @@ from benchmarks.ahmed.generate_stl import (  # noqa: E402
     build_ahmed_stilts_triangles,
 )
 from benchmarks.drivaer_notchback.prepare_geometry import convert, group_of  # noqa: E402
+from benchmarks.ev_car import prepare_geometry as ev_prep  # noqa: E402
+from benchmarks.motorbike import prepare_geometry as motorbike_prep  # noqa: E402
 from benchmarks.run_benchmark import (  # noqa: E402
     discover_benchmarks,
     evaluate_benchmark,
@@ -264,6 +266,8 @@ class BenchmarkSuiteTest(unittest.TestCase):
             "zerihan_double_datum_h0158",
             "zerihan_double_low_h0395",
             "drivaer_notchback",
+            "ev_car",
+            "motorbike",
             "windsor_squareback_nw",
             "windsor_squareback_ww",
         ):
@@ -276,10 +280,10 @@ class BenchmarkSuiteTest(unittest.TestCase):
                     ref, cfg, _ = load_benchmark_spec(name)
                     self.assertEqual(ref["name"], name)
                     self.assertTrue(ref.get("sources"))
-                    self.assertTrue(
-                        ref["reference"].get("cd") is not None
-                        or ref["reference"].get("cl") is not None
-                    )
+                    has_value = (ref["reference"].get("cd") is not None
+                                 or ref["reference"].get("cl") is not None)
+                    # A cost-only case (budget or cost reference) has no measured force to score.
+                    self.assertEqual(has_value, not ref.get("cost_only"))
                     self.assertGreater(ref["conditions"]["aref_full_m2"], 0.0)
                     geometry = ref.get("geometry") or {}
                     if geometry.get("external") and not all(
@@ -1398,6 +1402,153 @@ class WindsorWithWheelsBenchmarkTest(unittest.TestCase):
                                    "ground_plinth_windsor_ww_wheel_rear.stl"])
             control = (case_dir / "system" / "controlDict").read_text(encoding="utf-8")
             self.assertIn("Aref            0.118", control)
+
+
+class MotorbikeBenchmarkTest(unittest.TestCase):
+    """OpenFOAM's tutorial motorBike: the study's published cost reference (full model, no forces scored)."""
+
+    OBJ = """# motorBike-like groups
+v 0 0 0
+v 1 0 0
+v 0 1 0
+v 0 0 1
+g frame%48
+f 1 2 3
+g frt-fairing:001-shadow%74
+f 3 2 1
+g fr-wh-tyre%37
+f 1/1 2/2 3/3 4/4
+g rider-helmet%65
+f -4 -3 -1
+"""
+
+    def test_prepare_groups_parts_and_keeps_shadow_faces(self):
+        self.assertEqual(motorbike_prep.group_of("rr-wh-chain-hub:022%22"), "motorbike_wheels")
+        self.assertEqual(motorbike_prep.group_of("rider-body%69"), "motorbike_rider")
+        self.assertEqual(motorbike_prep.group_of("windshield-shadow%75"), "motorbike_body")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "bin"
+            stats = motorbike_prep.convert(io.StringIO(self.OBJ), out)
+            # The shadow group (reversed back faces of a thin sheet) is kept, as the tutorial meshes it;
+            # the quad is fanned into two triangles; negative OBJ indices count back from the last vertex.
+            self.assertEqual({k: v["facets"] for k, v in stats.items()},
+                             {"motorbike_body": 2, "motorbike_wheels": 2, "motorbike_rider": 1})
+            self.assertEqual(stats["motorbike_rider"]["max"], [1.0, 0.0, 1.0])
+            body = out / "motorbike_body.stl"
+            self.assertTrue(is_binary_stl(body))
+            self.assertFalse(body.read_bytes()[:80].lstrip().lower().startswith(b"solid"))
+            self.assertEqual(len(read_stl(body)[1]), 2)
+            out_asc = Path(tmp) / "ascii"
+            motorbike_prep.convert(io.StringIO(self.OBJ), out_asc, binary=False)
+            text = (out_asc / "motorbike_wheels.stl").read_text(encoding="ascii")
+            self.assertTrue(text.startswith("solid motorbike_wheels\n"))
+            self.assertEqual(text.count("endfacet"), 2)
+
+    def test_prepare_refuses_a_different_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "motorBike.obj"
+            src.write_text(self.OBJ, encoding="ascii")
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                code = motorbike_prep.main(["--source", str(src), "--out-dir", str(Path(tmp) / "out")])
+            self.assertEqual(code, 1)
+            self.assertIn("SHA-256 mismatch", err.getvalue())
+            self.assertFalse((Path(tmp) / "out").exists())
+
+    def test_reference_is_cost_only_and_names_the_pinned_file(self):
+        ref, cfg, _dir = load_benchmark_spec("motorbike")
+        self.assertTrue(ref["cost_only"])
+        self.assertIn(motorbike_prep.SHA256, ref["geometry"]["source"])
+        self.assertEqual(ref["geometry"]["files"], [f"{g}.stl" for g in motorbike_prep.GROUPS])
+        self.assertEqual(cfg["stl_files"], ref["geometry"]["files"])
+        self.assertNotIn("symmetry_plane", cfg)  # not mirror-symmetric: full model
+
+    def test_generates_full_model_case_from_stand_in_geometry(self):
+        _ref, _cfg, bench_dir = load_benchmark_spec("motorbike")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            root = tmp_root / "benchmarks"
+            shutil.copytree(bench_dir, root / "motorbike",
+                            ignore=shutil.ignore_patterns("*.stl", "*.gz", "__pycache__"))
+            parts = {  # boxes roughly where the parts are; tyres touch the ground at z = 0
+                "motorbike_body": (-0.2, 1.7, -0.3, 0.3, 0.3, 1.0),
+                "motorbike_wheels": (-0.29, 1.74, -0.08, 0.08, 0.0, 0.6),
+                "motorbike_rider": (0.3, 0.9, -0.25, 0.25, 0.9, 1.35),
+            }
+            for name, box in parts.items():
+                write_stl(root / "motorbike" / f"{name}.stl", name, _box_triangles(*box))
+            case_dir = generate_benchmark_case(
+                "motorbike", root=root, project_dir=tmp_root,
+                case_dir=tmp_root / "bike", fidelity="fast", reporter=lambda _: None,
+            )
+            control = (case_dir / "system" / "controlDict").read_text(encoding="utf-8")
+            self.assertIn("0.75", control)
+            self.assertIn("(1 0 0)", control)  # drag along +x
+            self.assertNotIn("symmetry", (case_dir / "system" / "blockMeshDict").read_text(encoding="utf-8"))
+
+
+class EvCarBenchmarkTest(unittest.TestCase):
+    """The team's EV car: the binding budget case. Its geometry is private and never committed."""
+
+    ASCII = """solid EV_assem_openfoam
+  facet normal 0 0 1
+    outer loop
+      vertex -0.75 0 -1.97
+      vertex 0.75 0 -1.97
+      vertex 0 1.19 1.1473
+    endloop
+  endfacet
+endsolid EV_assem_openfoam
+"""
+
+    def test_prepare_reads_ascii_and_writes_binary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "car.STL"
+            src.write_text(self.ASCII, encoding="ascii")
+            self.assertFalse(ev_prep.is_binary_stl(src))
+            facets = ev_prep.read_facets(src)
+            self.assertEqual(len(facets), 1)
+            self.assertEqual(facets[0][3], (0.0, 1.19, 1.1473))
+            out = Path(tmp) / "ev_car.stl"
+            ev_prep.write_stl(facets, out)
+            self.assertTrue(ev_prep.is_binary_stl(out) and is_binary_stl(out))
+            self.assertFalse(out.read_bytes()[:80].lstrip().lower().startswith(b"solid"))
+            again = ev_prep.read_facets(out)
+            self.assertEqual(len(again), 1)
+            self.assertAlmostEqual(again[0][3][2], 1.1473, places=5)
+
+    def test_prepare_refuses_any_version_but_the_frozen_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "car.STL"
+            src.write_text(self.ASCII, encoding="ascii")
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                code = ev_prep.main(["--source", str(src), "--out-dir", str(Path(tmp) / "out")])
+            self.assertEqual(code, 1)
+            self.assertIn(ev_prep.SHA256, err.getvalue())
+            self.assertFalse((Path(tmp) / "out" / "ev_car.stl").exists())
+
+    def test_reference_is_private_cost_only_and_pins_the_frozen_hash(self):
+        ref, cfg, _dir = load_benchmark_spec("ev_car")
+        self.assertTrue(ref["cost_only"])
+        self.assertTrue(ref["geometry"]["private"])
+        self.assertIn(ev_prep.SHA256, ref["geometry"]["source"])
+        self.assertEqual(cfg["stl_files"], ["ev_car.stl"])
+        self.assertEqual(cfg["symmetry_plane"], 0.0)  # half car
+
+    def test_generates_half_car_case_from_stand_in_geometry(self):
+        _ref, _cfg, bench_dir = load_benchmark_spec("ev_car")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            root = tmp_root / "benchmarks"
+            shutil.copytree(bench_dir, root / "ev_car",
+                            ignore=shutil.ignore_patterns("*.stl", "*.STL", "__pycache__"))
+            write_stl(root / "ev_car" / "ev_car.stl", "ev_car", _box_triangles(-0.75, 0.75, 0.0, 1.19, -1.97, 1.15))
+            case_dir = generate_benchmark_case(
+                "ev_car", root=root, project_dir=tmp_root,
+                case_dir=tmp_root / "ev", fidelity="fast", reporter=lambda _: None,
+            )
+            control = (case_dir / "system" / "controlDict").read_text(encoding="utf-8")
+            self.assertIn("(0 0 -1)", control)  # drag along -z
+            self.assertIn("symmetry", (case_dir / "system" / "blockMeshDict").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -313,6 +313,18 @@ class DesignStudyTest(unittest.TestCase):
                 self.assertEqual(settings_not_applied(merged_search_config(draft, case, combo), combo["settings"]),
                                  [], case["benchmark"])
 
+    def test_draft_from_zero_budget_cases_and_auto_gap(self):
+        # Decided 2026-12-16 (plan sections 3.3 and 4): EV car binds, motorBike is a reference, DrivAer left.
+        draft = json.loads((REPO_ROOT / "benchmarks" / "sensitivity" / "drafts" / "preset_from_zero.json")
+                           .read_text(encoding="utf-8"))
+        roles = {c["benchmark"]: c.get("role", "tuning") for c in draft["cases"]}
+        self.assertEqual({b for b, r in roles.items() if r == "budget"}, {"ev_car"})
+        self.assertEqual({b for b, r in roles.items() if r == "reference"}, {"motorbike"})
+        self.assertNotIn("drivaer_notchback", roles)
+        full = {c["benchmark"]: c.get("full_model") for c in draft["cases"] if c.get("role") in ("budget", "reference")}
+        self.assertEqual(full, {"ev_car": False, "motorbike": True})
+        self.assertIs(draft["fixed_overrides"]["mesh_params"]["auto_gap"], True)
+
 
 class SearchLayersTest(unittest.TestCase):
     def test_benchmark_mesh_settings_are_removed_before_the_combination_applies(self):
@@ -587,6 +599,43 @@ class ScoreSearchTest(unittest.TestCase):
         # A study without the key (round 1) ignores coverage.
         _report, combos = self._scored(_study(n_samples=1), self._budget_rows(c00={"layer_coverage": 0.0}))
         self.assertEqual(combos["c00"]["budget"]["verdict"], "ok")
+
+    def test_a_reference_case_is_reported_but_never_a_gate(self):
+        # motorBike (plan section 4): every number published, nothing judged on it.
+        study = _study(n_samples=1)
+        study["cases"].append({"benchmark": "motorbike", "role": "reference", "full_model": True, "n_procs": 64})
+        self.assertEqual(check_study(study, "search_test"), [])
+        rows = self._budget_rows(c00={"layer_coverage": 0.7}, c01={"layer_coverage": 0.7}) + [
+            _row("c00", "motorbike", "motorbike", role="reference", status="diverged", cells=40_000_000,
+                 hours=9.0, n_procs=64, full_model=True, layer_coverage=0.01),
+            _row("c01", "motorbike", "motorbike", role="reference", cells=3_000_000, hours=0.4, n_procs=64,
+                 full_model=True, layer_coverage=0.8),
+        ]
+        gated = _study(n_samples=1, thresholds=dict(_study()["thresholds"], budget_gate_diverged=True,
+                                                     budget_layer_coverage_min=0.5))
+        gated["cases"] = study["cases"]
+        report, combos = self._scored(gated, rows)
+        self.assertEqual(combos["c00"]["status"], "scored")  # the diverged, huge reference run gates nothing
+        self.assertEqual(combos["c00"]["budget"]["verdict"], "ok")
+        self.assertEqual(report["leader"], "c00")
+        ref = combos["c00"]["reference"]
+        self.assertEqual([r["benchmark"] for r in ref], ["motorbike"])
+        self.assertEqual((ref[0]["status"], ref[0]["cells"], ref[0]["layer_coverage"]), ("diverged", 40_000_000, 0.01))
+        self.assertEqual(ref[0]["core_hours"], 576.0)
+        self.assertNotIn("reference", _report_combo(self, _study(n_samples=1), self._budget_rows(), "c00"))
+
+    def test_only_tuning_and_held_back_cases_need_a_family(self):
+        study = _study()
+        study["cases"].append({"benchmark": "motorbike", "role": "reference", "n_procs": 64})
+        self.assertEqual(check_study(study, "search_test"), [])
+        study["cases"][-1]["role"] = "heldback"
+        self.assertIn("case 'motorbike' needs a 'family'", " | ".join(check_study(study, "search_test")))
+
+
+
+def _report_combo(test, study, rows, name):
+    _report, combos = test._scored(study, rows)
+    return combos[name]
 
 
 LAYER_LOG = """Layer addition iteration 0
