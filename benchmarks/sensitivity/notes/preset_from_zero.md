@@ -517,14 +517,15 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
   problem §3.3 fixes for the shells). Check with `preset_space.py` whether any point of the search
   space reaches the cap on any benchmark; if one does, the cap is raised or made relative for the study
   before Phase 2, as a declared change. No cluster runs needed.
-- **Benchmark assumptions (added 2026-12-16, user; about 30 core-hours).** List, for every tuning
+- **Benchmark assumptions (added 2026-12-16, user; the list and the bracketing values here, the
+  runs in Phase 1 step 10 (a), on the final settings).** List, for every tuning
   benchmark, each set-up value its source does not fix (from each `reference.json`; for example the
   Tyrrell endplate's lower edge assumed 2 mm below the wing's lowest point and the chord centred on
   the 250 mm endplate, Figure 1a being a sketch; the Windsor details assumed from the dataset's
   description). The search minimises the error against these set-ups, so a wrong assumption pulls the
   presets towards it. Each assumption that could plausibly move a scored force (the Tyrrell endplate
   gap first) is solved at point A at two values bracketing the plausible range, declared before the
-  runs, and the spread is **added to that benchmark's experimental uncertainty**. Reported, never
+  runs (Phase 1 step 10 (a)), and the spread is **added to that benchmark's experimental uncertainty**. Reported, never
   tuned: the assumed value stays.
 - Literature review (§1) and the two unread guidelines (ERCOFTAC, SAE J2966).
 - **Repeatability measurement** (**moved to Phase 1 step 6 on 2026-12-16**, so that it runs on the
@@ -996,7 +997,7 @@ stay at their current values and are reported.
 **Two layer stacks (added 2026-12-16, user).** Every earlier step meshes one stack (point A: 8 layers
 at 1.15). The search varies the layer count, the expansion ratio (1.05–1.3) and the y⁺ target
 (30–80), and layer settings interact strongly with the stack, so steps 3 and 4 run at **two stacks**:
-point A's, and the **hardest corner** of the search's layer ranges, declared before step 3 (proposed:
+point A's, and the **hardest corner** of the search's layer ranges, declared before step 1 (proposed:
 the corner with the largest total stack relative to the bulk surface cell, that is the most layers at
 the smallest expansion ratio and the y⁺ that gives the thickest first layer the ranges allow, checked
 with `preset_space.py` to be buildable). The bar applies at both.
@@ -1038,7 +1039,8 @@ each tuning geometry and the EV car:
 
 `motorBike` is measured against the bar and reported, but it never decides (it is a reference, §4).
 **Noise:** a difference counts only if it exceeds **2× the repeat spread**: the larger of the two
-anchors' spreads (max − min over three repeats, step 1) for that geometry and metric.
+anchors' spreads (max − min over three repeats, step 1) for that geometry and metric (at the hardest
+layer stack, the RapidFOAM anchor's spread, the only one measured there).
 
 *Order (rewritten 2026-12-16, user, before any run).* Each step runs only after the results it
 depends on exist, so that no expensive step is built on a setting a later step could change: the
@@ -1052,17 +1054,23 @@ final settings (step 10, moved from Phase 0).
 layer-thickness table (bar rule 3), the `max_surface_level` check and the rotating-wheel case
 set-up (Phase 0). (b) The plan with these rules is deposited on Zenodo, or an annotated git tag is
 pushed on the commit that holds them (user). (c) **Smoke tests** (a few core-hours; tooling only,
-their numbers are not used by any rule): the EV car and `motorBike` meshed once each at point A, and
-one rotating-wheel case run end to end (Phase 0 *Rotating wheels*). The wheel result settles the
-isolated wheel's role before step 1.
+their numbers are not used by any rule): the EV car and `motorBike` meshed once each at point A, the
+**EV car meshed once at point B** (about 40 core-hours), and one rotating-wheel case run end to end
+(Phase 0 *Rotating wheels*). The wheel result settles the isolated wheel's role before step 1.
+**Point B on the EV car (order fix, 2026-12-16):** B was picked for DrivAer's size (14.85 M cells), but
+steps 5 and 6 use it on the EV car; if the EV mesh at B falls outside 8–18 M cells, B is re-picked by
+the Phase 0 rule before step 1, so that no later step runs at an unchecked point. (d) The **hardest
+layer stack** (below) is declared before step 1, because step 1 measures noise at it.
 
 *Steps.*
 
-1. **Anchors, noise and early solves (48 mesh runs and 4 solves, about 295 core-hours).** The full tutorial set and the full
-   current RapidFOAM set (the `fast` preset's values), each meshed **three times** on all 8
-   geometries, on 16, 32 and 48 cores (snappyHexMesh in parallel is not deterministic, and the
-   decomposition changes with the core count; two repeats give too crude a spread for every rule
-   that depends on it). Gives the
+1. **Anchors, noise and early solves (72 mesh runs and 4 solves, about 395 core-hours).** The full
+   tutorial set and the full current RapidFOAM set (the `fast` preset's values), each meshed **three
+   times** on all 8 geometries, on 16, 32 and 48 cores (snappyHexMesh in parallel is not
+   deterministic, and the decomposition changes with the core count; two repeats give too crude a
+   spread for every rule that depends on it). **The RapidFOAM anchor is also meshed three times at the
+   hardest layer stack** (24 runs, about 100 core-hours; order fix, 2026-12-16), because steps 3–4
+   judge every effect at both stacks against 2× the noise of that geometry, metric and stack. Gives the
    noise, whether either complete set fails the bar anywhere, and the first counted meshes of the
    EV car and `motorBike` (the smoke tests before step 1 only check the tooling). Each set runs exactly as it is, caps included (the tutorial's layer
    `nRelaxIter 3` and `nLayerIter 50`), so a failure of a complete set is seen as such. If a run fails
@@ -1080,10 +1088,11 @@ isolated wheel's role before step 1.
    (100, 10), (200, 15), (300, 20) — the tutorial's and the three presets' values — with the caps
    (snap and layer `nRelaxIter`, `nLayerIter`) raised to 200, so each run records how many iterations
    each geometry really uses, and the other settings at the current set. **Rule (proposed):** each fixed count takes the
-   smallest level whose metrics are within noise of the largest level on every geometry; each cap
-   (snap and layer `nRelaxIter`, `nLayerIter`) takes 1.5× the most iterations any geometry used in
-   step 2, rounded up to the next 10. If even 300 has not settled on some geometry, that is
-   recorded and the largest level is used. *(b) `auto_gap` (16 runs; added 2026-12-16, user; moved here from
+   smallest level whose metrics are within noise of the largest level on every geometry. If even 300
+   has not settled on some geometry, that is recorded and the largest level is used. **The caps (snap
+   and layer `nRelaxIter`, `nLayerIter`) stay at 200 through steps 3–5** (order fix, 2026-12-16: the
+   settings changed in steps 3–4 change how many iterations a mesh needs), and each final cap is set
+   in step 5 to 1.5× the most iterations any geometry used in steps 2–5, rounded up to the next 10. *(b) `auto_gap` (16 runs; added 2026-12-16, user; moved here from
    the end, because it changes every later mesh).* `auto_gap` stays on (§3.3), but its settings are
    project values hard-coded in the generator (`meshing/writers/snappy.py`): `gapLevel (4 l0
    min(l1 + 1, max_surface_level))`, that is 4 cells across a gap, refining up to **one level finer**
@@ -1140,6 +1149,7 @@ isolated wheel's role before step 1.
    at A and B in its place, up to three points in rank order; the first that clears the bar at both
    is the final set. If none does, that is recorded, and the user decides before step 6 whether to
    run step 4 again at point B's sizes or to accept the best of the three with its failures reported.
+   The final iteration caps are set here (step 2).
 6. **Repeatability (moved from Phase 0, 2026-12-16; about 600 core-hours, estimate).** The Phase 0
    repeatability design (§6 Phase 0), rebuilt on **Ahmed 25° (small) and the EV car (large)** in place
    of DrivAer and run with the final set: points A and B, three repeats varying the processor count
@@ -1161,7 +1171,10 @@ isolated wheel's role before step 1.
    three, the difference is reported as a modelling uncertainty and the user chooses the scheme set
    and the wall function **before step 8**, on robustness and source, never
    on closeness to experiment; a scheme set that diverges where the other does not is recorded as
-   such. Within noise, the current schemes and wall function stay.
+   such. Within noise, the current schemes and wall function stay. **If the scheme set or the wall
+   function changes (order fix, 2026-12-16):** step 6's point-A repeats on Ahmed 25° and the EV car are
+   re-run with the new choice before step 8 (about 300 core-hours, only in that case), and the force
+   noise and convergence numbers are taken from the re-run, since both depend on the numerics.
 8. **Solver robustness (about 500 core-hours).** The step 5 meshes **solved at point A on all 8
    geometries** with the scheme set from step 7 and the §3.2 solver set (relaxation p 0.7, U 0.7,
    k and ω 0.5; SIMPLEC `consistent` on; 2 non-orthogonal correctors), with the frozen convergence
@@ -1196,9 +1209,16 @@ isolated wheel's role before step 1.
    C<sub>D</sub> or C<sub>L</sub> by more than 2× the force noise (step 6) on any of the three joins
    the search space (§3.4) with a range covering both levels, before Phase 2; otherwise it stays fixed
    at its current value and its measured effect is reported (for the shells, replacing the §9 limit).
-   Cell counts and times are reported for every run. The forces are compared with each other, not
-   with experiment.
-10. **Budget window check and cost function (about 40 core-hours; moved from Phase 0, 2026-12-16).**
+   Cell counts and times are reported for every run, and **every step 9 mesh is checked against the
+   bar** (order fix, 2026-12-16): a setting that joins the search must give valid meshes at both of its
+   levels, so a level that fails the bar is recorded and left out of the range it joins with. The
+   forces are compared with each other, not with experiment.
+10. **Benchmark assumptions, budget window check and cost function (about 70 core-hours; moved from
+   Phase 0, 2026-12-16).** *(a) Benchmark assumptions (about 30 core-hours; order fix, 2026-12-16).*
+   The Phase 0 list of set-up values the sources do not fix is solved here, at its declared bracketing
+   values, with the final meshes, schemes and convergence numbers, so the spread added to each
+   benchmark's experimental uncertainty comes from the set-up the search will use; it is first used in
+   Phase 2's scoring. *(b) Window and cost (about 40 core-hours).*
    The `standard` window check (§3.4, its four named points) and point B's cell count are redone on the
    **EV car** with the final settings, with `motorBike` meshed at the same points as the published
    reference, and the frozen cost function (below) is fitted from them, step 6 and the c09-era budget
@@ -1223,13 +1243,13 @@ without fatal faces, the bar is not lowered after the fact: the result is record
 coverage under the chosen set is reported with Phase 1, and the user decides whether that geometry
 stays in the tuning set.
 
-*Cost and calendar.* About 6,630 core-hours in all (steps 1–10: about 295, 195, 2,000, 1,600, 150,
-600, 450, 500, 800 and 40), roughly 7 % of the search estimate (§10), plus about 30 in Phase 0 for
-the benchmark assumptions. Of these, about 640 (steps 6 and 10) moved from Phase 0, and the
-2026-12-16 additions (early solves, wider screen, two layer stacks, wall function, refinement-geometry
-check) account for about 3,250; the step 6 figure is an estimate until its design is rebuilt.
-Mesh-only runs fit beside other users' long jobs on 16 cores; steps 3 and 4 (about 900 mesh runs)
-need one to two weeks of queue.
+*Cost and calendar.* About 6,770 core-hours in all (steps 1–10: about 395, 195, 2,000, 1,600, 150,
+600, 450, 500, 800 and 70), plus about 40 for the EV point-B smoke test, and about 300 more only if
+step 7 changes the schemes or the wall function: 6,810–7,110, roughly 7 % of the search estimate
+(§10). Of these, about 670 (steps 6 and 10) moved from Phase 0, and the 2026-12-16 additions
+account for about 3,350; the step 6 figure is an estimate until its design is rebuilt. Mesh-only
+runs fit beside other users' long jobs on 16 cores; steps 3 and 4 (about 900 mesh runs) need one to
+two weeks of queue.
 
 *Outputs into the search.* Every kind-1 and kind-2 value and every kind-3 value is fixed for
 Phases 2–3 in `fixed_overrides` (replacing the §3.2 entries it changes) and checked in the generated
@@ -1571,12 +1591,15 @@ A firm estimate replaces this table after Phase 0 (Varney feasibility) and Phase
     screen (16 settings in 32 runs: two-pass on/off, layering gate, relaxed tier,
     `detectExtrusionIsland` and the four agreed layer settings added), two layer stacks in steps 3–4,
     the step 5 point-B rule, the wall function in step 7, the seven-setting step 9, the benchmark
-    assumptions (Phase 0) and the ignored `maxAlignedCells` key (§3.5). **Still open:** approval of the design as a whole for running; the
+    assumptions (listed in Phase 0, run in step 10 (a)) and the ignored `maxAlignedCells` key (§3.5);
+    then **the order fixes**: point B confirmed on the EV car in the smoke tests, the hardest stack
+    declared before step 1 with its noise measured there, final iteration caps set in step 5, step 6
+    re-run if step 7 changes the numerics, the step 9 meshes checked against the bar, and the
+    benchmark-assumption runs moved to step 10 (a). **Still open:** approval of the design as a whole for running; the
     step 4 ranges (before step 4); the rules of step 2 (b) and steps 7–9 (before their steps); the
-    hardest layer stack and the screening candidates of the four agreed layer settings (before
-    step 3); the seven second levels of step 9 (before step 9); the scheme set and wall function
-    (after step 7, before step 8); the bracketing values of each benchmark assumption (before its
-    Phase 0 runs); keeping or dropping the divergence
+    hardest layer stack (before step 1); the screening candidates of the four agreed layer settings
+    (before step 3); the seven second levels of step 9 (before step 9); the scheme set and wall function
+    (after step 7, before step 8); the bracketing values of each benchmark assumption (before step 10); keeping or dropping the divergence
     fallback (before Phase 2, unless step 1 or 8 makes it mandatory); the `max_surface_level` check (Phase 0), and the SST coefficients and boundary
     conditions declared in §3.2. Also open: the isolated wheel's role (before Phase 1; the EV
     car stays one solid, decided 2026-12-16); and the Zenodo deposit of the plan with these rules before step 1
