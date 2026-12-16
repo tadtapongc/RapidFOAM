@@ -133,9 +133,17 @@ def mesh_fatal_issues(mesh: dict[str, Any]) -> list[str]:
     max_skew = _clean_float(stats.get("max_skewness"))
     if max_skew is not None and max_skew > 6.0:
         fatal.append(f"extreme skewness ({max_skew:g} > 6)")
+    layering = mesh.get("layering") if isinstance(mesh.get("layering"), dict) else {}
+    if layering.get("has_illegal"):
+        fatal.append(f"illegal faces left after layering ({layering.get('illegal_faces')})")
+    if layering.get("complete") is False:
+        fatal.append("snappyHexMesh incomplete (log has no 'Finished meshing' line)")
     for failure in mesh.get("failures") or []:
         low = str(failure).lower()
-        if any(tok in low for tok in ("pyramid", "zero or negative", "negative volume")):
+        if any(tok in low for tok in (
+            "pyramid", "incorrectly oriented", "decomposition tets", "zero or negative",
+            "negative volume", "non-orthogonality error",
+        )):
             fatal.append(str(failure))
     return fatal
 
@@ -247,8 +255,20 @@ def evaluate_case(
         full_drag = d_avg * sym_factor
         full_df = f_avg * sym_factor
         ld = (full_df / full_drag) if abs(full_drag) > 1e-12 else None
-        # Same trailing window as the force averages above.
+        # Same trailing window as the force averages above. With the blocks rule
+        # mon_window = block_iters * n_blocks, so this is the mean of the last K blocks.
         cd_val, cl_val = _read_coefficients(base, sym_factor, mon_window)
+        end_time_known = caseconfig.solver_end_time(cfg)
+        tau_cap = caseconfig.monitor_tau_cap(cfg)
+        reached_cap = bool(
+            end_time_known is not None and len(times) >= end_time_known
+        )
+        cap_accepted = bool(
+            not converged and reached_cap and tau_cap is not None
+            and d_pct <= float(tau_cap) and f_pct <= float(tau_cap)
+        )
+        if cap_accepted:
+            converged = True
 
         parts: dict[str, dict[str, float | None]] = {}
         for part_name, pfiles in find_per_part_force_files(base).items():
@@ -272,6 +292,11 @@ def evaluate_case(
             "ld_ratio": _clean_float(ld),
             "drag_variation_pct": _clean_float(d_pct),
             "downforce_variation_pct": _clean_float(f_pct),
+            "iterative_uncertainty_pct": {
+                "drag": _clean_float(d_pct),
+                "downforce": _clean_float(f_pct),
+            },
+            "cap_accepted": cap_accepted,
             "cd": cd_val,
             "cl": cl_val,
             "parts": parts,

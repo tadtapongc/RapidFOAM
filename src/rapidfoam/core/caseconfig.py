@@ -257,6 +257,16 @@ def monitor_rule(cfg: dict[str, Any] | None) -> dict[str, Any]:
     return out
 
 
+def monitor_tau_cap(cfg: dict[str, Any] | None) -> float | None:
+    """Optional looser iterative-uncertainty limit accepted at the iteration cap."""
+    mon = cfg.get("monitor") if isinstance(cfg, dict) else None
+    if isinstance(mon, dict):
+        tau = mon.get("tau_cap")
+        if isinstance(tau, (int, float)) and not isinstance(tau, bool) and tau > 0:
+            return float(tau)
+    return None
+
+
 def monitor_settings(cfg: dict[str, Any] | None) -> tuple[int, float]:
     """Convergence-monitor ``(window, threshold %)`` from a case config (defaults 200, 0.5).
 

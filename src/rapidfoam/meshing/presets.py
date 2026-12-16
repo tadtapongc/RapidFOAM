@@ -11,8 +11,9 @@ from typing import Any, Callable
 FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
     "fast": {
         # Quick look. Rebuilt in search_fast_r2 (c09, benchmarks/README.md §10): tuning 12.89 vs old 16.43,
-        # held-back 12.93 (zero flagged families); DrivAer half-car 1.66 M cells and 0.74 h on 32 cores
-        # (69.3 % layers); FSAE EV half-car 1.92 M cells, 91.2 % layers, converged at iter 998.
+        # held-back 12.93 (zero flagged families); DrivAer half-car 2.01 M cells and 53 min on 32 cores
+        # (68.3 % layers); FSAE EV half-car 1.92 M cells, 91.2 % layers, converged at iter 998.
+        # The older 1.66 M / 0.74 h / 69.3 % figures were confounded by the node type (plan §4).
         "desc": "Quick iterative design turnaround",
         "cell_estimate": "0.5-1.9 M cells measured",
         "runtime_estimate": "6-50 min measured",

@@ -1,0 +1,367 @@
+{
+  "name": "phase1_r_boundary_candidates",
+  "factor": "thin-stack ratio r (pool-rejection threshold only)",
+  "ratio_benchmark": "ev_car",
+  "grid": {
+    "surface_size": [
+      0.003,
+      0.0032,
+      0.0034,
+      0.0036,
+      0.0038,
+      0.004,
+      0.0042,
+      0.0044,
+      0.0047,
+      0.0049,
+      0.0051
+    ],
+    "y_plus": [
+      15.0,
+      18.0,
+      20.1,
+      21.9,
+      24.9,
+      27.9,
+      30.0,
+      32.1,
+      35.1,
+      39.9
+    ],
+    "n_layers": [
+      3,
+      4,
+      5,
+      6
+    ],
+    "expansion": [
+      1.0,
+      1.02,
+      1.04,
+      1.06,
+      1.08,
+      1.1,
+      1.12
+    ]
+  },
+  "candidates": [
+    {
+      "name": "r_0.07",
+      "target_ratio": 0.07,
+      "point": {
+        "surface_size": 0.0047,
+        "depth": 4,
+        "edge_offset": 0,
+        "wake_offset": -1,
+        "wake_length": 1.75,
+        "ground_gap": -1,
+        "y_plus": 15.0,
+        "n_layers": 5,
+        "expansion": 1.1,
+        "u_scheme": "bounded Gauss limitedLinear 1"
+      },
+      "predicted_last_layer_ratio": 0.0701,
+      "settings": {
+        "mesh_params.cells_per_length": 13.2979,
+        "mesh_params.surface_level": [
+          3,
+          4
+        ],
+        "mesh_params.edge_level": 4,
+        "mesh_params.near_wake_level": 2,
+        "mesh_params.near_wake_length_factor": 1.75,
+        "mesh_params.far_wake_length_factor": 4.0,
+        "mesh_params.far_wake_level": 1,
+        "mesh_params.distance_shells": [
+          [
+            0.5,
+            2
+          ],
+          [
+            1.5,
+            1
+          ]
+        ],
+        "mesh_params.ground_gap.enabled": true,
+        "layers.y_plus_target": 15.0,
+        "layers.n_layers": 5,
+        "layers.expansion_ratio": 1.1,
+        "layers.y_plus_correlation": "turbulent",
+        "layers.y_plus_infeasible": "error",
+        "schemes.div_U": "bounded Gauss limitedLinear 1",
+        "mesh_params.ground_gap.level": 2,
+        "layers.maxFaceThicknessRatio": 0.5
+      },
+      "ratios": {
+        "ev_car": 0.0701,
+        "tyrrell026_ground_h0112": 0.0955,
+        "zerihan_double_datum_h0158": 0.0988
+      }
+    },
+    {
+      "name": "r_0.09",
+      "target_ratio": 0.09,
+      "point": {
+        "surface_size": 0.0044,
+        "depth": 4,
+        "edge_offset": 0,
+        "wake_offset": -1,
+        "wake_length": 1.75,
+        "ground_gap": -1,
+        "y_plus": 24.9,
+        "n_layers": 4,
+        "expansion": 1.02,
+        "u_scheme": "bounded Gauss limitedLinear 1"
+      },
+      "predicted_last_layer_ratio": 0.09,
+      "settings": {
+        "mesh_params.cells_per_length": 14.2045,
+        "mesh_params.surface_level": [
+          3,
+          4
+        ],
+        "mesh_params.edge_level": 4,
+        "mesh_params.near_wake_level": 2,
+        "mesh_params.near_wake_length_factor": 1.75,
+        "mesh_params.far_wake_length_factor": 4.0,
+        "mesh_params.far_wake_level": 1,
+        "mesh_params.distance_shells": [
+          [
+            0.5,
+            2
+          ],
+          [
+            1.5,
+            1
+          ]
+        ],
+        "mesh_params.ground_gap.enabled": true,
+        "layers.y_plus_target": 24.9,
+        "layers.n_layers": 4,
+        "layers.expansion_ratio": 1.02,
+        "layers.y_plus_correlation": "turbulent",
+        "layers.y_plus_infeasible": "error",
+        "schemes.div_U": "bounded Gauss limitedLinear 1",
+        "mesh_params.ground_gap.level": 2,
+        "layers.maxFaceThicknessRatio": 0.5
+      },
+      "ratios": {
+        "ev_car": 0.09,
+        "tyrrell026_ground_h0112": 0.1227,
+        "zerihan_double_datum_h0158": 0.1269
+      }
+    },
+    {
+      "name": "r_0.11",
+      "target_ratio": 0.11,
+      "point": {
+        "surface_size": 0.0036,
+        "depth": 4,
+        "edge_offset": 0,
+        "wake_offset": -1,
+        "wake_length": 1.75,
+        "ground_gap": -1,
+        "y_plus": 24.9,
+        "n_layers": 4,
+        "expansion": 1.02,
+        "u_scheme": "bounded Gauss limitedLinear 1"
+      },
+      "predicted_last_layer_ratio": 0.11,
+      "settings": {
+        "mesh_params.cells_per_length": 17.3611,
+        "mesh_params.surface_level": [
+          3,
+          4
+        ],
+        "mesh_params.edge_level": 4,
+        "mesh_params.near_wake_level": 2,
+        "mesh_params.near_wake_length_factor": 1.75,
+        "mesh_params.far_wake_length_factor": 4.0,
+        "mesh_params.far_wake_level": 1,
+        "mesh_params.distance_shells": [
+          [
+            0.5,
+            2
+          ],
+          [
+            1.5,
+            1
+          ]
+        ],
+        "mesh_params.ground_gap.enabled": true,
+        "layers.y_plus_target": 24.9,
+        "layers.n_layers": 4,
+        "layers.expansion_ratio": 1.02,
+        "layers.y_plus_correlation": "turbulent",
+        "layers.y_plus_infeasible": "error",
+        "schemes.div_U": "bounded Gauss limitedLinear 1",
+        "mesh_params.ground_gap.level": 2,
+        "layers.maxFaceThicknessRatio": 0.5
+      },
+      "ratios": {
+        "ev_car": 0.11,
+        "tyrrell026_ground_h0112": 0.1501,
+        "zerihan_double_datum_h0158": 0.1552
+      }
+    },
+    {
+      "name": "r_0.13",
+      "target_ratio": 0.13,
+      "point": {
+        "surface_size": 0.0036,
+        "depth": 4,
+        "edge_offset": 0,
+        "wake_offset": -1,
+        "wake_length": 1.75,
+        "ground_gap": -1,
+        "y_plus": 24.9,
+        "n_layers": 3,
+        "expansion": 1.12,
+        "u_scheme": "bounded Gauss limitedLinear 1"
+      },
+      "predicted_last_layer_ratio": 0.13,
+      "settings": {
+        "mesh_params.cells_per_length": 17.3611,
+        "mesh_params.surface_level": [
+          3,
+          4
+        ],
+        "mesh_params.edge_level": 4,
+        "mesh_params.near_wake_level": 2,
+        "mesh_params.near_wake_length_factor": 1.75,
+        "mesh_params.far_wake_length_factor": 4.0,
+        "mesh_params.far_wake_level": 1,
+        "mesh_params.distance_shells": [
+          [
+            0.5,
+            2
+          ],
+          [
+            1.5,
+            1
+          ]
+        ],
+        "mesh_params.ground_gap.enabled": true,
+        "layers.y_plus_target": 24.9,
+        "layers.n_layers": 3,
+        "layers.expansion_ratio": 1.12,
+        "layers.y_plus_correlation": "turbulent",
+        "layers.y_plus_infeasible": "error",
+        "schemes.div_U": "bounded Gauss limitedLinear 1",
+        "mesh_params.ground_gap.level": 2,
+        "layers.maxFaceThicknessRatio": 0.5
+      },
+      "ratios": {
+        "ev_car": 0.13,
+        "tyrrell026_ground_h0112": 0.1774,
+        "zerihan_double_datum_h0158": 0.1835
+      }
+    },
+    {
+      "name": "r_0.15",
+      "target_ratio": 0.15,
+      "point": {
+        "surface_size": 0.0044,
+        "depth": 4,
+        "edge_offset": 0,
+        "wake_offset": -1,
+        "wake_length": 1.75,
+        "ground_gap": -1,
+        "y_plus": 35.1,
+        "n_layers": 3,
+        "expansion": 1.12,
+        "u_scheme": "bounded Gauss limitedLinear 1"
+      },
+      "predicted_last_layer_ratio": 0.15,
+      "settings": {
+        "mesh_params.cells_per_length": 14.2045,
+        "mesh_params.surface_level": [
+          3,
+          4
+        ],
+        "mesh_params.edge_level": 4,
+        "mesh_params.near_wake_level": 2,
+        "mesh_params.near_wake_length_factor": 1.75,
+        "mesh_params.far_wake_length_factor": 4.0,
+        "mesh_params.far_wake_level": 1,
+        "mesh_params.distance_shells": [
+          [
+            0.5,
+            2
+          ],
+          [
+            1.5,
+            1
+          ]
+        ],
+        "mesh_params.ground_gap.enabled": true,
+        "layers.y_plus_target": 35.1,
+        "layers.n_layers": 3,
+        "layers.expansion_ratio": 1.12,
+        "layers.y_plus_correlation": "turbulent",
+        "layers.y_plus_infeasible": "error",
+        "schemes.div_U": "bounded Gauss limitedLinear 1",
+        "mesh_params.ground_gap.level": 2,
+        "layers.maxFaceThicknessRatio": 0.5
+      },
+      "ratios": {
+        "ev_car": 0.15,
+        "tyrrell026_ground_h0112": 0.2045,
+        "zerihan_double_datum_h0158": 0.2115
+      }
+    },
+    {
+      "name": "r_0.17",
+      "target_ratio": 0.17,
+      "point": {
+        "surface_size": 0.0036,
+        "depth": 4,
+        "edge_offset": 0,
+        "wake_offset": -1,
+        "wake_length": 1.75,
+        "ground_gap": -1,
+        "y_plus": 27.9,
+        "n_layers": 5,
+        "expansion": 1.1,
+        "u_scheme": "bounded Gauss limitedLinear 1"
+      },
+      "predicted_last_layer_ratio": 0.1701,
+      "settings": {
+        "mesh_params.cells_per_length": 17.3611,
+        "mesh_params.surface_level": [
+          3,
+          4
+        ],
+        "mesh_params.edge_level": 4,
+        "mesh_params.near_wake_level": 2,
+        "mesh_params.near_wake_length_factor": 1.75,
+        "mesh_params.far_wake_length_factor": 4.0,
+        "mesh_params.far_wake_level": 1,
+        "mesh_params.distance_shells": [
+          [
+            0.5,
+            2
+          ],
+          [
+            1.5,
+            1
+          ]
+        ],
+        "mesh_params.ground_gap.enabled": true,
+        "layers.y_plus_target": 27.9,
+        "layers.n_layers": 5,
+        "layers.expansion_ratio": 1.1,
+        "layers.y_plus_correlation": "turbulent",
+        "layers.y_plus_infeasible": "error",
+        "schemes.div_U": "bounded Gauss limitedLinear 1",
+        "mesh_params.ground_gap.level": 2,
+        "layers.maxFaceThicknessRatio": 0.5
+      },
+      "ratios": {
+        "ev_car": 0.1701,
+        "tyrrell026_ground_h0112": 0.232,
+        "zerihan_double_datum_h0158": 0.2399
+      }
+    }
+  ]
+}

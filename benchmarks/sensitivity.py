@@ -506,11 +506,19 @@ def mesh_metrics(mesh: dict[str, Any]) -> dict[str, Any]:
     ``stack_fraction`` is snappy's achieved/target layer count averaged over the body
     (non-domain) patches, weighted by face count; ``first_layer`` is the fraction of
     body faces that carry at least one prism layer (from the preserved layer field).
+    ``thickness_built`` is snappy's "overall thickness [%]" (the thickness fraction of
+    the target stack), averaged over the same body patches weighted by face count, and
+    is None when any body patch lacks the final-table value (missing counts as fail,
+    plan §6 Phase 1 bar rule 3).
     """
     faces = 0.0
     weighted = 0.0
     patches: dict[str, float] = {}
     patch_layers: dict[str, dict[str, float]] = {}
+    thickness_faces = 0.0
+    thickness_weighted = 0.0
+    thickness_patches: dict[str, float] = {}
+    thickness_missing: list[str] = []
     for patch, entry in (mesh.get("layers") or {}).items():
         count, coverage, achieved = entry.get("faces"), entry.get("coverage"), entry.get("layers")
         if isinstance(count, (int, float)) and count > 0 and isinstance(achieved, (int, float)):
@@ -518,19 +526,57 @@ def mesh_metrics(mesh: dict[str, Any]) -> dict[str, Any]:
             patch_layers[patch] = {"faces": count, "layers": float(achieved)}
         if is_domain_patch(patch):
             continue
-        if isinstance(count, (int, float)) and count > 0 and isinstance(coverage, (int, float)):
-            faces += count
-            weighted += count * coverage
-            patches[patch] = round(float(coverage), 4)
+        if isinstance(count, (int, float)) and count > 0:
+            if isinstance(coverage, (int, float)):
+                faces += count
+                weighted += count * coverage
+                patches[patch] = round(float(coverage), 4)
+            fraction = entry.get("thickness_fraction")
+            if isinstance(fraction, (int, float)) and not isinstance(fraction, bool):
+                thickness_faces += count
+                thickness_weighted += count * float(fraction)
+                thickness_patches[patch] = round(float(fraction), 4)
+            else:
+                thickness_missing.append(patch)
     first = mesh.get("first_layer") if isinstance(mesh.get("first_layer"), dict) else {}
     body = first.get("body") if first.get("available") and isinstance(first.get("body"), dict) else {}
     stats = mesh.get("stats") if isinstance(mesh.get("stats"), dict) else {}
     cap = mesh.get("refinement_cap") if isinstance(mesh.get("refinement_cap"), dict) else {}
+    wetted = 0.0
+    patch_info = mesh.get("patches") if isinstance(mesh.get("patches"), dict) else {}
+    for patch, info in patch_info.items():
+        if is_domain_patch(patch) or not isinstance(info, dict):
+            continue
+        faces_i = info.get("faces")
+        if isinstance(faces_i, (int, float)) and faces_i > 0:
+            wetted += float(faces_i)
+    if not wetted:
+        for patch, info in (mesh.get("layers") or {}).items():
+            if is_domain_patch(patch) or not isinstance(info, dict):
+                continue
+            faces_i = info.get("faces")
+            if isinstance(faces_i, (int, float)) and faces_i > 0:
+                wetted += float(faces_i)
+    skew_faces = stats.get("highly_skew_faces")
+    if isinstance(skew_faces, bool) or not isinstance(skew_faces, (int, float)):
+        skew_faces = None
     return {
         "stack_fraction": round(weighted / faces, 4) if faces else None,
+        "thickness_built": (
+            round(thickness_weighted / thickness_faces, 4)
+            if thickness_faces and not thickness_missing else None
+        ),
+        "thickness_patches": thickness_patches,
+        "thickness_missing": thickness_missing,
         "first_layer": body.get("coverage"),
         "layer_patches": patches,
         "patch_layers": patch_layers,
+        "skew_faces_gt4": skew_faces,
+        "wetted_faces": wetted if wetted else None,
+        "skew_faces_per_10k": (
+            round(float(skew_faces) * 10000.0 / wetted, 2)
+            if skew_faces is not None and wetted else None
+        ),
         "cells": stats.get("cells"),
         "max_non_ortho": stats.get("max_non_ortho"),
         "max_skewness": stats.get("max_skewness"),

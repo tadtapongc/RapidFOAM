@@ -194,6 +194,7 @@ def write_snappy_hex_mesh_dict(plan: MeshPlan, ctx: MeshContext, case_dir: Path)
         return (" " + " ".join(parts)) if parts else ""
 
     auto_gap = bool(mesh.get("auto_gap", True))
+    auto_gap_extra = bool(mesh.get("auto_gap_extra_level", True))
     max_gap_level = int(mesh.get("max_surface_level", 7))
 
     ref_surf_lines = []
@@ -201,7 +202,8 @@ def write_snappy_hex_mesh_dict(plan: MeshPlan, ctx: MeshContext, case_dir: Path)
         level = _surface_level_for(name)
         surf_spec = per_surface.get(name)
         if auto_gap and (not isinstance(surf_spec, Mapping) or "gap_level" not in surf_spec):
-            derived_max = min(int(level[1]) + 1, max_gap_level)
+            requested = int(level[1]) + (1 if auto_gap_extra else 0)
+            derived_max = min(requested, max_gap_level)
             derived_spec = {
                 **(dict(surf_spec) if isinstance(surf_spec, Mapping) else {}),
                 "gap_level": [4, int(level[0]), max(int(level[0]), derived_max)],

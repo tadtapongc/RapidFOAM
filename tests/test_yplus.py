@@ -101,6 +101,10 @@ class TestYplusDistribution(unittest.TestCase):
         dist = yplus_distribution([1.0, 1.0, 2.0], [3.0, 20.0, 50.0])
         self.assertEqual(dist["bands"], {"0-5": 0.25, "5-30": 0.25, "30-300": 0.5, "300+": 0.0})
         self.assertEqual(dist["buffer_fraction"], 0.25)
+        self.assertEqual(dist["above_100_fraction"], 0.0)
+        # Phase 1 §3.4: area-weighted share with realised y+ > 100 (boundary value 100 excluded).
+        high = yplus_distribution([1.0, 1.0, 2.0], [3.0, 100.0, 150.0])
+        self.assertEqual(high["above_100_fraction"], 0.5)
         self.assertAlmostEqual(dist["mean"], (3 + 20 + 100) / 4, places=2)
         self.assertEqual(dist["percentiles"]["p50"], 20.0)
         self.assertEqual(dist["percentiles"]["p95"], 50.0)
@@ -117,6 +121,7 @@ class TestYplusDistribution(unittest.TestCase):
             self.assertTrue(dist["available"])
             self.assertEqual(dist["time"], 800.0)
             self.assertEqual(dist["buffer_fraction"], 0.25)
+            self.assertEqual(dist["above_100_fraction"], 0.0)
 
     def test_unreadable_sample_is_reported_not_raised(self):
         with tempfile.TemporaryDirectory() as tmp:

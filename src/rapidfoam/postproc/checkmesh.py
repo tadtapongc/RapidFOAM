@@ -373,8 +373,14 @@ def parse_checkmesh(text: str) -> dict[str, Any]:
             count = int(match.group(1))
             if count > 0:
                 failures.append(f"{count} {label}")
+                if pattern is _HIGH_SKEW_RE:
+                    stats["highly_skew_faces"] = count
     if failures:
         stats["failures"] = failures
+    if "highly_skew_faces" not in stats:
+        max_skew = stats.get("max_skewness")
+        if isinstance(max_skew, (int, float)) and max_skew <= 4.0:
+            stats["highly_skew_faces"] = 0
 
     # Only a log with recognisable checkMesh output is judged; ``complete`` is
     # False when the run stopped before its "End" line, so the checks it never
@@ -573,24 +579,87 @@ _ILLEGAL_FACES_RE = re.compile(
     r"(?:Detected|Finished meshing with)\s+(\d+)\s+illegal faces", re.IGNORECASE
 )
 _SNAPPY_TIME_RE = re.compile(r"Finished meshing in\s*=\s*([\d.]+)\s*s")
+_SNAPPY_FINISHED_RE = re.compile(r"Finished meshing in\s*=", re.IGNORECASE)
+_SNAP_ITER_RE = re.compile(r"snapp(?:ing|ed)\s+iteration\s*[:#]?\s*(\d+)", re.IGNORECASE)
+_LAYER_ITER_RE = re.compile(r"layer\s+iteration\s*[:#]?\s*(\d+)", re.IGNORECASE)
 
 
 def parse_layering_diagnostics(text: str) -> dict[str, Any]:
-    """Extract final illegal-face count and meshing wall time from snappyHexMesh logs.
+    """Extract final illegal-face count, completion and meshing time from snappyHexMesh logs.
 
     Later matches win so two-pass concatenated logs report the layering pass outcome.
     """
-    illegal_matches = _ILLEGAL_FACES_RE.findall(text or "")
-    time_matches = _SNAPPY_TIME_RE.findall(text or "")
+    text = text or ""
+    illegal_matches = _ILLEGAL_FACES_RE.findall(text)
+    time_matches = _SNAPPY_TIME_RE.findall(text)
     illegal_faces = int(illegal_matches[-1]) if illegal_matches else None
     snappy_time_s = _num(time_matches[-1]) if time_matches else None
+    if not text.strip():
+        completed: bool | None = None
+    elif _SNAPPY_FINISHED_RE.search(text) or _END_RE.search(text):
+        completed = True
+    elif "create mesh for time" in text.lower() or "create time" in text.lower():
+        completed = False
+    else:
+        completed = None
     available = illegal_faces is not None or snappy_time_s is not None
     return {
         "available": available,
         "illegal_faces": illegal_faces,
         "has_illegal": bool(illegal_faces and illegal_faces > 0),
         "snappy_time_s": round(snappy_time_s, 1) if snappy_time_s is not None else None,
+        "complete": completed,
     }
+
+
+def parse_snappy_iterations(text: str) -> dict[str, int | None]:
+    """Highest snapping and layer iteration numbers printed in a snappyHexMesh log.
+
+    Missing iteration numbers return None (an unlogged count is unknown, not zero).
+    """
+    text = text or ""
+    snaps = [int(v) for v in _SNAP_ITER_RE.findall(text)]
+    layers = [int(v) for v in _LAYER_ITER_RE.findall(text)]
+    return {
+        "snap_iterations": max(snaps) if snaps else None,
+        "layer_iterations": max(layers) if layers else None,
+    }
+
+
+def read_layering_diagnostics(files: Iterable[Path]) -> dict[str, Any]:
+    """Merge :func:`parse_layering_diagnostics` over snappy logs, later values winning."""
+    merged: dict[str, Any] = {
+        "available": False, "illegal_faces": None, "has_illegal": False,
+        "snappy_time_s": None, "complete": None,
+    }
+    for path in files:
+        try:
+            diag = parse_layering_diagnostics(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        for key in ("illegal_faces", "snappy_time_s"):
+            if diag.get(key) is not None:
+                merged[key] = diag[key]
+        if diag.get("illegal_faces") is not None:
+            merged["has_illegal"] = bool(diag["illegal_faces"] > 0)
+        if diag.get("complete") is not None:
+            merged["complete"] = bool(merged.get("complete")) or bool(diag["complete"])
+        merged["available"] = bool(merged["available"] or diag.get("available"))
+    return merged
+
+
+def read_snappy_iterations(files: Iterable[Path]) -> dict[str, int | None]:
+    """Largest snapping/layer iteration numbers over snappy logs."""
+    merged: dict[str, int | None] = {"snap_iterations": None, "layer_iterations": None}
+    for path in files:
+        try:
+            values = parse_snappy_iterations(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        for key, value in values.items():
+            if value is not None:
+                merged[key] = max(value, merged[key] or 0)
+    return merged
 
 
 def parse_refinement_cap(text: str) -> dict[str, Any]:
@@ -1052,6 +1121,8 @@ def mesh_quality_report(
     # First-layer coverage from snappy's preserved nSurfaceLayers field: the
     # per-patch average cannot show how many faces carry no prism layer at all.
     summary["first_layer"] = layerfields.case_first_layer_coverage(base)
+    summary["layering"] = read_layering_diagnostics(snappy_logs)
+    summary["iterations"] = read_snappy_iterations(snappy_logs)
     return apply_refinement_cap(summary, read_refinement_cap(snappy_logs))
 
 

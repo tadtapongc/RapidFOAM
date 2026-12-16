@@ -919,6 +919,38 @@ class MeshScreenTest(unittest.TestCase):
         self.assertEqual(m["mesh_fatal"], [])
         self.assertIsNone(mesh_metrics({"available": False})["stack_fraction"])
 
+    def test_layer_thickness_built_is_face_weighted_over_body_patches(self):
+        # Phase 1 bar rule 3: snappy's overall thickness [%], face-weighted over wall patches.
+        mesh = {
+            "available": True, "verdict": "good",
+            "layers": {
+                "body": {"faces": 300, "coverage": 0.9, "thickness_fraction": 0.8},
+                "wheels": {"faces": 100, "coverage": 0.5, "thickness_fraction": 0.4},
+                "ground": {"faces": 10_000, "coverage": 1.0, "thickness_fraction": 1.0},
+            },
+        }
+        m = mesh_metrics(mesh)
+        self.assertAlmostEqual(m["thickness_built"], (300 * 0.8 + 100 * 0.4) / 400, places=4)
+        self.assertEqual(m["thickness_patches"], {"body": 0.8, "wheels": 0.4})
+        self.assertEqual(m["thickness_missing"], [])
+        # Missing final-table value on any body patch is not a pass (honesty rule).
+        mesh["layers"]["wheels"].pop("thickness_fraction")
+        m = mesh_metrics(mesh)
+        self.assertIsNone(m["thickness_built"])
+        self.assertEqual(m["thickness_missing"], ["wheels"])
+
+    def test_skewness_face_count_and_wetted_denominator(self):
+        m = mesh_metrics({
+            "available": True, "verdict": "usable",
+            "stats": {"cells": 1000, "max_skewness": 4.1, "highly_skew_faces": 25},
+            "patches": {"body": {"faces": 3000}, "wheels": {"faces": 2000},
+                        "ground": {"faces": 50000}},
+            "layers": {},
+        })
+        self.assertEqual(m["wetted_faces"], 5000)
+        self.assertEqual(m["skew_faces_gt4"], 25)
+        self.assertAlmostEqual(m["skew_faces_per_10k"], 50.0)
+
     def test_screen_passes_a_layer_gain_without_harm(self):
         rows = self._judge(self._row("stack", 0.52), self._row("first", 0.41, first=0.86),
                            self._row("small", 0.45, first=0.82))

@@ -15,6 +15,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from benchmarks.preset_space import (  # noqa: E402
     DIM_NAMES,
+    PHASE1_SCREEN_FACTORS,
     benchmark_facts,
     build_pool,
     cells_per_length,
@@ -23,12 +24,16 @@ from benchmarks.preset_space import (  # noqa: E402
     last_layer_ratio,
     level_counts,
     load_spec,
+    max_surface_level_check,
     maximin_select,
     maxpro_select,
     maxpro_terms,
     point_problems,
     point_to_settings,
+    r_boundary_candidates,
+    resolution_v_design,
     unit_to_point,
+    verify_resolution_v_design,
     y_plus_check,
 )
 from rapidfoam.config import DEFAULT_CONFIG, deep_merge  # noqa: E402
@@ -303,18 +308,29 @@ class RepeatCasesTest(unittest.TestCase):
 
         doc = json.loads(self.DESIGN.read_text(encoding="utf-8"))
         runs = repeat_runs(doc)
-        self.assertEqual(len(runs), 14)
-        self.assertEqual(repeat_case_name(runs[0]), "repeat_A_ahmed_25deg_x3850x6_16c")
+        self.assertEqual(len(runs), 37)
+        self.assertNotIn("drivaer_notchback", {r["benchmark"] for r in runs})
+        self.assertEqual(repeat_case_name(runs[0]), "repeat_A_ahmed_25deg_x3850x6_16c_r1")
         # Batch 1 shares a node (forces, cells, histories); batch 2 takes whole nodes (timing).
         self.assertTrue(all(r["exclusive"] is False for r in repeat_runs(doc, 1)))
         timing = repeat_runs(doc, 2)
+        self.assertEqual(len(timing), 8)
         self.assertTrue(all(r["exclusive"] is True for r in timing))
         # The speed factor: every whole-node run has a twin on the other node type.
-        pairs = {(r["point"], r["n_procs"]): set() for r in timing}
+        pairs = {(r["benchmark"], r["point"], r["n_procs"]): set() for r in timing}
         for r in timing:
-            pairs[(r["point"], r["n_procs"])].add(r["node"])
+            pairs[(r["benchmark"], r["point"], r["n_procs"])].add(r["node"])
         self.assertTrue(all(len(nodes) == 2 for nodes in pairs.values()), pairs)
-        self.assertEqual({n for (_, n) in pairs}, {32, 64})  # the cost fit's two core counts
+        self.assertEqual({n for (_, _, n) in pairs}, {32, 64})  # the cost fit's two core counts
+        # Five repeats per (case, point) for Ahmed 25 and EV; three per remaining tuning group.
+        noise = [r for r in runs if r["kind"] == "noise"]
+        self.assertEqual(len(noise), 20)
+        for bench in ("ahmed_25deg", "ev_car"):
+            for point in ("A", "B"):
+                reps = sorted(r["repeat"] for r in noise if r["benchmark"] == bench and r["point"] == point)
+                self.assertEqual(reps, [1, 2, 3, 4, 5])
+        group = [r for r in runs if r["kind"] == "noise_group"]
+        self.assertEqual(len(group), 9)
         doc["runs"].append(dict(doc["runs"][0]))
         with self.assertRaises(ValueError):
             repeat_runs(doc)
@@ -329,29 +345,170 @@ class RepeatCasesTest(unittest.TestCase):
         from rapidfoam.core.caseconfig import read_case_config
 
         doc = json.loads(self.DESIGN.read_text(encoding="utf-8"))
-        # Ahmed stands in for DrivAer here (its geometry is analytic): one shared, one whole-node run.
-        doc["runs"] = [dict(r, benchmark="ahmed_25deg") for r in doc["runs"]
-                       if r["benchmark"] == "drivaer_notchback" and r["point"] == "B" and r["n_procs"] == 32]
-        doc["runs"].append(dict(doc["runs"][0], n_procs=64, exclusive=True, time="12:00:00", batch=2))
-        doc["runs"][-1].pop("mem_per_cpu", None)
+        # One shared point-B EV-car noise run and one whole-node timing run.
+        shared = next(r for r in doc["runs"] if r["kind"] == "noise"
+                      and r["benchmark"] == "ahmed_25deg" and r["point"] == "B" and r["repeat"] == 1)
+        whole = next(r for r in doc["runs"] if r["kind"] == "timing"
+                     and r["benchmark"] == "ahmed_25deg" and r["point"] == "A" and r["node"] == "cpu-sr850-01")
+        doc["runs"] = [shared, whole]
         with tempfile.TemporaryDirectory() as tmp, mock.patch("sys.stdout"):
             design = Path(tmp) / "design.json"
             design.write_text(json.dumps(dict(doc, spec=str(self.DESIGN.parent / doc["spec"]))), encoding="utf-8")
             out = repeat_cases(self.STUDY, design, cases_root=Path(tmp) / "cases")
-            self.assertEqual([p.name for p in out], ["repeat_B_ahmed_25deg_x3850x6_32c",
-                                                     "repeat_B_ahmed_25deg_x3850x6_64c_whole"])
+            self.assertEqual([p.name for p in out], ["repeat_B_ahmed_25deg_x3850x6_16c_r1",
+                                                     "repeat_A_ahmed_25deg_sr850_32c_r1_whole"])
             cfg = read_case_config(case_dir=out[0])
             self.assertEqual(cfg["solver"]["end_time"], 4000)
             self.assertEqual(cfg["monitor"]["min_iters"], 4001)
-            self.assertEqual(cfg["parallel"]["n_procs"], 32)
+            self.assertEqual(cfg["parallel"]["n_procs"], 16)
             self.assertEqual(cfg["layers"]["n_layers"], 10)
-            shared = (out[0] / "run.sh").read_text(encoding="utf-8")
-            self.assertIn("#SBATCH --nodelist=cpu-x3850x6-01\n#SBATCH --nodes=1\n", shared)
-            self.assertNotIn("--exclusive", shared)
-            self.assertIn("#SBATCH --mem-per-cpu=3G", shared)
-            whole = (out[1] / "run.sh").read_text(encoding="utf-8")
-            self.assertIn("#SBATCH --nodelist=cpu-x3850x6-01\n#SBATCH --exclusive\n", whole)
-            self.assertIn("#SBATCH --time=12:00:00", whole)
+            shared_sh = (out[0] / "run.sh").read_text(encoding="utf-8")
+            self.assertIn("#SBATCH --nodelist=cpu-x3850x6-01\n#SBATCH --nodes=1\n", shared_sh)
+            self.assertNotIn("--exclusive", shared_sh)
+            self.assertIn("#SBATCH --mem-per-cpu=6G", shared_sh)
+            whole_sh = (out[1] / "run.sh").read_text(encoding="utf-8")
+            self.assertIn("#SBATCH --nodelist=cpu-sr850-01\n#SBATCH --exclusive\n", whole_sh)
+            self.assertIn("#SBATCH --time=12:00:00", whole_sh)
+
+
+class MaxSurfaceLevelTest(unittest.TestCase):
+    """Phase 0 check (plan §6): does max_surface_level cap any point of the search space?"""
+
+    def test_draft_space_is_not_capped_at_standard_fidelity(self):
+        check = max_surface_level_check(SPEC, preset_max_level=7)
+        self.assertEqual(check["depth_range"], [3, 6])
+        self.assertEqual(check["gap_max_levels_requested"], [4, 5, 6, 7])
+        self.assertFalse(check["any_capped"])
+        self.assertEqual(check["depths_capped"], [])
+        # Depth 6 lands exactly on the cap (min(l1 + 1, 7) = 7): it reaches the cap but is not clipped.
+        self.assertEqual(check["depths_at_or_above_cap"], [6])
+        self.assertEqual(check["deepest_gap_max_level"], 7)
+
+    def test_a_deeper_point_would_be_capped(self):
+        spec = json.loads(json.dumps(SPEC))
+        for dim in spec["dims"]:
+            if dim["name"] == "depth":
+                dim["high"] = 8
+        check = max_surface_level_check(spec, preset_max_level=7)
+        self.assertTrue(check["any_capped"])
+        self.assertEqual(check["depths_capped"], [7, 8])
+        # Raising the cap to follow the deepest point removes the cap.
+        raised = max_surface_level_check(spec, preset_max_level=9)
+        self.assertFalse(raised["any_capped"])
+        self.assertEqual(raised["deepest_gap_max_level"], 9)
+
+    def test_cli_reports_the_check(self):
+        import contextlib
+        import io
+
+        from benchmarks.preset_space import main
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(["cap-check", "--spec", str(
+                REPO_ROOT / "benchmarks" / "sensitivity" / "spaces" / "preset_from_zero.json")])
+        self.assertEqual(code, 0)
+        report = json.loads(out.getvalue())
+        self.assertFalse(report["any_capped"])
+        self.assertEqual(report["preset_max_surface_level"], 7)
+
+
+class Phase1ParameterisationTest(unittest.TestCase):
+    """Revision 8: preset_space reads the frozen Phase 1 values and supports added dimensions."""
+
+    def test_fixed_max_face_thickness_ratio_drives_feasibility_and_settings(self):
+        spec = json.loads(json.dumps(SPEC))
+        spec["fixed"]["max_face_thickness_ratio"] = 0.8
+        point = _point(surface_size=0.0008, depth=6, y_plus=100.0)
+        base = y_plus_check(point, WING, SPEC)
+        wide = y_plus_check(point, WING, spec)
+        self.assertAlmostEqual(wide["max_m"], base["max_m"] * (0.8 / 0.5), places=12)
+        self.assertEqual(point_to_settings(point, spec)["layers.maxFaceThicknessRatio"], 0.8)
+        spec["fixed"]["max_face_thickness_ratio"] = 1.5
+        self.assertIn("fixed.max_face_thickness_ratio must be null or a fraction in (0, 1]",
+                      " | ".join(check_spec(spec)))
+
+    def test_added_search_dimensions_need_a_dotted_key(self):
+        spec = json.loads(json.dumps(SPEC))
+        spec["dims"].append({"name": "extra_setting", "type": "float", "low": 0.1, "high": 0.2,
+                             "key": "layers.maxFaceThicknessRatio"})
+        self.assertEqual(check_spec(spec), [])
+        point = unit_to_point([0.5] * 11, spec)
+        self.assertEqual(point["extra_setting"], 0.15)
+        self.assertEqual(point_to_settings(point, spec)["layers.maxFaceThicknessRatio"], 0.15)
+        spec["dims"][-1].pop("key")
+        self.assertIn("needs a dotted 'key' config path", " | ".join(check_spec(spec)))
+
+    def test_fixed_ratio_in_draft_spec_is_valid(self):
+        self.assertEqual(SPEC["fixed"]["max_face_thickness_ratio"], 0.5)
+        self.assertEqual(check_spec(SPEC), [])
+
+
+class ResolutionVDesignTest(unittest.TestCase):
+    """Phase 1 step 3: regular 2^(16-8) resolution-V design from the [16,8,5] code."""
+
+    def test_design_is_256_runs_resolution_v_orthogonal_rank_137(self):
+        doc = resolution_v_design()
+        self.assertEqual(len(PHASE1_SCREEN_FACTORS), 16)
+        self.assertEqual(doc["n_runs"], 256)
+        self.assertEqual(len(doc["design"]), 256)
+        self.assertTrue(all(len(row) == 16 and set(row) <= {0, 1} for row in doc["design"]))
+        report = verify_resolution_v_design(doc)
+        self.assertTrue(report["ok"], report["problems"])
+        self.assertEqual(report["model_parameters"], 137)
+        self.assertEqual(report["model_rank"], 137)
+        self.assertEqual(report["max_off_diagonal"], 0)
+        self.assertTrue(report["orthogonal"])
+        self.assertEqual(report["minimum_relation_weight"], 5)
+        self.assertEqual(report["resolution"], "V")
+        self.assertTrue(report["balanced"])
+        self.assertEqual(len(doc["aliases_2fi_3fi"]), 120)
+        self.assertTrue(all(aliases for aliases in doc["aliases_2fi_3fi"].values()))
+        # Determinism and a tampered design fails verification.
+        self.assertEqual(doc, resolution_v_design())
+        tampered = json.loads(json.dumps(doc))
+        tampered["design"][0][0] = 1 - tampered["design"][0][0]
+        self.assertFalse(verify_resolution_v_design(tampered)["ok"])
+
+    def test_matched_artifact_is_current(self):
+        artifact = REPO_ROOT / "benchmarks" / "sensitivity" / "spaces" / "phase1_step3_design.json"
+        doc = json.loads(artifact.read_text(encoding="utf-8"))
+        self.assertEqual(doc, resolution_v_design())
+        self.assertTrue(verify_resolution_v_design(doc)["ok"])
+
+    def test_cli_resolution_v_prints_verified_summary(self):
+        import contextlib
+        import io
+
+        from benchmarks.preset_space import main
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(main(["resolution-v"]), 0)
+        report = json.loads(out.getvalue())
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["model_rank"], 137)
+
+
+EV_FACTS = {"longest_extent": 3.117345, "flow_length": 3.117345, "velocity": 16.67, "nu": 1.516e-5}
+ZERIHAN_FACTS = {"longest_extent": 1.106, "flow_length": 0.4, "velocity": 30.0, "nu": 1.516e-5}
+TYRRELL_FACTS = {"longest_extent": 1.106, "flow_length": 0.25, "velocity": 30.0, "nu": 1.516e-5}
+
+
+class RBoundaryCandidatesTest(unittest.TestCase):
+    def test_candidates_hit_each_target_ratio_and_are_feasible(self):
+        facts = {"ev_car": EV_FACTS, "zerihan_double_datum_h0158": ZERIHAN_FACTS,
+                 "tyrrell026_ground_h0112": TYRRELL_FACTS}
+        cands = r_boundary_candidates(SPEC, facts)
+        self.assertEqual([c["target_ratio"] for c in cands], [0.07, 0.09, 0.11, 0.13, 0.15, 0.17])
+        for cand in cands:
+            self.assertLess(abs(cand["predicted_last_layer_ratio"] - cand["target_ratio"]), 0.005)
+            self.assertIn("ev_car", cand["ratios"])
+            self.assertIn("layers.maxFaceThicknessRatio", cand["settings"])
+            self.assertEqual(point_problems(cand["point"], SPEC), [])
+            for bench in facts.values():
+                self.assertTrue(y_plus_check(cand["point"], bench, SPEC)["feasible"])
+        self.assertEqual(len({json.dumps(c["point"], sort_keys=True) for c in cands}), len(cands))
 
 
 class FactsTest(unittest.TestCase):

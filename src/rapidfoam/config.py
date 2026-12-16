@@ -917,6 +917,9 @@ def validate(
     auto_gap = cfg.get("mesh_params", {}).get("auto_gap")
     if auto_gap is not None and not isinstance(auto_gap, bool):
         errors.append("mesh_params.auto_gap must be true or false")
+    auto_gap_extra = cfg.get("mesh_params", {}).get("auto_gap_extra_level")
+    if auto_gap_extra is not None and not isinstance(auto_gap_extra, bool):
+        errors.append("mesh_params.auto_gap_extra_level must be true or false")
     feature_percentile = cfg.get("mesh_params", {}).get("feature_percentile")
     if feature_percentile is not None and (
             not finite(feature_percentile) or not (0.0 < feature_percentile <= 100.0)):
@@ -1153,6 +1156,13 @@ def validate(
     floors = cfg.get("mesh_params", {}).get("wake_padding_floors")
     if floors is not None and floors not in ("absolute", "relative"):
         errors.append("mesh_params.wake_padding_floors must be 'absolute' or 'relative'")
+    wake_start = cfg.get("mesh_params", {}).get("near_wake_start_factor")
+    if wake_start is not None and (
+            not finite(wake_start) or not (0.0 < wake_start < 1.0)):
+        errors.append("mesh_params.near_wake_start_factor must be a number in (0, 1)")
+    pad_scale = cfg.get("mesh_params", {}).get("wake_padding_scale")
+    if pad_scale is not None and (not finite(pad_scale) or pad_scale <= 0):
+        errors.append("mesh_params.wake_padding_scale must be a positive number")
     for key in ("ground_plane", "ground_clearance", "symmetry_plane", "centerline"):
         value = cfg.get(key)
         if value is not None and (not finite(value) or (key == "ground_clearance" and value < 0)):

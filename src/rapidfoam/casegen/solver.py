@@ -76,7 +76,7 @@ def write_control_dict(cfg: dict[str, Any], case_dir: Path) -> None:
             "        type            fieldMinMax;\n"
             "        libs            (fieldFunctionObjects);\n"
             "        writeControl    writeTime;\n"
-            "        fields          (yPlus);\n"
+            "        fields          (yPlus k omega);\n"
             "        mode            component;\n"
             "        writeLocation   true;\n"
             "    }\n"
@@ -86,6 +86,15 @@ def write_control_dict(cfg: dict[str, Any], case_dir: Path) -> None:
     # compute the area-weighted y+ distribution (postproc.yplus). Placed after the
     # yPlus object, which computes the field it samples.
     if bool(field_outputs.get("y_plus_distribution", False)):
+        surfaces = ""
+        for part in stl_names:
+            surfaces += (
+                f"            yplus_{part}\n            {{\n"
+                "                type        patch;\n"
+                f"                patches     ({part});\n"
+                "                interpolate false;\n"
+                "            }\n"
+            )
         wall_fields += (
             "\n    yPlusSurfaces\n    {\n"
             "        type            surfaces;\n"
@@ -96,11 +105,7 @@ def write_control_dict(cfg: dict[str, Any], case_dir: Path) -> None:
             "        fields          (yPlus);\n"
             "        interpolationScheme cell;\n"
             "        surfaces\n        {\n"
-            "            walls\n            {\n"
-            "                type        patch;\n"
-            f"                patches     ({shear_patches});\n"
-            "                interpolate false;\n"
-            "            }\n"
+            f"{surfaces}"
             "        }\n"
             "    }\n"
         )

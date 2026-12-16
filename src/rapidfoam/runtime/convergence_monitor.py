@@ -280,7 +280,7 @@ def check_blocks(drags, downforces, block=BLOCK_ITERS, n_blocks=N_BLOCKS, thresh
 
     d_pct = half_range_pct(d_win, d_ref)
     f_pct = half_range_pct(f_win, f_ref)
-    return (d_pct < threshold and f_pct < threshold), d_pct, f_pct, d_avg, f_avg
+    return (d_pct <= threshold and f_pct <= threshold), d_pct, f_pct, d_avg, f_avg
 
 
 def trigger_stop(case_dir=None):

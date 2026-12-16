@@ -201,7 +201,9 @@ def compute_mesh_params(
     # default; mesh_params.wake_padding_floors "relative" reads the same numbers as multiples of
     # the flow-direction length, so a small and a large model get the same proportions.
     floor_scale = extents[flow_idx] if user_mesh.get("wake_padding_floors") == "relative" else 1.0
+    floor_scale *= float(user_mesh.get("wake_padding_scale", 1.0))
     floors = {key: value * floor_scale for key, value in WAKE_PADDING_FLOORS.items()}
+    near_wake_start = float(user_mesh.get("near_wake_start_factor", 0.6))
 
     # --- 1. Near Wake Box (High-resolution: rear wing, diffuser, tire separation) ---
     near_pad_lat = max(floors["near_lateral"], extents[lateral_idx] * 0.15)
@@ -230,11 +232,11 @@ def compute_mesh_params(
         near_min[lateral_idx] = sym_x
 
     if flow_sign > 0:
-        near_min[flow_idx] = smin[flow_idx] + extents[flow_idx] * 0.6
+        near_min[flow_idx] = smin[flow_idx] + extents[flow_idx] * near_wake_start
         near_max[flow_idx] = smax[flow_idx] + near_length
     else:
         near_min[flow_idx] = smin[flow_idx] - near_length
-        near_max[flow_idx] = smin[flow_idx] + extents[flow_idx] * 0.4
+        near_max[flow_idx] = smin[flow_idx] + extents[flow_idx] * (1.0 - near_wake_start)
 
     # --- 2. Far Wake Box (Lower resolution: downstream transport to outlet) ---
     far_pad_lat = max(floors["far_lateral"], extents[lateral_idx] * 0.30)
@@ -340,6 +342,8 @@ def compute_mesh_params(
         result["auto_size"] = auto_size_info
     auto_gap = bool(user_mesh.get("auto_gap", True))
     result["auto_gap"] = auto_gap
+    if "auto_gap_extra_level" in user_mesh:
+        result["auto_gap_extra_level"] = bool(user_mesh["auto_gap_extra_level"])
     if auto_gap:
         if "max_surface_level" in user_mesh:
             result["max_surface_level"] = int(user_mesh["max_surface_level"])

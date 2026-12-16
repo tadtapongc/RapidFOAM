@@ -18,7 +18,14 @@ those settings, and those settings into the config keys every case is generated 
 It also checks y+ feasibility the way the generator does (``meshing.layers``, on the
 geometry facts of each benchmark), draws the scrambled Sobol candidate pool (scipy,
 imported only when a pool is drawn) and picks the initial design from the feasible pool
-by a seeded maximin rule, because filtering breaks the Sobol balance.
+by a seeded greedy MaxPro-criterion heuristic, because filtering breaks the Sobol balance.
+
+Phase 1 parameterisation (revision 8): the y+ feasibility cap ``fixed.max_face_thickness_ratio``
+is read from the spec (default 0.5); the thin-stack ratio ``fixed.min_last_layer_ratio`` and the
+shells/far-wake rules are spec values; additional searched dimensions may follow the ten
+standard ones in ``dims``, each with a dotted ``key`` config path. The Phase 1 step-3 screen
+uses the regular 256-run resolution-V design built here from the binary [16,8,5] generator
+matrix (:func:`resolution_v_design`).
 """
 
 from __future__ import annotations
@@ -55,8 +62,44 @@ DIM_TYPES = ("log", "float", "int", "ordinal", "categorical")
 
 # Generator limits a point must respect (config.validate).
 CELLS_PER_LENGTH_RANGE = (5.0, 100.0)
-# maxFaceThicknessRatio is fixed (plan §3.2), so the y+ check uses the default.
+# Default maxFaceThicknessRatio when the spec does not set fixed.max_face_thickness_ratio.
 MAX_FACE_THICKNESS_RATIO = 0.5
+
+# The 16 factors screened in Phase 1 step 3, in the design-column order.
+PHASE1_SCREEN_FACTORS = (
+    "featureAngle",
+    "nSmoothSurfaceNormals",
+    "nSmoothThickness",
+    "implicitFeatureSnap",
+    "nSmoothPatch",
+    "feature_angle_pair",
+    "maxThicknessToMedialRatio",
+    "min_thickness_ratio",
+    "two_pass",
+    "layering_pass_gate",
+    "relaxed_tier",
+    "detectExtrusionIsland",
+    "maxFaceThicknessRatio",
+    "slipFeatureAngle",
+    "minMedialAxisAngle",
+    "nSmoothNormals",
+)
+
+# Generator matrix of the optimal binary [16,8,5] code (codetables.de / Bayreuth code table,
+# https://mathe2.uni-bayreuth.de/michael/codes/2/8/16.html, fetched 2026-12-16). Its 16 columns
+# are the factors: the 256 runs u^T G have minimum defining-relation weight 5 (resolution V),
+# so all 16 main effects and all 120 two-factor interactions are estimable and mutually
+# orthogonal (verified by :func:`verify_resolution_v_design`).
+RESOLUTION_V_GENERATOR = (
+    "0000000011111111",
+    "0000011100000111",
+    "0001101101111011",
+    "0110110110111100",
+    "1011011010001011",
+    "1101100111010011",
+    "0110000100010001",
+    "1000000111011010",
+)
 
 
 def load_spec(path: Path) -> dict[str, Any]:
@@ -69,12 +112,16 @@ def check_spec(spec: Mapping[str, Any]) -> list[str]:
     dims = spec.get("dims")
     if not isinstance(dims, list):
         return ["'dims' must be a list"]
+    if not all(isinstance(d, dict) for d in dims):
+        problems.append("each dim must be an object")
     names = [d.get("name") for d in dims if isinstance(d, dict)]
-    if tuple(names) != DIM_NAMES:
+    if tuple(names[: len(DIM_NAMES)]) != DIM_NAMES:
         problems.append(f"dims must be, in order: {', '.join(DIM_NAMES)}")
+    extra_names = names[len(DIM_NAMES):]
+    if len(set(names)) != len(names):
+        problems.append("dims must have unique names")
     for d in dims:
         if not isinstance(d, dict):
-            problems.append("each dim must be an object")
             continue
         kind = d.get("type")
         if kind not in DIM_TYPES:
@@ -90,7 +137,26 @@ def check_spec(spec: Mapping[str, Any]) -> list[str]:
                 problems.append(f"{d.get('name')}: a log range must be positive")
             elif kind == "int" and not (float(lo).is_integer() and float(hi).is_integer()):
                 problems.append(f"{d.get('name')}: an int range needs integer bounds")
+    extra_keys: list[str] = []
+    for d in dims:
+        if not isinstance(d, dict) or d.get("name") not in extra_names:
+            continue
+        key = d.get("key")
+        if not isinstance(key, str) or "." not in key or not key.strip():
+            problems.append(f"{d.get('name')}: an added dimension needs a dotted 'key' config path")
+        elif key in extra_keys:
+            problems.append(f"{d.get('name')}: duplicate key {key!r}")
+        else:
+            extra_keys.append(key)
     fixed = spec.get("fixed") if isinstance(spec.get("fixed"), dict) else {}
+    cap = fixed.get("max_face_thickness_ratio")
+    if cap is not None and (not isinstance(cap, (int, float)) or isinstance(cap, bool)
+                            or not 0 < cap <= 1):
+        problems.append("fixed.max_face_thickness_ratio must be null or a fraction in (0, 1]")
+    bulk_offset = fixed.get("bulk_level_offset", -1)
+    if (not isinstance(bulk_offset, int) or isinstance(bulk_offset, bool)
+            or not -1 <= bulk_offset <= 0):
+        problems.append("fixed.bulk_level_offset must be an integer in {-1, 0}")
     shells = fixed.get("shells")
     if not isinstance(shells, list) or not all(
             isinstance(s, list) and len(s) == 2 and isinstance(s[0], (int, float)) and s[0] > 0
@@ -148,8 +214,9 @@ def cells_per_length(point: Mapping[str, Any]) -> float:
 def point_to_settings(point: Mapping[str, Any], spec: Mapping[str, Any]) -> dict[str, Any]:
     """Dotted config keys (``section.key``) one point is generated with, the same for every case."""
     d = int(point["depth"])
-    l0 = d - 1
     fixed = spec["fixed"]
+    bulk_offset = int(fixed.get("bulk_level_offset", -1))
+    l0 = d + bulk_offset
     shells = [[round(float(cells) / 2 ** l0, 6), l0 + int(offset)] for cells, offset in fixed["shells"]]
     settings: dict[str, Any] = {
         "mesh_params.cells_per_length": round(cells_per_length(point), 4),
@@ -170,6 +237,11 @@ def point_to_settings(point: Mapping[str, Any], spec: Mapping[str, Any]) -> dict
     }
     if point["ground_gap"] != "off":
         settings["mesh_params.ground_gap.level"] = l0 + int(point["ground_gap"])
+    cap = fixed.get("max_face_thickness_ratio")
+    if cap is not None:
+        settings["layers.maxFaceThicknessRatio"] = float(cap)
+    for d in spec["dims"][len(DIM_NAMES):]:
+        settings[d["key"]] = point[d["name"]]
     return settings
 
 
@@ -184,28 +256,55 @@ def point_problems(point: Mapping[str, Any], spec: Mapping[str, Any] | None = No
     if not lo <= round(cpl, 4) <= hi:
         problems.append(f"cells_per_length outside {lo:g}-{hi:g}")
     d = int(point["depth"])
-    if d - 1 + int(point["wake_offset"]) < 0:
+    bulk_offset = -1
+    if spec is not None:
+        bulk_offset = int((spec.get("fixed") or {}).get("bulk_level_offset", -1))
+    l0 = d + bulk_offset
+    if l0 + int(point["wake_offset"]) < 0:
         problems.append("near-wake level below 0")
-    if point["ground_gap"] != "off" and d - 1 + int(point["ground_gap"]) < 0:
+    if point["ground_gap"] != "off" and l0 + int(point["ground_gap"]) < 0:
         problems.append("ground-gap level below 0")
     if spec is not None:
         fixed = spec["fixed"]
         offsets = [int(fixed["far_wake_offset"])] + [int(o) for _c, o in fixed["shells"]]
-        if d - 1 + min(offsets) < 0:
+        if l0 + min(offsets) < 0:
             problems.append("far-wake or shell level below 0")
     return problems
 
 
-def y_plus_check(point: Mapping[str, Any], facts: Mapping[str, Any]) -> dict[str, Any]:
+def _face_thickness_ratio(
+    spec: Mapping[str, Any] | None = None,
+    max_face_thickness_ratio: float | None = None,
+) -> float:
+    """maxFaceThicknessRatio for the feasibility check: explicit, then spec fixed, then default."""
+    if max_face_thickness_ratio is not None:
+        return float(max_face_thickness_ratio)
+    if spec is not None:
+        ratio = (spec.get("fixed") or {}).get("max_face_thickness_ratio")
+        if ratio is not None:
+            return float(ratio)
+    return MAX_FACE_THICKNESS_RATIO
+
+
+def y_plus_check(
+    point: Mapping[str, Any],
+    facts: Mapping[str, Any],
+    spec: Mapping[str, Any] | None = None,
+    *,
+    max_face_thickness_ratio: float | None = None,
+) -> dict[str, Any]:
     """Whether the point's y+ target can be built on one benchmark, as ``resolve_layers`` decides.
 
     ``facts``: ``longest_extent`` and ``flow_length`` of the combined STL bounds (m),
     ``velocity`` (m/s) and ``nu`` (m2/s). Returns the requested and largest buildable
-    first layer and the y+ the generator would build if it clamped.
+    first layer and the y+ the generator would build if it clamped. The cap is
+    ``max_face_thickness_ratio`` if given, else ``spec.fixed.max_face_thickness_ratio``,
+    else the default 0.5 (revision 8 parameterisation: the Phase 1 screen tests 0.8).
     """
+    ratio = _face_thickness_ratio(spec, max_face_thickness_ratio)
     base = round(float(facts["longest_extent"]) / round(cells_per_length(point), 4), 4)
     finest = base / 2 ** int(point["depth"])
-    thickness_max = MAX_FACE_THICKNESS_RATIO * finest
+    thickness_max = ratio * finest
     nu = float(facts["nu"])
     u_tau = estimate_friction_velocity(float(facts["velocity"]), nu, float(facts["flow_length"]), "turbulent")
     requested = first_layer_height(float(point["y_plus"]), u_tau, nu)
@@ -220,7 +319,13 @@ def y_plus_check(point: Mapping[str, Any], facts: Mapping[str, Any]) -> dict[str
     }
 
 
-def last_layer_ratio(point: Mapping[str, Any], facts: Mapping[str, Any]) -> float:
+def last_layer_ratio(
+    point: Mapping[str, Any],
+    facts: Mapping[str, Any],
+    spec: Mapping[str, Any] | None = None,
+    *,
+    max_face_thickness_ratio: float | None = None,
+) -> float:
     """The last prism layer's thickness over the finest surface cell on one benchmark.
 
     Last layer = first layer x expansion ** (n_layers - 1), with the first layer the
@@ -228,9 +333,324 @@ def last_layer_ratio(point: Mapping[str, Any], facts: Mapping[str, Any]) -> floa
     0.07-0.17 the face to the first ordinary cell fails snappyHexMesh's interpolation-
     weight check and the layers peel away (the DrivAer window check).
     """
-    res = y_plus_check(point, facts)
+    res = y_plus_check(point, facts, spec, max_face_thickness_ratio=max_face_thickness_ratio)
     last = res["requested_m"] * float(point["expansion"]) ** (int(point["n_layers"]) - 1)
     return last / res["finest_m"]
+
+
+def max_surface_level_check(
+    spec: Mapping[str, Any],
+    *,
+    preset_max_level: int = 7,
+    auto_size: bool = False,
+) -> dict[str, Any]:
+    """Whether the ``max_surface_level`` cap can bind any point of the search space.
+
+    In the study ``auto_gap`` derives its gap refinement level as
+    ``min(l1 + 1, max_surface_level)`` with ``l1 = depth`` (plan §3.3, §6 Phase 0).
+    The preset's absolute cap (7 at the benchmarks' ``standard`` fidelity) does not
+    follow the searched depth. Returns the depths whose requested gap level exceeds
+    the cap and the exact gap-level range; ``auto_size`` (feature-based levels, off
+    in the study) is reported but not evaluated here because it depends on each
+    benchmark's STL crease statistics.
+    """
+    dims = {d.get("name"): d for d in spec.get("dims", []) if isinstance(d, Mapping)}
+    depth = dims.get("depth")
+    if not isinstance(depth, Mapping) or not all(
+        isinstance(depth.get(k), (int, float)) and not isinstance(depth.get(k), bool)
+        for k in ("low", "high")
+    ):
+        raise ValueError("spec needs an integer 'depth' dimension with low and high bounds")
+    lo = int(math.ceil(float(depth["low"])))
+    hi = int(math.floor(float(depth["high"])))
+    cap = int(preset_max_level)
+    depths = list(range(lo, hi + 1))
+    requested = [d + 1 for d in depths]
+    capped = [d for d in depths if d + 1 > cap]
+    at_or_above = [d for d in depths if d + 1 >= cap]
+    return {
+        "preset_max_surface_level": cap,
+        "depth_range": [lo, hi],
+        "gap_max_levels_requested": requested,
+        "deepest_gap_max_level": min(max(requested), cap) if requested else None,
+        "depths_capped": capped,
+        "any_capped": bool(capped),
+        "depths_at_or_above_cap": at_or_above,
+        "auto_size_enabled": bool(auto_size),
+        "note": (
+            "auto_gap level capped for depths: " + ", ".join(str(d) for d in capped)
+            if capped else "no point of the search space has its auto_gap level capped"
+        ),
+    }
+
+
+def _bits_from_rows(rows: Sequence[str]) -> list[list[int]]:
+    """Columns of a binary generator matrix as 8-bit masks."""
+    if len(rows) != 8 or any(len(row) != 16 or set(row) - {"0", "1"} for row in rows):
+        raise ValueError("generator must be 8 rows of 16 binary digits")
+    return [
+        sum((int(rows[r][c]) << r) for r in range(8))
+        for c in range(16)
+    ]
+
+
+def _xor_relation_min_weight(keys: Sequence[int]) -> int:
+    """Smallest number of columns whose XOR is zero (the design's resolution)."""
+    best = len(keys) + 1
+    for mask in range(1, 1 << len(keys)):
+        weight = bin(mask).count("1")
+        if weight >= best:
+            continue
+        value = 0
+        for j, key in enumerate(keys):
+            if mask >> j & 1:
+                value ^= key
+        if value == 0:
+            best = weight
+    return best
+
+
+def resolution_v_design(
+    generator: Sequence[str] = RESOLUTION_V_GENERATOR,
+    factors: Sequence[str] = PHASE1_SCREEN_FACTORS,
+) -> dict[str, Any]:
+    """The regular 256-run, 16-factor resolution-V screen for Phase 1 step 3.
+
+    Builds the 2^(16-8) design from the binary [16,8,5] generator matrix: run u in GF(2)^8
+    has factor j at level ``parity(u & g_j)`` (0 = low, 1 = high), where ``g_j`` is column j
+    of the generator. The result is verified by :func:`verify_resolution_v_design`: all 16
+    main effects and all 120 two-factor interactions are estimable with an orthogonal model
+    matrix (rank 137), and the minimum defining-relation weight is 5 (resolution V), so each
+    two-factor interaction is aliased only with three-factor interactions.
+    """
+    if len(factors) != 16:
+        raise ValueError("resolution_v_design expects exactly 16 factor names")
+    keys = _bits_from_rows(generator)
+    runs: list[list[int]] = []
+    for u in range(256):
+        row = []
+        for key in keys:
+            value = 0
+            for r in range(8):
+                if (u >> r) & 1 and (key >> r) & 1:
+                    value ^= 1
+            row.append(value)
+        runs.append(row)
+
+    # Character keys: main effect j = factor column; a product of factors XORs their keys.
+    pair_keys: dict[int, str] = {}
+    pair_alias: dict[str, list[str]] = {}
+    for a in range(16):
+        for b in range(a + 1, 16):
+            pair_keys[keys[a] ^ keys[b]] = f"{factors[a]}*{factors[b]}"
+    triple_by_key: dict[int, list[str]] = {}
+    for a in range(16):
+        for b in range(a + 1, 16):
+            for c in range(b + 1, 16):
+                key = keys[a] ^ keys[b] ^ keys[c]
+                triple_by_key.setdefault(key, []).append(f"{factors[a]}*{factors[b]}*{factors[c]}")
+    for key, name in pair_keys.items():
+        pair_alias[name] = sorted(triple_by_key.get(key, []))
+
+    return {
+        "name": "phase1_step3_screen",
+        "kind": "regular_fractional_factorial",
+        "resolution": "V",
+        "n_factors": 16,
+        "n_runs": 256,
+        "factors": list(factors),
+        "generator_rows": list(generator),
+        "level_codes": {"0": "low", "1": "high"},
+        "design": runs,
+        "aliases_2fi_3fi": dict(sorted(pair_alias.items())),
+    }
+
+
+def verify_resolution_v_design(doc: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Check the resolution-V screen: shape, balance, rank 137, orthogonality, aliasing.
+
+    With ``doc`` verify that document's design equals the regenerated design; without it
+    verify :func:`resolution_v_design`. Returns a short report with ``"ok"`` and the
+    numbers; raises nothing (callers/tests assert on it).
+    """
+    regenerated = resolution_v_design()
+    design = doc.get("design") if isinstance(doc, Mapping) else None
+    runs = design if design is not None else regenerated["design"]
+    problems: list[str] = []
+    if len(runs) != 256 or any(len(row) != 16 for row in runs):
+        problems.append("design must be 256 rows of 16 levels")
+    if design is not None and design != regenerated["design"]:
+        problems.append("design does not match the regenerated resolution-v design")
+    if isinstance(doc, Mapping) and doc.get("generator_rows") not in (None, list(RESOLUTION_V_GENERATOR)):
+        problems.append("generator_rows differ from the frozen [16,8,5] matrix")
+    keys = _bits_from_rows(RESOLUTION_V_GENERATOR)
+    min_weight = _xor_relation_min_weight(keys)
+    if min_weight < 5:
+        problems.append(f"minimum defining-relation weight {min_weight} < 5")
+    if not problems:
+        columns = [[1 - 2 * row[j] for row in runs] for j in range(16)]
+        main_cols = [[1] * 256] + columns
+        pairs: dict[int, list[int]] = {}
+        for a in range(16):
+            for b in range(a + 1, 16):
+                pairs.setdefault(keys[a] ^ keys[b], [columns[a][u] * columns[b][u] for u in range(256)])
+        if len(pairs) != 120:
+            problems.append("not all 120 two-factor interactions are distinct")
+        model_cols = main_cols + list(pairs.values())
+        max_off = 0
+        for a in range(len(model_cols)):
+            for b in range(a + 1, len(model_cols)):
+                dot = sum(model_cols[a][i] * model_cols[b][i] for i in range(256))
+                max_off = max(max_off, abs(dot))
+        if max_off != 0:
+            problems.append(f"model columns not orthogonal (max |off-diagonal| = {max_off})")
+        if any(sum(row[j] for row in runs) != 128 for j in range(16)):
+            problems.append("a factor is not balanced 128/128")
+    else:
+        max_off = None
+    return {
+        "ok": not problems,
+        "problems": problems,
+        "n_runs": len(runs),
+        "n_factors": 16,
+        "model_parameters": 137,
+        "model_rank": 137 if not problems else None,
+        "orthogonal": max_off == 0,
+        "max_off_diagonal": max_off,
+        "minimum_relation_weight": min_weight,
+        "resolution": "V" if min_weight >= 5 else None,
+        "aliases_2fi_3fi": len(regenerated["aliases_2fi_3fi"]),
+        "balanced": not problems,
+    }
+
+
+def _dim_values(spec: Mapping[str, Any], name: str) -> list[Any]:
+    dim = {d["name"]: d for d in spec["dims"]}[name]
+    if dim["type"] == "int":
+        return list(range(int(dim["low"]), int(dim["high"]) + 1))
+    if dim["type"] in ("ordinal", "categorical"):
+        return list(dim["values"])
+    return [float(dim["low"]), float(dim["high"])]
+
+
+def _r_probe_grid(spec: Mapping[str, Any]) -> dict[str, list[Any]]:
+    """Declared near/beyond-range grid for the thin-stack-ratio boundary experiment.
+
+    The working search range cannot reach ratios of 0.07-0.17 (the smallest geometry
+    stack ratio is ~0.53), so this boundary experiment varies the four stack drivers
+    around/outside the search ranges while keeping the other point-A-like settings fixed.
+    """
+    dim = {d["name"]: d for d in spec["dims"]}
+    ss_hi = float(dim["surface_size"]["high"])
+    yp_lo = float(dim["y_plus"]["low"])
+    nl_lo, nl_hi = int(dim["n_layers"]["low"]), int(dim["n_layers"]["high"])
+    er_lo = float(dim["expansion"]["low"])
+    surface = [round(ss_hi * (0.85 + 0.06 * i), 4) for i in range(11)]  # 0.85*high .. 1.45*high
+    y_plus = [round(yp_lo * factor, 2) for factor in
+              (0.5, 0.6, 0.67, 0.73, 0.83, 0.93, 1.0, 1.07, 1.17, 1.33)]
+    n_layers = list(range(nl_lo, min(nl_hi, nl_lo + 3) + 1))
+    expansion = [round(max(1.0, er_lo - 0.05) + 0.02 * i, 3) for i in range(7)]
+    expansion = [e for e in expansion if max(1.0, er_lo - 0.05) <= e <= er_lo + 0.08]
+    return {"surface_size": surface, "y_plus": y_plus, "n_layers": n_layers,
+            "expansion": expansion}
+
+
+def r_boundary_candidates(
+    spec: Mapping[str, Any],
+    facts: Mapping[str, Mapping[str, Any]],
+    *,
+    ratio_benchmark: str = "ev_car",
+    targets: Sequence[float] = (0.07, 0.09, 0.11, 0.13, 0.15, 0.17),
+    window: tuple[float, float] = (0.05, 0.20),
+) -> list[dict[str, Any]]:
+    """Pick declared candidate points whose predicted thin-stack ratios span 0.07-0.17.
+
+    Phase 1 step 1 measures the thin-stack threshold r with candidate points (r itself
+    is a pool-rejection filter, not a generator setting). A deterministic grid over
+    surface size, y+, layer count and expansion (all other settings point-A-like, see
+    :func:`_r_probe_grid`) is decoded, filtered for feasibility on every benchmark in
+    ``facts`` (y+ buildable; the provisional pool thin-stack limit is deliberately not
+    applied) and for the ratio window, then matched to each target ratio in ascending
+    order. Each candidate carries the point, its settings, and the ratios on every benchmark.
+    """
+    if ratio_benchmark not in facts:
+        raise ValueError(f"ratio benchmark {ratio_benchmark!r} is not in facts")
+    dim = {d["name"]: d for d in spec["dims"]}
+
+    def pick_in_range(name: str, preferred: Any) -> Any:
+        values = _dim_values(spec, name)
+        if _levels(dim[name]) is None:
+            lo, hi = float(dim[name]["low"]), float(dim[name]["high"])
+            if isinstance(preferred, (int, float)) and lo <= preferred <= hi:
+                return _round(name, float(preferred))
+            return _round(name, (lo + hi) / 2.0)
+        if preferred in values:
+            return preferred
+        return values[0]
+
+    base = {
+        "surface_size": pick_in_range("surface_size", 0.0022),
+        "depth": pick_in_range("depth", 4),
+        "edge_offset": pick_in_range("edge_offset", 0),
+        "wake_offset": pick_in_range("wake_offset", -1),
+        "wake_length": pick_in_range("wake_length", 1.75),
+        "ground_gap": pick_in_range("ground_gap", -1),
+        "y_plus": pick_in_range("y_plus", float(dim["y_plus"]["low"])),
+        "n_layers": pick_in_range("n_layers", 8),
+        "expansion": pick_in_range("expansion", 1.15),
+        "u_scheme": "bounded Gauss limitedLinear 1"
+        if "bounded Gauss limitedLinear 1" in _dim_values(spec, "u_scheme")
+        else _dim_values(spec, "u_scheme")[0],
+    }
+    grid = _r_probe_grid(spec)
+    pool: list[dict[str, Any]] = []
+    for ss in grid["surface_size"]:
+        for yp in grid["y_plus"]:
+            for nl in grid["n_layers"]:
+                for er in grid["expansion"]:
+                    point = dict(base, surface_size=_round("surface_size", ss),
+                                 y_plus=_round("y_plus", yp), n_layers=int(nl),
+                                 expansion=_round("expansion", er))
+                    if point_problems(point, spec):
+                        continue
+                    ratios = {}
+                    ok = True
+                    for name, bench_facts in facts.items():
+                        if not y_plus_check(point, bench_facts, spec)["feasible"]:
+                            ok = False
+                            break
+                        ratios[name] = last_layer_ratio(point, bench_facts, spec)
+                    if not ok or not window[0] <= ratios[ratio_benchmark] <= window[1]:
+                        continue
+                    pool.append({
+                        "point": point,
+                        "last_layer_ratio": ratios[ratio_benchmark],
+                        "ratios": {k: round(v, 4) for k, v in sorted(ratios.items())},
+                    })
+    if len(pool) < len(targets):
+        raise ValueError(
+            f"only {len(pool)} feasible candidate points in ratio window {window}"
+        )
+    chosen: list[dict[str, Any]] = []
+    used: set[tuple[Any, ...]] = set()
+    for target in sorted(targets):
+        options = sorted(
+            (entry for entry in pool if tuple(sorted(entry["point"].items())) not in used),
+            key=lambda entry: (abs(entry["last_layer_ratio"] - target), entry["last_layer_ratio"]),
+        )
+        if not options:
+            raise ValueError(f"no unused candidate point left for target ratio {target:g}")
+        pick = options[0]
+        used.add(tuple(sorted(pick["point"].items())))
+        chosen.append({
+            "name": f"r_{target:.2f}",
+            "target_ratio": target,
+            "point": pick["point"],
+            "predicted_last_layer_ratio": round(pick["last_layer_ratio"], 4),
+            "settings": point_to_settings(pick["point"], spec),
+            "ratios": pick["ratios"],
+        })
+    return chosen
 
 
 def benchmark_facts(name: str) -> dict[str, Any]:
@@ -288,9 +708,9 @@ def build_pool(
         reasons = point_problems(point, spec)
         if not reasons:
             for bench in sorted(facts):
-                if not y_plus_check(point, facts[bench])["feasible"]:
+                if not y_plus_check(point, facts[bench], spec)["feasible"]:
                     reasons.append(f"y+ not buildable: {bench}")
-                elif min_ratio is not None and last_layer_ratio(point, facts[bench]) < min_ratio:
+                elif min_ratio is not None and last_layer_ratio(point, facts[bench], spec) < min_ratio:
                     reasons.append(f"prism stack too thin: {bench}")
         if reasons:
             for r in reasons:
@@ -513,12 +933,13 @@ def window_cases(
 def repeat_case_name(run: dict[str, Any]) -> str:
     node = str(run["node"]).split("-")[1]
     whole = "_whole" if run.get("exclusive") is True else ""
-    return f"repeat_{run['point']}_{run['benchmark']}_{node}_{int(run['n_procs'])}c{whole}"
+    repeat = f"_r{int(run['repeat'])}" if run.get("repeat") is not None else ""
+    return f"repeat_{run['point']}_{run['benchmark']}_{node}_{int(run['n_procs'])}c{repeat}{whole}"
 
 
 def repeat_runs(doc: dict[str, Any], batch: int | None = None) -> list[dict[str, Any]]:
     """The design's runs (all, or one batch), checked: known point, positive cores, no duplicate."""
-    runs = [r for r in doc["runs"] if batch is None or r["batch"] == batch]
+    runs = [r for r in doc["runs"] if batch is None or r.get("batch") == batch]
     names = [repeat_case_name(r) for r in doc["runs"]]
     dup = sorted({n for n in names if names.count(n) > 1})
     if dup:
@@ -597,10 +1018,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--facts", type=Path, required=True)
     p.add_argument("--log2", type=int, default=14, help="pool size is 2**log2")
     p.add_argument("--seed", type=int, required=True)
-    p.add_argument("--design", type=int, default=96, help="initial design size")
+    p.add_argument("--design", type=int, default=256,
+                   help="initial design size (plan revision 5+: 256)")
     p.add_argument("--select", choices=("maxpro", "maximin"), default="maxpro",
                    help="how the design is picked from the feasible pool (plan: maxpro)")
     p.add_argument("--out", type=Path, required=True)
+    rv = sub.add_parser("resolution-v", help="write the 256-run resolution-V Phase 1 step 3 design")
+    rv.add_argument("--out", type=Path, help="write the design JSON (default: print a summary)")
+    rc = sub.add_parser("r-candidates", help="pick the declared thin-stack-ratio boundary candidates")
+    rc.add_argument("--spec", type=Path, required=True)
+    rc.add_argument("--benchmarks", nargs="+",
+                    default=["ev_car", "zerihan_double_datum_h0158", "tyrrell026_ground_h0112"],
+                    help="benchmarks the candidates must be feasible on")
+    rc.add_argument("--ratio-benchmark", default="ev_car")
+    rc.add_argument("--out", type=Path, help="write candidates JSON")
     w = sub.add_parser("window", help="mesh-only cases of named points on one benchmark (budget-window check)")
     w.add_argument("--study", type=Path, required=True, help="study whose case set-up the cases copy")
     w.add_argument("--points", type=Path, required=True, help="named points JSON (its 'spec' is relative to it)")
@@ -615,7 +1046,62 @@ def main(argv: Sequence[str] | None = None) -> int:
     r.add_argument("--facts", type=Path, help="facts JSON (else each benchmark's STLs are read)")
     r.add_argument("--cases-root", type=Path, default=REPO_ROOT / "cases")
     r.add_argument("--dry-run", action="store_true")
+    c = sub.add_parser("cap-check", help="check whether max_surface_level caps any point of a space spec")
+    c.add_argument("--spec", type=Path, required=True)
+    c.add_argument("--max-surface-level", type=int, default=7,
+                   help="preset max_surface_level (7 at the benchmarks' standard fidelity)")
+    c.add_argument("--auto-size", action="store_true", help="note that feature-based auto_size is enabled")
     args = ap.parse_args(argv)
+
+    if args.cmd == "cap-check":
+        spec = load_spec(args.spec)
+        problems = check_spec(spec)
+        if problems:
+            print("spec problems:\n  " + "\n  ".join(problems), file=sys.stderr)
+            return 1
+        print(json.dumps(max_surface_level_check(
+            spec, preset_max_level=args.max_surface_level, auto_size=args.auto_size), indent=2))
+        return 0
+
+    if args.cmd == "resolution-v":
+        doc = resolution_v_design()
+        report = verify_resolution_v_design(doc)
+        if not report["ok"]:
+            print("design verification failed: " + "; ".join(report["problems"]), file=sys.stderr)
+            return 1
+        if args.out:
+            args.out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+            print(f"wrote {args.out} ({report['n_runs']} runs x {report['n_factors']} factors, "
+                  f"rank {report['model_rank']}, resolution {report['resolution']})")
+        else:
+            print(json.dumps({k: v for k, v in report.items() if k != "aliases_2fi_3fi"}, indent=2))
+        return 0
+
+    if args.cmd == "r-candidates":
+        spec = load_spec(args.spec)
+        problems = check_spec(spec)
+        if problems:
+            print("spec problems:\n  " + "\n  ".join(problems), file=sys.stderr)
+            return 1
+        facts = {name: benchmark_facts(name) for name in args.benchmarks}
+        if args.ratio_benchmark not in facts:
+            print(f"ratio benchmark {args.ratio_benchmark!r} must be in --benchmarks", file=sys.stderr)
+            return 1
+        doc = {
+            "name": "phase1_r_boundary_candidates",
+            "factor": "thin-stack ratio r (pool-rejection threshold only)",
+            "ratio_benchmark": args.ratio_benchmark,
+            "grid": _r_probe_grid(spec),
+            "candidates": r_boundary_candidates(
+                spec, facts, ratio_benchmark=args.ratio_benchmark),
+        }
+        text = json.dumps(doc, indent=2) + "\n"
+        if args.out:
+            args.out.write_text(text, encoding="utf-8")
+            print(f"wrote {args.out} ({len(doc['candidates'])} candidates)")
+        else:
+            print(text, end="")
+        return 0
 
     if args.cmd == "repeats":
         known = json.loads(args.facts.read_text(encoding="utf-8")) if args.facts else None

@@ -22,7 +22,9 @@
     "far_wake_offset": -2,
     "_far_wake_offset": "far-wake level as an offset from l0, the same as the outer shell, so it follows the level depth (the presets set it as an absolute level); provisional",
     "min_last_layer_ratio": 0.1,
-    "_min_last_layer_ratio": "thin-stack rule (plan section 3.4): reject a point whose last prism layer is thinner than this fraction of the finest surface cell on any case. PROVISIONAL 0.1: it lies between 0.07 (no layers) and 0.17 (69-70 % coverage) and is measured in Phase 1",
+    "_min_last_layer_ratio": "thin-stack rule (plan section 3.4): reject a point whose last prism layer is thinner than this fraction of the finest surface cell on any case. PROVISIONAL 0.1: it lies between 0.07 (no layers) and 0.17 (69-70 % coverage) and is measured in Phase 1 step 1 by the candidate-point boundary experiment (revision 8)",
+    "max_face_thickness_ratio": 0.5,
+    "_max_face_thickness_ratio": "y+ feasibility cap (maxFaceThicknessRatio, plan section 3.2; revision 8 parameterisation). Fixed at 0.5 for the search; Phase 1 step 3 screens 0.5 / 0.8 and the chosen value replaces this before Phase 2.",
     "far_wake_length_factor": 4.0,
     "_far_wake_length_factor": "one multiple of the flow-direction length for every case; provisional"
   }

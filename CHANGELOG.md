@@ -12,6 +12,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   case) and `motorbike` (OpenFOAM v2606 tutorial `motorBike`, converted from its OBJ, cost-only
   published reference). Both have `"cost_only": true` references (no experimental data).
 - `benchmarks/sensitivity.py`: a `reference` search role, reported but never a gate.
+- Phase 1 preset-study tooling: `benchmarks/phase1.py` (case generator/manifest/evaluator for smoke,
+  steps 1–10, rotating-wheel stand-in), frozen 256-run resolution-V step-3 design
+  (`sensitivity/spaces/phase1_step3_design.json`), thin-stack `r` boundary candidate artifact,
+  and a rebuilt repeatability design on Ahmed 25° + EV (five repeats, tuning-group noise repeats,
+  whole-node timing runs on both node types).
+- `preset_space.py`: `fixed.max_face_thickness_ratio`, `fixed.bulk_level_offset`, added search
+  dimensions with dotted config keys, `resolution-v`/`r-candidates`/`cap-check` CLI, pool default
+  256; `sensitivity.mesh_metrics` now reports `thickness_built`, `skew_faces_gt4`, `wetted_faces`,
+  `skew_faces_per_10k`; `postproc.yplus` reports per-patch and total `above_100_fraction` from
+  per-patch `yPlusSurfaces` files; `postproc.checkmesh` parses skewness counts, snappy completion/
+  illegal faces and iteration numbers; `monitor.tau_cap` with cap-acceptance/iterative-uncertainty
+  reporting; `mesh_params.near_wake_start_factor`, `wake_padding_scale`, `auto_gap_extra_level`.
+- Unit tests for all of the above (`tests/test_phase1.py`, `tests/test_phase1_tools.py` and
+  additions to existing test modules).
 
 ### Changed
 - Finished sensitivity studies (specs, results, notes) and the cfMesh trial results moved to
@@ -22,7 +36,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cases changed to the EV car (binding) and `motorBike` (reference); `auto_gap` kept on; Phase 1
   drafted as ten dependency-ordered steps testing every result-affecting fixed setting (mesh
   controls, both quality gates, two layer stacks, schemes, wall function, solver robustness,
-  refinement geometry, benchmark assumptions). No generated output changed.
+  refinement geometry, benchmark assumptions). Revisions 5–8 (2026-12-16, pre-run): research
+  core-hours unconstrained, 12 study geometries, three stacks, 256-run resolution-V screen, wider
+  optimisation/robustness designs, whole-front search with preset chosen at the end (budget windows
+  are reading bands only), fixed main gate ESI `minFaceWeight 0.05`, scalar cost axis, thin-stack
+  candidate-point experiment, expanded front-confirmation/V&V rules. Draft study updated to
+  revision 8; README §10 updated. No generated output changed (except opt-in yPlusSurfaces
+  per-patch surfaces when `field_outputs.y_plus_distribution` is on).
 
 ## [1.11.10] - 2026-12-16
 

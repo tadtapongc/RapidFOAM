@@ -158,6 +158,8 @@ def yplus_distribution(areas: list[float], values: list[float]) -> dict[str, obj
     ``bands`` maps ``"0-5"``, ``"5-30"``, ``"30-300"``, ``"300+"`` to the share of
     wall area (0-1) whose face y+ lies in that band (lower bound inclusive).
     ``buffer_fraction`` is the 5-30 share the from-zero plan reports.
+    ``above_100_fraction`` is the share of wall area with realised y+ > 100, the
+    tail reported by every Phase 1 solve and search run (plan §3.4).
     """
     pairs = [(v, a) for v, a in zip(values, areas) if math.isfinite(v) and a > 0]
     total = sum(a for _, a in pairs)
@@ -186,37 +188,61 @@ def yplus_distribution(areas: list[float], values: list[float]) -> dict[str, obj
         "percentiles": {f"p{int(q * 100)}": round(percentile(q), 2) for q in (0.01, 0.05, 0.5, 0.95, 0.99)},
         "bands": bands,
         "buffer_fraction": bands["5-30"],
+        "above_100_fraction": round(sum(a for v, a in pairs if v > 100.0) / total, 4),
     }
+
+
+def find_yplus_surfaces(base_dir: str | Path | None = None) -> list[Path]:
+    """All wall y+ samples of the newest time (one file per patch, or one combined file)."""
+    root = (Path(base_dir) if base_dir else Path(".")) / "postProcessing" / "yPlusSurfaces"
+    if not root.is_dir():
+        return []
+    for d in sorted(root.glob("*/"), key=_dir_time, reverse=True):
+        files = sorted(d.glob("*.vtk"))
+        if files:
+            return files
+    return []
 
 
 def find_yplus_surface(base_dir: str | Path | None = None) -> Path | None:
     """The newest wall y+ sample (``postProcessing/yPlusSurfaces/<time>/*.vtk``), or None."""
-    root = (Path(base_dir) if base_dir else Path(".")) / "postProcessing" / "yPlusSurfaces"
-    if not root.is_dir():
-        return None
-    for d in sorted(root.glob("*/"), key=_dir_time, reverse=True):
-        files = sorted(d.glob("*.vtk"))
-        if files:
-            return files[0]
-    return None
+    files = find_yplus_surfaces(base_dir)
+    return files[0] if files else None
 
 
 def read_yplus_distribution(base_dir: str | Path | None = None) -> dict[str, object]:
-    """The case's area-weighted wall y+ distribution, from its newest y+ sample.
+    """The case's area-weighted wall y+ distribution, from its newest y+ samples.
 
-    Written when ``field_outputs.y_plus_distribution`` is on. Returns
-    ``{"available": False, "note": ...}`` when there is no sample or it cannot be read.
+    Reads every ``*.vtk`` of the newest time: per-patch files from the per-patch
+    surface objects (``yplus_<patch>``) give a per-patch breakdown, and their areas
+    and values are combined for the total distribution. A single combined file still
+    works (no per-patch breakdown). Written when ``field_outputs.y_plus_distribution``
+    is on; returns ``{"available": False, "note": ...}`` when there is no readable sample.
     """
-    path = find_yplus_surface(base_dir)
-    if path is None:
+    paths = find_yplus_surfaces(base_dir)
+    if not paths:
         return {"available": False, "note": "no y+ surface sample (field_outputs.y_plus_distribution off?)"}
-    try:
-        areas, values = read_vtk_polydata(path)
-    except (OSError, ValueError, IndexError) as exc:
-        return {"available": False, "note": f"y+ surface sample unreadable: {exc}"}
-    result = yplus_distribution(areas, values)
-    result["time"] = _dir_time(path.parent)
-    result["file"] = str(path)
+    all_areas: list[float] = []
+    all_values: list[float] = []
+    patches: dict[str, dict[str, object]] = {}
+    for path in paths:
+        try:
+            areas, values = read_vtk_polydata(path)
+        except (OSError, ValueError, IndexError) as exc:
+            return {"available": False, "note": f"y+ surface sample unreadable: {exc}"}
+        all_areas.extend(areas)
+        all_values.extend(values)
+        patch = path.stem
+        if patch.startswith("yplus_"):
+            patch = patch[len("yplus_"):]
+        patch_dist = yplus_distribution(areas, values)
+        if patch_dist.get("available"):
+            patches[patch] = patch_dist
+    result = yplus_distribution(all_areas, all_values)
+    result["time"] = _dir_time(paths[0].parent)
+    result["file"] = str(paths[0])
+    if patches:
+        result["patches"] = patches
     return result
 
 
