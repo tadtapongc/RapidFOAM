@@ -2,12 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [ main, dev ]
+    branches: [ main ]
   pull_request:
-    branches: [ main, dev ]
+    branches: [ main ]
 
 # A new push to a pull request cancels its older, now pointless run. Pushes to
-# main/dev are never cancelled, so every commit there keeps its own result.
+# main are never cancelled, so every commit there keeps its own result.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

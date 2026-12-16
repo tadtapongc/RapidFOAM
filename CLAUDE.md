@@ -58,5 +58,5 @@ npm ci && npm test                                              # JSDOM front-en
   until then `configs/config.json` sets 5 / 10 itself. Blockage sizing stays opt-in.
 - `configs/config.json` is the config the Studio loads first: keep its `stl_files` empty
   and every optional key either documented or `_`-prefixed (inactive).
-- Commits: conventional style (`feat(meshing): …`, `fix(postproc): …`, `docs: …`). `dev` is kept
-  level with `main` (fast-forward only).
+- Commits: conventional style (`feat(meshing): …`, `fix(postproc): …`, `docs: …`). Releases ship
+  from annotated `v*` tags on `main`.

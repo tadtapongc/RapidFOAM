@@ -20,9 +20,8 @@ Then read, as needed:
 
 ## Working agreements
 
-- Commit only when the owner asks. A requested commit also pushes `main`, fast-forwards `dev`
-  (`git push origin main:dev`) and fast-forwards the cluster checkout — only when each is a clean
-  fast-forward; otherwise stop and ask.
+- Commit only when the owner asks. A requested commit also pushes `main` and fast-forwards the
+  cluster checkout — only when each is a clean fast-forward; otherwise stop and ask.
 - Never commit `.claude/`, `datasets/`, `docs/poster/`, thesis PDFs, DrivAer geometry or secrets.
 - Ask before cancelling cluster jobs, deleting cases or folders, expensive submissions, downloads,
   and pushing tags or releases. Never ask for, type or store a password.
