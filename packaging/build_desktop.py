@@ -82,6 +82,7 @@ def main() -> None:
         "pack",
         "--packId", "RapidFOAMStudio",
         "--packTitle", "RapidFOAM Studio",
+        "--packAuthors", "Tadtapong Chuenchumsaeng",
         "--packVersion", args.version.lstrip("v"),
         "--packDir", str(dist_dir),
         "--mainExe", main_exe,

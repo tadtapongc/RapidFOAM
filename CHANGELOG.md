@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.3] - 2026-12-16
+
+### Fixed
+
+- **Cases Archive empty-state and header alignment.** Scoped `.archive-table td:last-child` with
+  `:not([colspan])` so the empty/loading row is no longer right-aligned into the Actions column,
+  added missing `.text-center` and `.data-table td.text-muted` rules, replaced the stark single-line
+  empty state with a centered, borderless empty state distinguishing *"No simulation cases yet"*
+  from *"No matching simulation cases"*, left-aligned the `Actions` header/buttons with `16px` outer
+  padding matching the toolbar above, and shortened the Archive search placeholder so it does not
+  clip.
+
+### Changed
+
+- **Windows desktop publisher & `.exe` version metadata.** Passed `--packAuthors "Tadtapong Chuenchumsaeng"`
+  to Velopack (`packaging/build_desktop.py`) and embedded Windows `VSVersionInfo` (`CompanyName`,
+  `ProductName`, `FileVersion`, `LegalCopyright`) in `packaging/rapidfoam_studio.spec` so Windows
+  *Installed Apps*, Task Manager, and `.exe` Properties display the publisher and exact app version.
+
 ## [1.11.2] - 2026-12-16
 
 ### Changed

@@ -2825,15 +2825,40 @@ input[type="checkbox"]:disabled {
   vertical-align: middle;
 }
 
-.archive-table th:last-child,
-.archive-table td:last-child {
-  width: 1%;
-  white-space: nowrap;
-  text-align: right;
+.archive-table th:first-child,
+.archive-table td:first-child:not([colspan]) {
+  padding-left: 16px;
 }
 
-.archive-table td:last-child .action-btn-group {
-  justify-content: flex-end;
+.archive-table th:last-child,
+.archive-table td:last-child:not([colspan]) {
+  width: 1%;
+  white-space: nowrap;
+  text-align: left;
+  padding-right: 16px;
+}
+
+.archive-table td.archive-empty-cell {
+  text-align: center;
+  padding: 72px 24px;
+  border-bottom: none;
+  color: var(--text-secondary);
+}
+
+.archive-empty-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.archive-empty-hint {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.archive-table tr.archive-empty-row:hover td {
+  background: transparent;
 }
 
 .archive-table .btn-delete-case:not(:disabled):hover {
@@ -3293,8 +3318,17 @@ input[type="checkbox"]:disabled {
   color: var(--accent-warning);
 }
 
-.text-muted {
+.text-center {
+  text-align: center;
+}
+
+.text-muted,
+.data-table td.text-muted {
   color: var(--text-tertiary);
+}
+
+.data-table td.text-center {
+  text-align: center;
 }
 
 .panel-note {

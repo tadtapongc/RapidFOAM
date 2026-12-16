@@ -7,6 +7,7 @@ Build from repo root:
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -14,6 +15,60 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ROOT = Path(SPECPATH).resolve().parent
 SRC = ROOT / "src"
+PUBLISHER = "Tadtapong Chuenchumsaeng"
+
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+from rapidfoam import __version__ as APP_VERSION  # noqa: E402
+
+win_version_info = None
+if sys.platform == "win32":
+    from PyInstaller.utils.win32.versioninfo import (
+        FixedFileInfo,
+        StringFileInfo,
+        StringStruct,
+        StringTable,
+        VarFileInfo,
+        VarStruct,
+        VSVersionInfo,
+    )
+
+    _nums = [int(p) for p in re.findall(r"\d+", APP_VERSION)[:4]]
+    while len(_nums) < 4:
+        _nums.append(0)
+    _ver_tuple = tuple(_nums)
+    win_version_info = VSVersionInfo(
+        ffi=FixedFileInfo(
+            filevers=_ver_tuple,
+            prodvers=_ver_tuple,
+            mask=0x3F,
+            flags=0x0,
+            OS=0x40004,
+            fileType=0x1,
+            subtype=0x0,
+            date=(0, 0),
+        ),
+        kids=[
+            StringFileInfo(
+                [
+                    StringTable(
+                        "040904B0",
+                        [
+                            StringStruct("CompanyName", PUBLISHER),
+                            StringStruct("FileDescription", "RapidFOAM Studio"),
+                            StringStruct("FileVersion", APP_VERSION),
+                            StringStruct("InternalName", "RapidFOAM-Studio"),
+                            StringStruct("LegalCopyright", f"Copyright (c) {PUBLISHER}"),
+                            StringStruct("OriginalFilename", "RapidFOAM-Studio.exe"),
+                            StringStruct("ProductName", "RapidFOAM Studio"),
+                            StringStruct("ProductVersion", APP_VERSION),
+                        ],
+                    )
+                ]
+            ),
+            VarFileInfo([VarStruct("Translation", [1033, 1200])]),
+        ],
+    )
 
 datas = [
     (str(SRC / "rapidfoam" / "web" / "static"), "rapidfoam/web/static"),
@@ -104,6 +159,7 @@ exe = EXE(
     console=False,
     disable_windowed_traceback=False,
     icon=icon_arg,
+    version=win_version_info,
 )
 
 coll = COLLECT(

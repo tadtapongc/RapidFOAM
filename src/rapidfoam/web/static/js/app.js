@@ -7113,7 +7113,16 @@ class CFDApp {
     }
 
     if (filtered.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted" style="padding: 2.5rem;">No matching simulation cases found in archive.</td></tr>';
+      const hasAny = this.archiveCases.length > 0;
+      const title = hasAny ? 'No matching simulation cases' : 'No simulation cases yet';
+      const hint = hasAny
+        ? 'Try clearing your search or switching the status filter.'
+        : 'Generate a case or submit a job from Case setup to see it archived here.';
+      tbody.innerHTML =
+        `<tr class="archive-empty-row"><td colspan="7" class="archive-empty-cell">` +
+        `<div class="archive-empty-title">${title}</div>` +
+        `<div class="archive-empty-hint">${hint}</div>` +
+        `</td></tr>`;
       return;
     }
 

@@ -3652,5 +3652,17 @@ test('Cases Archive renders Delete button enabled on finished cases and disabled
   assert.equal(btns.length, 2);
   assert.equal(btns[0].disabled, false);
   assert.equal(btns[1].disabled, true);
+
+  // Filtered-empty state uses dedicated centered empty row (not right-aligned actions cell).
+  app.currentArchiveFilter = 'failed';
+  app.renderCasesArchiveTable();
+  assert.ok(doc.querySelector('#archive-tbody tr.archive-empty-row td.archive-empty-cell[colspan="7"]'));
+  assert.match(doc.querySelector('#archive-tbody .archive-empty-title').textContent, /No matching/);
+
+  // Truly empty archive shows onboarding hint.
+  app.currentArchiveFilter = 'all';
+  app.archiveCases = [];
+  app.renderCasesArchiveTable();
+  assert.match(doc.querySelector('#archive-tbody .archive-empty-title').textContent, /No simulation cases yet/);
   app.destroy();
 });
