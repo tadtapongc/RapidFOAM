@@ -261,6 +261,7 @@ def _restrict_file_access(path: Path) -> None:
                 ["icacls", str(path), "/inheritance:r", "/grant:r", f"{user}:F"],
                 capture_output=True,
                 check=False,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except Exception:
             pass

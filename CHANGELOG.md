@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.4] - 2026-12-16
+
+### Fixed
+
+- **Prevent flashing console window on Windows desktop app.** Passed `creationflags=subprocess.CREATE_NO_WINDOW`
+  to the Windows `icacls`, `netstat`, and `taskkill` subprocess calls in `state.py`, `ssh_client.py`,
+  and `app.py` so connecting to a cluster or saving credentials no longer briefly flashes a black
+  terminal window in windowed (`console=False`) desktop builds.
+
 ## [1.11.3] - 2026-12-16
 
 ### Fixed

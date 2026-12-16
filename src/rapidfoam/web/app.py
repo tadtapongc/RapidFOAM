@@ -133,7 +133,13 @@ def main() -> None:
         try:
             if sys.platform == "win32":
                 import subprocess
-                out = subprocess.check_output("netstat -ano -p tcp", shell=True, text=True, errors="replace")
+                out = subprocess.check_output(
+                    "netstat -ano -p tcp",
+                    shell=True,
+                    text=True,
+                    errors="replace",
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
                 for line in out.splitlines():
                     parts = line.strip().split()
                     if len(parts) >= 5 and parts[1].endswith(f":{port}") and parts[3] == "LISTENING":
@@ -151,7 +157,12 @@ def main() -> None:
         try:
             if sys.platform == "win32":
                 import subprocess
-                subprocess.run(f"taskkill /F /T /PID {pid}", shell=True, capture_output=True)
+                subprocess.run(
+                    f"taskkill /F /T /PID {pid}",
+                    shell=True,
+                    capture_output=True,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
                 return True
             else:
                 os.kill(pid, 9)

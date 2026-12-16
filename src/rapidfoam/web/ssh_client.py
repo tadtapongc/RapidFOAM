@@ -1013,6 +1013,7 @@ class ClusterSSHClient:
                     ["icacls", str(key_file), "/inheritance:r", "/grant:r", f"{user}:F"],
                     capture_output=True,
                     check=False,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )
             except Exception:
                 pass
