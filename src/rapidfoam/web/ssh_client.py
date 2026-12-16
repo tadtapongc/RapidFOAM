@@ -323,6 +323,13 @@ def friendly_ssh_error(exc: Exception, *, host: str = "", key_path: Optional[str
         return f"Timed out reaching{target} — check your network, university VPN, and SSH port."
     if isinstance(exc, ConnectionRefusedError) or "connection refused" in low:
         return "Connection refused by cluster — double-check the hostname and SSH port."
+    if name == "BadHostKeyException" or "host key" in low:
+        target = host or "this cluster"
+        return (
+            f"SSH host key mismatch for '{target}'! The server's identity changed from ~/.ssh/known_hosts. "
+            "This could indicate a network attack or a reinstalled cluster node — verify with your cluster admin. "
+            f"If confirmed legitimate, remove the old entry with: ssh-keygen -R {target}"
+        )
     if name == "AuthenticationException" or "authentication failed" in low:
         if key_path:
             return (
@@ -488,6 +495,85 @@ def pack_case_tarball(
     return buf.getvalue()
 
 
+def _known_hosts_path() -> Path:
+    """Return the user's OpenSSH ``~/.ssh/known_hosts`` path."""
+    return Path.home() / ".ssh" / "known_hosts"
+
+
+def _load_known_hosts(client: Any, known_hosts: Path) -> None:
+    """Load existing ``known_hosts`` entries without crashing on exotic/malformed lines."""
+    if not known_hosts.is_file():
+        return
+    try:
+        client.load_host_keys(str(known_hosts))
+    except Exception as exc:
+        log.debug("Could not parse known_hosts directly (%s); loading valid lines individually", exc)
+        host_keys = client.get_host_keys()
+        try:
+            from paramiko.hostkeys import HostKeyEntry  # type: ignore[import-not-found]
+        except Exception:
+            return
+        try:
+            for line in known_hosts.read_text(encoding="utf-8", errors="replace").splitlines():
+                stripped = line.strip()
+                if not stripped or stripped.startswith("#") or stripped.startswith("@"):
+                    continue
+                try:
+                    entry = HostKeyEntry.from_line(stripped)
+                    if entry is not None:
+                        for hname in entry.hostnames:
+                            host_keys.add(hname, entry.key.get_name(), entry.key)
+                except Exception:
+                    continue
+        except OSError:
+            pass
+
+
+def _make_tofu_policy(known_hosts: Path) -> Any:
+    """Trust-On-First-Use (TOFU) host key policy backed by ``~/.ssh/known_hosts``.
+
+    - Unknown hosts are accepted on first connect and pinned to ``known_hosts`` (preserving
+      existing comments/entries).
+    - Known hosts whose key changes are rejected by Paramiko with ``BadHostKeyException``
+      before credentials are ever sent.
+    """
+    base_cls = getattr(paramiko, "MissingHostKeyPolicy", object) if PARAMIKO_AVAILABLE else object
+
+    class _TOFUHostKeyPolicy(base_cls):  # type: ignore[misc,valid-type]
+        def missing_host_key(self, client: Any, hostname: str, key: Any) -> None:
+            key_type = key.get_name()
+            key_b64 = key.get_base64()
+            try:
+                client.get_host_keys().add(hostname, key_type, key)
+            except Exception:
+                pass
+            entry_line = f"{hostname} {key_type} {key_b64}"
+            try:
+                known_hosts.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    known_hosts.parent.chmod(0o700)
+                except OSError:
+                    pass
+                raw_text = (
+                    known_hosts.read_text(encoding="utf-8", errors="replace")
+                    if known_hosts.is_file()
+                    else ""
+                )
+                existing = raw_text.splitlines()
+                if entry_line not in existing:
+                    prefix = "\n" if raw_text and not raw_text.endswith("\n") else ""
+                    with known_hosts.open("a", encoding="utf-8") as fh:
+                        fh.write(f"{prefix}{entry_line}\n")
+                    try:
+                        known_hosts.chmod(0o600)
+                    except OSError:
+                        pass
+            except OSError as exc:
+                log.debug("Could not persist pinned host key to %s: %s", known_hosts, exc)
+
+    return _TOFUHostKeyPolicy()
+
+
 class ClusterSSHClient:
     """Manages an SSH/SFTP session to the OpenFOAM compute cluster."""
 
@@ -629,7 +715,9 @@ class ClusterSSHClient:
         self._close()
 
         client = paramiko.SSHClient()
-        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        known_hosts = _known_hosts_path()
+        _load_known_hosts(client, known_hosts)
+        client.set_missing_host_key_policy(_make_tofu_policy(known_hosts))
 
         key_secret = passphrase if passphrase is not None else password
         pkey = None

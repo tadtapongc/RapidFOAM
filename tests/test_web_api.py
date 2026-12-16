@@ -3201,12 +3201,46 @@ class TestSavedClusterPassword(unittest.TestCase):
         self.assertNotIn("password", stored)
         self.assertIn("password_dpapi", stored)
 
-    def test_non_windows_keeps_plain_password(self):
+    def test_non_windows_never_writes_plain_password(self):
         with patch.object(web_state, "_dpapi_available", return_value=False):
             stored = self._save()
-            self.assertEqual(stored["password"], self.FAKE_PASSWORD)
+            self.assertNotIn("password", stored)
             self.assertNotIn("password_dpapi", stored)
-            self.assertEqual(web_state.get_saved_cluster_config()["password"], self.FAKE_PASSWORD)
+            self.assertNotIn(self.FAKE_PASSWORD, self.creds.read_text(encoding="utf-8"))
+            self.assertEqual(stored["host"], "cluster.example")
+            self.assertNotIn("password", web_state.get_saved_cluster_config())
+
+    def test_tofu_host_key_pins_new_host_and_rejects_mismatch(self):
+        from rapidfoam.web import ssh_client as sc
+
+        if not sc.PARAMIKO_AVAILABLE:
+            self.skipTest("paramiko not installed")
+        import paramiko
+
+        with tempfile.TemporaryDirectory() as tmp:
+            kh = Path(tmp) / "known_hosts"
+            key1 = paramiko.ECDSAKey.generate()
+            key2 = paramiko.ECDSAKey.generate()
+
+            # First connection pins the server's key into known_hosts.
+            c1 = paramiko.SSHClient()
+            sc._load_known_hosts(c1, kh)
+            policy = sc._make_tofu_policy(kh)
+            policy.missing_host_key(c1, "cluster.example", key1)
+            self.assertTrue(kh.is_file())
+            self.assertIn(f"cluster.example {key1.get_name()} {key1.get_base64()}", kh.read_text(encoding="utf-8"))
+
+            # Subsequent connection loads the pinned key and detects a different key.
+            c2 = paramiko.SSHClient()
+            sc._load_known_hosts(c2, kh)
+            self.assertTrue(c2.get_host_keys().check("cluster.example", key1))
+            self.assertFalse(c2.get_host_keys().check("cluster.example", key2))
+
+            # Friendly error explains the mismatch clearly.
+            exc = paramiko.BadHostKeyException("cluster.example", key2, key1)
+            msg = sc.friendly_ssh_error(exc, host="cluster.example")
+            self.assertIn("host key mismatch", msg.lower())
+            self.assertIn("ssh-keygen -R cluster.example", msg)
 
     def test_unchecked_save_password_drops_both_forms(self):
         with patch.object(web_state, "_dpapi_available", return_value=True), \

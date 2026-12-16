@@ -28,7 +28,11 @@ RapidFOAM Studio is a **local-first** desktop and web application:
 - Geometry files (`stl/`), configurations (`configs/`), and simulation results (`cases/`) remain
   strictly on your machine and on any HPC cluster you explicitly connect to over SSH.
 - Saved SSH passwords on Windows are encrypted at rest with the current Windows user's DPAPI key
-  and stored only in `~/.rapidfoam_cluster.json`.
+  and stored only in `~/.rapidfoam_cluster.json` (owner-only ACL). On Linux and macOS, passwords
+  are never written to disk in plain text (use 1-click Ed25519 SSH key login for auto-connect).
+- Cluster SSH connections use Trust-On-First-Use (TOFU) host-key pinning via `~/.ssh/known_hosts`,
+  blocking connections before credentials are sent if a previously pinned cluster's host key changes.
+- Exported `.rapidfoam-cluster.json` club profiles never contain passwords, passphrases, or keys.
 - The only outbound internet request RapidFOAM Studio makes on its own is an optional, read-only
   check against GitHub Releases (`api.github.com` / `github.com/tadtapongc/RapidFOAM/releases`)
   to notify you when a newer version is available.

@@ -198,11 +198,15 @@ def _dpapi(data: bytes, protect: bool) -> bytes:
 
 
 def _encode_password(password: str) -> dict[str, str]:
-    """Fields that store ``password`` at rest (encrypted on Windows)."""
+    """Fields that store ``password`` at rest (Windows DPAPI only; never plain text)."""
     if _dpapi_available():
         token = _dpapi(password.encode("utf-8"), protect=True)
         return {_PASSWORD_DPAPI_KEY: base64.b64encode(token).decode("ascii")}
-    return {"password": password}
+    log.info(
+        "Skipping disk persistence of cluster password on non-Windows OS to avoid plaintext storage; "
+        "use 1-click SSH key login for passwordless reconnect."
+    )
+    return {}
 
 
 def _decode_password(stored: dict[str, Any]) -> str | None:

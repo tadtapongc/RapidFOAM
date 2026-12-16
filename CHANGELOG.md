@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.8] - 2026-12-16
+
+### Security
+
+- **SSH host-key pinning (TOFU via `~/.ssh/known_hosts`).** Replaced `AutoAddPolicy()` in
+  `web/ssh_client.py` with `_load_known_hosts` + `_make_tofu_policy`, automatically pinning new
+  cluster fingerprints on first connect and blocking with a clear warning (`BadHostKeyException`)
+  before credentials are sent if a known cluster's key changes.
+- **Zero plaintext password storage on any OS.** Removed the non-Windows plaintext password
+  fallback in `web/state.py` (Windows keeps DPAPI encryption; Linux/macOS keep passwords in
+  memory only and recommend 1-click Ed25519 SSH key login). Updated `SECURITY.md`.
+
 ## [1.11.7] - 2026-12-16
 
 ### Changed
