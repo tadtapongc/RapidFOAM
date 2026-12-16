@@ -3139,3 +3139,103 @@ test('a small upload still asks for the domain once, after the model is drawn', 
   await app.handleSTLFiles([{ name: 'wing.stl', size: 2 * 1024 * 1024, arrayBuffer: async () => new ArrayBuffer(8) }]);
   assert.equal(calls, 1);
 });
+
+test('STL chip eye button toggles 3D part visibility without removing it from config', async () => {
+  const app = await makeApp('<div id="stl-chip-list"></div><span id="active-stl-count"></span>');
+  const hidden = new Set();
+  app.viewer = {
+    highlighted: [],
+    highlightSTL(f) { this.highlighted.push(f); },
+    isSTLVisible(f) { return !hidden.has(f); },
+    setSTLVisibility(f, v) { if (v) hidden.delete(f); else hidden.add(f); },
+  };
+  app.activeConfig = { stl_files: ['body.stl', 'wing.stl'] };
+  app.renderActiveSTLChips(app.activeConfig.stl_files);
+
+  const chips = [...app._window.document.querySelectorAll('#stl-chip-list .stl-chip')];
+  const eyeBtn = chips[0].querySelector('.btn-toggle-vis');
+  eyeBtn.click();
+  assert.equal(hidden.has('body.stl'), true);
+  assert.ok(chips[0].classList.contains('is-hidden'));
+  assert.deepEqual(app.activeConfig.stl_files, ['body.stl', 'wing.stl']);
+  assert.deepEqual(app.viewer.highlighted, [], 'eye toggle does not trigger highlight');
+
+  eyeBtn.click();
+  assert.equal(hidden.has('body.stl'), false);
+  assert.ok(!chips[0].classList.contains('is-hidden'));
+});
+
+test('updateOverrideSectionBadges counts active overrides per collapsible inspector section', async () => {
+  const app = await makeApp(`
+    <div id="overrides-controls-container">
+      <span data-mod-badge="mesh"></span>
+      <span data-mod-badge="layers"></span>
+      <span data-mod-badge="solver"></span>
+      <span data-mod-badge="outputs"></span>
+      <div class="form-group">
+        <label for="cfg-override-grading">Background grading</label>
+        <select id="cfg-override-grading" class="input"><option value="uniform">Uniform</option><option value="core" selected>Core</option></select>
+      </div>
+      <div class="form-group">
+        <label for="cfg-override-basecell">Base cell</label>
+        <input id="cfg-override-basecell" class="input" value="">
+      </div>
+    </div>
+  `);
+  app.activeConfig = {
+    overrides: {
+      mesh_params: { grading: 'core', base_cell_size: 0.08 },
+      layers: { n_layers: 10 },
+      solver: {},
+    },
+    field_outputs: { wall_shear_stress: true, y_plus: true, field_min_max: true, vorticity: true },
+  };
+  app.updateOverrideSectionBadges();
+  const doc = app._window.document;
+  assert.equal(doc.querySelector('[data-mod-badge="mesh"]').textContent, '2 set');
+  assert.ok(doc.querySelector('[data-mod-badge="mesh"]').classList.contains('has-mods'));
+  assert.equal(doc.querySelector('[data-mod-badge="layers"]').textContent, '1 set');
+  assert.equal(doc.querySelector('[data-mod-badge="solver"]').textContent, '');
+  assert.ok(!doc.querySelector('[data-mod-badge="solver"]').classList.contains('has-mods'));
+  assert.equal(doc.querySelector('[data-mod-badge="outputs"]').textContent, '1 set');
+  assert.ok(doc.getElementById('cfg-override-grading').classList.contains('is-overridden'));
+  assert.ok(doc.getElementById('cfg-override-grading').parentElement.classList.contains('is-overridden'));
+  assert.ok(!doc.getElementById('cfg-override-basecell').classList.contains('is-overridden'));
+});
+
+test('initFieldTooltips converts static hints to info buttons and keeps live readout hints inline', async () => {
+  const app = await makeApp(`
+    <form id="case-config-form">
+      <div class="form-group">
+        <label for="a">Expansion ratio</label>
+        <input id="a" type="number">
+        <span class="field-hint">Growth (<span id="cfg-expansion-preset-hint">fast 1.15</span>).</span>
+      </div>
+      <div class="form-group">
+        <label for="b">Live readout</label>
+        <input id="b" type="text">
+        <span class="field-hint" id="cfg-effective-layers">8 layers</span>
+      </div>
+    </form>
+  `);
+  app.initFieldTooltips();
+  const doc = app._window.document;
+  const staticHint = doc.querySelector('#a').parentElement.querySelector('.field-hint');
+  const liveHint = doc.getElementById('cfg-effective-layers');
+  const helpBtn = doc.querySelector('#a').parentElement.querySelector('.field-help-btn');
+
+  assert.ok(staticHint.classList.contains('is-tooltip-source'), 'static hint hidden for tooltip');
+  assert.ok(!liveHint.classList.contains('is-tooltip-source'), 'live readout stays inline');
+  assert.ok(helpBtn, 'compact ? button added to static field label');
+  assert.equal(doc.querySelector('#b').parentElement.querySelector('.field-help-btn'), null);
+
+  // Live updates to nested preset spans appear automatically when tooltip opens
+  doc.getElementById('cfg-expansion-preset-hint').textContent = 'standard 1.10';
+  helpBtn.dispatchEvent(new app._window.Event('focus'));
+  const tip = doc.getElementById('studio-tooltip');
+  assert.ok(tip.classList.contains('is-visible'));
+  assert.equal(tip.textContent, 'Growth (standard 1.10).');
+
+  app.destroy();
+  assert.equal(doc.getElementById('studio-tooltip'), null, 'destroy removes floating tooltip');
+});

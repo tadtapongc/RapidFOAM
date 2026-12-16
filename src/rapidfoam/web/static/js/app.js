@@ -331,6 +331,7 @@ class CFDApp {
     this.bindNavigation();
     this.bindSubtabs();
     this.bindConfigFormInputs();
+    this.initFieldTooltips();
     this.bindJsonDrawer();
     this.bindSTLUpload();
     this.bindSSHModal();
@@ -498,10 +499,20 @@ class CFDApp {
       });
     }
 
-    // Overrides clear all button
+    // Overrides clear all button & inspector expand/collapse toggle
     document.getElementById('btn-clear-all-overrides')?.addEventListener('click', () => {
       this.clearAllOverrides();
     });
+    const toggleAllBtn = document.getElementById('btn-toggle-all-overrides');
+    if (toggleAllBtn) {
+      toggleAllBtn.addEventListener('click', () => {
+        const sections = Array.from(document.querySelectorAll('#overrides-controls-container details.inspector-section'));
+        if (!sections.length) return;
+        const anyClosed = sections.some((el) => !el.open);
+        sections.forEach((el) => { el.open = anyClosed; });
+        toggleAllBtn.textContent = anyClosed ? 'Collapse all' : 'Expand all';
+      });
+    }
 
     // Refinement boxes: editor buttons, live draft preview, row actions.
     document.getElementById('cfg-refbox-save')?.addEventListener('click', () => this.saveRefBox());
@@ -884,6 +895,7 @@ class CFDApp {
     this.renderActiveSTLChips(this.activeConfig.stl_files);
     this.loadAllActiveSTLsFromServer(true);
     this.scheduleLayerPreview();
+    this.updateOverrideSectionBadges();
   }
 
   cloneConfig(value) {
@@ -1282,7 +1294,123 @@ class CFDApp {
     this.activeConfig = cfg;
     this.syncConfigToJsonDrawer();
     this.updateAutoDomainLabel();
+    this.updateOverrideSectionBadges();
     this.scheduleDomainBoxRefresh();
+  }
+
+  /**
+   * Show a compact count badge on each collapsible Overrides inspector section
+   * whenever one or more fields inside it differ from preset/default values.
+   */
+  updateOverrideSectionBadges() {
+    const container = document.getElementById('overrides-controls-container');
+    if (!container) return;
+    const cfg = this.activeConfig || {};
+    const ovr = cfg.overrides || {};
+    const mp = ovr.mesh_params || {};
+    const layers = ovr.layers || {};
+    const solver = ovr.solver || {};
+    const mon = ovr.monitor || {};
+    const refs = ovr.force_refs || {};
+    const veh = cfg.vehicle || {};
+    const fluid = ovr.fluid || {};
+    const turb = ovr.turbulence || {};
+    const fo = cfg.field_outputs || {};
+
+    const countKeys = (obj, keys) => keys.reduce(
+      (n, k) => n + (obj[k] !== undefined && obj[k] !== null && obj[k] !== '' ? 1 : 0), 0,
+    );
+    const gg = mp.ground_gap && typeof mp.ground_gap === 'object' ? mp.ground_gap : {};
+    const meshCount = countKeys(mp, [
+      'base_cell_size', 'surface_level', 'edge_level', 'near_wake_level',
+      'far_wake_level', 'feature_cells', 'max_surface_level', 'grading', 'grading_ratio',
+    ]) + (cfg.feature_extract?.includedAngle !== undefined ? 1 : 0);
+    const layerCount = countKeys(layers, [
+      'y_plus_target', 'n_layers', 'expansion_ratio', 'first_layer_thickness',
+      'min_thickness', 'min_thickness_ratio', 'ground_layers', 'two_pass', 'y_plus_fit',
+    ]);
+    const perSurfCount = countKeys(mp, ['auto_size', 'auto_gap'])
+      + (ovr.mesh_regions && typeof ovr.mesh_regions === 'object' ? Object.keys(ovr.mesh_regions).length : 0);
+    const refBoxCount = (Array.isArray(mp.extra_refinement_regions) ? mp.extra_refinement_regions.length : 0)
+      + (gg.enabled !== undefined ? 1 : 0)
+      + (gg.level !== undefined && gg.level !== null ? 1 : 0)
+      + (Array.isArray(gg.parts) && gg.parts.length ? 1 : 0);
+    const solverCount = countKeys(solver, ['end_time', 'write_interval', 'purge_write', 'reconstruct'])
+      + countKeys(mon, ['threshold', 'window', 'min_iters', 'fail_on_divergence']);
+    const refsCount = countKeys(refs, ['Aref', 'lRef', 'CofR']) + countKeys(veh, ['wheelbase', 'front_weight_pct']);
+    const physicsCount = countKeys(fluid, ['rho', 'nu']) + countKeys(turb, ['model', 'intensity', 'nut_ratio']);
+    const outputsCount = (fo.wall_shear_stress === false ? 1 : 0)
+      + (fo.y_plus === false ? 1 : 0)
+      + (fo.field_min_max === false ? 1 : 0)
+      + (fo.vorticity === true ? 1 : 0);
+
+    const counts = {
+      mesh: meshCount,
+      layers: layerCount,
+      'per-surface': perSurfCount,
+      refboxes: refBoxCount,
+      solver: solverCount,
+      refs: refsCount,
+      physics: physicsCount,
+      outputs: outputsCount,
+    };
+    Object.entries(counts).forEach(([sec, count]) => {
+      const badge = container.querySelector(`[data-mod-badge="${sec}"]`);
+      if (!badge) return;
+      if (count > 0) {
+        badge.textContent = `${count} set`;
+        badge.classList.add('has-mods');
+      } else {
+        badge.textContent = '';
+        badge.classList.remove('has-mods');
+      }
+    });
+
+    // Highlight individual overridden controls + their labels inside Overrides.
+    const defaultSelectVal = {
+      'cfg-override-grading': 'uniform',
+      'cfg-override-layer-mode': 'auto',
+      'cfg-override-layer-ground': 'auto',
+      'cfg-override-layer-twopass': 'auto',
+      'cfg-override-layer-yplusfit': 'auto',
+      'cfg-override-autosize': 'auto',
+      'cfg-override-autogap': 'auto',
+      'cfg-override-groundgap': 'auto',
+      'cfg-override-solver-reconstruct': 'auto',
+      'cfg-override-monitor-faildiv': 'auto',
+      'cfg-override-turb-model': '',
+    };
+    const defaultCheckVal = {
+      'cfg-field-wall-shear': true,
+      'cfg-field-yplus': true,
+      'cfg-field-minmax': true,
+      'cfg-field-vorticity': false,
+    };
+    container.querySelectorAll('.form-group').forEach((group) => {
+      const controls = Array.from(group.querySelectorAll('input, select')).filter(
+        (el) => el.id && !el.id.startsWith('cfg-region-') && !el.id.startsWith('cfg-refbox-'),
+      );
+      if (!controls.length) return;
+      let anyOverridden = false;
+      controls.forEach((el) => {
+        let modified = false;
+        if (el.type === 'checkbox') {
+          modified = Object.prototype.hasOwnProperty.call(defaultCheckVal, el.id)
+            ? el.checked !== defaultCheckVal[el.id]
+            : false;
+        } else if (el.tagName === 'SELECT') {
+          const def = Object.prototype.hasOwnProperty.call(defaultSelectVal, el.id)
+            ? defaultSelectVal[el.id]
+            : '';
+          modified = (el.value !== def) || (el.id === 'cfg-override-grading' && Boolean(this._preservedGrading));
+        } else {
+          modified = String(el.value ?? '').trim() !== '';
+        }
+        el.classList.toggle('is-overridden', modified);
+        if (modified) anyOverridden = true;
+      });
+      group.classList.toggle('is-overridden', anyOverridden);
+    });
   }
 
   /**
@@ -1493,6 +1621,51 @@ class CFDApp {
         expandBtn.textContent = isMaximized ? 'Collapse' : 'Expand';
         expandBtn.className = isMaximized ? 'btn btn-primary btn-xs' : 'btn btn-secondary btn-xs';
         setTimeout(() => this.viewer?.onResize(), 150);
+      });
+    }
+
+    // Draggable viewport / inspector splitter
+    const splitter = document.getElementById('workspace-splitter');
+    const layout = splitter?.closest('.two-column-layout');
+    if (splitter && layout) {
+      const applySplit = (pct) => {
+        const clamped = Math.min(78, Math.max(35, Math.round(pct * 10) / 10));
+        layout.style.setProperty('--viewer-split', `${clamped}%`);
+        return clamped;
+      };
+      try {
+        const saved = parseFloat(window.localStorage?.getItem('rapidfoam_viewer_split') || '');
+        if (Number.isFinite(saved) && saved >= 35 && saved <= 78) applySplit(saved);
+      } catch { /* storage unavailable */ }
+
+      splitter.addEventListener('dblclick', () => {
+        applySplit(60);
+        try { window.localStorage?.removeItem('rapidfoam_viewer_split'); } catch {}
+        this.viewer?.onResize();
+      });
+
+      splitter.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        splitter.classList.add('is-dragging');
+        document.body.classList.add('is-resizing-split');
+        let lastPct = 60;
+        const onMove = (ev) => {
+          const rect = layout.getBoundingClientRect();
+          if (rect.width <= 0) return;
+          lastPct = applySplit(((ev.clientX - rect.left) / rect.width) * 100);
+          this.viewer?.onResize();
+        };
+        const onUp = () => {
+          splitter.classList.remove('is-dragging');
+          document.body.classList.remove('is-resizing-split');
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+          try { window.localStorage?.setItem('rapidfoam_viewer_split', String(lastPct)); } catch {}
+          this.viewer?.onResize();
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
       });
     }
   }
@@ -2492,24 +2665,43 @@ class CFDApp {
       '#e24d8b', '#0aac23', '#9887ef', '#eb6263'
     ];
 
+    const EYE_OPEN_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const EYE_OFF_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
     stlList.forEach((filename, idx) => {
       const color = STL_CHIP_COLORS[idx % STL_CHIP_COLORS.length];
+      const isVisible = this.viewer && typeof this.viewer.isSTLVisible === 'function'
+        ? this.viewer.isSTLVisible(filename)
+        : true;
       const chip = document.createElement('div');
-      chip.className = 'stl-chip active';
+      chip.className = isVisible ? 'stl-chip active' : 'stl-chip active is-hidden';
       chip.style.borderColor = `${color}55`;
       chip.innerHTML = `
-        <span class="stl-chip-dot" style="background: ${color}; width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px;"></span>
-        <span>${this.escapeHtml(filename)}</span>
+        <span class="stl-chip-dot" style="background: ${color}; width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px;"></span>
+        <span class="stl-chip-name">${this.escapeHtml(filename)}</span>
+        <button type="button" class="btn-toggle-vis" title="${isVisible ? 'Hide in 3D view' : 'Show in 3D view'}" aria-label="Toggle visibility">${isVisible ? EYE_OPEN_SVG : EYE_OFF_SVG}</button>
         <span class="stl-chip-remove btn-remove" title="Remove">&times;</span>
       `;
 
       // Clicking chip highlights part in 3D viewer
       chip.addEventListener('click', (e) => {
-        if (!e.target.classList.contains('btn-remove')) {
+        if (!e.target.closest('.btn-remove') && !e.target.closest('.btn-toggle-vis')) {
           if (this.viewer) {
             this.viewer.highlightSTL(filename);
           }
         }
+      });
+
+      // Eye button toggles part visibility in 3D scene without removing from config
+      chip.querySelector('.btn-toggle-vis').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!this.viewer || typeof this.viewer.setSTLVisibility !== 'function') return;
+        const nextVisible = !this.viewer.isSTLVisible(filename);
+        this.viewer.setSTLVisibility(filename, nextVisible);
+        chip.classList.toggle('is-hidden', !nextVisible);
+        const btn = e.currentTarget;
+        btn.innerHTML = nextVisible ? EYE_OPEN_SVG : EYE_OFF_SVG;
+        btn.title = nextVisible ? 'Hide in 3D view' : 'Show in 3D view';
       });
 
       // Removing chip deletes from 3D scene and config
@@ -6154,10 +6346,131 @@ class CFDApp {
       this._telemetry2dResizeTimer = null;
     }
     this.disposeTelemetryViewer();
+    if (this._fieldTooltipTimer) {
+      clearTimeout(this._fieldTooltipTimer);
+      this._fieldTooltipTimer = null;
+    }
+    if (this._onFieldTooltipHide) {
+      window.removeEventListener('scroll', this._onFieldTooltipHide, true);
+      window.removeEventListener('keydown', this._onFieldTooltipKey);
+      this._onFieldTooltipHide = null;
+      this._onFieldTooltipKey = null;
+    }
+    if (this._fieldTooltipEl) {
+      this._fieldTooltipEl.remove();
+      this._fieldTooltipEl = null;
+    }
     if (this.viewer) {
       this.viewer.dispose();
       this.viewer = null;
     }
+  }
+
+  /**
+   * Tuck static `.field-hint` paragraphs inside `#case-config-form` into compact `?`
+   * buttons next to their `<label>` and show them in a single fixed-position graphite
+   * tooltip. Dynamic readouts (hints with an `id`, such as previews/warnings) stay
+   * visible inline.
+   */
+  initFieldTooltips() {
+    const form = document.getElementById('case-config-form');
+    if (!form) return;
+
+    let tip = document.getElementById('studio-tooltip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'studio-tooltip';
+      tip.className = 'studio-tooltip';
+      tip.setAttribute('role', 'tooltip');
+      document.body.appendChild(tip);
+    }
+    this._fieldTooltipEl = tip;
+    this._fieldTooltipTimer = null;
+
+    const hideTip = () => {
+      if (this._fieldTooltipTimer) {
+        clearTimeout(this._fieldTooltipTimer);
+        this._fieldTooltipTimer = null;
+      }
+      tip.classList.remove('is-visible');
+    };
+
+    const showTip = (btn, hintEl, immediate = false) => {
+      const text = (hintEl.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text) return;
+      const render = () => {
+        tip.textContent = text;
+        tip.classList.add('is-visible');
+        const btnRect = btn.getBoundingClientRect();
+        const tipRect = tip.getBoundingClientRect();
+        const margin = 8;
+        const gap = 7;
+        let top = btnRect.top - tipRect.height - gap;
+        if (top < margin) top = btnRect.bottom + gap;
+        let left = btnRect.left + (btnRect.width / 2) - (tipRect.width / 2);
+        const maxLeft = Math.max(margin, (window.innerWidth || 1200) - tipRect.width - margin);
+        left = Math.min(maxLeft, Math.max(margin, left));
+        tip.style.top = `${Math.round(top)}px`;
+        tip.style.left = `${Math.round(left)}px`;
+      };
+      if (this._fieldTooltipTimer) {
+        clearTimeout(this._fieldTooltipTimer);
+        this._fieldTooltipTimer = null;
+      }
+      if (immediate) render();
+      else this._fieldTooltipTimer = setTimeout(render, 120);
+    };
+
+    if (!this._onFieldTooltipHide) {
+      this._onFieldTooltipHide = () => hideTip();
+      this._onFieldTooltipKey = (e) => { if (e.key === 'Escape') hideTip(); };
+      window.addEventListener('scroll', this._onFieldTooltipHide, true);
+      window.addEventListener('keydown', this._onFieldTooltipKey);
+    }
+
+    form.querySelectorAll('.form-group').forEach((group) => {
+      if (group.querySelector('.field-help-btn')) return;
+      // Only convert direct-child static hints (no `id` = not a live readout/warning).
+      const hint = Array.from(group.children).find(
+        (el) => el.classList && el.classList.contains('field-hint') && !el.id,
+      );
+      if (!hint) return;
+      const text = (hint.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text) return;
+
+      // Target the field's label (direct child or inside .field-label-row), skipping checkbox wrappers.
+      let label = Array.from(group.children).find(
+        (el) => el.tagName === 'LABEL' && !el.classList.contains('fidelity-card') && !el.querySelector('input'),
+      );
+      if (!label) {
+        const row = Array.from(group.children).find((el) => el.classList && el.classList.contains('field-label-row'));
+        if (row) label = row.querySelector('label');
+      }
+      if (!label) return;
+
+      hint.classList.add('is-tooltip-source');
+      label.classList.add('has-field-help');
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'field-help-btn';
+      btn.textContent = 'i';
+      btn.setAttribute('aria-label', 'Field info');
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (tip.classList.contains('is-visible') && tip.textContent === (hint.textContent || '').replace(/\s+/g, ' ').trim()) {
+          hideTip();
+        } else {
+          showTip(btn, hint, true);
+        }
+      });
+      btn.addEventListener('mouseenter', () => showTip(btn, hint, false));
+      btn.addEventListener('mouseleave', () => hideTip());
+      btn.addEventListener('focus', () => showTip(btn, hint, true));
+      btn.addEventListener('blur', () => hideTip());
+      label.appendChild(btn);
+    });
   }
 }
 

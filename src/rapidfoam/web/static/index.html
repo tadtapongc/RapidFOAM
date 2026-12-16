@@ -129,6 +129,9 @@
           </div>
         </div>
 
+        <!-- Draggable Viewport / Inspector Splitter -->
+        <div class="workspace-splitter" id="workspace-splitter" role="separator" aria-orientation="vertical" title="Drag to resize viewport · Double-click to reset"></div>
+
         <!-- Right Column: Case Configuration -->
         <div class="panel config-panel">
           <div class="panel-header">
@@ -596,499 +599,561 @@
                       <span class="overrides-banner-desc">Leave any field blank to follow the selected fidelity preset &amp; universal defaults. Values entered here selectively override presets (matching <code>configs/config.json</code>).
                         <br>Solver-coupled internals (<code>schemes</code>, <code>linear_solvers</code>, <code>relaxation</code>, <code>simple</code>, <code>wall_functions</code>, <code>snap</code>, and the snappy layer/mesh_quality knobs) are intentionally not shown: the generator sets them per fidelity preset. Edit them via the JSON drawer or <code>DEFAULT_CONFIG</code> if needed.</span>
                     </div>
-                    <button type="button" class="btn btn-outline btn-xs" id="btn-clear-all-overrides" title="Reset all overrides to blank / preset defaults">Clear all overrides</button>
+                    <div class="overrides-banner-actions">
+                      <button type="button" class="btn btn-ghost btn-xs" id="btn-toggle-all-overrides" title="Expand or collapse all inspector groups">Expand all</button>
+                      <button type="button" class="btn btn-outline btn-xs" id="btn-clear-all-overrides" title="Reset all overrides to blank / preset defaults">Clear all overrides</button>
+                    </div>
                   </div>
                 </div>
 
-                <!-- Comprehensive Overrides Container (Always Open) -->
-                <div id="overrides-controls-container" class="col-span-2 form-grid">
-                  
-                  <!-- 1. Solver & Iteration Overrides -->
-                  <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">1. Solver &amp; iteration overrides</h4>
-                    <span class="field-hint">simpleFoam execution limits and output cadence. Leave blank to follow fidelity preset.</span>
-                  </div>
+                <!-- Collapsible Property Inspector Groups -->
+                <div id="overrides-controls-container" class="col-span-2 inspector-accordion">
 
-                  <div class="form-group">
-                    <label for="cfg-override-solver-endtime">End time (iterations)</label>
-                    <div class="input-with-unit">
-                      <input type="number" id="cfg-override-solver-endtime" class="input" step="1" min="1" placeholder="Auto / preset (2500)">
-                      <span class="unit-label">iters</span>
+                  <!-- 1. Mesh & Background Grading -->
+                  <details class="inspector-section" data-section="mesh">
+                    <summary class="inspector-section-summary">
+                      <span class="inspector-section-title-wrap">
+                        <svg class="inspector-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        <span>Mesh &amp; background grading</span>
+                      </span>
+                      <span class="inspector-mod-badge" data-mod-badge="mesh"></span>
+                    </summary>
+                    <div class="inspector-section-body">
+                      <p class="inspector-section-lead">Cell refinement levels, background grading, and feature-edge angle. Leave blank to use the active fidelity preset.</p>
+                      <div class="form-grid">
+                        <div class="form-group">
+                          <label for="cfg-override-basecell">Base cell size (m)</label>
+                          <input type="number" id="cfg-override-basecell" class="input" step="0.01" placeholder="Auto / preset (0.10)">
+                          <span class="field-hint">Background hex cell size</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label>Surface refinement levels [min, max]</label>
+                          <div class="dual-input-row">
+                            <input type="number" id="cfg-override-surf-min" class="input" min="1" max="10" placeholder="Min (4)">
+                            <input type="number" id="cfg-override-surf-max" class="input" min="1" max="10" placeholder="Max (5)">
+                          </div>
+                          <span class="field-hint">Min and max octree surface refinement</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-edge">Edge refinement level</label>
+                          <input type="number" id="cfg-override-edge" class="input" min="1" max="10" placeholder="Auto / preset (6)">
+                          <span class="field-hint">Feature edge refinement level</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-nearwake">Near wake refinement level</label>
+                          <input type="number" id="cfg-override-nearwake" class="input" min="0" max="8" placeholder="Auto / preset (3)">
+                          <span class="field-hint">Refinement immediately behind geometry</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-farwake">Far wake refinement level</label>
+                          <input type="number" id="cfg-override-farwake" class="input" min="0" max="8" placeholder="Auto / preset (1)">
+                          <span class="field-hint">Refinement level down to outlet</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-featurecells">Cells across smallest feature</label>
+                          <input type="number" id="cfg-override-featurecells" class="input" step="0.5" min="1" max="20" placeholder="Auto / preset (4)">
+                          <span class="field-hint">Target cells spanning the smallest feature (auto-sizing only)</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-maxsurflevel">Max surface level cap</label>
+                          <input type="number" id="cfg-override-maxsurflevel" class="input" min="1" max="14" placeholder="Auto / preset (7)">
+                          <span class="field-hint">Hard refinement cap protecting the cell budget; warns when auto-sizing clamps here</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-grading">Background grading</label>
+                          <select id="cfg-override-grading" class="input">
+                            <option value="uniform" selected>Uniform (default)</option>
+                            <option value="core">Core (cubic around body, graded outside)</option>
+                          </select>
+                          <span class="field-hint">Uniform keeps every background cell cubic; Core keeps a cubic region around the body and wake and grades outward to the domain walls.</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-grading-ratio">Grading ratio</label>
+                          <input type="number" id="cfg-override-grading-ratio" class="input" step="0.1" min="1" max="20" placeholder="Auto (8.0)">
+                          <span class="field-hint">Far/near cell-size ratio used by core grading</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-feature-angle">Feature edge extraction angle</label>
+                          <input type="number" id="cfg-override-feature-angle" class="input" min="1" max="180" step="1" placeholder="Auto (140)">
+                          <span class="field-hint">Included angle (deg) for surfaceFeatureExtract: edges sharper than this are kept for snapping. Lower captures subtler creases but risks cosmetic CAD seams.</span>
+                        </div>
+                      </div>
                     </div>
-                    <span class="field-hint">Max simpleFoam iterations</span>
-                  </div>
+                  </details>
 
-                  <div class="form-group">
-                    <label for="cfg-override-solver-writeinterval">Write interval</label>
-                    <div class="input-with-unit">
-                      <input type="number" id="cfg-override-solver-writeinterval" class="input" step="1" min="1" placeholder="Auto / preset (500)">
-                      <span class="unit-label">iters</span>
+                  <!-- 2. Boundary Layer Mesh Overrides -->
+                  <details class="inspector-section" data-section="layers">
+                    <summary class="inspector-section-summary">
+                      <span class="inspector-section-title-wrap">
+                        <svg class="inspector-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        <span>Boundary layers (y+ &amp; prism inflation)</span>
+                      </span>
+                      <span class="inspector-mod-badge" data-mod-badge="layers"></span>
+                    </summary>
+                    <div class="inspector-section-body">
+                      <p class="inspector-section-lead">snappyHexMesh prism layer inflation controls for near-wall boundary layer resolution (y+).</p>
+                      <div class="form-grid">
+                        <div class="form-group">
+                          <label for="cfg-override-layer-mode">Near-wall target</label>
+                          <select id="cfg-override-layer-mode" class="input">
+                            <option value="auto" selected>Auto (preset y+)</option>
+                            <option value="yplus">y+ target</option>
+                            <option value="absolute">Absolute thickness (m)</option>
+                            <option value="relative">Relative fraction</option>
+                          </select>
+                          <span class="field-hint">Auto follows the fidelity preset y+ target; thicknesses are generated in metres.</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-layer-yplus">y+ target</label>
+                          <input type="number" id="cfg-override-layer-yplus" class="input" step="any" min="0.1" max="200" placeholder="Auto / preset (30)">
+                          <span class="field-hint"><span id="cfg-yplus-preset-hint">Preset: fast 30, standard 30 (wall-function-bridged), fine 1 (low-y+, wall-function-bridged).</span> The first layer is capped by maxFaceThicknessRatio x the finest surface cell, so the realised y+ can be lower; enable "Fit y+ to target" to meet it.</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-layer-nlayers">Number of layers (n_layers)</label>
+                          <input type="number" id="cfg-override-layer-nlayers" class="input" min="0" max="40" placeholder="Auto / preset (8)">
+                          <span class="field-hint">Total prism layers on STL surfaces (0 = disable layer extrusion)</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-layer-expansion">Expansion ratio</label>
+                          <input type="number" id="cfg-override-layer-expansion" class="input" step="0.01" min="1.0" max="2.0" placeholder="Auto / preset">
+                          <span class="field-hint">Geometric growth ratio between successive layers (<span id="cfg-expansion-preset-hint">fast 1.15, standard/fine 1.10</span>). A shorter stack fits tight regions better and improves coverage.</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-layer-firstlayer">First layer thickness (m)</label>
+                          <input type="number" id="cfg-override-layer-firstlayer" class="input" step="any" min="0" placeholder="Auto / preset">
+                          <span class="field-hint">Metres in absolute mode; fraction of cell size in relative mode. The allowed layer is also capped by maxFaceThicknessRatio (default 0.5) x the local face.</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-layer-minthickness">Minimum overall thickness</label>
+                          <input type="number" id="cfg-override-layer-minthickness" class="input" step="any" min="0" placeholder="Auto (ratio-derived)">
+                          <span class="field-hint">Same units as the first layer. Leave unset to derive it from min_thickness_ratio; setting it explicitly wins.</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-layer-minratio">Min thickness ratio</label>
+                          <input type="number" id="cfg-override-layer-minratio" class="input" step="0.05" min="0.05" max="1" placeholder="Auto / preset (0.35)">
+                          <span class="field-hint">Fraction of the derived first layer used as minThickness. Default 0.35 lets snappy keep partial stacks and improves layer coverage on hard geometry (thinner/partial prisms). 1.0 restores the all-or-nothing full-first-layer gate.</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-layer-ground">Ground boundary layers</label>
+                          <select id="cfg-override-layer-ground" class="input">
+                            <option value="auto" selected>Auto (preset: off)</option>
+                            <option value="on">On</option>
+                            <option value="off">Off</option>
+                          </select>
+                          <span class="field-hint">Prism layers on the moving ground patch (floor and diffuser sensitive). Preset is off; "On" is still auto-disabled when the ground clearance is below max(2&nbsp;mm, 2&times; first layer).</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-layer-twopass">Two-pass layering</label>
+                          <select id="cfg-override-layer-twopass" class="input">
+                            <option value="auto" selected>Auto (preset: on)</option>
+                            <option value="on">On</option>
+                            <option value="off">Off</option>
+                          </select>
+                          <span class="field-hint">On by default. Pass 1 castellates + snaps, pass 2 adds layers with a bounded relaxed gate (system/snappyHexMeshDict_layering, default maxNonOrtho 65 / maxInternalSkewness 5) for higher layer coverage. Costs ~30&ndash;80% more meshing time; set Off for a single pass.</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-layer-yplusfit">Fit y+ to target</label>
+                          <select id="cfg-override-layer-yplusfit" class="input">
+                            <option value="auto" selected>Auto (preset: off)</option>
+                            <option value="on">On</option>
+                            <option value="off">Off</option>
+                          </select>
+                          <span class="field-hint">When the target y+ is unreachable because snappy caps a layer at maxFaceThicknessRatio x the local face, raise maxFaceThicknessRatio (up to 0.8, surface resolution untouched) so the target is met. Falls back to the plain clamp when still unreachable.</span>
+                        </div>
+
+                        <div class="form-group col-span-2">
+                          <span id="cfg-effective-layers" class="field-hint"></span>
+                        </div>
+                        <div class="form-group col-span-2">
+                          <span id="cfg-layer-preview" class="field-hint"></span>
+                        </div>
+                      </div>
                     </div>
-                    <span class="field-hint">Solution write-out frequency</span>
-                  </div>
+                  </details>
 
-                  <div class="form-group">
-                    <label for="cfg-override-solver-purgewrite">Purge write</label>
-                    <input type="number" id="cfg-override-solver-purgewrite" class="input" step="1" min="0" placeholder="Auto (2)">
-                    <span class="field-hint">Retain last N timesteps on disk (0 = keep all)</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-solver-reconstruct">Parallel reconstruction</label>
-                    <select id="cfg-override-solver-reconstruct" class="input">
-                      <option value="auto" selected>Auto (default: latest)</option>
-                      <option value="latest">Latest time (-latestTime)</option>
-                      <option value="all">All written times</option>
-                      <option value="none">None (forces &amp; logs only)</option>
-                    </select>
-                    <span class="field-hint">Latest saves disk &amp; time on HPC; None skips reconstructPar for sweeps.</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-monitor-threshold">Convergence threshold</label>
-                    <div class="input-with-unit">
-                      <input type="number" id="cfg-override-monitor-threshold" class="input" step="0.05" min="0.01" placeholder="Auto (0.5)">
-                      <span class="unit-label">%</span>
+                  <!-- 3. Per-surface refinement -->
+                  <details class="inspector-section" data-section="per-surface">
+                    <summary class="inspector-section-summary">
+                      <span class="inspector-section-title-wrap">
+                        <svg class="inspector-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        <span>Per-surface refinement &amp; auto-sizing</span>
+                      </span>
+                      <span class="inspector-mod-badge" data-mod-badge="per-surface"></span>
+                    </summary>
+                    <div class="inspector-section-body">
+                      <p class="inspector-section-lead">Effective surface/edge level and layer count per STL. Geometry-derived (auto-size) shown as "auto"; manual <code>mesh_regions</code> overrides as "manual".</p>
+                      <div class="form-grid">
+                        <div class="form-group">
+                          <label for="cfg-override-autosize">Feature-based auto-sizing</label>
+                          <select id="cfg-override-autosize" class="input">
+                            <option value="auto" selected>Auto (preset: off)</option>
+                            <option value="on">On</option>
+                            <option value="off">Off</option>
+                          </select>
+                          <span class="field-hint">On: derive each STL's surface/edge level from its own feature size (large parts coarse, small parts fine). Never coarsens the preset.</span>
+                        </div>
+                        <div class="form-group">
+                          <label for="cfg-override-autogap">Automatic gap refinement</label>
+                          <select id="cfg-override-autogap" class="input">
+                            <option value="auto" selected>Auto (default: on)</option>
+                            <option value="on">On (4 cells across narrow gaps)</option>
+                            <option value="off">Off</option>
+                          </select>
+                          <span class="field-hint">On by default: automatically refine tight slots/clearances (e.g. multi-element wings, underbody gaps) without per-part naming.</span>
+                        </div>
+                        <div class="form-group col-span-2 table-responsive">
+                          <table class="data-table mini-table" id="cfg-per-surface-table">
+                            <thead>
+                              <tr><th>STL</th><th>Surface level</th><th>Edge level</th><th>Layers</th><th>Source</th><th></th></tr>
+                            </thead>
+                            <tbody id="cfg-per-surface-tbody">
+                              <tr><td colspan="6" class="text-center text-muted">No geometry</td></tr>
+                            </tbody>
+                          </table>
+                        </div>
+                        <div class="form-group">
+                          <label for="cfg-region-stem">Override STL</label>
+                          <select id="cfg-region-stem" class="input"></select>
+                        </div>
+                        <div class="form-group">
+                          <label for="cfg-region-layers">Layers (n_layers)</label>
+                          <input type="number" id="cfg-region-layers" class="input" min="0" step="1" placeholder="e.g. 0">
+                        </div>
+                        <div class="form-group">
+                          <label for="cfg-region-surfmin">Surface level min</label>
+                          <input type="number" id="cfg-region-surfmin" class="input" min="0" step="1" placeholder="e.g. 4">
+                        </div>
+                        <div class="form-group">
+                          <label for="cfg-region-surfmax">Surface level max</label>
+                          <input type="number" id="cfg-region-surfmax" class="input" min="0" step="1" placeholder="e.g. 6">
+                        </div>
+                        <div class="form-group">
+                          <label for="cfg-region-edge">Edge level</label>
+                          <input type="number" id="cfg-region-edge" class="input" min="0" step="1" placeholder="e.g. 7">
+                        </div>
+                        <div class="form-group">
+                          <span class="field-hint">&nbsp;</span>
+                          <button type="button" class="btn btn-outline" id="cfg-region-add">Apply override</button>
+                        </div>
+                        <div class="form-group col-span-2">
+                          <span id="cfg-auto-size-preview" class="field-hint"></span>
+                        </div>
+                      </div>
                     </div>
-                    <span class="field-hint">Max rolling stdev &amp; half-window drift for auto-stop</span>
-                  </div>
+                  </details>
 
-                  <div class="form-group">
-                    <label for="cfg-override-monitor-window">Convergence window</label>
-                    <div class="input-with-unit">
-                      <input type="number" id="cfg-override-monitor-window" class="input" step="10" min="20" placeholder="Auto (200)">
-                      <span class="unit-label">iters</span>
+                  <!-- 4. Refinement boxes & ground gap -->
+                  <details class="inspector-section" data-section="refboxes">
+                    <summary class="inspector-section-summary">
+                      <span class="inspector-section-title-wrap">
+                        <svg class="inspector-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        <span>Refinement boxes &amp; ground gap</span>
+                      </span>
+                      <span class="inspector-mod-badge" data-mod-badge="refboxes"></span>
+                    </summary>
+                    <div class="inspector-section-body">
+                      <p class="inspector-section-lead">Boxes refined to a level, drawn in the 3D view (toggle "Boxes"). Wake and ground-gap boxes come from the settings above; add your own for a wing, a wheel wake or a diffuser. Cell size = base cell / 2<sup>level</sup>.</p>
+                      <div class="form-grid">
+                        <div class="form-group col-span-2 table-responsive">
+                          <table class="data-table mini-table" id="cfg-refbox-table">
+                            <thead>
+                              <tr><th>Box</th><th>Level</th><th>Cell</th><th>Size (m)</th><th>Source</th><th></th></tr>
+                            </thead>
+                            <tbody id="cfg-refbox-tbody">
+                              <tr><td colspan="6" class="text-center text-muted">No geometry</td></tr>
+                            </tbody>
+                          </table>
+                          <span id="cfg-refbox-shells" class="field-hint"></span>
+                        </div>
+                        <div class="form-group">
+                          <label for="cfg-override-groundgap">Ground-gap box</label>
+                          <select id="cfg-override-groundgap" class="input">
+                            <option value="auto" selected>Default (off)</option>
+                            <option value="on">On (refine from the ground to the underside)</option>
+                            <option value="off">Off</option>
+                          </select>
+                          <span class="field-hint">Adds groundGapBox under the body, front to rear, 15 % wider each side. Only applied when the smallest gap is under half the body length. Off by default until the preset study settles it.</span>
+                        </div>
+                        <div class="form-group">
+                          <label for="cfg-override-groundgap-level">Ground-gap level</label>
+                          <input type="number" id="cfg-override-groundgap-level" class="input" min="0" max="12" step="1" placeholder="Bulk surface level">
+                          <span class="field-hint">Refinement level inside the box; empty uses the bulk surface level (surface_level[0]).</span>
+                        </div>
+                        <div class="form-group col-span-2">
+                          <label for="cfg-override-groundgap-parts">Ground-gap parts</label>
+                          <input type="text" id="cfg-override-groundgap-parts" class="input" placeholder="All parts except wheels" autocomplete="off">
+                          <span class="field-hint" id="cfg-groundgap-parts-hint">STL names the box is built from, comma-separated. List the body only: leave out stilts, pins, plinths and wheels, or the box sits too low.</span>
+                        </div>
+                        <div class="form-group">
+                          <label for="cfg-refbox-name">Box name</label>
+                          <input type="text" id="cfg-refbox-name" class="input" placeholder="e.g. rearWingBox" autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                          <label for="cfg-refbox-level">Level</label>
+                          <input type="number" id="cfg-refbox-level" class="input" min="0" max="10" step="1" placeholder="e.g. 3">
+                        </div>
+                        <div class="form-group">
+                          <label>Min corner (x, y, z) m</label>
+                          <div class="dual-input-row">
+                            <input type="number" id="cfg-refbox-min-x" class="input" step="any" placeholder="x">
+                            <input type="number" id="cfg-refbox-min-y" class="input" step="any" placeholder="y">
+                            <input type="number" id="cfg-refbox-min-z" class="input" step="any" placeholder="z">
+                          </div>
+                        </div>
+                        <div class="form-group">
+                          <label>Max corner (x, y, z) m</label>
+                          <div class="dual-input-row">
+                            <input type="number" id="cfg-refbox-max-x" class="input" step="any" placeholder="x">
+                            <input type="number" id="cfg-refbox-max-y" class="input" step="any" placeholder="y">
+                            <input type="number" id="cfg-refbox-max-z" class="input" step="any" placeholder="z">
+                          </div>
+                        </div>
+                        <div class="form-group col-span-2">
+                          <div class="dual-input-row">
+                            <button type="button" class="btn btn-outline" id="cfg-refbox-new" title="Fill the fields with a box around the geometry">New box around geometry</button>
+                            <button type="button" class="btn btn-outline" id="cfg-refbox-save">Add / update box</button>
+                            <button type="button" class="btn btn-ghost" id="cfg-refbox-cancel">Clear fields</button>
+                          </div>
+                          <span id="cfg-refbox-status" class="field-hint"></span>
+                        </div>
+                      </div>
                     </div>
-                    <span class="field-hint">Trailing iterations averaged for stability check</span>
-                  </div>
+                  </details>
 
-                  <div class="form-group">
-                    <label for="cfg-override-monitor-miniters">Min iterations before cut</label>
-                    <div class="input-with-unit">
-                      <input type="number" id="cfg-override-monitor-miniters" class="input" step="50" min="20" placeholder="Auto (300)">
-                      <span class="unit-label">iters</span>
+                  <!-- 5. Solver & Convergence Monitor -->
+                  <details class="inspector-section" data-section="solver">
+                    <summary class="inspector-section-summary">
+                      <span class="inspector-section-title-wrap">
+                        <svg class="inspector-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        <span>Solver &amp; convergence monitor</span>
+                      </span>
+                      <span class="inspector-mod-badge" data-mod-badge="solver"></span>
+                    </summary>
+                    <div class="inspector-section-body">
+                      <p class="inspector-section-lead">simpleFoam execution limits, auto-stop stability window, and output cadence.</p>
+                      <div class="form-grid">
+                        <div class="form-group">
+                          <label for="cfg-override-solver-endtime">End time (iterations)</label>
+                          <div class="input-with-unit">
+                            <input type="number" id="cfg-override-solver-endtime" class="input" step="1" min="1" placeholder="Auto / preset (2500)">
+                            <span class="unit-label">iters</span>
+                          </div>
+                          <span class="field-hint">Max simpleFoam iterations</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-solver-writeinterval">Write interval</label>
+                          <div class="input-with-unit">
+                            <input type="number" id="cfg-override-solver-writeinterval" class="input" step="1" min="1" placeholder="Auto / preset (500)">
+                            <span class="unit-label">iters</span>
+                          </div>
+                          <span class="field-hint">Solution write-out frequency</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-solver-purgewrite">Purge write</label>
+                          <input type="number" id="cfg-override-solver-purgewrite" class="input" step="1" min="0" placeholder="Auto (2)">
+                          <span class="field-hint">Retain last N timesteps on disk (0 = keep all)</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-solver-reconstruct">Parallel reconstruction</label>
+                          <select id="cfg-override-solver-reconstruct" class="input">
+                            <option value="auto" selected>Auto (default: latest)</option>
+                            <option value="latest">Latest time (-latestTime)</option>
+                            <option value="all">All written times</option>
+                            <option value="none">None (forces &amp; logs only)</option>
+                          </select>
+                          <span class="field-hint">Latest saves disk &amp; time on HPC; None skips reconstructPar for sweeps.</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-monitor-threshold">Convergence threshold</label>
+                          <div class="input-with-unit">
+                            <input type="number" id="cfg-override-monitor-threshold" class="input" step="0.05" min="0.01" placeholder="Auto (0.5)">
+                            <span class="unit-label">%</span>
+                          </div>
+                          <span class="field-hint">Max rolling stdev &amp; half-window drift for auto-stop</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-monitor-window">Convergence window</label>
+                          <div class="input-with-unit">
+                            <input type="number" id="cfg-override-monitor-window" class="input" step="10" min="20" placeholder="Auto (200)">
+                            <span class="unit-label">iters</span>
+                          </div>
+                          <span class="field-hint">Trailing iterations averaged for stability check</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-monitor-miniters">Min iterations before cut</label>
+                          <div class="input-with-unit">
+                            <input type="number" id="cfg-override-monitor-miniters" class="input" step="50" min="20" placeholder="Auto (300)">
+                            <span class="unit-label">iters</span>
+                          </div>
+                          <span class="field-hint">Wait at least this many iterations before allowing auto-stop</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-monitor-faildiv">Fail job on divergence</label>
+                          <select id="cfg-override-monitor-faildiv" class="input">
+                            <option value="auto" selected>Auto (default: on)</option>
+                            <option value="on">On (exit code 2)</option>
+                            <option value="off">Off (exit code 0)</option>
+                          </select>
+                          <span class="field-hint">On: marks SLURM job FAILED if the blow-up guard stops simpleFoam.</span>
+                        </div>
+                      </div>
                     </div>
-                    <span class="field-hint">Wait at least this many iterations before allowing auto-stop</span>
-                  </div>
+                  </details>
 
-                  <div class="form-group">
-                    <label for="cfg-override-monitor-faildiv">Fail job on divergence</label>
-                    <select id="cfg-override-monitor-faildiv" class="input">
-                      <option value="auto" selected>Auto (default: on)</option>
-                      <option value="on">On (exit code 2)</option>
-                      <option value="off">Off (exit code 0)</option>
-                    </select>
-                    <span class="field-hint">On: marks SLURM job FAILED if the blow-up guard stops simpleFoam.</span>
-                  </div>
+                  <!-- 6. Force References & Vehicle Geometry -->
+                  <details class="inspector-section" data-section="refs">
+                    <summary class="inspector-section-summary">
+                      <span class="inspector-section-title-wrap">
+                        <svg class="inspector-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        <span>Force references &amp; vehicle balance</span>
+                      </span>
+                      <span class="inspector-mod-badge" data-mod-badge="refs"></span>
+                    </summary>
+                    <div class="inspector-section-body">
+                      <p class="inspector-section-lead">Reference dimensions, moment center (Cd, Cl, Cm), and wheelbase for aero-balance reporting.</p>
+                      <div class="form-grid">
+                        <div class="form-group">
+                          <label for="cfg-override-ref-aref">Reference area (Aref)</label>
+                          <div class="input-with-unit">
+                            <input type="number" id="cfg-override-ref-aref" class="input" step="any" placeholder="Auto (1.0)">
+                            <span class="unit-label">m&sup2;</span>
+                          </div>
+                          <span class="field-hint">Frontal / planform area for Cd, Cl</span>
+                        </div>
 
-                  <!-- 2. Aerodynamic Force References Overrides -->
-                  <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">2. Aerodynamic force references overrides</h4>
-                    <span class="field-hint">Reference dimensions and moment center for force coefficients (Cd, Cl, Cm).</span>
-                  </div>
+                        <div class="form-group">
+                          <label for="cfg-override-ref-lref">Reference length (lRef)</label>
+                          <div class="input-with-unit">
+                            <input type="number" id="cfg-override-ref-lref" class="input" step="any" placeholder="Auto (1.0)">
+                            <span class="unit-label">m</span>
+                          </div>
+                          <span class="field-hint">Pitching moment reference length</span>
+                        </div>
 
-                  <div class="form-group">
-                    <label for="cfg-override-ref-aref">Reference area (Aref)</label>
-                    <div class="input-with-unit">
-                      <input type="number" id="cfg-override-ref-aref" class="input" step="any" placeholder="Auto (1.0)">
-                      <span class="unit-label">m&sup2;</span>
+                        <div class="form-group col-span-2">
+                          <label>Center of rotation (CofR) [X, Y, Z] (m)</label>
+                          <div class="triple-input-row">
+                            <input type="number" id="cfg-override-ref-cofr-x" class="input" step="any" placeholder="X: 0.0">
+                            <input type="number" id="cfg-override-ref-cofr-y" class="input" step="any" placeholder="Y: 0.0">
+                            <input type="number" id="cfg-override-ref-cofr-z" class="input" step="any" placeholder="Z: 0.0">
+                          </div>
+                          <span class="field-hint">Moment origin for pitching, yawing, and rolling moment coefficients</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-vehicle-wheelbase">Wheelbase (m)</label>
+                          <input type="number" id="cfg-vehicle-wheelbase" class="input" step="any" min="0" placeholder="unset">
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-vehicle-frontpct">Static front weight (%)</label>
+                          <input type="number" id="cfg-vehicle-frontpct" class="input" step="any" min="0" max="100" placeholder="unset">
+                        </div>
+                      </div>
                     </div>
-                    <span class="field-hint">Frontal / planform area for Cd, Cl</span>
-                  </div>
+                  </details>
 
-                  <div class="form-group">
-                    <label for="cfg-override-ref-lref">Reference length (lRef)</label>
-                    <div class="input-with-unit">
-                      <input type="number" id="cfg-override-ref-lref" class="input" step="any" placeholder="Auto (1.0)">
-                      <span class="unit-label">m</span>
+                  <!-- 7. Fluid & Turbulence Modeling -->
+                  <details class="inspector-section" data-section="physics">
+                    <summary class="inspector-section-summary">
+                      <span class="inspector-section-title-wrap">
+                        <svg class="inspector-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        <span>Fluid &amp; turbulence properties</span>
+                      </span>
+                      <span class="inspector-mod-badge" data-mod-badge="physics"></span>
+                    </summary>
+                    <div class="inspector-section-body">
+                      <p class="inspector-section-lead">Medium properties (sea-level air at 20&deg;C default) and RANS closure / inlet turbulence.</p>
+                      <div class="form-grid">
+                        <div class="form-group">
+                          <label for="cfg-override-fluid-rho">Density (&rho;)</label>
+                          <div class="input-with-unit">
+                            <input type="number" id="cfg-override-fluid-rho" class="input" step="any" placeholder="Auto (1.225)">
+                            <span class="unit-label">kg/m&sup3;</span>
+                          </div>
+                          <span class="field-hint">Air density (e.g. 1.225)</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-fluid-nu">Kinematic viscosity (&nu;)</label>
+                          <div class="input-with-unit">
+                            <input type="number" id="cfg-override-fluid-nu" class="input" step="any" placeholder="Auto (1.516e-5)">
+                            <span class="unit-label">m&sup2;/s</span>
+                          </div>
+                          <span class="field-hint">Kinematic viscosity (e.g. 1.516e-5)</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-turb-model">Turbulence model</label>
+                          <select id="cfg-override-turb-model" class="input">
+                            <option value="">Auto / preset (kOmegaSST)</option>
+                            <option value="kOmegaSST">kOmegaSST (recommended / universal)</option>
+                            <option value="SpalartAllmaras">SpalartAllmaras (1-equation)</option>
+                            <option value="kEpsilon">kEpsilon (standard 2-equation)</option>
+                            <option value="realizableKE">realizableKE</option>
+                          </select>
+                          <span class="field-hint">RAS model in turbulenceProperties</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-turb-intensity">Turbulence intensity (I)</label>
+                          <input type="number" id="cfg-override-turb-intensity" class="input" step="any" placeholder="Auto (0.005)">
+                          <span class="field-hint">Ratio of velocity fluctuation (0.005 = 0.5%)</span>
+                        </div>
+
+                        <div class="form-group">
+                          <label for="cfg-override-turb-nut-ratio">Turbulent viscosity ratio (&nu;<sub>t</sub> / &nu;)</label>
+                          <input type="number" id="cfg-override-turb-nut-ratio" class="input" step="any" placeholder="Auto (10)">
+                          <span class="field-hint">Freestream nut ratio (default 10)</span>
+                        </div>
+                      </div>
                     </div>
-                    <span class="field-hint">Pitching moment reference length</span>
-                  </div>
+                  </details>
 
-                  <div class="form-group col-span-2">
-                    <label>Center of rotation (CofR) [X, Y, Z] (m)</label>
-                    <div class="triple-input-row">
-                      <input type="number" id="cfg-override-ref-cofr-x" class="input" step="any" placeholder="X: 0.0">
-                      <input type="number" id="cfg-override-ref-cofr-y" class="input" step="any" placeholder="Y: 0.0">
-                      <input type="number" id="cfg-override-ref-cofr-z" class="input" step="any" placeholder="Z: 0.0">
+                  <!-- 8. Diagnostic field outputs -->
+                  <details class="inspector-section" data-section="outputs">
+                    <summary class="inspector-section-summary">
+                      <span class="inspector-section-title-wrap">
+                        <svg class="inspector-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        <span>Diagnostic field outputs</span>
+                      </span>
+                      <span class="inspector-mod-badge" data-mod-badge="outputs"></span>
+                    </summary>
+                    <div class="inspector-section-body">
+                      <p class="inspector-section-lead">Extra fields/reductions for ParaView (open test.foam) and telemetry. Wall pressure is the p boundary. Vorticity adds a volume field (~5&ndash;6&nbsp;MB per write per million cells).</p>
+                      <div class="form-grid">
+                        <div class="form-group"><label><input type="checkbox" id="cfg-field-wall-shear" checked> Wall shear stress field</label></div>
+                        <div class="form-group"><label><input type="checkbox" id="cfg-field-yplus" checked> y+ field</label></div>
+                        <div class="form-group"><label><input type="checkbox" id="cfg-field-minmax" checked> Field min/max reductions (max y+ location)</label></div>
+                        <div class="form-group"><label><input type="checkbox" id="cfg-field-vorticity"> Vorticity field (opt-in)</label></div>
+                      </div>
                     </div>
-                    <span class="field-hint">Moment origin for pitching, yawing, and rolling moment coefficients</span>
-                  </div>
-
-                  <!-- 2b Vehicle geometry (persisted to case config) -->
-                  <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">Vehicle geometry (aero balance)</h4>
-                    <span class="field-hint">Persisted to the case config; used for center-of-pressure / front-rear aero load split.</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-vehicle-wheelbase">Wheelbase (m)</label>
-                    <input type="number" id="cfg-vehicle-wheelbase" class="input" step="any" min="0" placeholder="unset">
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-vehicle-frontpct">Static front weight (%)</label>
-                    <input type="number" id="cfg-vehicle-frontpct" class="input" step="any" min="0" max="100" placeholder="unset">
-                  </div>
-
-                  <!-- 3. Mesh Parameter Overrides -->
-                  <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">3. Mesh parameter overrides</h4>
-                    <span class="field-hint">Custom cell refinement levels overriding fidelity presets. Leave empty to use active fidelity preset.</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-basecell">Base cell size (m)</label>
-                    <input type="number" id="cfg-override-basecell" class="input" step="0.01" placeholder="Auto / preset (0.10)">
-                    <span class="field-hint">Background hex cell size</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label>Surface refinement levels [min, max]</label>
-                    <div class="dual-input-row">
-                      <input type="number" id="cfg-override-surf-min" class="input" min="1" max="10" placeholder="Min (4)">
-                      <input type="number" id="cfg-override-surf-max" class="input" min="1" max="10" placeholder="Max (5)">
-                    </div>
-                    <span class="field-hint">Min and max octree surface refinement</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-edge">Edge refinement level</label>
-                    <input type="number" id="cfg-override-edge" class="input" min="1" max="10" placeholder="Auto / preset (6)">
-                    <span class="field-hint">Feature edge refinement level</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-nearwake">Near wake refinement level</label>
-                    <input type="number" id="cfg-override-nearwake" class="input" min="0" max="8" placeholder="Auto / preset (3)">
-                    <span class="field-hint">Refinement immediately behind geometry</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-farwake">Far wake refinement level</label>
-                    <input type="number" id="cfg-override-farwake" class="input" min="0" max="8" placeholder="Auto / preset (1)">
-                    <span class="field-hint">Refinement level down to outlet</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-featurecells">Cells across smallest feature</label>
-                    <input type="number" id="cfg-override-featurecells" class="input" step="0.5" min="1" max="20" placeholder="Auto / preset (4)">
-                    <span class="field-hint">Target cells spanning the smallest feature (auto-sizing only)</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-maxsurflevel">Max surface level cap</label>
-                    <input type="number" id="cfg-override-maxsurflevel" class="input" min="1" max="14" placeholder="Auto / preset (7)">
-                    <span class="field-hint">Hard refinement cap protecting the cell budget; warns when auto-sizing clamps here</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-grading">Background grading</label>
-                    <select id="cfg-override-grading" class="input">
-                      <option value="uniform" selected>Uniform (default)</option>
-                      <option value="core">Core (cubic around body, graded outside)</option>
-                    </select>
-                    <span class="field-hint">Uniform keeps every background cell cubic; Core keeps a cubic region around the body and wake and grades outward to the domain walls.</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-grading-ratio">Grading ratio</label>
-                    <input type="number" id="cfg-override-grading-ratio" class="input" step="0.1" min="1" max="20" placeholder="Auto (8.0)">
-                    <span class="field-hint">Far/near cell-size ratio used by core grading</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-feature-angle">Feature edge extraction angle</label>
-                    <input type="number" id="cfg-override-feature-angle" class="input" min="1" max="180" step="1" placeholder="Auto (140)">
-                    <span class="field-hint">Included angle (deg) for surfaceFeatureExtract: edges sharper than this are kept for snapping. Lower captures subtler creases but risks cosmetic CAD seams.</span>
-                  </div>
-
-                  <!-- 4. Boundary Layer Mesh Overrides -->
-                  <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">4. Boundary layer mesh overrides</h4>
-                    <span class="field-hint">snappyHexMesh prism layer inflation controls for near-wall boundary layer resolution (y+).</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-layer-mode">Near-wall target</label>
-                    <select id="cfg-override-layer-mode" class="input">
-                      <option value="auto" selected>Auto (preset y+)</option>
-                      <option value="yplus">y+ target</option>
-                      <option value="absolute">Absolute thickness (m)</option>
-                      <option value="relative">Relative fraction</option>
-                    </select>
-                    <span class="field-hint">Auto follows the fidelity preset y+ target; thicknesses are generated in metres.</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-layer-yplus">y+ target</label>
-                    <input type="number" id="cfg-override-layer-yplus" class="input" step="any" min="0.1" max="200" placeholder="Auto / preset (30)">
-                    <span class="field-hint"><span id="cfg-yplus-preset-hint">Preset: fast 30, standard 30 (wall-function-bridged), fine 1 (low-y+, wall-function-bridged).</span> The first layer is capped by maxFaceThicknessRatio x the finest surface cell, so the realised y+ can be lower; enable "Fit y+ to target" to meet it.</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-layer-nlayers">Number of layers (n_layers)</label>
-                    <input type="number" id="cfg-override-layer-nlayers" class="input" min="0" max="40" placeholder="Auto / preset (8)">
-                    <span class="field-hint">Total prism layers on STL surfaces (0 = disable layer extrusion)</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-layer-expansion">Expansion ratio</label>
-                    <input type="number" id="cfg-override-layer-expansion" class="input" step="0.01" min="1.0" max="2.0" placeholder="Auto / preset">
-                    <span class="field-hint">Geometric growth ratio between successive layers (<span id="cfg-expansion-preset-hint">fast 1.15, standard/fine 1.10</span>). A shorter stack fits tight regions better and improves coverage.</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-layer-firstlayer">First layer thickness (m)</label>
-                    <input type="number" id="cfg-override-layer-firstlayer" class="input" step="any" min="0" placeholder="Auto / preset">
-                    <span class="field-hint">Metres in absolute mode; fraction of cell size in relative mode. The allowed layer is also capped by maxFaceThicknessRatio (default 0.5) x the local face.</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-layer-minthickness">Minimum overall thickness</label>
-                    <input type="number" id="cfg-override-layer-minthickness" class="input" step="any" min="0" placeholder="Auto (ratio-derived)">
-                    <span class="field-hint">Same units as the first layer. Leave unset to derive it from min_thickness_ratio; setting it explicitly wins.</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-layer-minratio">Min thickness ratio</label>
-                    <input type="number" id="cfg-override-layer-minratio" class="input" step="0.05" min="0.05" max="1" placeholder="Auto / preset (0.35)">
-                    <span class="field-hint">Fraction of the derived first layer used as minThickness. Default 0.35 lets snappy keep partial stacks and improves layer coverage on hard geometry (thinner/partial prisms). 1.0 restores the all-or-nothing full-first-layer gate.</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-layer-ground">Ground boundary layers</label>
-                    <select id="cfg-override-layer-ground" class="input">
-                      <option value="auto" selected>Auto (preset: off)</option>
-                      <option value="on">On</option>
-                      <option value="off">Off</option>
-                    </select>
-                    <span class="field-hint">Prism layers on the moving ground patch (floor and diffuser sensitive). Preset is off; "On" is still auto-disabled when the ground clearance is below max(2&nbsp;mm, 2&times; first layer).</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-layer-twopass">Two-pass layering</label>
-                    <select id="cfg-override-layer-twopass" class="input">
-                      <option value="auto" selected>Auto (preset: on)</option>
-                      <option value="on">On</option>
-                      <option value="off">Off</option>
-                    </select>
-                    <span class="field-hint">On by default. Pass 1 castellates + snaps, pass 2 adds layers with a bounded relaxed gate (system/snappyHexMeshDict_layering, default maxNonOrtho 65 / maxInternalSkewness 5) for higher layer coverage. Costs ~30&ndash;80% more meshing time; set Off for a single pass.</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-layer-yplusfit">Fit y+ to target</label>
-                    <select id="cfg-override-layer-yplusfit" class="input">
-                      <option value="auto" selected>Auto (preset: off)</option>
-                      <option value="on">On</option>
-                      <option value="off">Off</option>
-                    </select>
-                    <span class="field-hint">When the target y+ is unreachable because snappy caps a layer at maxFaceThicknessRatio x the local face, raise maxFaceThicknessRatio (up to 0.8, surface resolution untouched) so the target is met. Falls back to the plain clamp when still unreachable.</span>
-                  </div>
-
-                  <div class="form-group col-span-2">
-                    <span id="cfg-effective-layers" class="field-hint"></span>
-                  </div>
-
-                  <!-- Per-surface refinement (geometry-derived + manual overrides) -->
-                  <div class="form-group col-span-2">
-                    <div class="overrides-section-header">
-                      <h4 class="section-subtitle">Per-surface refinement</h4>
-                      <span class="field-hint">Effective surface/edge level and layer count per STL. Geometry-derived (auto-size) shown as "auto"; manual <code>mesh_regions</code> overrides as "manual".</span>
-                    </div>
-                  </div>
-                  <div class="form-group">
-                    <label for="cfg-override-autosize">Feature-based auto-sizing</label>
-                    <select id="cfg-override-autosize" class="input">
-                      <option value="auto" selected>Auto (preset: off)</option>
-                      <option value="on">On</option>
-                      <option value="off">Off</option>
-                    </select>
-                    <span class="field-hint">On: derive each STL's surface/edge level from its own feature size (large parts coarse, small parts fine). Never coarsens the preset.</span>
-                  </div>
-                  <div class="form-group">
-                    <label for="cfg-override-autogap">Automatic gap refinement</label>
-                    <select id="cfg-override-autogap" class="input">
-                      <option value="auto" selected>Auto (default: on)</option>
-                      <option value="on">On (4 cells across narrow gaps)</option>
-                      <option value="off">Off</option>
-                    </select>
-                    <span class="field-hint">On by default: automatically refine tight slots/clearances (e.g. multi-element wings, underbody gaps) without per-part naming.</span>
-                  </div>
-                  <div class="form-group col-span-2 table-responsive">
-                    <table class="data-table mini-table" id="cfg-per-surface-table">
-                      <thead>
-                        <tr><th>STL</th><th>Surface level</th><th>Edge level</th><th>Layers</th><th>Source</th><th></th></tr>
-                      </thead>
-                      <tbody id="cfg-per-surface-tbody">
-                        <tr><td colspan="6" class="text-center text-muted">No geometry</td></tr>
-                      </tbody>
-                    </table>
-                  </div>
-                  <div class="form-group">
-                    <label for="cfg-region-stem">Override STL</label>
-                    <select id="cfg-region-stem" class="input"></select>
-                  </div>
-                  <div class="form-group">
-                    <label for="cfg-region-layers">Layers (n_layers)</label>
-                    <input type="number" id="cfg-region-layers" class="input" min="0" step="1" placeholder="e.g. 0">
-                  </div>
-                  <div class="form-group">
-                    <label for="cfg-region-surfmin">Surface level min</label>
-                    <input type="number" id="cfg-region-surfmin" class="input" min="0" step="1" placeholder="e.g. 4">
-                  </div>
-                  <div class="form-group">
-                    <label for="cfg-region-surfmax">Surface level max</label>
-                    <input type="number" id="cfg-region-surfmax" class="input" min="0" step="1" placeholder="e.g. 6">
-                  </div>
-                  <div class="form-group">
-                    <label for="cfg-region-edge">Edge level</label>
-                    <input type="number" id="cfg-region-edge" class="input" min="0" step="1" placeholder="e.g. 7">
-                  </div>
-                  <div class="form-group">
-                    <span class="field-hint">&nbsp;</span>
-                    <button type="button" class="btn btn-outline" id="cfg-region-add">Apply override</button>
-                  </div>
-
-                  <div class="form-group col-span-2">
-                    <span id="cfg-layer-preview" class="field-hint"></span>
-                  </div>
-
-                  <div class="form-group col-span-2">
-                    <span id="cfg-auto-size-preview" class="field-hint"></span>
-                  </div>
-
-                  <!-- Refinement boxes: RapidFOAM's own (wake, ground gap) and the user's extra_refinement_regions -->
-                  <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">Refinement boxes</h4>
-                    <span class="field-hint">Boxes refined to a level, drawn in the 3D view (toggle "Boxes"). Wake and ground-gap boxes come from the settings above; add your own for a wing, a wheel wake or a diffuser. Cell size = base cell / 2<sup>level</sup>.</span>
-                  </div>
-                  <div class="form-group col-span-2 table-responsive">
-                    <table class="data-table mini-table" id="cfg-refbox-table">
-                      <thead>
-                        <tr><th>Box</th><th>Level</th><th>Cell</th><th>Size (m)</th><th>Source</th><th></th></tr>
-                      </thead>
-                      <tbody id="cfg-refbox-tbody">
-                        <tr><td colspan="6" class="text-center text-muted">No geometry</td></tr>
-                      </tbody>
-                    </table>
-                    <span id="cfg-refbox-shells" class="field-hint"></span>
-                  </div>
-                  <div class="form-group">
-                    <label for="cfg-override-groundgap">Ground-gap box</label>
-                    <select id="cfg-override-groundgap" class="input">
-                      <option value="auto" selected>Default (off)</option>
-                      <option value="on">On (refine from the ground to the underside)</option>
-                      <option value="off">Off</option>
-                    </select>
-                    <span class="field-hint">Adds groundGapBox under the body, front to rear, 15 % wider each side. Only applied when the smallest gap is under half the body length. Off by default until the preset study settles it.</span>
-                  </div>
-                  <div class="form-group">
-                    <label for="cfg-override-groundgap-level">Ground-gap level</label>
-                    <input type="number" id="cfg-override-groundgap-level" class="input" min="0" max="12" step="1" placeholder="Bulk surface level">
-                    <span class="field-hint">Refinement level inside the box; empty uses the bulk surface level (surface_level[0]).</span>
-                  </div>
-                  <div class="form-group col-span-2">
-                    <label for="cfg-override-groundgap-parts">Ground-gap parts</label>
-                    <input type="text" id="cfg-override-groundgap-parts" class="input" placeholder="All parts except wheels" autocomplete="off">
-                    <span class="field-hint" id="cfg-groundgap-parts-hint">STL names the box is built from, comma-separated. List the body only: leave out stilts, pins, plinths and wheels, or the box sits too low.</span>
-                  </div>
-                  <div class="form-group">
-                    <label for="cfg-refbox-name">Box name</label>
-                    <input type="text" id="cfg-refbox-name" class="input" placeholder="e.g. rearWingBox" autocomplete="off">
-                  </div>
-                  <div class="form-group">
-                    <label for="cfg-refbox-level">Level</label>
-                    <input type="number" id="cfg-refbox-level" class="input" min="0" max="10" step="1" placeholder="e.g. 3">
-                  </div>
-                  <div class="form-group">
-                    <label>Min corner (x, y, z) m</label>
-                    <div class="dual-input-row">
-                      <input type="number" id="cfg-refbox-min-x" class="input" step="any" placeholder="x">
-                      <input type="number" id="cfg-refbox-min-y" class="input" step="any" placeholder="y">
-                      <input type="number" id="cfg-refbox-min-z" class="input" step="any" placeholder="z">
-                    </div>
-                  </div>
-                  <div class="form-group">
-                    <label>Max corner (x, y, z) m</label>
-                    <div class="dual-input-row">
-                      <input type="number" id="cfg-refbox-max-x" class="input" step="any" placeholder="x">
-                      <input type="number" id="cfg-refbox-max-y" class="input" step="any" placeholder="y">
-                      <input type="number" id="cfg-refbox-max-z" class="input" step="any" placeholder="z">
-                    </div>
-                  </div>
-                  <div class="form-group col-span-2">
-                    <div class="dual-input-row">
-                      <button type="button" class="btn btn-outline" id="cfg-refbox-new" title="Fill the fields with a box around the geometry">New box around geometry</button>
-                      <button type="button" class="btn btn-outline" id="cfg-refbox-save">Add / update box</button>
-                      <button type="button" class="btn btn-ghost" id="cfg-refbox-cancel">Clear fields</button>
-                    </div>
-                    <span id="cfg-refbox-status" class="field-hint"></span>
-                  </div>
-
-                  <!-- 5. Fluid Property Overrides -->
-                  <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">5. Fluid property overrides</h4>
-                    <span class="field-hint">Physical medium properties. Defaults to sea-level air at 20&deg;C.</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-fluid-rho">Density (&rho;)</label>
-                    <div class="input-with-unit">
-                      <input type="number" id="cfg-override-fluid-rho" class="input" step="any" placeholder="Auto (1.225)">
-                      <span class="unit-label">kg/m&sup3;</span>
-                    </div>
-                    <span class="field-hint">Air density (e.g. 1.225)</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-fluid-nu">Kinematic viscosity (&nu;)</label>
-                    <div class="input-with-unit">
-                      <input type="number" id="cfg-override-fluid-nu" class="input" step="any" placeholder="Auto (1.516e-5)">
-                      <span class="unit-label">m&sup2;/s</span>
-                    </div>
-                    <span class="field-hint">Kinematic viscosity (e.g. 1.516e-5)</span>
-                  </div>
-
-                  <!-- 6. Turbulence Modeling Overrides -->
-                  <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">6. Turbulence modeling overrides</h4>
-                    <span class="field-hint">RANS closure model and freestream inlet turbulence estimation.</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-turb-model">Turbulence model</label>
-                    <select id="cfg-override-turb-model" class="input">
-                      <option value="">Auto / preset (kOmegaSST)</option>
-                      <option value="kOmegaSST">kOmegaSST (recommended / universal)</option>
-                      <option value="SpalartAllmaras">SpalartAllmaras (1-equation)</option>
-                      <option value="kEpsilon">kEpsilon (standard 2-equation)</option>
-                      <option value="realizableKE">realizableKE</option>
-                    </select>
-                    <span class="field-hint">RAS model in turbulenceProperties</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-turb-intensity">Turbulence intensity (I)</label>
-                    <input type="number" id="cfg-override-turb-intensity" class="input" step="any" placeholder="Auto (0.005)">
-                    <span class="field-hint">Ratio of velocity fluctuation (0.005 = 0.5%)</span>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="cfg-override-turb-nut-ratio">Turbulent viscosity ratio (&nu;<sub>t</sub> / &nu;)</label>
-                    <input type="number" id="cfg-override-turb-nut-ratio" class="input" step="any" placeholder="Auto (10)">
-                    <span class="field-hint">Freestream nut ratio (default 10)</span>
-                  </div>
-
-                  <!-- 7. Diagnostic field outputs -->
-                  <div class="form-group col-span-2 overrides-section-header">
-                    <h4 class="section-subtitle">7. Diagnostic field outputs</h4>
-                    <span class="field-hint">Extra fields/reductions for ParaView (open test.foam) and telemetry. Wall pressure is the p boundary. Vorticity adds a volume field (~5&ndash;6&nbsp;MB per write per million cells).</span>
-                  </div>
-                  <div class="form-group"><label><input type="checkbox" id="cfg-field-wall-shear" checked> Wall shear stress field</label></div>
-                  <div class="form-group"><label><input type="checkbox" id="cfg-field-yplus" checked> y+ field</label></div>
-                  <div class="form-group"><label><input type="checkbox" id="cfg-field-minmax" checked> Field min/max reductions (max y+ location)</label></div>
-                  <div class="form-group"><label><input type="checkbox" id="cfg-field-vorticity"> Vorticity field (opt-in)</label></div>
+                  </details>
 
                 </div>
 

@@ -22,6 +22,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Web Studio: pro CAE workspace, hover tooltips & collapsible property inspector.** Added a subtle
+  monochrome studio radial gradient behind the 3D viewport (keeping the original dark palette); added a
+  draggable viewport/inspector splitter (persisted in `localStorage`, double-click to reset); replaced
+  native viewport HUD checkboxes with compact monochrome toggle pills; added `scrollbar-gutter: stable`
+  and slim 5 px graphite scrollbars on the configuration form to prevent accordion layout shift; fixed
+  an overflow leak where the closed JSON drawer created a horizontal scroll area on Case setup; tucked static `.field-hint`
+  paragraphs across Case configuration into compact `i` hover/focus tooltips (matching Telemetry's info
+  style, keeping live readouts inline); added per-part visibility eye toggles on active STL chips (syncing mirrored half-model
+  reflections); and organized the Overrides tab into collapsible `<details>` inspector accordions
+  (collapsed at start) with live per-section modified counts and an Expand/Collapse all toggle.
 - **Shipped config & grading default: 0.5 % blockage + `core` grading at ratio 8.** `configs/config.json`
   (the Studio's starting config) now enables `domain.blockage: 0.005` paired with
   `overrides.mesh_params.grading: "core"`, and `DEFAULT_GRADING_RATIO` in `meshing/grading.py` (with the

@@ -31,6 +31,7 @@ class STLViewer {
     this.controls = null;
     this.stlGroup = null;
     this.stlMeshes = new Map(); // filename -> THREE.Mesh
+    this.hiddenSTLs = new Set(); // filenames toggled invisible via the geometry eye button
     this.mirrorSpec = null; // half model shown mirrored: { axis, coord, keep }
     this.mirrorMeshes = [];
     this.mirrorCoord = null;
@@ -144,9 +145,9 @@ class STLViewer {
     const width = this.container.clientWidth || 600;
     const height = this.container.clientHeight || 480;
 
-    // 1. Scene
+    // 1. Scene (transparent clear lets the subtle monochrome studio gradient show behind geometry)
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x08090a);
+    this.scene.background = null;
 
     this.stlGroup = new THREE.Group();
     this.scene.add(this.stlGroup);
@@ -157,6 +158,9 @@ class STLViewer {
 
     // 3. Renderer
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    if (typeof this.renderer.setClearColor === 'function') {
+      this.renderer.setClearColor(0x000000, 0);
+    }
     this.renderer.setSize(width, height);
     this.renderer.setPixelRatio(window.devicePixelRatio);
     this.renderer.shadowMap.enabled = true;
@@ -511,6 +515,9 @@ class STLViewer {
       mesh.name = filename;
       mesh.userData = { filename, colorIdx, originalColor: color };
       if (options && options.bounds) mesh.userData.exactBounds = options.bounds;
+      if (this.hiddenSTLs.has(filename)) {
+        mesh.visible = false;
+      }
       this.stlGroup.add(mesh);
       this.stlMeshes.set(filename, mesh);
       if (this.mirrorSpec) this._applyMirror();
@@ -535,6 +542,7 @@ class STLViewer {
       this.stlGroup.remove(mesh);
       this.disposeObject(mesh);
       this.stlMeshes.delete(filename);
+      this.hiddenSTLs.delete(filename);
       if (this.mirrorSpec) this._applyMirror();
       return this.recomputeOverallBoundingBox();
     }
@@ -548,6 +556,7 @@ class STLViewer {
       this.disposeObject(mesh);
     }
     this.stlMeshes.clear();
+    this.hiddenSTLs.clear();
     if (this.bboxHelper) {
       this.scene.remove(this.bboxHelper);
       this.disposeObject(this.bboxHelper);
@@ -704,10 +713,29 @@ class STLViewer {
       mirror.position.setComponent(idx, 2 * coord); // p -> 2c - p
       mirror.name = `${mesh.name} (mirror)`;
       mirror.userData = { mirrorOf: mesh.name };
+      mirror.visible = mesh.visible !== false;
       mirror.raycast = () => {}; // hover and picking act on the real part only
       this.stlGroup.add(mirror);
       this.mirrorMeshes.push(mirror);
     }
+  }
+
+  setSTLVisibility(filename, visible) {
+    const show = Boolean(visible);
+    if (!this.hiddenSTLs) this.hiddenSTLs = new Set();
+    if (show) this.hiddenSTLs.delete(filename);
+    else this.hiddenSTLs.add(filename);
+    const mesh = this.stlMeshes?.get(filename);
+    if (mesh) mesh.visible = show;
+    for (const m of this.mirrorMeshes || []) {
+      if (m.userData && m.userData.mirrorOf === filename) {
+        m.visible = show;
+      }
+    }
+  }
+
+  isSTLVisible(filename) {
+    return !(this.hiddenSTLs && this.hiddenSTLs.has(filename));
   }
 
   highlightSTL(filename) {

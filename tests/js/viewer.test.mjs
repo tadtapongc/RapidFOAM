@@ -525,3 +525,24 @@ test('box labels shrink with distance like the scene, held between 9 and 14 px',
   assert.equal(viewer.regionLabelPixels(d * 10), STLViewer.REGION_LABEL_PX.min, 'never unreadable');
   assert.ok(natural(d * 10) < STLViewer.REGION_LABEL_PX.min);
 });
+
+test('setSTLVisibility hides and restores a part along with its mirrored reflection', () => {
+  const viewer = makeViewer();
+  const body = { name: 'body.stl', visible: true };
+  const wing = { name: 'wing.stl', visible: true };
+  const mirrorBody = { name: 'body.stl (mirror)', visible: true, userData: { mirrorOf: 'body.stl' } };
+  viewer.stlMeshes = new Map([['body.stl', body], ['wing.stl', wing]]);
+  viewer.mirrorMeshes = [mirrorBody];
+
+  assert.equal(viewer.isSTLVisible('body.stl'), true);
+  viewer.setSTLVisibility('body.stl', false);
+  assert.equal(viewer.isSTLVisible('body.stl'), false);
+  assert.equal(body.visible, false);
+  assert.equal(mirrorBody.visible, false);
+  assert.equal(wing.visible, true);
+
+  viewer.setSTLVisibility('body.stl', true);
+  assert.equal(viewer.isSTLVisible('body.stl'), true);
+  assert.equal(body.visible, true);
+  assert.equal(mirrorBody.visible, true);
+});
