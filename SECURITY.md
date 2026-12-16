@@ -33,6 +33,9 @@ RapidFOAM Studio is a **local-first** desktop and web application:
 - Cluster SSH connections use Trust-On-First-Use (TOFU) host-key pinning via `~/.ssh/known_hosts`,
   blocking connections before credentials are sent if a previously pinned cluster's host key changes.
 - Exported `.rapidfoam-cluster.json` club profiles never contain passwords, passphrases, or keys.
+- The local Studio API binds strictly to `127.0.0.1`, blocks non-local `Host` headers (DNS rebinding)
+  and cross-site mutating requests (`Origin` / `Sec-Fetch-Site`), and bundles its JavaScript
+  libraries (Three.js, Chart.js) locally with zero third-party script execution.
 - The only outbound internet request RapidFOAM Studio makes on its own is an optional, read-only
   check against GitHub Releases (`api.github.com` / `github.com/tadtapongc/RapidFOAM/releases`)
   to notify you when a newer version is available.

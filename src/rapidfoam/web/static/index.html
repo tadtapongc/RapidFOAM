@@ -10,13 +10,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   
-  <!-- Three.js for 3D STL Visualization -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+  <!-- Three.js for 3D STL Visualization (bundled locally for security & offline use) -->
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/OrbitControls.js"></script>
+  <script src="vendor/STLLoader.js"></script>
 
-  <!-- Chart.js for Convergence Telemetry -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Chart.js for Convergence Telemetry (bundled locally) -->
+  <script src="vendor/chart.umd.min.js"></script>
 </head>
 <body class="dark-theme">
   <!-- Top Navigation Bar -->
@@ -2174,7 +2174,7 @@
           <div class="about-hero-text">
             <div class="about-title-row">
               <span class="about-name">RapidFOAM Studio</span>
-              <span class="about-pill" id="about-app-version">v1.11.8</span>
+              <span class="about-pill" id="about-app-version">v1.11.9</span>
               <span class="about-pill">MIT</span>
             </div>
             <p class="about-desc">OpenFOAM external aerodynamics automation &amp; HPC workflow studio built for Formula Student.</p>

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 import threading
 import time
@@ -15,7 +16,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from rapidfoam import __version__
@@ -72,8 +73,67 @@ class _RevalidatedStaticFiles(StaticFiles):
         return response
 
 
+_LOCAL_ORIGIN_RE = re.compile(r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$", re.IGNORECASE)
+_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "[::1]", "testserver"})
+_MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
+def _extract_host_name(host_header: str) -> str:
+    """Return the lowercased hostname from an HTTP ``Host`` header (preserving ``[::1]``)."""
+    raw = host_header.strip().lower()
+    if raw.startswith("["):
+        end = raw.find("]")
+        return raw[: end + 1] if end != -1 else raw
+    return raw.split(":", 1)[0]
+
+
+class _LocalSecurityMiddleware:
+    """Protect the local Studio API against DNS rebinding and cross-site mutating requests."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", ())}
+        host_hdr = headers.get("host", "")
+        if host_hdr and _extract_host_name(host_hdr) not in _LOCAL_HOSTS:
+            resp = JSONResponse({"detail": "Blocked non-local Host header"}, status_code=403)
+            await resp(scope, receive, send)
+            return
+
+        method = str(scope.get("method", "GET")).upper()
+        if method in _MUTATING_METHODS:
+            origin = headers.get("origin", "").strip()
+            if origin and not _LOCAL_ORIGIN_RE.match(origin):
+                resp = JSONResponse({"detail": "Blocked cross-origin request"}, status_code=403)
+                await resp(scope, receive, send)
+                return
+            sec_fetch_site = headers.get("sec-fetch-site", "").strip().lower()
+            if sec_fetch_site == "cross-site":
+                resp = JSONResponse({"detail": "Blocked cross-site request"}, status_code=403)
+                await resp(scope, receive, send)
+                return
+
+        async def _send_with_headers(message: dict) -> None:
+            if message.get("type") == "http.response.start":
+                hdrs = list(message.get("headers", ()))
+                existing = {k.lower() for k, _ in hdrs}
+                if b"x-content-type-options" not in existing:
+                    hdrs.append((b"x-content-type-options", b"nosniff"))
+                if b"referrer-policy" not in existing:
+                    hdrs.append((b"referrer-policy", b"no-referrer"))
+                message = {**message, "headers": hdrs}
+            await send(message)
+
+        await self.app(scope, receive, _send_with_headers)
+
+
 def create_app() -> FastAPI:
-    """Assemble the FastAPI app: CORS, compression, routers and the static front end."""
+    """Assemble the FastAPI app: security guard, CORS, compression, routers and static UI."""
     application = FastAPI(title="RapidFOAM Studio", version=__version__)
     application.add_middleware(_TextGZipMiddleware)
 
@@ -85,6 +145,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    application.add_middleware(_LocalSecurityMiddleware)
     for module in _ROUTERS:
         application.include_router(module.router)
 

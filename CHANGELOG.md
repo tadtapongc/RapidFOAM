@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.9] - 2026-12-16
+
+### Security
+
+- **Localhost DNS-rebinding & cross-site request guard.** Added `_LocalSecurityMiddleware` in
+  `web/app.py` to reject non-local `Host` headers (`403`) and cross-origin / `Sec-Fetch-Site: cross-site`
+  mutating requests (`403`), and set `X-Content-Type-Options: nosniff` + `Referrer-Policy: no-referrer`.
+- **Locally bundled Three.js & Chart.js (offline & zero third-party JS).** Vendored `three.min.js`,
+  `OrbitControls.js`, `STLLoader.js`, and `chart.umd.min.js` into `web/static/vendor/` and removed
+  external CDN `<script>` tags from `index.html`.
+
 ## [1.11.8] - 2026-12-16
 
 ### Security
