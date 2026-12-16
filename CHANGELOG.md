@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.2] - 2026-12-16
+
+### Changed
+
+- **Security & release notes wording.** Updated `README.md`, `SECURITY.md`, and the GitHub Release
+  template to accurately state that Windows installers are currently unsigned and verifiable via
+  `SHA256SUMS.txt`, removing the premature SignPath Foundation signing notice.
+
 ## [1.11.1] - 2026-12-16
 
 ### Fixed

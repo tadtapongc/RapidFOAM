@@ -687,12 +687,10 @@ purpose, regenerate the snapshots with `python tests/golden/regenerate.py` and r
 How the code fits together, the design rules and step-by-step recipes for common changes:
 **[docs/KNOWLEDGE_BASE.md](docs/KNOWLEDGE_BASE.md)**. Release history: [CHANGELOG.md](CHANGELOG.md).
 
-## Security & Code Signing
+## Security & Release Verification
 
-See [SECURITY.md](SECURITY.md) for vulnerability reporting, privacy guarantees, and our desktop
-release code signing policy. Free Windows code signing is provided by
-[SignPath.io](https://signpath.io/), certificate by
-[SignPath Foundation](https://signpath.org/).
+See [SECURITY.md](SECURITY.md) for vulnerability reporting, privacy guarantees, and how to verify
+desktop release installers with `SHA256SUMS.txt`.
 
 ---
 

@@ -1,4 +1,4 @@
-# Security & Code Signing Policy
+# Security Policy
 
 ## Reporting a Vulnerability
 
@@ -7,25 +7,18 @@ traversal in Web Studio, or command injection in generated scripts), please repo
 by emailing **tadtapongc@gmail.com** rather than opening a public issue. Include steps to
 reproduce and the affected version; we aim to acknowledge reports within 7 days.
 
-## Code Signing Policy
+## Release Verification & Integrity
 
-Free code signing for Windows desktop releases is provided by [SignPath.io](https://signpath.io/),
-using a certificate issued by the [SignPath Foundation](https://signpath.org/).
-
-### Scope of Signed Releases
-
-- Only official release artifacts built automatically from tagged commits (`v*`) on the `main`
-  branch by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) are
-  submitted for signing.
-- Every release publishes a `SHA256SUMS.txt` file alongside the installers so users can verify
-  artifact integrity independently.
-- Pull requests, forks, and untagged workflow runs are never signed.
-
-### Team Roles
-
-- **Maintainer / Approver:** Tadtapong Chuenchumsaeng ([@tadtapongc](https://github.com/tadtapongc))
-  — reviews changes, tags releases, and approves signing requests.
-- Two-factor authentication (2FA) is enforced on the maintainer's GitHub and SignPath accounts.
+- Official desktop installers are built automatically from tagged commits (`v*`) on the `main`
+  branch by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)).
+- Every GitHub Release publishes a `SHA256SUMS.txt` file alongside the installers so you can
+  verify artifact integrity independently before running them.
+- Windows releases are currently **unsigned** (Windows SmartScreen may show *"Windows protected
+  your PC"* on first launch; verify the file hash against `SHA256SUMS.txt` and choose
+  **More info → Run anyway**). Code signing will be enabled in a future release once RapidFOAM
+  qualifies for open-source signing sponsorship.
+- Two-factor authentication (2FA) is enforced on the maintainer's GitHub account
+  ([@tadtapongc](https://github.com/tadtapongc)).
 
 ## Privacy Policy
 
