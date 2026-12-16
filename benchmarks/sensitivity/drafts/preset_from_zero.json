@@ -14,7 +14,8 @@
   },
   "common_overrides": {
     "mesh_params": {
-      "base_cell_size": null
+      "base_cell_size": null,
+      "grading": "off"
     },
     "layers": null,
     "mesh_quality": null,
@@ -28,7 +29,7 @@
       "mem_per_cpu": "2G"
     }
   },
-  "_fixed_overrides": "Plan section 3.2 values, set explicitly so neither a benchmark's config nor the preset table changes them (merged after the case overrides, before the searched settings). The searched div(phi,U) scheme is not here. Entries marked in _fixed_not_from_3_2 are not in section 3.2: they hold the current RapidFOAM value until Phase 1 decides them. The domain block (blockage 0.005, 5 L upstream, 10 L downstream), background grading auto (ratio 3) and wake_padding_floors relative are section 3.2 values decided 2026-12-15 and differ from the RapidFOAM defaults; the blockage rule acts only on auto-sized domains (open-road bodies and the car), so tunnel benchmarks keep their boxes.",
+  "_fixed_overrides": "Plan section 3.2 values, set explicitly so neither a benchmark's config nor the preset table changes them (merged after the case overrides, before the searched settings). The searched div(phi,U) scheme is not here. Entries marked in _fixed_not_from_3_2 are not in section 3.2: they hold the current RapidFOAM value until Phase 1 decides them. The domain block (blockage 0.005, 5 L upstream, 10 L downstream) and wake_padding_floors relative are section 3.2 values decided 2026-12-15 and differ from the RapidFOAM defaults; the blockage rule acts only on auto-sized domains (open-road bodies and the car), so tunnel benchmarks keep their boxes. Background grading was finalised 2026-12-16 (user) after the DrivAer, EV, Tyrrell and Ahmed grading checks: common_overrides defaults grading to 'off' (uniform) for compact explicit-tunnel benchmarks, while open-road 0.5 %-blockage cases (Ahmed x4, DrivAer) set grading 'core' with grading_ratio 8.0 in their case overrides.",
   "_fixed_not_from_3_2": "mesh_quality.relaxed (main pass in-iteration fallback), mesh_quality.layering_relaxed (the two-pass layer pass gate, all keys, so the main gate's 3.2 values do not change it), layers.two_pass, min_thickness_ratio, nRelaxedIter, nMedialAxisIter, nSmoothDisplacement, detectExtrusionIsland. snap.multiRegionFeatureSnap (3.2: false) is left to each benchmark, whose multi-part geometry sets it true.",
   "fixed_overrides": {
     "field_outputs": {"y_plus_distribution": true},
@@ -49,7 +50,7 @@
     "simple": {"nNonOrthogonalCorrectors": 2, "consistent": true},
     "relaxation": {"fields": {"p": 0.7}, "equations": {"U": 0.7, "k": 0.5, "omega": 0.5}},
     "mesh_params": {"nCellsBetweenLevels": 3, "resolveFeatureAngle": 30, "minRefinementCells": 10,
-                    "grading": "auto", "grading_ratio": 3.0, "wake_padding_floors": "relative"},
+                    "wake_padding_floors": "relative"},
     "domain": {"upstream_factor": 5, "downstream_factor": 10, "blockage": 0.005},
     "feature_extract": {"includedAngle": 150},
     "snap": {
@@ -132,13 +133,13 @@
   "_ground_gap_parts": "Body parts for the ground-gap box (plan section 3.4): supports, wheels, plinths and endplates excluded. The endplates are left out so the box follows the wing elements' underside; the box is applied only where the smallest gap is below half the flow length, so it is off on the free-air Tyrrell case.",
   "cases": [
     {"benchmark": "ahmed_0deg", "family": "ahmed", "n_procs": 16,
-     "overrides": {"mesh_params": {"ground_gap": {"parts": ["ahmed_body"]}}}},
+     "overrides": {"mesh_params": {"grading": "core", "grading_ratio": 8.0, "ground_gap": {"parts": ["ahmed_body"]}}}},
     {"benchmark": "ahmed_12_5deg", "family": "ahmed", "n_procs": 16,
-     "overrides": {"mesh_params": {"ground_gap": {"parts": ["ahmed_body"]}}}},
+     "overrides": {"mesh_params": {"grading": "core", "grading_ratio": 8.0, "ground_gap": {"parts": ["ahmed_body"]}}}},
     {"benchmark": "ahmed_25deg", "family": "ahmed", "n_procs": 16,
-     "overrides": {"mesh_params": {"ground_gap": {"parts": ["ahmed_body"]}}}},
+     "overrides": {"mesh_params": {"grading": "core", "grading_ratio": 8.0, "ground_gap": {"parts": ["ahmed_body"]}}}},
     {"benchmark": "ahmed_35deg", "family": "ahmed", "n_procs": 16,
-     "overrides": {"mesh_params": {"ground_gap": {"parts": ["ahmed_body"]}}}},
+     "overrides": {"mesh_params": {"grading": "core", "grading_ratio": 8.0, "ground_gap": {"parts": ["ahmed_body"]}}}},
     {"benchmark": "tyrrell026_freestream", "family": "tyrrell", "n_procs": 16, "score": "lift",
      "overrides": {"mesh_params": {"ground_gap": {"parts": ["wing"]}}}},
     {"benchmark": "tyrrell026_ground_h0112", "family": "tyrrell", "n_procs": 16,
@@ -153,6 +154,6 @@
      "overrides": {"mesh_params": {"ground_gap": {"parts": ["windsor_nw_body"]}}}},
     {"benchmark": "drivaer_notchback", "role": "budget", "full_model": false, "n_procs": 64,
      "overrides": {"domain_faces": {"-y": "symmetry"}, "symmetry_plane": 0.0,
-                   "mesh_params": {"ground_gap": {"parts": ["drivaer_body"]}}}}
+                   "mesh_params": {"grading": "core", "grading_ratio": 8.0, "ground_gap": {"parts": ["drivaer_body"]}}}}
   ]
 }

@@ -17,6 +17,7 @@ from rapidfoam.meshing.domain import compute_domain_box
 from rapidfoam.meshing.grading import (
     CORE_PADDING_CELLS,
     DEFAULT_GRADING_RATIO,
+    MAX_CELL_GROWTH,
     _core_axis,
     _graded_axis,
     compute_block_grading,
@@ -74,6 +75,31 @@ class TestGradedAxis(unittest.TestCase):
         cells, grading = _graded_axis(0.2, 0.1, 3.0, True)
         self.assertEqual(cells, 2)
         self.assertEqual(grading, 1.0)
+
+    def test_narrow_span_caps_per_cell_growth_rate(self):
+        # 10 uniform cells with ratio 8 would jump ~2.8x per cell uncapped; the cap
+        # keeps beta <= MAX_CELL_GROWTH while still preserving the near cell and cutting cells.
+        cells, grading = _graded_axis(1.0, 0.1, 8.0, True)
+        self.assertLess(cells, 10)
+        self.assertGreater(grading, 1.0)
+        self.assertLess(grading, 8.0)
+        beta = grading ** (1.0 / (cells - 1))
+        self.assertLessEqual(beta, MAX_CELL_GROWTH + 1e-9)
+        near = 1.0 * (beta - 1.0) / (beta ** cells - 1.0)
+        self.assertAlmostEqual(near, 0.1, delta=0.005)
+
+    def test_very_narrow_span_stays_uniform_under_growth_cap(self):
+        cells, grading = _graded_axis(0.3, 0.1, 8.0, True)
+        self.assertEqual(cells, 3)
+        self.assertEqual(grading, 1.0)
+
+    def test_wide_span_keeps_full_high_ratio(self):
+        # 80 uniform cells easily reaches ratio 8 with beta ~ 1.08 < MAX_CELL_GROWTH.
+        cells, grading = _graded_axis(8.0, 0.1, 8.0, True)
+        self.assertEqual(grading, 8.0)
+        self.assertLess(cells, 50)
+        beta = grading ** (1.0 / (cells - 1))
+        self.assertLessEqual(beta, MAX_CELL_GROWTH)
 
 
 class TestComputeBlockGrading(unittest.TestCase):

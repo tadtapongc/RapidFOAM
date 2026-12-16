@@ -15,6 +15,12 @@ from rapidfoam.geometry.stl import BBox
 # background is only the castellation starting point and snappy refines on top.
 DEFAULT_GRADING_RATIO = 3.0
 
+# Best-practice ceiling on the cell-to-cell geometric growth rate (beta) in any
+# graded blockMesh section. Caps the effective far/near ratio on narrow outer
+# margins (e.g. a compact domain with a high grading_ratio) so adjacent cells
+# never jump sharply in size; large open-road domains stay well below this limit.
+MAX_CELL_GROWTH = 1.20
+
 # "core" mode: background cells kept uniform (cubic) this many base cells beyond the
 # outermost refined region. snappyHexMesh refines every background cell a region touches
 # (up to one cell past its edge) and nCellsBetweenLevels 3 spreads each level change
@@ -28,15 +34,18 @@ def _graded_axis(
     base_cell: float,
     ratio: float,
     fine_at_start: bool = True,
+    max_cell_growth: float = MAX_CELL_GROWTH,
 ) -> tuple[int, float]:
     """Cell count and ``simpleGrading`` scalar for one blockMesh axis.
 
     Keeps the cell at the fine end at ~``base_cell`` while cells grow toward the
-    far end by ``ratio`` (end/start). Because the near-body cell is preserved,
-    the graded axis needs fewer cells than a uniform axis of the same near-body
-    resolution, so this cuts the far-field count rather than just redistributing
-    it. Returns ``(cells, grading)``; ``grading`` is ``ratio`` when the fine end
-    is the block start (+local) and its reciprocal when the fine end is the end.
+    far end by ``ratio`` (end/start), capping the effective ratio on narrow spans
+    so the cell-to-cell growth rate ``beta`` stays at or below ``max_cell_growth``.
+    Because the near-body cell is preserved, the graded axis needs fewer cells
+    than a uniform axis of the same near-body resolution, so this cuts the
+    far-field count rather than just redistributing it. Returns ``(cells, grading)``;
+    ``grading`` is ``eff_ratio`` when the fine end is the block start (+local)
+    and its reciprocal when the fine end is the end.
 
     The number of cells ``n`` solves the geometric series for the fixed first
     cell; the count is small (tens), so a linear search is exact and cheap.
@@ -59,7 +68,27 @@ def _graded_axis(
         if best_err is None or err < best_err:
             best_err = err
             best_n = n
-    return best_n, (ratio if fine_at_start else 1.0 / ratio)
+
+    eff_ratio = ratio
+    if max_cell_growth > 1.0 and (best_n <= 1 or ratio ** (1.0 / (best_n - 1)) > max_cell_growth):
+        span = extent / base_cell
+        n_cap = math.ceil(math.log(1.0 + (max_cell_growth - 1.0) * span) / math.log(max_cell_growth))
+        if n_cap >= n_uniform or n_cap < 2:
+            return n_uniform, 1.0
+        lo_b, hi_b = 1.0, max_cell_growth
+        for _ in range(48):
+            mid = 0.5 * (lo_b + hi_b)
+            if (mid ** n_cap - 1.0) / (mid - 1.0) < span:
+                lo_b = mid
+            else:
+                hi_b = mid
+        beta_cap = 0.5 * (lo_b + hi_b)
+        eff_ratio = min(ratio, beta_cap ** (n_cap - 1))
+        if eff_ratio <= 1.0 + 1e-6:
+            return n_uniform, 1.0
+        best_n = n_cap
+
+    return best_n, (eff_ratio if fine_at_start else 1.0 / eff_ratio)
 
 
 def _prod(values: list[int]) -> int:
@@ -246,6 +275,7 @@ def compute_block_grading(
             continue
         cells[idx] = n
         grading[idx] = g
+        eff_ratio = g if g >= 1.0 else 1.0 / g
         axes["xyz"[idx]] = {
             "role": "ground" if idx == up_idx else "symmetry",
             "fine_side": "min" if fine_at_start else "max",
@@ -253,10 +283,10 @@ def compute_block_grading(
             "cells": n,
             "grading": round(g, 6),
             "near_cell_m": round(base_cell, 6),
-            "far_cell_m": round(base_cell * ratio, 6),
+            "far_cell_m": round(base_cell * eff_ratio, 6),
         }
     return _result("auto", grading, cells, round(ratio, 4), axes)
 
 
-__all__ = ["CORE_PADDING_CELLS", "DEFAULT_GRADING_RATIO", "_graded_axis", "_prod", "compute_block_grading",
-           "refined_extent"]
+__all__ = ["CORE_PADDING_CELLS", "DEFAULT_GRADING_RATIO", "MAX_CELL_GROWTH", "_graded_axis", "_prod",
+           "compute_block_grading", "refined_extent"]

@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Background grading: per-cell growth cap (`MAX_CELL_GROWTH = 1.20`).** `_graded_axis` in
+  `src/rapidfoam/meshing/grading.py` now caps the effective far/near ratio on narrow outer spans so
+  adjacent graded background cells never jump by more than 1.20×, keeping high `grading_ratio` values
+  (such as `core` at ratio 8) safe on compact domains without changing wide open-road domains.
 - **Web Studio: background grading dropdown simplified to Uniform and Core.** Replaced the four-way
   `Auto / On / Core / Off` selector with `Uniform (default)` and `Core (cubic around body, graded outside)`
   and updated the grading hints; legacy JSON configs using `"auto"` or explicit grading vectors remain

@@ -175,7 +175,7 @@ setting then joins §3.4 and the change is logged.
 | Two reference lengths | sizes use the **longest extent L** (`cells_per_length`); the y⁺ estimate and the wake lengths use the **flow-direction length L<sub>f</sub>** of the combined bounding box | For a car both are the car length. For the half-span wings L is the span and L<sub>f</sub> the endplate length (0.25 m against a 0.2234 m chord on Tyrrell). Declared so a reader can reproduce both |
 | Force-convergence stop and divergence guard | RapidFOAM's monitor (`runtime/convergence_monitor.py`): current values threshold 0.5 %, window 200, minimum 300 iterations; divergence guard ×50 over 50 iterations | RapidFOAM-specific. Earlier rounds found the lift test never passes on Ahmed 0° and 12.5° although the forces have settled (`search_fast_r2.md`, deviation 5), so the criterion is re-set and frozen before Phase 2 (§5, §6) |
 | Wheel contact patch | RapidFOAM's optional contact plinth (`wheels.contact.plinth`, `config.py` wheels block) or none | Only for the isolated-wheel test case. Chosen from the reference paper's set-up when the case is built, before any run of it (test cases are never tuned, §4) |
-| Background-mesh grading | `grading: "auto"`, ratio 3 (cells grow to 3× the base cell toward the walls opposite the symmetry plane and the ground; the cells next to the body stay the base size). **Decided 2026-12-15 (user)** with the blockage rule: on DrivAer point A the 0.5 % domain adds about 3.2 M background cells if uniform, 0.6 M if graded (B: 8.4 M or 1.6 M; estimates from `meshing/grading.py`, matching step 0's measured 0.50 M and 1.31 M background cells today) | P (cost) |
+| Background-mesh grading | **Open-road 0.5 %-blockage cases** (Ahmed ×4, DrivAer): `grading: "core"`, `grading_ratio: 8` (cubic background cells over everything snappy refines plus 4 padding cells, graded outward on all three axes to 8× base cell, per-cell growth $\beta \le 1.11$, capped at $\le 1.20$). **Compact explicit-tunnel cases** (Tyrrell ×2, Zerihan ×3, Windsor): `grading: "off"` (uniform). **Decided 2026-12-16 (user)** after the full DrivAer, EV, Tyrrell and Ahmed grading checks (§6): cuts 61–72 % of final cells and 4.6× Ahmed solve core-hours against uniform on 0.5 % domains while keeping body cells cubic | P (cost) |
 | RapidFOAM automations kept **off** | `auto_size` (feature-based surface levels), `auto_feature_angle`, per-surface level overrides, `y_plus_fit` | Off by default (`meshing/params.py:94, 119`); each would change the mesh in ways the search does not control. Listed so nothing is implicit |
 | Inlet turbulence where a benchmark does not publish one | 0.5 % intensity, viscosity ratio 10 | Typical low-turbulence tunnel. Exception kept from the existing benchmark: Windsor uses 0.2 % (`benchmarks/README.md` §3.9) |
 | Free-transition benchmarks (Zerihan wings) | run fully turbulent | RapidFOAM has no transition model; reported as model-form error, not tuned away |
@@ -658,6 +658,68 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
     vertical background spacing inside the 23 mm ground gap (38.93 mm vs 38.46 mm). Final grading decision
     waits for the Ahmed runs (339240, 339241), including the option of applying `core` only on open-road
     0.5 % blockage domains and keeping compact explicit-tunnel benchmarks uniform.
+  - *Exploratory high-ratio addition (`core`, `grading_ratio: 8`), added 2026-12-16 (user) while Ahmed
+    uniform (`339240`) was still running:* at ratio 3, per-cell growth on 0.5 % domains is only
+    $\beta \approx 1.03$; raising the far/near ratio to 8 keeps $\beta \le 1.11$ (and far-field aspect
+    ratio ≤ 8:1) while cutting 90 % of background cells. Built and submitted on 16 cores (6 GB/core,
+    `cpu-sr850-01`, `gradechk_A_drivaer_notchback_core_r8` job `339259` mesh-only on the newly
+    converted binary DrivAer STLs, and `gradechk_A_ahmed_25deg_core_r8` job `339260`, 4,000 iters).
+    DrivAer `core R=8` (`339259`) finished in 11.0 min meshing (15 min 08 s total): background
+    `241×37×41` = 365,597 cells (−90 % vs uniform), **2,199,819 final cells** (−61 % vs uniform,
+    −24 % vs `core R=3`), **identical body mesh to `core R=3`** (max non-orthogonality 64.99°, max
+    skewness `9.7233023` to 7 digits, same 3 faces < 0.05 weight min `0.01930`, body coverage 82.44 %
+    on 185,800 wetted faces).
+  - *Ahmed 25° results (jobs `339239–339241`, `339260`, all completed on `cpu-sr850-01`, mean of last
+    1,000 of 4,000 iterations).* Reference: Meile et al. (2011) body-only C<sub>D</sub> = 0.299
+    (Ahmed 1984: 0.285), C<sub>L</sub> = −0.345 (downforce sign). Batch 1's two completed old-domain
+    (3.5 % blockage) Ahmed A repeats gave body C<sub>D</sub> 0.30261 / 0.31617 and C<sub>L</sub>
+    −0.40540 / −0.38122 (2-repeat spread: 4.4 % C<sub>D</sub>, 0.0242 C<sub>L</sub>; `rep_48c`
+    `339103` never ran). Moving from 3.5 % to 0.5 % blockage shifted uniform body C<sub>D</sub> from
+    0.3026 to 0.2862 (−5.4 %).
+
+    | | `uniform` (`339240`, 32c) | `graded / auto` (`339239`, 32c) | `core R=3` (`339241`, 32c) | `core R=8` (`339260`, 16c, expl.) |
+    |---|---|---|---|---|
+    | Background / final cells | 3.85 M / 4,817,581 | 1.18 M / 2,005,071 (−58 %) | 1.09 M / 2,067,230 (−57 %) | 0.37 M / 1,356,150 (−72 %) |
+    | Wall time / core-hours | 5 h 10 m / 165 core-h | 2 h 03 m / 65 core-h | 2 h 14 m / 71 core-h | 2 h 15 m / 36 core-h |
+    | Snappy layering pass | 11 illegal faces | 0 illegal | 0 illegal | 0 illegal |
+    | Failed `checkMesh` checks | 3 (9 face tets) | 2 (0 face tets) | 2 (0 face tets) | 2 (0 face tets) |
+    | Max non-ortho / skewness | 81.35° / 2.73 | 64.89° / 1.97 | 64.99° / 1.75 | 64.97° / 1.75 |
+    | Body first-layer coverage / faces | 97.19 % / 42,742 | 97.25 % / 40,909 | 94.62 % / 45,071 | 94.54 % / 45,071 |
+    | Body C<sub>D</sub> (vs uniform) | 0.28616 | 0.28938 (+1.12 %) | 0.28828 (+0.74 %) | 0.28939 (+1.13 %; +0.39 % vs R=3) |
+    | Total C<sub>D</sub> (vs uniform) | 0.31184 | 0.31472 (+0.92 %) | 0.31372 (+0.60 %) | 0.31463 (+0.90 %; +0.29 % vs R=3) |
+    | Body C<sub>L</sub> (vs uniform) | −0.38601 | −0.37557 (+0.0104) | −0.44297 (−0.0570) | −0.45105 (−0.0650; −0.0081 vs R=3) |
+    | Front C<sub>L</sub>(f) / Rear C<sub>L</sub>(r) | −0.1084 / −0.2765 | −0.0915 / −0.2828 | −0.1137 / −0.3282 | −0.1160 / −0.3340 |
+    | Body C<sub>D</sub> std / C<sub>L</sub> std | 0.00121 / 0.00616 | 0.00115 / 0.00615 (1.0×) | 0.00107 / 0.00477 (0.8×) | 0.00121 / 0.00590 (1.0×) |
+
+    **Strict rule verdicts against `uniform` (`339240`):** `graded` (`auto`, R=3) **passes** every
+    mesh rule (cleaner than `uniform`, which left 11 illegal faces, 9 face-tet errors and 81.35°
+    non-orthogonality) and sits hairline above the raw 1 % / 0.01 force thresholds on body forces
+    (+1.12 % C<sub>D</sub>, +0.0104 C<sub>L</sub>; total C<sub>D</sub> +0.92 %) while inside Batch 1's
+    2-repeat Ahmed A spread (4.4 % C<sub>D</sub>, 0.0242 C<sub>L</sub>). **`core` (R=3) fails** layer
+    coverage (−2.58 pp against ±2 pp; all other mesh checks beat `uniform`) and **fails** |ΔC<sub>L</sub>|
+    (−0.0570, outside both 0.01 and 0.0242; |ΔC<sub>D</sub>| passed at +0.74 %).
+    *Diagnosis:* comparing `core R=3` against `core R=8` isolates the outer grading effect cleanly:
+    tripling far-field cell size (−711 k cells) kept the exact same 45,071 body faces and 1.75
+    skewness and shifted body forces by only +0.39 % C<sub>D</sub> and −0.0081 C<sub>L</sub>. All of
+    `core`'s −0.057 C<sub>L</sub> shift vs `uniform` lies in rear lift C<sub>L</sub>(r) (−0.2765 to
+    −0.3282) on the critical 25° slant (front lift C<sub>L</sub>(f) matched `uniform` closer on `core`,
+    −0.005, than on `auto`, +0.017), caused by `core`'s Z-core grid-phase alignment (45,071 vs 42,742
+    body faces; `uniform` and `auto` share the 455-cell Z grid) against a `uniform` mesh that itself
+    failed snappy layering with 11 illegal faces and 9 face-tet errors.
+  - *Final grading decision, 2026-12-16 (user — declared engineering decision, departing from the
+    strict fallback rule above):* **use `grading: "core"` with `grading_ratio: 8` on open-road
+    0.5 %-blockage domains (Ahmed ×4, DrivAer) and `grading: "off"` (uniform) on compact
+    explicit-tunnel domains (Tyrrell ×2, Zerihan ×3, Windsor).** Basis: (1) `core R=8` vs `core R=3`
+    proved outer grading to ratio 8 keeps an identical body mesh on both DrivAer and Ahmed while
+    staying within +0.39 % C<sub>D</sub> / −0.0081 C<sub>L</sub>; (2) it cuts 61–72 % of final cells
+    and 4.6× Ahmed solve core-hours against uniform (36 vs 165 core-h); (3) body cells stay cubic
+    (unlike `auto`, which stretches them 11–21 % and shifted Ahmed C<sub>L</sub>(f) by +0.017);
+    (4) on compact tunnel domains uniform is already cheap (~650 k cells on Tyrrell) and avoids
+    shifting vertical spacing inside narrow ground gaps. A per-cell growth cap ($\beta \le 1.20$,
+    `MAX_CELL_GROWTH`) was added in `meshing/grading.py` so high ratios remain safe on narrow outer
+    margins. The seven held old-domain Batch 1 repeatability jobs (`339103`, `339105–339110`) were
+    cancelled (`scancel`, user go-ahead) so Repeatability Batch 1 and Batch 2 restart together on the
+    finalized 0.5 % blockage + `core` R=8 setup.
   - *Also reported, not judged.* Cells, wall time (shared node, indicative only), and the change
     from the old domain (3.5 %) to the new one (0.5 %) in C<sub>D</sub> and C<sub>L</sub>.
 - **Optimiser dry run**: the BoTorch pipeline is run on a synthetic two-objective test problem
