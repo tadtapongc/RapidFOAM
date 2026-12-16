@@ -249,8 +249,12 @@ class TestCoreGrading(unittest.TestCase):
                 if g == 1.0:
                     continue
                 small, large = _end_cells(length, cells, g)
+                eff_ratio = max(g, 1.0 / g)
                 self.assertAlmostEqual(small / base, 1.0, delta=0.05)
-                self.assertAlmostEqual(large / base, DEFAULT_GRADING_RATIO, delta=0.15)
+                self.assertAlmostEqual(large / base, eff_ratio, delta=eff_ratio * 0.05)
+                self.assertLessEqual(eff_ratio, DEFAULT_GRADING_RATIO + 1e-6)
+                if cells > 1:
+                    self.assertLessEqual(eff_ratio ** (1.0 / (cells - 1)), MAX_CELL_GROWTH + 1e-6)
             self.assertEqual(sum(sec[1] for sec in a["sections"]), params["block_cells"][i])
         self.assertGreater(info["cell_reduction"], 0.0)
 
@@ -342,7 +346,7 @@ class TestGradingValidation(unittest.TestCase):
 class TestGradingDefaults(unittest.TestCase):
     def test_default_ratio_is_modest(self):
         self.assertGreaterEqual(DEFAULT_GRADING_RATIO, 1.5)
-        self.assertLessEqual(DEFAULT_GRADING_RATIO, 6.0)
+        self.assertLessEqual(DEFAULT_GRADING_RATIO, 10.0)
 
 
 if __name__ == "__main__":

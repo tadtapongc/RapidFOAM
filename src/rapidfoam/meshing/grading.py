@@ -9,11 +9,12 @@ from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index
 from rapidfoam.core.faces import effective_ground_mode, face_assignments, face_role
 from rapidfoam.geometry.stl import BBox
 
-# Far/near cell-size ratio for the auto-graded background mesh. The near-body
-# (fine) cell stays at the base cell size while cells grow toward the domain
-# boundary by this factor, cutting the far-field cell count. Kept modest: the
-# background is only the castellation starting point and snappy refines on top.
-DEFAULT_GRADING_RATIO = 3.0
+# Far/near cell-size ratio for graded background meshes. Keeps near-body cells
+# at the base cell size while coarsening the far field by this factor (cutting
+# ~90% of background cells on 0.5%-blockage open-road domains with beta <= 1.11
+# and an identical body mesh to ratio 3). Narrow outer margins are automatically
+# capped by MAX_CELL_GROWTH below so cell-to-cell growth never exceeds 1.20x.
+DEFAULT_GRADING_RATIO = 8.0
 
 # Best-practice ceiling on the cell-to-cell geometric growth rate (beta) in any
 # graded blockMesh section. Caps the effective far/near ratio on narrow outer

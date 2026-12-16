@@ -46,10 +46,10 @@
     "_domain_box_comment": "'auto' fits the wind tunnel around the STL from the domain factors below (built-in defaults: 4L upstream, 8L downstream, 4H top, 4W lateral). Or provide explicit {'min': [x, y, z], 'max': [x, y, z]}.",
     "domain_box": "auto",
     "domain": {
-        "_comment": "Auto-domain size. *_factor: wall distance in body lengths (upstream, downstream) and heights/widths (top_factor, lateral_factor; default 4). 5L / 10L follow external-aero guidance (Altair) and the preset study; the built-in default stays 4L / 8L until the rebuilt presets ship. _blockage: remove the _ to move the side and top walls out until frontal area / cross-section is at most this fraction (0.005 = 0.5 %, the usual open-road target). Pair a large domain with mesh_params.grading 'core' to keep the far field cheap.",
+        "_comment": "Auto-domain size. *_factor: wall distance in body lengths (upstream, downstream) and heights/widths (top_factor, lateral_factor; default 4). 5L / 10L and blockage 0.005 (0.5 %, expanding side/top walls until frontal area / cross-section <= 0.5 %) follow external-aero guidance and the preset study, paired with overrides.mesh_params.grading 'core' below so the far field stays cheap. Built-in engine defaults stay 4L / 8L uniform until the rebuilt presets ship.",
         "upstream_factor": 5,
         "downstream_factor": 10,
-        "_blockage": 0.005
+        "blockage": 0.005
     },
 
     "_symmetry_plane_comment": "Centerline coordinate if model uses a symmetry plane (0.0 if centered at origin, or specify offset if origin is shifted). Omit if full 3D model.",
@@ -156,7 +156,13 @@
         "internal_bracket": { "n_layers": 0 }
     },
 
-    "_section_overrides": "--- 8. Expert Overrides (Optional) ---",
+    "_section_overrides": "--- 8. Overrides (Active Defaults & Optional Expert Knobs) ---",
+    "_overrides_active_note": "Active overrides paired with the 0.5 % blockage domain above: core grading keeps cubic cells around the body/wake and grades outward at the default 8x ratio (cell-to-cell growth capped at <= 1.20x). Set grading to 'off' (or remove) for compact explicit-tunnel domains.",
+    "overrides": {
+        "mesh_params": {
+            "grading": "core"
+        }
+    },
     "_overrides_note": "All fields below have built-in defaults in fidelity presets. Uncomment only if manual tuning is needed.",
     "_expert_defaults_note": "Solver-coupled sections (schemes, relaxation, linear_solvers, simple, wall_functions, snap, and the snappy layer/mesh_quality knobs) are intentionally NOT shown here: the generator sets them per fidelity preset and overriding them can destabilise the solve. The complete default set lives in DEFAULT_CONFIG in src/rapidfoam/config.py.",
     "_optional_overrides_example": {
@@ -196,7 +202,7 @@
             "_feature_percentile": "Expert: edge-length percentile used as the small-feature estimate (default 25.0). Higher = ignore tessellation slivers / CAD noise and chase only real features; lower = more aggressive (chases tiny edges).",
             "_auto_feature_angle": "false (default) = use the preset value. true = derive resolveFeatureAngle from the STL crease (normal-angle) histogram so subtle creases are snapped. Only ever sharpens detection (never looser than the preset).",
             "_grading": "Background blockMesh grading: 'off' / 'uniform' (default, all background cells cubic) or 'core' (uniform cubic cells over everything snappy refines plus 4 cells, graded outward to every wall on all three axes). Legacy JSON configs also accept 'auto' (grade from ground/symmetry planes) or [gx, gy, gz].",
-            "_grading_ratio": "Far/near cell-size ratio for core (or legacy auto) grading (default 3.0, range 1-20).",
+            "_grading_ratio": "Far/near cell-size ratio for core (or legacy auto) grading (default 8.0, range 1-20; cell-to-cell growth is capped at <= 1.20x on narrow spans).",
             "_crease_angle_floor": "Expert: normal angles (deg) below this are treated as smooth tessellation, not creases (default 15).",
             "_feature_angle_ratio": "Expert: fraction of the sharpest crease's normal angle kept as the resolve threshold (default 0.75). Lower = sharper/more aggressive feature detection.",
             "_surface_level": [4, 5],

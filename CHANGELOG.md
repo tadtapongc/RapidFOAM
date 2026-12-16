@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Shipped config & grading default: 0.5 % blockage + `core` grading at ratio 8.** `configs/config.json`
+  (the Studio's starting config) now enables `domain.blockage: 0.005` paired with
+  `overrides.mesh_params.grading: "core"`, and `DEFAULT_GRADING_RATIO` in `meshing/grading.py` (with the
+  Studio placeholder) is raised from `3.0` to `8.0` (verified on DrivAer and Ahmed Point A: identical body
+  mesh to ratio 3, −61 % to −72 % final cells vs uniform, matching the old 3 % domain's cell count with 6×
+  lower blockage). Built-in engine defaults remain `4 L / 8 L` uniform until the rebuilt presets ship.
 - **Background grading: per-cell growth cap (`MAX_CELL_GROWTH = 1.20`).** `_graded_axis` in
   `src/rapidfoam/meshing/grading.py` now caps the effective far/near ratio on narrow outer spans so
   adjacent graded background cells never jump by more than 1.20×, keeping high `grading_ratio` values
