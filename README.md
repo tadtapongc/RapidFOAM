@@ -1,6 +1,7 @@
 # RapidFOAM
 
 [![CI](https://github.com/tadtapongc/RapidFOAM/actions/workflows/ci.yml/badge.svg)](https://github.com/tadtapongc/RapidFOAM/actions/workflows/ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/tadtapongc/RapidFOAM?label=desktop%20app)](https://github.com/tadtapongc/RapidFOAM/releases/latest)
 ![Python 3.9–3.14](https://img.shields.io/badge/python-3.9%E2%80%933.14-blue)
 ![OpenFOAM v2606](https://img.shields.io/badge/OpenFOAM-v2606%20(ESI)-informational)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -244,6 +245,17 @@ Being honest about these is part of trusting the results:
 
 ## Quick start
 
+### Desktop app (recommended — no Python or terminal required)
+
+Download the standalone **RapidFOAM Studio** desktop app (includes automatic updates from GitHub Releases; stores your `configs/`, `stl/`, and `cases/` in `Documents\RapidFOAM\` on Windows or `~/RapidFOAM/` on Linux):
+
+- **Windows installer:** [RapidFOAMStudio-win-Setup.exe](https://github.com/tadtapongc/RapidFOAM/releases/latest/download/RapidFOAMStudio-win-Setup.exe) *(per-user install, Start Menu shortcut, built-in updater)*
+- **Windows portable:** [RapidFOAMStudio-win-Portable.zip](https://github.com/tadtapongc/RapidFOAM/releases/latest/download/RapidFOAMStudio-win-Portable.zip)
+- **Linux:** [RapidFOAMStudio.AppImage](https://github.com/tadtapongc/RapidFOAM/releases/latest/download/RapidFOAMStudio.AppImage) *(`chmod +x RapidFOAMStudio.AppImage && ./RapidFOAMStudio.AppImage`)*
+- **All releases & checksums:** [GitHub Releases](https://github.com/tadtapongc/RapidFOAM/releases/latest) (`SHA256SUMS.txt`)
+
+### From source (CLI or browser Web Studio)
+
 ```bash
 git clone https://github.com/tadtapongc/RapidFOAM.git
 cd RapidFOAM
@@ -276,7 +288,8 @@ Console scripts:
 | `rapidfoam-setup` (or `rapidfoam`) | generate a case |
 | `rapidfoam-forces` | post-processing and verification |
 | `rapidfoam-monitor` | standalone convergence auto-stop monitor |
-| `rapidfoam-studio` (or `rapidfoam-web`) | Web Studio server |
+| `rapidfoam-studio` (or `rapidfoam-web`) | Web Studio server (browser) |
+| `rapidfoam-desktop` | standalone desktop Studio window (`pip install -e ".[desktop]"`) |
 
 **OpenFOAM environment** is set in `configs/config.json` under `slurm`:
 

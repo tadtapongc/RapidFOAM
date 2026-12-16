@@ -105,7 +105,7 @@ jobs:
           body: |
             ### Desktop App Downloads (Zero-Terminal Standalone)
             - **Windows:** `RapidFOAMStudio-win-Setup.exe` (per-user installer, Start Menu shortcut, built-in auto-updater) or `RapidFOAMStudio-win-Portable.zip`
-            - **Linux:** `RapidFOAMStudio-linux.AppImage` (make executable with `chmod +x` and run)
+            - **Linux:** `RapidFOAMStudio.AppImage` (make executable with `chmod +x` and run)
             - **Checksums:** Verify downloads against `SHA256SUMS.txt`
 
             > **Code signing:** Free Windows code signing is provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) (see [SECURITY.md](https://github.com/tadtapongc/RapidFOAM/blob/main/SECURITY.md)). Until signing approval completes, Windows SmartScreen may show a warning on first launch — click **More info → Run anyway** after verifying `SHA256SUMS.txt`.
