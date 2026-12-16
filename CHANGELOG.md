@@ -7,6 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-16
+
+### Added
+
+- **Antigravity-style background in-app auto-updater & binary delta patches.** On startup, packaged
+  Velopack desktop builds now silently download newer releases in the background with live percentage
+  progress (`/api/app/update-status`), switch the navbar pill to one-click **Restart to update**, and
+  stage downloaded updates to apply silently on exit / next launch (`wait_exit_then_apply_updates` +
+  `set_auto_apply_on_startup(True)`). GitHub Actions (`.github/workflows/release.yml`) now fetches the
+  previous release via `vpk download github` before `vpk pack` so releases automatically include small
+  binary delta `.nupkg` patches.
+- **Zero-terminal Club & HPC Cluster Onboarding.** Redesigned Studio's Connect dialog with **Password**
+  and **Private Key** tabs, `~/.ssh/` key auto-discovery, browser key file picker (catching `.pub` and
+  `.ppk` mistakes), passphrase input, `ssh user@host -p port` smart paste, plain-English error messages,
+  post-connect health badges (`Connected`, `Workspace`, `Slurm`, `OpenFOAM`), 1-click per-device Ed25519
+  **Enable passwordless login** (`POST /api/cluster/setup-key`), non-blocking **Auto-connect when Studio
+  opens** (`POST /api/cluster/auto-connect`), and post-login **Member workspace** dropdown (pick existing
+  nickname or **+ Create new member…**).
+- **Shareable Cluster Profiles (`.rapidfoam-cluster.json`) & generic starter config.** Added Import /
+  Export of credential-free cluster profiles carrying host, port, shared base folder, and cluster Slurm /
+  OpenFOAM defaults (`POST /api/cluster/save-profile-defaults`), persisted locally and overlaid onto
+  `configs/config.json` on startup. Made `configs/config.json` generic (`qos: "normal"`, Chula-specific
+  `exclude` and `openfoam_module` commented as examples).
+- **Zero-code cluster uploads with SHA-256 STL caching & atomic hardlinks.** Cases generated locally now
+  upload directly via `upload_case_directory()` (no RapidFOAM git checkout required on the cluster).
+  STLs are cached in `<workspace>/stl/` by SHA-256 sidecar (0 bytes transferred when unchanged), atomically
+  replaced via temp file + `mv -f` so revised same-name STLs never mutate older cases, excluded from the
+  ~23 KB case tarball, and hardlinked into `constant/triSurface/` on extract.
+- **Safe own-workspace case deletion & shared-account job guards.** Added a right-aligned **Delete**
+  button in **Cases Archive** (disabled while running), enforced own-member-workspace scoping and
+  running-job refusal (`409`) in `DELETE /api/cases/{case_name}`, tagged Slurm queue rows as **Yours**
+  vs **Teammate**, and added a confirmation warning before cancelling non-matching jobs.
+
+### Fixed
+
+- **Slow-exponential divergence guard in `convergence_monitor.py`.** `detect_blowup` now checks the
+  latest force against **both** the 50-iter rolling median and the full-run median so smooth exponential
+  runaways (e.g. `+2.3 %/iter`) can no longer drag their own rolling median upward without tripping.
+
 ## [1.10.0] - 2026-12-16
 
 ### Added
