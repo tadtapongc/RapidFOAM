@@ -14,7 +14,7 @@ of that log).
 
 **Stopped by the user on 2026-12-14 at 9 of 210 runs, all in `c00`–`c02`; no result is recorded and
 the study is not resubmitted.** The preset rebuild continues under a new plan,
-[`preset_from_zero.md`](preset_from_zero.md), which does not use these runs. The cases stay in the
+[`preset_from_zero.md`](../../notes/preset_from_zero.md), which does not use these runs. The cases stay in the
 project space.
 
 ## Timeline

@@ -36,12 +36,12 @@ would be a separate study.
 
 **Why Zerihan is the guard case.** In the slot, two full 3.7 mm stacks would nearly fill the gap.
 snappy's medial-axis rule deliberately thins them to about 1.1–1.3 mm
-([../../README.md](../../README.md), wall-resolved settings). `minMedialAxisAngle` 130 weakens
+([../../README.md](../../../README.md), wall-resolved settings). `minMedialAxisAngle` 130 weakens
 that rule, so a harm on the flap would show here first.
 
 **Configs.** The `fast` preset is the shipped `c09`, which is what the team runs. The `standard`
 preset was being rebuilt by `search_standard_r1` (stopped 2026-12-14; the rebuild now follows
-[`preset_from_zero.md`](preset_from_zero.md)), so it is not screened now; see *After the
+[`preset_from_zero.md`](../../notes/preset_from_zero.md)), so it is not screened now; see *After the
 screen*. Tyrrell h/c 0.112 in its own wall-resolved config is already measured in Stage B, so it
 is not re-run.
 

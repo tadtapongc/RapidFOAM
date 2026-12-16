@@ -1,4 +1,4 @@
-"""Endplate layer study tooling (benchmarks/sensitivity/notes/endplate_layers.md).
+"""Endplate layer study tooling (benchmarks/sensitivity/archive/notes/endplate_layers.md).
 
 * ``layer_map.py``: first-cell heights of one patch grouped by distance to another and by side.
 * ``wall_cells.wall_cell_heights(geometry=True)``: face centres and normals for that map.

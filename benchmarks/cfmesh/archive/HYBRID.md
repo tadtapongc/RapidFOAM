@@ -3,12 +3,12 @@
 **Status: built 2026-12-13; Stage 0 run and passed the same day; Stage 1 run the same day and
 failed on both benchmarks, so Stage 2 is not run (see *Results*).** `--variant hybrid` is in `cfmesh_twin.py`, with tests in `tests/test_cfmesh_twin.py`.
 The rules below are
-fixed now, before any case is generated. As in [README.md](README.md), any later change to them is
+fixed now, before any case is generated. As in [README.md](../README.md), any later change to them is
 written down here with its reason before the affected cases are generated.
 
 ## Question
 
-The cfMesh experiment ([README.md](README.md)) found two things:
+The cfMesh experiment ([README.md](../README.md)) found two things:
 
 - cfMesh's **volume mesh** is good: 26 × faster meshing on Ahmed 25°, and lower skewness
   (2.57 against 3.17).
@@ -38,7 +38,7 @@ swaps.
 ## Why it is worth a run
 
 The recorded Tyrrell h/c 0.112 benchmark (wall-resolved, 15 µm first layer) **fails C_L at
-−10.8 %** against a ±10 % tolerance ([../README.md](../README.md)). Ahmed 25° passes at 0.9 %.
+−10.8 %** against a ±10 % tolerance ([../README.md](../../README.md)). Ahmed 25° passes at 0.9 %.
 So Tyrrell is the case to win and Ahmed is the case not to lose.
 
 ## Method

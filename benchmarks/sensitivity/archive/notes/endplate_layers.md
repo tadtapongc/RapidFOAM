@@ -18,7 +18,7 @@ its own, gives the endplates a full prism stack without harming the wing's layer
   cell within 1.5 × the 15 µm target either way, against 89 % on the wing
   (`benchmarks/cfmesh/results/hybrid_stage1_tyrrell026_ground_h0112.json`, control).
 - **The volume mesh is not the cause.** The hybrid experiment
-  ([../../cfmesh/HYBRID.md](../../cfmesh/HYBRID.md), Stage 1) gave snappy's layer pass a cleaner
+  ([../../cfmesh/HYBRID.md](../../../cfmesh/archive/HYBRID.md), Stage 1) gave snappy's layer pass a cleaner
   cfMesh volume mesh. The endplates came out worse: 6.8 layers, 8 % in-band. That leaves snappy's
   own layer step and its settings.
 - **This is not proven to explain the C_L shortfall.** The README lists other candidates:

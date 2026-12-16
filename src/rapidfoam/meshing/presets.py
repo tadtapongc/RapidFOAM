@@ -66,7 +66,7 @@ FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
                 "flagged families; DrivAer half-car 2.01 M cells / 53 min on 32 cores / 68.3 % layers "
                 "(4L/8L/4H/4W domain); FSAE EV half-car 1.92 M cells / 91.2 % layers, converged at iter 998."
             ),
-            "source": "benchmarks/sensitivity/results/search_fast_r2.json",
+            "source": "benchmarks/sensitivity/archive/results/search_fast_r2.json",
         },
     },
     "standard": {

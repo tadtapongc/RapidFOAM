@@ -155,7 +155,7 @@ wider test, not a replacement for snappy.
 .venv/Scripts/python.exe benchmarks/cfmesh/cfmesh_twin.py generate ahmed_25deg tyrrell026_ground_h0112 --stage mesh
 # copy the four cases to the cluster checkout's cases/ and sbatch run.sh in each
 python3 benchmarks/cfmesh/cfmesh_twin.py evaluate cases/cfm_mesh_ahmed_25deg_snappy_standard \
-    cases/cfm_mesh_ahmed_25deg_cfmesh_standard --out benchmarks/cfmesh/results/stage1_ahmed_25deg.json
+    cases/cfm_mesh_ahmed_25deg_cfmesh_standard --out benchmarks/cfmesh/archive/results/stage1_ahmed_25deg.json
 ```
 
 The cluster has no manifold3d, so cases are generated locally; `cfmesh_twin.json` in each

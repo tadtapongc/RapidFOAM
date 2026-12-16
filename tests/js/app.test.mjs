@@ -794,7 +794,7 @@ test('preset calibration modal renders provenance, highlights active fidelity, a
         budget: '3–5 M half-car cells · ≤ 1 h on 32 cores',
         method: 'LHS <script>alert(1)</script>',
         evidence: 'Tuning 12.89, held-back 12.93',
-        source: 'benchmarks/sensitivity/results/search_fast_r2.json',
+        source: 'benchmarks/sensitivity/archive/results/search_fast_r2.json',
       },
     },
     standard: {

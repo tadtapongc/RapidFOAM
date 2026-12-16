@@ -631,6 +631,20 @@ class SensitivityStudyTest(unittest.TestCase):
         self.assertEqual(base["layers"]["n_layers"], 26)  # input untouched
         self.assertNotIn("layers", merge_config(base, {"layers": None}))
 
+    def test_archived_studies_stay_loadable_and_a_current_one_wins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "archive").mkdir()
+            (root / "archive" / "old.json").write_text("{}", encoding="utf-8")
+            (root / "archive" / "same.json").write_text("{}", encoding="utf-8")
+            (root / "same.json").write_text("{}", encoding="utf-8")
+            found = discover_studies(root)
+        self.assertEqual(list(found), ["old", "same"])
+        self.assertEqual(found["old"].parent.name, "archive")
+        self.assertEqual(found["same"].parent, root)
+        # The shipped finished studies were archived, and the folder keeps only the current plan.
+        self.assertEqual(discover_studies()["search_fast_r2"].parent.name, "archive")
+
     def test_every_study_is_valid_and_generates(self):
         studies = discover_studies()
         self.assertGreaterEqual(len(studies), 8)

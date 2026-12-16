@@ -1,5 +1,10 @@
 # Preset rebuild from zero: study plan
 
+*Earlier studies (2026-12-16):* the specs, results and notes of the studies before this plan
+(`search_fast_r1`/`r2`, `search_standard_r1`, the screens, tet, wing, confirm, endplate and global
+layer studies, the cfMesh trial) are in `benchmarks/sensitivity/archive/` and
+`benchmarks/cfmesh/archive/`, unchanged. File names cited below without a path refer to them.
+
 **Status: approved by the user 2026-12-14 (revision 4, after three independent audits, §14). Search
 design and compute decided 2026-12-14 (one multi-objective search, §6 and §10). Nothing is built,
 generated or run. Decisions 2–7 in §12 are still open and are settled before the rules they feed are

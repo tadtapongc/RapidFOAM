@@ -91,8 +91,14 @@ _MESH_TIME_RE = re.compile(r"Finished meshing in\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*s
 
 
 def discover_studies(root: Path = STUDIES_DIR) -> dict[str, Path]:
-    """Return sorted ``{name: path}`` of the study files."""
-    return {p.stem: p for p in sorted(root.glob("*.json"))}
+    """Return sorted ``{name: path}`` of the study files.
+
+    Finished studies live in ``<root>/archive/`` (moved 2026-12-16 so the folder holds only the
+    current plan); they stay loadable by name, and a current study of the same name wins.
+    """
+    found = {p.stem: p for p in (root / "archive").glob("*.json")}
+    found.update({p.stem: p for p in root.glob("*.json")})
+    return dict(sorted(found.items()))
 
 
 def load_study(name: str, root: Path = STUDIES_DIR) -> dict[str, Any]:
@@ -1989,7 +1995,8 @@ def main() -> None:
     else:
         print_report(report)
     if args.record:
-        out = STUDIES_DIR / "results" / f"{args.name}.json"
+        # An archived study records next to its spec, so its results stay with the record.
+        out = discover_studies()[args.name].parent / "results" / f"{args.name}.json"
         out.parent.mkdir(exist_ok=True)
         out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(f"\n  Recorded: {out.relative_to(REPO_ROOT)}")
