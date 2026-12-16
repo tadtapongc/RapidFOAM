@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Web Studio: About RapidFOAM dialog.** Clicking the navbar brand title now opens a minimal About
+  modal showing the live package version (served from `rapidfoam.__version__` via
+  `/api/config/schema-defaults`), MIT license, author/team info, email contact, and GitHub/website/LinkedIn
+  links.
 - **Binary STL input and binary case copies.** Every STL reader (case generation, frontal area, ground
   gap, the Studio's library, upload, domain preview and display copy) now accepts binary STL as well as
   ASCII; it used to be rejected with "Convert to ASCII". Binary is what most CAD tools export by default,

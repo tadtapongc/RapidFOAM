@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
+from rapidfoam import __version__
 from rapidfoam.config import DEFAULT_CONFIG, effective_config
 from rapidfoam.meshing.domain import DOMAIN_PADDING_FACTORS
 from rapidfoam.meshing.presets import FIDELITY_PRESETS
@@ -25,6 +26,7 @@ async def api_config_defaults() -> dict[str, Any]:
     FIDELITY_PRESETS with stale hard-coded placeholders.
     """
     return {
+        "version": __version__,
         "default_config": DEFAULT_CONFIG,
         "fidelity_presets": {
             name: {

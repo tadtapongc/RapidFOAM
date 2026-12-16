@@ -21,7 +21,7 @@
 <body class="dark-theme">
   <!-- Top Navigation Bar -->
   <header class="navbar">
-    <div class="nav-brand">
+    <button type="button" class="nav-brand" id="btn-open-about" aria-haspopup="dialog" title="About RapidFOAM Studio">
       <div class="brand-mark" aria-hidden="true">
         <img class="brand-logo" src="img/rapidamente-logo.svg" alt="Rapidamente Formula Student">
       </div>
@@ -30,7 +30,7 @@
         <span class="brand-divider">/</span>
         <span class="brand-sub">Rapidamente FSAE</span>
       </div>
-    </div>
+    </button>
     
     <div class="nav-center">
       <nav class="nav-tabs" role="tablist">
@@ -2051,6 +2051,55 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" id="btn-done-preset-info">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- About RapidFOAM Studio Modal Dialog -->
+  <div class="modal" id="about-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
+    <div class="modal-backdrop" id="about-modal-backdrop"></div>
+    <div class="modal-dialog about-modal-dialog">
+      <div class="modal-header">
+        <h3 id="about-modal-title">About RapidFOAM Studio</h3>
+        <button type="button" class="btn-close" id="btn-close-about" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="about-hero">
+          <img class="about-logo" src="img/rapidamente-logo.svg" alt="Rapidamente Formula Student">
+          <div class="about-hero-text">
+            <div class="about-title-row">
+              <span class="about-name">RapidFOAM Studio</span>
+              <span class="about-pill" id="about-app-version">v1.9.0</span>
+              <span class="about-pill">MIT</span>
+            </div>
+            <p class="about-desc">OpenFOAM external aerodynamics automation &amp; HPC workflow studio built for Formula Student.</p>
+          </div>
+        </div>
+
+        <div class="about-meta">
+          <div class="about-meta-row">
+            <span class="about-meta-label">Author</span>
+            <span class="about-meta-value">Tadtapong Chuenchumsaeng</span>
+          </div>
+          <div class="about-meta-row">
+            <span class="about-meta-label">Team</span>
+            <span class="about-meta-value">Rapidamente Formula Student, Chulalongkorn University</span>
+          </div>
+          <div class="about-meta-row">
+            <span class="about-meta-label">Contact</span>
+            <a class="about-meta-link" href="mailto:tadtapongc@gmail.com">tadtapongc@gmail.com</a>
+          </div>
+        </div>
+
+        <div class="about-links">
+          <a class="btn btn-outline btn-xs" href="https://github.com/tadtapongc/RapidFOAM" target="_blank" rel="noopener noreferrer">GitHub repo</a>
+          <a class="btn btn-outline btn-xs" href="https://github.com/tadtapongc/RapidFOAM/issues" target="_blank" rel="noopener noreferrer">Report an issue</a>
+          <a class="btn btn-outline btn-xs" href="https://tadtapongc.github.io" target="_blank" rel="noopener noreferrer">Website</a>
+          <a class="btn btn-outline btn-xs" href="https://linkedin.com/in/tadtapongc" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-done-about">Close</button>
       </div>
     </div>
   </div>

@@ -3239,3 +3239,26 @@ test('initFieldTooltips converts static hints to info buttons and keeps live rea
   app.destroy();
   assert.equal(doc.getElementById('studio-tooltip'), null, 'destroy removes floating tooltip');
 });
+
+test('About modal opens from the navbar brand button and closes on button or Escape', async () => {
+  const app = await makeApp(`
+    <button id="btn-open-about">RapidFOAM</button>
+    <div id="about-modal" style="display: none;">
+      <div id="about-modal-backdrop"></div>
+      <button id="btn-close-about">x</button>
+      <button id="btn-done-about">Close</button>
+    </div>
+  `);
+  app.bindAboutModal();
+  const doc = app._window.document;
+  const modal = doc.getElementById('about-modal');
+  assert.equal(modal.style.display, 'none');
+  doc.getElementById('btn-open-about').click();
+  assert.equal(modal.style.display, 'flex');
+  doc.getElementById('btn-close-about').click();
+  assert.equal(modal.style.display, 'none');
+  doc.getElementById('btn-open-about').click();
+  assert.equal(modal.style.display, 'flex');
+  doc.dispatchEvent(new app._window.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal(modal.style.display, 'none');
+});

@@ -336,6 +336,7 @@ class CFDApp {
     this.bindSTLUpload();
     this.bindSSHModal();
     this.bindPresetInfoModal();
+    this.bindAboutModal();
     this.bindTelemetryEvents();
     this.initTelemetryHelp();
     this.applyTelemetry3DPanelState();
@@ -1747,6 +1748,10 @@ class CFDApp {
       const res = await fetch('/api/config/schema-defaults');
       if (res.ok) {
         const data = await res.json();
+        if (data.version) {
+          const verEl = document.getElementById('about-app-version');
+          if (verEl) verEl.textContent = `v${data.version}`;
+        }
         this.fidelityPresets = data.fidelity_presets || null;
         const gs = (data.default_config || {}).grid_study || null;
         if (gs) {
@@ -3406,6 +3411,30 @@ class CFDApp {
 
   closePresetInfoModal() {
     const modal = document.getElementById('preset-info-modal');
+    if (modal && modal.style.display !== 'none') modal.style.display = 'none';
+  }
+
+  bindAboutModal() {
+    const openBtn = document.getElementById('btn-open-about');
+    const closeBtn = document.getElementById('btn-close-about');
+    const doneBtn = document.getElementById('btn-done-about');
+    const backdrop = document.getElementById('about-modal-backdrop');
+    openBtn?.addEventListener('click', () => this.openAboutModal());
+    closeBtn?.addEventListener('click', () => this.closeAboutModal());
+    doneBtn?.addEventListener('click', () => this.closeAboutModal());
+    backdrop?.addEventListener('click', () => this.closeAboutModal());
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.closeAboutModal();
+    });
+  }
+
+  openAboutModal() {
+    const modal = document.getElementById('about-modal');
+    if (modal) modal.style.display = 'flex';
+  }
+
+  closeAboutModal() {
+    const modal = document.getElementById('about-modal');
     if (modal && modal.style.display !== 'none') modal.style.display = 'none';
   }
 
