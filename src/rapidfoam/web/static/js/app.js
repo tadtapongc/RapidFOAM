@@ -639,7 +639,13 @@ class CFDApp {
     document.getElementById('btn-submit-case')?.addEventListener('click', () => this.saveCurrentConfig(true));
 
     document.getElementById('btn-reset-defaults')?.addEventListener('click', async () => {
-      if (confirm('Reset all fields to configs/config.json?')) {
+      const res = await this.showConfirmDialog({
+        title: 'Reset configuration',
+        message: 'Reset all fields to configs/config.json? Any unsaved edits in the form will be replaced.',
+        confirmText: 'Reset',
+        confirmClass: 'btn-warning',
+      });
+      if (res.action !== 'cancel') {
         await this.loadConfigFile('config.json');
         this.showToast('Reset to configs/config.json', 'info');
       }
@@ -3293,14 +3299,25 @@ class CFDApp {
         cancelBtn.textContent = cancelText;
       }
 
+      const onKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          cleanup();
+          resolve({ action: 'cancel' });
+        }
+      };
+
       const cleanup = () => {
         modal.style.display = 'none';
+        document.removeEventListener('keydown', onKeyDown);
         if (proceedBtn) proceedBtn.onclick = null;
         if (cancelBtn) cancelBtn.onclick = null;
         if (closeBtn) closeBtn.onclick = null;
         if (backdrop) backdrop.onclick = null;
         if (renameBtn) renameBtn.onclick = null;
       };
+
+      document.addEventListener('keydown', onKeyDown);
 
       if (proceedBtn) {
         proceedBtn.onclick = () => {
@@ -4603,15 +4620,20 @@ class CFDApp {
   async cancelJob(jobId, jobName = '') {
     const member = this.clusterMemberName || '';
     const isOtherMember = Boolean(member && jobName && !String(jobName).toLowerCase().startsWith(`${member}_`));
-    const teammateWarn = isOtherMember
-      ? `WARNING: "${jobName}" does not start with your prefix (${member}_) — it may belong to a teammate!\n\n`
-      : '';
-    const proceed = confirm(
-      `${teammateWarn}Stop SLURM job ${jobId}${jobName ? ` (${jobName})` : ''}?\n\n` +
-      `If it is solving, RapidFOAM asks simpleFoam to write the current iteration ` +
-      `and reconstruct the results, then force-cancels if it does not stop within 60s.`
-    );
-    if (!proceed) return;
+    const res = await this.showConfirmDialog({
+      title: `Stop SLURM job ${jobId}`,
+      warning: isOtherMember
+        ? `"${jobName}" does not start with your prefix (${member}_) — it may belong to a teammate.`
+        : '',
+      severity: 'danger',
+      message:
+        `Stop SLURM job ${jobId}${jobName ? ` (${jobName})` : ''}? ` +
+        `If it is solving, RapidFOAM asks simpleFoam to write the current iteration ` +
+        `and reconstruct the results, then force-cancels if it does not stop within 60s.`,
+      confirmText: 'Stop job',
+      confirmClass: 'btn-danger-solid',
+    });
+    if (res.action === 'cancel') return;
     this.showToast(`Stopping job ${jobId}...`, 'info');
     try {
       const res = await fetch('/api/case/cancel', {
@@ -4759,12 +4781,16 @@ class CFDApp {
   }
 
   async downloadCase(caseName) {
-    const proceed = confirm(
-      `Download case "${caseName}" from the cluster to local cases/${caseName}/?\n\n` +
-      `The transfer runs in the background, so you can keep working. This mirrors the ` +
-      `full case directory (including all solution time directories).`
-    );
-    if (!proceed) return;
+    const res = await this.showConfirmDialog({
+      title: 'Download case from cluster',
+      message:
+        `Download "${caseName}" to local cases/${caseName}/? ` +
+        `The transfer runs in the background so you can keep working, mirroring the ` +
+        `full case directory (including all solution time directories).`,
+      confirmText: 'Download',
+      confirmClass: 'btn-primary',
+    });
+    if (res.action === 'cancel') return;
     try {
       const res = await fetch('/api/case/download', {
         method: 'POST',
@@ -7292,10 +7318,15 @@ class CFDApp {
         ? `your cluster workspace${member}`
         : 'local cases/';
 
-    const ok = confirm(
-      `Delete case "${caseName}" from ${where}?\n\nThis permanently removes the case folder and cannot be undone.`
-    );
-    if (!ok) return;
+    const res = await this.showConfirmDialog({
+      title: 'Delete case',
+      warning: 'This permanently removes the case folder and cannot be undone.',
+      severity: 'danger',
+      message: `Delete "${caseName}" from ${where}?`,
+      confirmText: 'Delete permanently',
+      confirmClass: 'btn-danger-solid',
+    });
+    if (res.action === 'cancel') return;
 
     try {
       const res = await fetch(`/api/cases/${encodeURIComponent(caseName)}`, { method: 'DELETE' });

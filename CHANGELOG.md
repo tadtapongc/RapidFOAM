@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.7] - 2026-12-16
+
+### Changed
+
+- **In-app confirmation modals instead of native browser popups.** Replaced all remaining
+  `confirm()` dialogs (`Reset configuration`, `Stop SLURM job`, `Download case`, and `Delete case`)
+  with Studio's themed `showConfirmDialog` modal (removing `127.0.0.1:8000 says` popups in the
+  desktop app) and added `Escape`-key cancel support.
+
 ## [1.11.6] - 2026-12-16
 
 ### Fixed
