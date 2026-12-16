@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Standalone Desktop App & Auto-Updater (`rapidfoam-desktop`, PyInstaller + Velopack).** Added a
+  zero-terminal desktop launcher (`src/rapidfoam/web/desktop.py`) opening Studio in a native `pywebview`
+  window on Windows/macOS (Chromium `--app=` / browser fallback on Linux), a frozen-safe writable user
+  workspace (`Documents/RapidFOAM` on Windows, `~/RapidFOAM` on Linux/macOS, seeded with starter
+  `configs/config.json` without overwriting user files), non-blocking GitHub Releases / Velopack update
+  checks (`/api/app/info`, `/api/app/update-check`, `/api/app/update-install`) surfaced in the navbar
+  and About dialog, a PyInstaller `--onedir` spec + build script (`packaging/`), and a GitHub Actions
+  release workflow (`.github/workflows/release.yml`) building Windows Setup + Linux AppImage on `v*` tags.
 - **Web Studio Telemetry: run summary & timing strip, richer component build-up, and layering diagnostics.**
   Added a compact run-recipe and stage-timing strip (preset, cores, domain blockage/grading, base cell,
   target `y+`, scheme, mesh/solve wall durations and core-hours from `log.timing`, included in the shared

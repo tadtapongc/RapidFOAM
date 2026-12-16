@@ -19,15 +19,17 @@ from starlette.responses import Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from rapidfoam import __version__
+from rapidfoam.web.routers import app_meta as _app_meta_router
 from rapidfoam.web.routers import case as _case_router
 from rapidfoam.web.routers import cases as _cases_router
 from rapidfoam.web.routers import cluster as _cluster_router
 from rapidfoam.web.routers import config as _config_router
 from rapidfoam.web.routers import stl as _stl_router
 from rapidfoam.web.routers import telemetry as _telemetry_router
-from rapidfoam.web.state import get_saved_cluster_config
+from rapidfoam.web.state import bundled_root, get_saved_cluster_config
 
 _ROUTERS = (
+    _app_meta_router,
     _cluster_router,
     _config_router,
     _stl_router,
@@ -87,6 +89,10 @@ def create_app() -> FastAPI:
         application.include_router(module.router)
 
     static_dir = Path(__file__).parent / "static"
+    if not static_dir.is_dir():
+        root = bundled_root()
+        if root is not None:
+            static_dir = root / "rapidfoam" / "web" / "static"
     if static_dir.is_dir():
         application.mount("/", _RevalidatedStaticFiles(directory=str(static_dir), html=True), name="static")
     return application

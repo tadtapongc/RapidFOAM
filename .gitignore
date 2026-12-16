@@ -57,6 +57,7 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+Releases/
 *.egg
 .eggs/
 

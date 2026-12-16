@@ -13,10 +13,11 @@ import logging
 import os
 import re
 import shutil
+import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from rapidfoam.web.ssh_client import ClusterSSHClient
 
@@ -31,7 +32,62 @@ if not CREDENTIALS_FILE.exists() and _OLD_CREDENTIALS_FILE.exists():
         shutil.copy2(_OLD_CREDENTIALS_FILE, CREDENTIALS_FILE)
     except Exception:
         pass
-PROJECT_ROOT = Path.cwd()
+def is_frozen() -> bool:
+    """True when running inside a packaged executable (PyInstaller / Velopack)."""
+    return bool(getattr(sys, "frozen", False))
+
+
+def bundled_root() -> Optional[Path]:
+    """Read-only resource root of a packaged app (``sys._MEIPASS``), or ``None`` in dev mode."""
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        return Path(meipass)
+    if is_frozen():
+        return Path(sys.executable).resolve().parent
+    return None
+
+
+def default_data_dir() -> Path:
+    """Writable workspace directory holding ``configs/``, ``stl/``, and ``cases/``.
+
+    - ``RAPIDFOAM_DATA_DIR`` always wins when set.
+    - Packaged desktop apps default to ``~/Documents/RapidFOAM`` on Windows and
+      ``~/RapidFOAM`` on Linux/macOS so updates never overwrite user files.
+    - Normal CLI / dev checkouts keep ``Path.cwd()``.
+    """
+    override = os.environ.get("RAPIDFOAM_DATA_DIR", "").strip()
+    if override:
+        return Path(override).expanduser().resolve()
+    if is_frozen():
+        if os.name == "nt":
+            return Path.home() / "Documents" / "RapidFOAM"
+        return Path.home() / "RapidFOAM"
+    return Path.cwd()
+
+
+def ensure_workspace(data_dir: Optional[Path] = None, seed_root: Optional[Path] = None) -> Path:
+    """Create ``configs/``, ``stl/``, ``cases/`` and seed ``configs/config.json`` if absent."""
+    root = Path(data_dir) if data_dir is not None else PROJECT_ROOT
+    for sub in ("configs", "stl", "cases"):
+        (root / sub).mkdir(parents=True, exist_ok=True)
+    target_cfg = root / "configs" / "config.json"
+    if not target_cfg.exists():
+        src_root = seed_root if seed_root is not None else bundled_root()
+        if src_root is not None:
+            for candidate in (
+                src_root / "defaults" / "configs" / "config.json",
+                src_root / "configs" / "config.json",
+            ):
+                if candidate.is_file():
+                    try:
+                        shutil.copy2(candidate, target_cfg)
+                    except OSError as exc:
+                        log.warning("Could not seed default config.json: %s", exc)
+                    break
+    return root
+
+
+PROJECT_ROOT = default_data_dir()
 
 CASE_NAME_REGEX = re.compile(r"^[A-Za-z0-9_-]+$")
 JOB_ID_REGEX = re.compile(r"^[0-9]+$")
@@ -232,6 +288,10 @@ __all__ = [
     "ssh_client",
     "CREDENTIALS_FILE",
     "PROJECT_ROOT",
+    "is_frozen",
+    "bundled_root",
+    "default_data_dir",
+    "ensure_workspace",
     "CASE_NAME_REGEX",
     "JOB_ID_REGEX",
     "ALLOWED_LOG_TYPES",

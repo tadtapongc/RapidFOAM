@@ -6,6 +6,7 @@ layer_summary.py
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -64,13 +65,26 @@ def _write_script(path: Path, content: str) -> None:
     path.chmod(0o755)
 
 
+def _runtime_script_path(filename: str) -> Path:
+    """Locate a standalone runtime helper script in both source and frozen bundles."""
+    direct = Path(__file__).resolve().parents[1] / "runtime" / filename
+    if direct.is_file():
+        return direct
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        bundled = Path(meipass) / "rapidfoam" / "runtime" / filename
+        if bundled.is_file():
+            return bundled
+    return direct
+
+
 def _layer_summary_script() -> str:
     """Return the standalone first-layer summary script.
 
     The canonical source is ``rapidfoam/runtime/layer_summary.py``, copied verbatim
     behind a one-line provenance comment (it needs no case constants).
     """
-    source_path = Path(__file__).resolve().parents[1] / "runtime" / "layer_summary.py"
+    source_path = _runtime_script_path("layer_summary.py")
     source = source_path.read_text(encoding="utf-8")
     shebang, _, body = source.partition("\n")
     return f"{shebang}\n# Generated from rapidfoam.runtime.layer_summary - do not edit in place.\n{body}"
@@ -101,7 +115,7 @@ def _convergence_monitor_script(cfg: dict[str, Any]) -> str:
     blowup_window = int(mon.get("blowup_window", 50))
     rule = str(mon.get("rule", "window"))
 
-    source_path = Path(__file__).resolve().parents[1] / "runtime" / "convergence_monitor.py"
+    source_path = _runtime_script_path("convergence_monitor.py")
     source = source_path.read_text(encoding="utf-8")
     header = (
         "# Generated from rapidfoam.runtime.convergence_monitor - do not edit in place.\n"

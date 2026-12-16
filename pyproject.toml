@@ -55,6 +55,15 @@ web = [
     "python-multipart>=0.0.6",
     "numpy>=1.21",
 ]
+desktop = [
+    "fastapi>=0.100.0",
+    "uvicorn>=0.22.0",
+    "paramiko>=3.0.0",
+    "python-multipart>=0.0.6",
+    "numpy>=1.21",
+    "pywebview>=5.0",
+    "velopack>=1.0",
+]
 
 [project.scripts]
 rapidfoam = "rapidfoam.cli:setup_main"
@@ -62,6 +71,7 @@ rapidfoam-setup = "rapidfoam.cli:setup_main"
 rapidfoam-forces = "rapidfoam.cli:forces_main"
 rapidfoam-monitor = "rapidfoam.postproc.convergence_monitor:main"
 rapidfoam-studio = "rapidfoam.web.app:main"
+rapidfoam-desktop = "rapidfoam.web.desktop:main"
 rapidfoam-web = "rapidfoam.web.app:main"
 # Backward-compatible aliases
 cfd-setup = "rapidfoam.cli:setup_main"

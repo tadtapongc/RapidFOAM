@@ -392,6 +392,8 @@ class CFDApp {
     if (!configLoaded) await this.loadAllActiveSTLsFromServer(true);
     await this.loadCasesArchive();
     await this.resumeActiveDownloads();
+    this.loadAppInfo();
+    this._updateCheckTimer = setTimeout(() => { this.checkForUpdates(false); }, 3000);
 
     // 5. Start background queue polling
     this.pollInterval = setInterval(() => {
@@ -3451,13 +3453,19 @@ class CFDApp {
 
   bindAboutModal() {
     const openBtn = document.getElementById('btn-open-about');
+    const updatePill = document.getElementById('btn-update-pill');
     const closeBtn = document.getElementById('btn-close-about');
     const doneBtn = document.getElementById('btn-done-about');
     const backdrop = document.getElementById('about-modal-backdrop');
+    const checkBtn = document.getElementById('btn-check-updates');
+    const installBtn = document.getElementById('btn-install-update');
     openBtn?.addEventListener('click', () => this.openAboutModal());
+    updatePill?.addEventListener('click', () => this.openAboutModal());
     closeBtn?.addEventListener('click', () => this.closeAboutModal());
     doneBtn?.addEventListener('click', () => this.closeAboutModal());
     backdrop?.addEventListener('click', () => this.closeAboutModal());
+    checkBtn?.addEventListener('click', () => this.checkForUpdates(true));
+    installBtn?.addEventListener('click', () => this.installAppUpdate());
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.closeAboutModal();
     });
@@ -3471,6 +3479,104 @@ class CFDApp {
   closeAboutModal() {
     const modal = document.getElementById('about-modal');
     if (modal && modal.style.display !== 'none') modal.style.display = 'none';
+  }
+
+  async loadAppInfo() {
+    try {
+      const res = await fetch('/api/app/info');
+      if (!res.ok) return;
+      const info = await res.json();
+      if (info && info.version) {
+        const verEl = document.getElementById('about-app-version');
+        if (verEl) verEl.textContent = `v${info.version}`;
+      }
+      const wsRow = document.getElementById('about-workspace-row');
+      const wsEl = document.getElementById('about-data-dir');
+      if (wsRow && wsEl && info && info.data_dir) {
+        wsEl.textContent = info.data_dir;
+        wsRow.style.display = '';
+      }
+    } catch (_err) {
+      // Optional metadata; ignore quietly if unavailable.
+    }
+  }
+
+  renderUpdateState(data) {
+    const pill = document.getElementById('btn-update-pill');
+    const statusEl = document.getElementById('about-update-status');
+    const installBtn = document.getElementById('btn-install-update');
+    const dlLink = document.getElementById('link-download-update');
+    if (!data) return;
+
+    if (data.available && data.latest_version) {
+      if (pill) {
+        pill.textContent = `Update v${data.latest_version}`;
+        pill.style.display = '';
+      }
+      if (statusEl) {
+        statusEl.textContent = `Update available: v${data.latest_version} (current v${data.current_version || ''})`;
+      }
+      if (data.can_auto_install) {
+        if (installBtn) installBtn.style.display = '';
+        if (dlLink) dlLink.style.display = 'none';
+      } else {
+        if (installBtn) installBtn.style.display = 'none';
+        if (dlLink) {
+          dlLink.href = data.release_url || 'https://github.com/tadtapongc/RapidFOAM/releases/latest';
+          dlLink.style.display = '';
+        }
+      }
+      return;
+    }
+
+    if (pill) pill.style.display = 'none';
+    if (installBtn) installBtn.style.display = 'none';
+    if (dlLink) dlLink.style.display = 'none';
+    if (statusEl) {
+      if (data.checked) {
+        statusEl.textContent = `Up to date (v${data.current_version || ''})`;
+      } else if (data.error) {
+        statusEl.textContent = 'Offline — could not check for updates';
+      }
+    }
+  }
+
+  async checkForUpdates(force = false) {
+    const checkBtn = document.getElementById('btn-check-updates');
+    const statusEl = document.getElementById('about-update-status');
+    if (force && checkBtn) checkBtn.disabled = true;
+    if (force && statusEl) statusEl.textContent = 'Checking for updates...';
+    try {
+      const res = await fetch(`/api/app/update-check${force ? '?force=true' : ''}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      this.renderUpdateState(data);
+    } catch (_err) {
+      if (force && statusEl) statusEl.textContent = 'Offline — could not check for updates';
+    } finally {
+      if (force && checkBtn) checkBtn.disabled = false;
+    }
+  }
+
+  async installAppUpdate() {
+    const installBtn = document.getElementById('btn-install-update');
+    const statusEl = document.getElementById('about-update-status');
+    if (installBtn) installBtn.disabled = true;
+    if (statusEl) statusEl.textContent = 'Downloading update...';
+    try {
+      const res = await fetch('/api/app/update-install', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.started) {
+        if (statusEl) statusEl.textContent = data.detail || 'Could not install update automatically.';
+        if (installBtn) installBtn.disabled = false;
+        return;
+      }
+      if (statusEl) statusEl.textContent = 'Installing update and restarting...';
+      this.showToast('Update downloaded — restarting RapidFOAM Studio', 'success');
+    } catch (_err) {
+      if (statusEl) statusEl.textContent = 'Update download failed.';
+      if (installBtn) installBtn.disabled = false;
+    }
   }
 
   renderPresetCalibrationModal() {
@@ -6606,6 +6712,10 @@ class CFDApp {
     if (this._fieldTooltipTimer) {
       clearTimeout(this._fieldTooltipTimer);
       this._fieldTooltipTimer = null;
+    }
+    if (this._updateCheckTimer) {
+      clearTimeout(this._updateCheckTimer);
+      this._updateCheckTimer = null;
     }
     if (this._onFieldTooltipHide) {
       window.removeEventListener('scroll', this._onFieldTooltipHide, true);

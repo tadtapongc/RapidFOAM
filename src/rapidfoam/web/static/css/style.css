@@ -3478,6 +3478,51 @@ input[type="checkbox"]:disabled {
   border-bottom-color: var(--text-primary);
 }
 
+.about-meta-mono {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  word-break: break-all;
+}
+
+.about-update-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  background: var(--bg-surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.about-update-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.about-update-status {
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.about-update-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.about-update-actions a.btn {
+  text-decoration: none;
+}
+
+.nav-update-pill {
+  font-family: var(--font-mono);
+}
+
 .about-links {
   display: flex;
   flex-wrap: wrap;

@@ -3396,3 +3396,56 @@ test('initTelemetryHelp supports focus/hover preview and click-to-pin across mou
   assert.ok(!btn.classList.contains('is-pinned'));
   assert.equal(pop.style.display, 'none');
 });
+
+test('renderUpdateState shows navbar pill and Install vs Download button appropriately', async () => {
+  const app = await makeApp(`
+    <button id="btn-update-pill" style="display: none;">Update</button>
+    <span id="about-update-status">Up to date</span>
+    <button id="btn-install-update" style="display: none;">Install</button>
+    <a id="link-download-update" href="#" style="display: none;">Download</a>
+  `);
+  const doc = app._window.document;
+  const pill = doc.getElementById('btn-update-pill');
+  const status = doc.getElementById('about-update-status');
+  const installBtn = doc.getElementById('btn-install-update');
+  const dlLink = doc.getElementById('link-download-update');
+
+  // Auto-installable Velopack update
+  app.renderUpdateState({
+    checked: true,
+    available: true,
+    current_version: '1.9.0',
+    latest_version: '1.10.0',
+    can_auto_install: true,
+    release_url: 'https://github.com/tadtapongc/RapidFOAM/releases/tag/v1.10.0',
+  });
+  assert.equal(pill.style.display, '');
+  assert.equal(pill.textContent, 'Update v1.10.0');
+  assert.equal(installBtn.style.display, '');
+  assert.equal(dlLink.style.display, 'none');
+  assert.ok(status.textContent.includes('1.10.0'));
+
+  // Manual download fallback (dev / portable)
+  app.renderUpdateState({
+    checked: true,
+    available: true,
+    current_version: '1.9.0',
+    latest_version: '1.10.0',
+    can_auto_install: false,
+    release_url: 'https://github.com/tadtapongc/RapidFOAM/releases/tag/v1.10.0',
+  });
+  assert.equal(installBtn.style.display, 'none');
+  assert.equal(dlLink.style.display, '');
+  assert.ok(dlLink.href.includes('v1.10.0'));
+
+  // Up to date hides pill and buttons
+  app.renderUpdateState({
+    checked: true,
+    available: false,
+    current_version: '1.9.0',
+    latest_version: '1.9.0',
+  });
+  assert.equal(pill.style.display, 'none');
+  assert.equal(installBtn.style.display, 'none');
+  assert.equal(dlLink.style.display, 'none');
+});

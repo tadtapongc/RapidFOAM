@@ -3334,6 +3334,119 @@ class TelemetryEnrichmentTests(unittest.TestCase):
         self.assertFalse(clean["has_illegal"])
 
 
+class DesktopAndUpdaterTests(unittest.TestCase):
+    """Tests for frozen workspace paths, app info, desktop helpers, and update checks."""
+
+    def test_semver_comparison(self):
+        from rapidfoam.web.services.updater import is_newer_version, parse_semver
+
+        self.assertEqual(parse_semver("v1.10.2"), (1, 10, 2))
+        self.assertEqual(parse_semver("2.0"), (2, 0, 0))
+        self.assertIsNone(parse_semver("not-a-version"))
+        self.assertTrue(is_newer_version("v1.10.0", "1.9.0"))
+        self.assertTrue(is_newer_version("2.0.0", "1.9.9"))
+        self.assertFalse(is_newer_version("1.9.0", "1.9.0"))
+        self.assertFalse(is_newer_version("1.8.9", "1.9.0"))
+
+    def test_ensure_workspace_creates_dirs_and_seeds_once(self):
+        import tempfile
+
+        from rapidfoam.web.state import ensure_workspace
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            seed = root / "bundle"
+            (seed / "defaults" / "configs").mkdir(parents=True)
+            (seed / "defaults" / "configs" / "config.json").write_text('{"seeded": true}\n', encoding="utf-8")
+
+            ws = root / "user_data"
+            ensure_workspace(ws, seed_root=seed)
+            for sub in ("configs", "stl", "cases"):
+                self.assertTrue((ws / sub).is_dir())
+            self.assertEqual(json.loads((ws / "configs" / "config.json").read_text(encoding="utf-8")), {"seeded": True})
+
+            # Must never overwrite an existing user config.json on subsequent launches.
+            (ws / "configs" / "config.json").write_text('{"user": 1}\n', encoding="utf-8")
+            ensure_workspace(ws, seed_root=seed)
+            self.assertEqual(json.loads((ws / "configs" / "config.json").read_text(encoding="utf-8")), {"user": 1})
+
+    def test_default_data_dir_respects_env_and_frozen_mode(self):
+        import tempfile
+
+        from rapidfoam.web import state as ws
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"RAPIDFOAM_DATA_DIR": tmp}, clear=False):
+                self.assertEqual(ws.default_data_dir(), Path(tmp).resolve())
+        with patch.dict(os.environ, {"RAPIDFOAM_DATA_DIR": ""}, clear=False), \
+                patch.object(ws, "is_frozen", return_value=True):
+            frozen_dir = ws.default_data_dir()
+            self.assertEqual(frozen_dir.name, "RapidFOAM")
+
+    def test_app_info_and_update_check_endpoints(self):
+        import io
+        import urllib.error
+
+        from rapidfoam.web.routers.app_meta import (
+            api_app_info,
+            api_app_update_check,
+            api_app_update_install,
+        )
+        from rapidfoam.web.services import updater
+
+        updater.clear_update_cache()
+        self.addCleanup(updater.clear_update_cache)
+
+        info = asyncio.run(api_app_info())
+        self.assertIn("version", info)
+        self.assertIn("data_dir", info)
+        self.assertFalse(info["can_auto_update"])
+
+        class _Resp:
+            def __init__(self, body: bytes):
+                self._buf = io.BytesIO(body)
+
+            def read(self) -> bytes:
+                return self._buf.read()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        payload = json.dumps({
+            "tag_name": "v99.0.0",
+            "html_url": "https://github.com/tadtapongc/RapidFOAM/releases/tag/v99.0.0",
+            "body": "Release notes",
+        }).encode("utf-8")
+        with patch("urllib.request.urlopen", return_value=_Resp(payload)):
+            res = asyncio.run(api_app_update_check(force=True))
+        self.assertTrue(res["checked"])
+        self.assertTrue(res["available"])
+        self.assertEqual(res["latest_version"], "99.0.0")
+        self.assertFalse(res["can_auto_install"])
+
+        # 404 (no published release yet) is treated cleanly as up-to-date, not an error.
+        err404 = urllib.error.HTTPError("https://api.github.com/...", 404, "Not Found", {}, None)
+        with patch("urllib.request.urlopen", side_effect=err404):
+            res404 = asyncio.run(api_app_update_check(force=True))
+        self.assertTrue(res404["checked"])
+        self.assertFalse(res404["available"])
+        self.assertIsNone(res404["error"])
+
+        # Auto-install refuses cleanly outside a Velopack-managed frozen build.
+        with self.assertRaises(HTTPException) as ctx:
+            asyncio.run(api_app_update_install())
+        self.assertEqual(ctx.exception.status_code, 400)
+
+    def test_desktop_pick_port_returns_bindable_port(self):
+        from rapidfoam.web.desktop import pick_port
+
+        port = pick_port(preferred=0)
+        self.assertGreater(port, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
 

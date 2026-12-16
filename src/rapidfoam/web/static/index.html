@@ -42,6 +42,11 @@
     </div>
 
     <div class="nav-actions">
+      <!-- Shown only when a newer RapidFOAM Studio release is available. -->
+      <button type="button" class="btn btn-outline btn-xs nav-update-pill" id="btn-update-pill" style="display: none;"
+              title="A newer version of RapidFOAM Studio is available">
+        Update
+      </button>
       <!-- One control for the cluster: shows the connection state and opens the SSH dialog. -->
       <button type="button" class="conn-control" id="btn-open-ssh-modal" aria-haspopup="dialog"
               title="Connect to the HPC cluster">
@@ -2094,6 +2099,22 @@
           <div class="about-meta-row">
             <span class="about-meta-label">Contact</span>
             <a class="about-meta-link" href="mailto:tadtapongc@gmail.com">tadtapongc@gmail.com</a>
+          </div>
+          <div class="about-meta-row" id="about-workspace-row" style="display: none;">
+            <span class="about-meta-label">Workspace</span>
+            <span class="about-meta-mono" id="about-data-dir">--</span>
+          </div>
+        </div>
+
+        <div class="about-update-box" id="about-update-box">
+          <div class="about-update-info">
+            <span class="about-meta-label">Updates</span>
+            <span class="about-update-status" id="about-update-status">Up to date</span>
+          </div>
+          <div class="about-update-actions">
+            <button type="button" class="btn btn-ghost btn-xs" id="btn-check-updates">Check now</button>
+            <button type="button" class="btn btn-primary btn-xs" id="btn-install-update" style="display: none;">Install &amp; restart</button>
+            <a class="btn btn-primary btn-xs" id="link-download-update" href="https://github.com/tadtapongc/RapidFOAM/releases/latest" target="_blank" rel="noopener noreferrer" style="display: none;">Download</a>
           </div>
         </div>
 

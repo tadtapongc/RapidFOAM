@@ -12,6 +12,7 @@ import os
 import re
 import shlex
 import shutil
+import sys
 import tarfile
 import tempfile
 import threading
@@ -25,8 +26,10 @@ log = logging.getLogger(__name__)
 try:
     import paramiko
     PARAMIKO_AVAILABLE = True
-except ImportError:
+    PARAMIKO_IMPORT_ERROR: Optional[str] = None
+except ImportError as _exc:
     PARAMIKO_AVAILABLE = False
+    PARAMIKO_IMPORT_ERROR = str(_exc)
     paramiko = None  # type: ignore
 
 
@@ -35,10 +38,18 @@ def _runtime_script_path(name: str) -> Path:
 
     Importing a runtime script would run its top-level code in the web server.
     """
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        bundled = Path(meipass) / "rapidfoam" / "runtime" / f"{name}.py"
+        if bundled.is_file():
+            return bundled
     spec = importlib.util.find_spec(f"rapidfoam.runtime.{name}")
-    if spec is None or not spec.origin:
-        raise FileNotFoundError(f"rapidfoam.runtime.{name} not found")
-    return Path(spec.origin)
+    if spec is not None and spec.origin and Path(spec.origin).is_file():
+        return Path(spec.origin)
+    direct = Path(__file__).resolve().parents[1] / "runtime" / f"{name}.py"
+    if direct.is_file():
+        return direct
+    raise FileNotFoundError(f"rapidfoam.runtime.{name} not found")
 
 
 def _synchronized(method):
