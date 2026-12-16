@@ -18,7 +18,7 @@ npm ci && npm test                                              # JSDOM front-en
 ```
 
 - 32 tests skip on Windows, mostly shell scripts ("Requires Linux bash") — CI runs them on Ubuntu.
-  Expect 1,079 Python tests and 182 JS tests (2026-12-16).
+  Expect 1,086 Python tests and 182 JS tests (2026-12-16).
 - OpenFOAM is not installed locally; nothing here can run a real mesh/solve. Verify
   generation with tests, dry runs and goldens; real runs happen on the SLURM cluster.
 
@@ -40,8 +40,12 @@ npm ci && npm test                                              # JSDOM front-en
   Python 3.6 (no annotations, stdlib only). Core package has zero runtime dependencies.
 - Ruff: E/W/F/I/B, line length 120. Keep imports sorted.
 - Mesh-changing heuristics stay **off by default** unless the user decides otherwise.
-- Web & Desktop: validate `case_name`/job ids with the regexes in `web/state.py`, `shlex.quote`
-  remote paths, keep CORS and the bind host local-only. Pass `creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)`
+- Web & Desktop: validate `case_name`/job ids with the regexes in `web/state.py` and SLURM/profile
+  fields with `config.validate_slurm_fields()`, `shlex.quote` remote paths, keep CORS and the bind
+  host local-only, and keep `_LocalSecurityMiddleware` (Host/Origin/Sec-Fetch-Site + desktop 256-bit
+  session token) and local `static/vendor/` JS (no external CDN `<script>` tags). SSH uses TOFU
+  host-key pinning (`~/.ssh/known_hosts`; never `AutoAddPolicy`) and never writes plaintext passwords
+  to disk on any OS (Windows DPAPI only). Pass `creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)`
   on Windows `subprocess` calls in `web/` (windowed `console=False` builds). Use Studio's themed
   `showConfirmDialog()` instead of native browser `confirm()`/`alert()`/`prompt()`. In
   `web/services/updater.py`, always pass explicit `velopack.HttpSource(VELOPACK_FEED_URL)` and never

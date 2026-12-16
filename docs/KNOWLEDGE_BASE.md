@@ -315,9 +315,14 @@ Files that run **outside** this package, on the cluster:
   to `window`.
 
 **Web security invariants:** validate every `case_name` with
-`CASE_NAME_REGEX` and every job id with `JOB_ID_REGEX` before touching disk
-or building a shell command; only serve logs in `ALLOWED_LOG_TYPES`; quote
-remote paths with `shlex.quote`; never widen CORS or the default bind host.
+`CASE_NAME_REGEX`, every job id with `JOB_ID_REGEX`, and every SLURM/profile field with
+`config.validate_slurm_fields()` before touching disk or generating scripts; only serve logs in
+`ALLOWED_LOG_TYPES`; quote remote paths with `shlex.quote`; keep `_LocalSecurityMiddleware`
+(rejecting non-local `Host`, cross-origin/cross-site mutating requests, and unauthenticated desktop
+`/api/*` requests via per-launch `HttpOnly; SameSite=Strict` cookie / `X-RapidFOAM-Token` header);
+keep Three.js/Chart.js bundled in `static/vendor/` (zero third-party CDN scripts); use SSH TOFU
+host-key pinning (`~/.ssh/known_hosts`, never `AutoAddPolicy`) and never persist plaintext passwords
+on any OS (Windows DPAPI only); never widen CORS or the default bind host.
 
 **Keep blocking work off the event loop.** The Studio is one async process:
 an SSH call, a file parse, `shutil.rmtree`, an STL read or `icacls` run inside
@@ -468,7 +473,7 @@ target / Custom coordinates (`updateDomainModeUI`; option labels from the factor
 
 | Suite | Command | Notes |
 | --- | --- | --- |
-| Python | `python -m unittest discover -s tests` | ~1,079 tests, a few seconds. Use the project `.venv` — the web tests fail to import without fastapi. Shell-script tests skip on Windows ("Requires Linux bash"); a plot test skips without matplotlib |
+| Python | `python -m unittest discover -s tests` | ~1,086 tests, a few seconds. Use the project `.venv` — the web tests fail to import without fastapi. Shell-script tests skip on Windows ("Requires Linux bash"); a plot test skips without matplotlib |
 | Coverage (CI gate) | `coverage run -m unittest discover tests && coverage report --fail-under=65` | |
 | Lint (CI gate) | `ruff check src tests` | rules E, W, F, I, B; line length 120; target py39 |
 | Types (informational) | `mypy` | `core`, `meshing`, `casegen` only; not blocking |
