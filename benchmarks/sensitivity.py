@@ -14,7 +14,7 @@ benchmark run is the baseline. The kinds:
 * ``grid`` (Stage 3): a mesh-refinement ladder (coarse / medium / fine at a fixed
   ratio). The report gives the observed order of accuracy and the Grid Convergence
   Index.
-* ``search`` (preset rebuild, README section 10): many settings changed at once.
+* ``search`` (mesh-setting study, README section 10): many settings changed at once.
   A ``space`` of settings with discrete values is sampled (a seeded Latin
   hypercube) into combinations, each run on every ``cases`` benchmark; each
   combination is scored as the mean over geometry families of the error points
@@ -1208,7 +1208,7 @@ def print_report(report: dict[str, Any]) -> None:
 # --------------------------------------------------------------------------------------
 
 # "reference": generated, run and reported with every combination, never scored or gated
-# (a published cost reference such as OpenFOAM's motorBike, preset_from_zero.md section 4).
+# (a published cost reference such as OpenFOAM's motorBike, mesh_setting_from_zero.md section 4).
 SEARCH_ROLES = ("tuning", "heldback", "budget", "reference")
 _SEARCH_RESERVED = ("case_name", "parallel", "fidelity")
 _SEARCH_THRESHOLDS = ("cl_weight", "tie_pts")

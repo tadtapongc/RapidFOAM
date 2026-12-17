@@ -55,7 +55,7 @@ src/rapidfoam/
 tests/              unittest suite, golden snapshots, js/ JSDOM tests
 benchmarks/         wind-tunnel validation cases (<name>/config.json + reference.json) + run_benchmark.py
   sensitivity.py    study tool: presets / variants / grid / mesh screens / preset searches
-  sensitivity/      current study only: notes/preset_from_zero.md (plan), drafts/, spaces/, layer_map.py;
+  sensitivity/      current study only: notes/mesh_setting_from_zero.md (plan), drafts/, spaces/, layer_map.py;
                     finished studies (specs, results/, notes/) in sensitivity/archive/ (still loadable by name)
   cfmesh/           cfMesh twin tool and wall_cells.py (first-cell heights); finished trial in cfmesh/archive/
   ev_car/, motorbike/  cost-only budget / reference cases (no tunnel data; prepare_geometry.py pins a SHA-256)
@@ -562,7 +562,7 @@ rules are in `benchmarks/README.md` §9–10. Search studies give each case a
 role: `tuning`, `heldback`, `budget` (gates cost) or `reference` (reported,
 never a gate). `discover_studies()` also finds `sensitivity/archive/*.json`
 (a current study of the same name wins); `--record` writes next to the spec.
-The active preset rebuild is `sensitivity/notes/preset_from_zero.md`: its
+The active mesh-setting study is `sensitivity/notes/mesh_setting_from_zero.md`: its
 Phase 1 (10 steps, pre-registered rules) must be followed as written.
 
 **Release** — bump `__version__` in `src/rapidfoam/__init__.py` (hatch reads

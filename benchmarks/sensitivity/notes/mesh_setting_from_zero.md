@@ -1,54 +1,11 @@
-# Preset rebuild from zero: study plan
+# RapidFOAM mesh-setting study from zero: study plan
 
 *Earlier studies (2026-12-16):* the specs, results and notes of the studies before this plan
 (`search_fast_r1`/`r2`, `search_standard_r1`, the screens, tet, wing, confirm, endplate and global
 layer studies, the cfMesh trial) are in `benchmarks/sensitivity/archive/` and
 `benchmarks/cfmesh/archive/`, unchanged. File names cited below without a path refer to them.
 
-**Status: approved by the user 2026-12-14 (revision 4, after three independent audits, §14). Search
-design and compute decided 2026-12-14 (one multi-objective search, §6 and §10). **Phase 0 under
-way (2026-12-16):** the domain, grading, §3.2 DrivAer and window checks are run and recorded (§6);
-the budget cases changed to the team's EV car and `motorBike` (§4); Phase 1 is drafted as ten
-dependency-ordered steps with its bar adopted (§6, §12 item 10) and **awaits the user's approval to
-run**; no Phase 1, 2 or later run has started. The remaining open decisions are listed in §12 and
-are settled before the rules they feed are frozen.** **Revision 5 (2026-12-16, before any run):** the
-user decided that core-hours spent finding the settings are not a constraint on the research; Phase 1
-coverage and the Phase 2/3 search are widened accordingly (§6, §10, §12 item 10), while the
-shipped-preset budget windows and cost model stay unchanged (preset selection is revised in
-revision 6). No Phase 1 or later result existed when revision 5 was written. **Revision 6
-(2026-12-16, before any run):** the search measures the
-whole feasible Pareto front only — the cost-range pool filter, reserved window batches and
-per-window finalist rule are removed; the preset(s) are chosen at the end from the measured front by
-an explicit owner decision (accuracy, robustness, wall-time/cost), with the budget
-windows kept as reporting bands (§6 Phases 2–3, §12 item 10). No Phase 1 or later result existed
-when revision 6 was written. **Revision 7 (2026-12-16, before any run; independent audit fixes):**
-the audit findings are applied: the step 3 screen is a 256-run regular resolution-V design (all main
-effects and two-factor interactions estimable; design matrix and alias matrix to be generated and
-frozen before step 3); held-out test cases are excluded from the
-preset decision (the preset(s) are frozen before Phase 4/5); budget windows are reporting bands only
-and no longer gates; one scalar cost axis is defined; the three stacks stay at point A's sizes with a
-feasible hardest corner; the thin-stack-ratio experiment is added to step 1; noise threshold,
-multiplicity, fallback ranking, cost/calendar arithmetic, stale text and tooling prerequisites are
-fixed (§6, §10, §12 item 10). No Phase 1 or later result existed when revision 7 was written.
-**Revision 8 (2026-12-16, before any run; second independent audit fixes):** the invalid
-six-run point-A thin-stack r probe is replaced by a candidate-point boundary experiment (r is a
-pool filter only, not a generator setting); force-noise S is defined for steps 7/9 and step 6 adds
-repeats on the remaining tuning groups; the main gate `minFaceWeight` is fixed at the ESI 0.05;
-bar rule 1's evaluator implementation is specified; step 3 follow-up is restricted to main effects
-with an explicit decision table; step 2 sweeps all five iteration budgets; step 5 fallback triggers
-at A or B with cost re-estimated from measured A/B mesh costs; isolated wheel is test-only with a
-declared test-case contingency; §10 arithmetic/terminology and missing-cost/reference-point rules
-are fixed; front confirmation and V&V operations are defined; step 9 tooling/saturated-factorial/
-failed-level rules are fixed; stale Varney/plan/draft/README text is swept. No Phase 1 or later
-result existed when revision 8 was written. **Revision 9 (2026-12-17, before step 1; pre-step-1
-smoke/pilot decisions):** the hardest stack is y⁺ 46, 12 layers, 1.05 (was 51.8, which failed the
-bar on Windsor in the pilot); point B on the EV car is re-picked to `surface_size` 0.0018 (0.0016
-gave 18.91 M cells before layering, outside 8–18 M); the four layer-screening candidates stay as
-declared; pilot and smoke results are recorded in §6. No Phase 1 or later result existed when
-revision 9 was written (smoke/pilot numbers are tooling/feasibility only). **Revision 10 (2026-12-17, before step 1; independent Audit 6 fixes):** step-3 manifest applies the 256 design rows and the artifact now freezes factor→low/high level mapping; rotating-wheel smoke is a full-wheel domain (the earlier smoke was a half-model bug and must be re-run); solved steps 7–9 take the frozen final settings and convergence monitor/end-time (no hard-coded 800); mesh-stability refinement co-refines the y⁺ target/layer stack by the same factor and rejects infeasible refinements explicitly; V&V 20 conversion fixed (`u_num = GCI/k95`, k95 = 2; validation uses the matching 95% expanded `U_val = 2 u_val`); front-confirmation candidate count/cost fixed (k = 3 per cost level, up to 24, band tops are wall-time labels; §10 updated); owner may choose only confirmed, gate- and stability-passing candidates; noise fallback defined when anchors fail; Phase-2 pool filters (including `cells_per_length` 5–100) declared; full step-3 decision/step-4 objective/ties/caps/Phase-4 ladder/`u_input` rules defined; step-9 `l0=l1` levels and failed-level rule fixed; repeatability noise repeats use five distinct core counts 16/24/32/40/48; every point-B run has ≥96 GB; `auto_gap` opens only after the cluster-side cells-inside-`gapLevel` check; README §10 and stale text/pilot-record cleanup; §12 open items completed. It replaces the round 3 plan (`preset_bayes_search.md`), which
-is kept as the record of what was planned before, with only a superseded note added at its top. `search_standard_r1` was stopped by
-the user on 2026-12-14 at 9 of 210 runs (`search_standard_r1.md`); its runs are not used here
-(§2).
+**Status (revision 11, 2026-12-17, before step 1).** This revision renames the study and document from "preset rebuild from zero" to "mesh-setting study from zero" and replaces the accumulated open-decision/revision log with the current decisions in §12. No rule, threshold, reference value, design choice or run result is changed from revision 10. Revision 10, its audit record and all earlier revisions are preserved at annotated tag `preset-from-zero-v10` (commit `4f2cc3ebfc40d698c869086d0a4e61609c1acb42`). Phase 0 preparation is recorded in §6; Phase 1 awaits the user's approval to run, and no Phase 1, 2 or later production run has started (pre-step-1 pilot/smoke numbers are tooling/feasibility only). Later phases are written and frozen before their runs.
 
 This study is meant to be published (arXiv preprint + Zenodo archive, §11). Everything below is
 written so that a reviewer can check every choice: each fixed value names its source and how
@@ -59,7 +16,9 @@ governs.
 ## 1. Purpose and research questions
 
 RapidFOAM ships three mesh presets (`fast`, `standard`, `fine`) that a Formula Student team runs
-on its own cars without tuning. The study asks:
+on its own cars without tuning. The study is designed to measure the mesh settings first; no
+preset is fixed in advance, and any shipped preset(s) are chosen only at the end from the
+measured front (§6, Phase 3). The study asks:
 
 - **RQ1.** Across the cost range, which mesh settings give the most accurate forces across
   different kinds of body, judged against wind-tunnel data?
@@ -327,7 +286,7 @@ them), and a near-wall-resolved set-up for the wings only (presets would depend 
 Re-drawn with the narrowed range (same trial seed): 5,314 of 16,384 points (32.4 %) are
 feasible; by y⁺ band, 80 % of points with y⁺ 30–47.5, 40 % at 47.5–65, 10 % at 65–82.5 and none
 above 82.5, so the draft upper bound of 100 is unreachable on the wings; this informs the y⁺ upper
-bound, since set to 80 (§12, item 3, and the y⁺ paragraph above).
+bound, fixed at 80 (the y⁺ paragraph above).
 
 **`standard` window check (Phase 0 result, 2026-12-15).** Four points of the draft ranges
 (`sensitivity/spaces/standard_window_check.json`) were meshed on the DrivAer half car, set up as
@@ -621,7 +580,7 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
   Gaussian-process noise and the tie band. The repeats run on both CPU node types, which gives
   the speed factor that converts slower-node wall times to the reference node (§6). The same runs, with the c09-era budget runs
   (`search_fast_r2.md`), fit the frozen cost function (below) and test whether each budget window
-  is feasible (§12).
+  is feasible (§6).
 
   **Design (DRAFT 2026-12-15, revised the same day; not approved; `sensitivity/spaces/repeatability.json`).**
   - *Points.* **A** = the window check's `middle` point (measured: 2.2 M DrivAer cells, 74 % layer
@@ -1017,7 +976,7 @@ Zenodo version 1. Later phases' rules are added as further versions before their
 **DRAFT (2026-12-16, written at the user's request; nothing run).** The bar, noise rule, cap margin,
 objective and screen levels were adopted by the user the same day, the solver, scheme, shell and
 `auto_gap` checks were added the same day, and the steps were put in dependency order the same day
-(§12 item 10); the design as a whole still needs approval to run, and each step's open values are
+(§6, §12); the design as a whole still needs approval to run, and each step's open values are
 declared before that step. Steps 1–5 test the mesh controls; steps 6–10 measure noise and cost on
 the final meshes and test the other foundations every search point stands on (the schemes, the
 solver set, the distance shells and the budget window). Each step's rules
@@ -1564,7 +1523,7 @@ the base; counted once, revision 10), 3,200–4,200, 2,650, 750, 10,700 and 300�
 smoke run, and about 3,200–4,200 more only if step 7 changes the schemes or the wall function.
 With the worst-case fallback and step-7 re-run the upper bound is about 114,000 core-hours.
 Core-hours are not a constraint
-on the research (user, 2026-12-16, §12 item 10), so these figures are reported for planning and the
+on the research (user, 2026-12-16, §12 standing decisions), so these figures are reported for planning and the
 calendar becomes the practical limit: about 16–21 days at the full 192-CPU QoS cap before queueing
 (74,000/192 ≈ 385 h; 95,000/192 ≈ 495 h) for the base range, up to about 25 days with both
 contingencies; steps 3 and 4 alone (13,824–19,008 mesh runs including up to 576 follow-up runs)
@@ -1985,130 +1944,26 @@ step 10); Varney DrivAer is out of scope (revision 7).
   allow, otherwise as §8.
 - **Citation:** a `CITATION.cff` in the repository pointing at the DOI.
 
-## 12. Open decisions (user)
+## 12. Decisions and open items
 
-1. ~~Approve this plan as the replacement for round 3~~ — approved 2026-12-14.
-2. ~~The core-hour cap for the search~~ — none (user, 2026-12-15, §10).
-3. ~~The upper bound for the built y⁺~~ — 80 (set 2026-12-15 at the user's request, §3.4).
-4. ~~Who reviews the draft and endorses the arXiv submission~~ — the user's professor
-   (2026-12-15; endorsement eligibility to confirm before the write-up, §11).
-5. ~~The reference node type~~ — the faster node type, `cpu-sr850-01`, with slower-node times
-   converted by a measured speed factor (user, 2026-12-15, §6).
-6. ~~Initial design size~~ — 96 points (user, 2026-12-15, §6 Phase 2); revised to **256 points** in
-   revision 5 (2026-12-16, §12 item 10).
-7. ~~The initial-design selection rule~~ — greedy MaxPro (user, 2026-12-15, §6 Phase 2).
-8. Shipping (open until results exist, Phase 3): if the chosen presets use the ground-gap box (or the study's shell rule or y⁺
-   branch), whether the shipped presets turn those options on. Project rule: mesh-changing
-   features stay off by default unless the user decides otherwise.
-9. ~~Budget case~~ — the team's EV half car (binding, private) with OpenFOAM `motorBike` as a
-   published reference; the DrivAer notchback retired from the role; `auto_gap` stays on with a
-   reopen rule (user, 2026-12-16, §4, §3.3).
-10. Phase 1 (draft 2026-12-16, §6). **Adopted by the user 2026-12-16, before any run:** the bar
-    (no fatal mesh; coverage ≥ 80 %; layer thickness built ≥ 50 % of target, face-weighted; at most
-    5 faces with skewness > 4 per 10,000 wetted faces), noise from three repeats per anchor (2× the
-    spread), the 1.5× cap margin, the worst-geometry objective with mean coverage as tie-break, and
-    `min_thickness_ratio` 0.35 / 1.0 in the screen. **Added by the user 2026-12-16, before any run:**
-    the numerical-scheme check (step 7), solver robustness solved on all study geometries (12 from
-    revision 5; step 8), the
-    distance-shell check (step 9), the divergence fallback proposal, and the Phase 0 rotating-wheel
-    task; then the weighting-robustness check (§5; the alternative weightings declared before
-    Phase 2), the realised-y⁺ > 100 report (§3.4; whether it becomes a gate, before Phase 2), the
-    `auto_gap` settings check (step 2 (b)), the inlet-turbulence probe (step 8; any change before
-    Phase 2), and **the dependency order of the ten steps** (early solves in step 1, `auto_gap` in step
-    2, repeatability moved from Phase 0 to step 6, scheme choice before robustness, the EV window check
-    moved from Phase 0 to step 10); and, after the full settings audit, **seven more**: the widened step 3
-    screen (16 settings in 32 runs, superseded by the 256-run design in revisions 7–8: two-pass on/off, layering gate, relaxed tier,
-    `detectExtrusionIsland` and the four agreed layer settings added), layer stacks in steps 3–4
-    (three from revision 5),
-    the step 5 point-B rule, the wall function in step 7, the seven-setting step 9, the benchmark
-    assumptions (listed in Phase 0, run in step 10 (a)) and the ignored `maxAlignedCells` key (§3.5);
-    then **the order fixes**: point B confirmed on the EV car in the smoke tests, the hardest stack
-    declared before step 1 with its noise measured there, final iteration caps set in step 5, step 6
-    re-run if step 7 changes the numerics, the step 9 meshes checked against the bar, and the
-    benchmark-assumption runs moved to step 10 (a). **Revision 5 (decided by the user 2026-12-16,
-    before any run):** core-hours spent finding the settings are not a constraint on the research
-    (preset budget windows, cost model and Pareto selection unchanged): Phase 1 covers all 12 study
-    geometries and three layer stacks (point A, middle, hardest) with the hardest stack declared before
-    step 1; 64-run screen (step 3; superseded by the 256-run design in revision 7) with a third-level follow-up for non-trivial effects;
-    every setting that matters optimised (step 4) at 64 Sobol points on all 12 geometries and three
-    stacks; step 6 five repeats (timing/cost kept); step 7 schemes/wall function on all 12 study
-    geometries; step 8 robustness on all 12; step 9 full 2^7 factorial; Phase 2 initial design 256
-    points, Phase 3 up to 12 batches and three finalist re-runs; step 2 budgets chosen safely past the
-    plateau. The `max_surface_level` check is done (no point capped, §6 Phase 0); the layer-thickness
-    reader and realised y⁺ > 100 share are implemented. **Revision 6 (decided by the user 2026-12-16,
-    before any run):** the search measures the whole feasible Pareto front only — the predicted
-    EV-car cost-range pool filter (Phase 2), the reserved window batches and the per-window finalist
-    rule (Phase 3) are removed; front confirmation spans reported cost levels; the preset(s) are
-    chosen at the end from the measured front by an explicit recorded owner decision (accuracy,
-    robustness, wall-time/cost), with the budget windows kept as reporting bands. **Revision 7
-    (2026-12-16, before any run; independent audit fixes):** step 3 is a 256-run design with all main
-    effects and 120 two-factor interactions estimable and a frozen alias matrix (no 64-run
-    resolution-V claim); held-out test cases removed from the preset decision and the preset(s)
-    frozen before Phase 4; budget windows removed from the gates; scalar cost axis defined
-    (64-core reference-node core-hours, frozen with Phase 2 rules); three stacks at point A sizes
-    with hardest feasible y⁺ 51.8, 12 layers, 1.05 (surface_size unchanged); middle y⁺ 46, 10 layers,
-    1.10; thin-stack-ratio experiment in step 1 at EV ratio grid 0.07–0.17; noise threshold T = 2×S
-    with consistency rule and third-level follow-up; joint 64-point fallback for step 5; step 2
-    plateau rule with single-count sweeps; step 6 rebuilt five-repeat design (cost 3,000–4,000
-    core-h); step 7 2×2 scheme/wall-function design on 12 geometries; step 9 five geometries,
-    640 solves, interactions in rule; LOGO proxy selection rule; Phase 2/3 mechanics list; tuning
-    set frozen at 10 cases (Varney/new wing out of scope); cost/calendar arithmetic corrected
-    (73,000–97,000 core-h Phase 1; 15–21 days at the full cap); bar rule 1 aligned with evaluator;
-    tooling prerequisites listed; stale text swept. **Revision 8 (2026-12-16, before any run; second
-    independent audit fixes):** r is confirmed as a pool filter only; the invalid point-A six-run
-    probe is replaced by six candidate points spanning r 0.07–0.17 on EV + Zerihan + Tyrrell
-    (18 mesh runs, ~100 core-h); force-noise S<sub>force</sub> defined from step 6 (five repeats on
-    Ahmed 25° + EV at A/B, three repeats at point A on Tyrrell h/c 0.112, Zerihan datum h0158,
-    Windsor nw), T<sub>force</sub> = 2×S<sub>force</sub>; main gate fixed at ESI minFaceWeight 0.05
-    (Phase 0 checks used 0.02, recorded); step 3 follow-up restricted to main effects with a
-    clear-positive/clear-null/borderline decision table; step 2 sweeps all five iteration budgets
-    (276 runs, ~1,100 core-h); step 5 fallback triggers at A or B, cost 3,000–14,000 core-h
-    re-estimated from measured A/B costs; isolated wheel test-only with RQ3 contingency; phase-4/5
-    V&V operations defined (h=(V/N)^(1/3), u_num=GCI/Fs, u_input half-range/√3); front-confirmation
-    mechanics and decision-record template defined; step 9 generator support, saturated factorial and
-    failed-level rule defined; scalar-cost missing/failed rule and proposed numeric reference point
-    (15 points, log 256 core-h); cost/calendar 74,000–95,000 core-h base, ~16–21 days at full cap;
-    stale Varney/plan/draft/README text swept; tooling prerequisites updated. **Revision 9 (2026-12-17,
-    before step 1; pre-step-1 pilot decisions from real runs):** the smoke and pilot cases listed in
-    §6 *Pre-step-1 pilot* were run on the cluster (tooling/feasibility only; numbers not used by any
-    scoring rule). Decisions before step 1: the **hardest stack** is changed from y⁺ 51.8 to **y⁺ 46,
-    12 layers, expansion 1.05** (Windsor pilot: y⁺ 51.8 fails the bar there, 79.96 % coverage and
-    46.81 % thickness built; y⁺ 46 clears it with margin, 85.80 % and 54.97 %, and remains harder
-    than middle); **point B is re-picked** from `surface_size` 0.0016 to **0.0018** (EV car at the
-    original B reached 18,914,882 cells before layering, outside the declared 8–18 M range; at 0.0018
-    the EV car is inside the 10–15 M target and 8–18 M range, exact count in §6); the **four layer
-    screening candidates are kept as declared** (0.5/0.8, 30/45, 90/130, 3/10: all built in the
-    Tyrrell and EV pilot; `maxFaceThicknessRatio` 0.8 gave a mesh identical to 0.5 on both cases and
-    `slipFeatureAngle` 45 a near-identical one, while `minMedialAxisAngle` 130 lost coverage and
-    `nSmoothNormals` 10 raised EV coverage but lowered Tyrrell coverage and thickness — the screen
-    decides their effects). Smoke results are recorded in §6. **Revision 10 (2026-12-17, before
-    step 1; Audit 6 fixes):** step-3 manifest applies the 256 design rows and the artifact freezes
-    factor→low/high levels; rotating-wheel smoke is a full-wheel domain and must be re-run; steps
-    7–9 carry the frozen final settings and convergence monitor/end-time; mesh-stability refinement
-    co-refines y⁺/stack (feasibility-preserving); V&V 20 conversion changed to `u_num = GCI/2` and
-    validation criterion `|E| ≤ U_val = 2 u_val`; front confirmation is up to k = 3 × 8 = 24
-    candidates with §10 cost updated; shipped presets must be confirmed/stable; noise fallback
-    completed; Phase-2 pool filters declared; step-3/4 rules, caps/plateau, Phase-4 ladder, u_input,
-    step-9 levels/failed rule, repeatability five distinct core counts, 96 GB point-B floor,
-    README §10 and pilot-record cleanup fixed. **Still open:** approval of the design as a whole for
-    running; the step 4 ranges (before step 4); the step 2(b) rules and step 7–9 second-level values
-    (before their steps); the seven second levels of step 9 (before step 9); the scheme set and
-    wall function (after step 7 and before step 8); the bracketing values of each benchmark
-    assumption (before step 10); keeping or dropping the divergence fallback (before Phase 2, unless
-    step 1 or 8 makes it mandatory); whether the realised y⁺ > 100 share becomes a gate (before
-    Phase 2); the inlet-turbulence choice if the step-8 probe is below half the inlet value (before
-    Phase 2); the two or three alternative weightings (before Phase 2); and running the
-    cluster-side cells-inside-`gapLevel` check on real meshes (exporting `cellLevel` and ASCII
-    `ccx/ccy/ccz` when a case diverges). The step-8 probe, the deterministic Phase-1 rule
-    evaluators (`benchmarks/phase1_rules.py`), the `gapLevel` checker and the benchmark
-    uncertainty/inlet-turbulence fields are implemented and tested in revision 10.
-    `multiRegionFeatureSnap` is
-    fixed per benchmark (multi-region STL cases true, single-region false, recorded; decided
-    revision 10); the k-ω SST coefficients and §3.2 boundary conditions are fixed as declared in
-    §3.2 (not open). The isolated wheel is test-only (decided revision 8; the EV car stays one
-    solid, decided 2026-12-16); the Phase 2/3 mechanics are frozen with the Phase 2/3 rules; and
-    the Zenodo deposit of the plan with these rules before step 1 (user's step; fallback: an
-    annotated git tag on the commit holding them).
+This section lists the **current** decisions and open items only. The complete revision-10 plan (its revision log and Audits 1–6) is preserved unchanged at annotated tag `preset-from-zero-v10` (commit `4f2cc3ebfc40d698c869086d0a4e61609c1acb42`).
+
+**Standing decisions (current).** The study purpose and research questions (§1), benchmark roles (§4), scoring and gates (§5), ten-step Phase 1 design (§6), outcomes (§7) and cost rules (§10) are those stated in this plan. Core-hours spent finding the settings are not a constraint on the research; the measured error–cost Pareto front is the primary outcome for RQ1; the search covers the whole feasible front; preset selection happens only after Phase 3 and front confirmation and before Phase 4/5. Multi-region feature snap is fixed per benchmark (multi-region STL cases true, single-region false); the k-ω SST coefficients and §3.2 boundary conditions are fixed as declared in §3.2; the isolated wheel is test-only with the RQ3 contingency; the EV car stays one solid with static wheels; Phase 2/3 mechanics are frozen with the Phase 2/3 rules. The frozen machine identifier remains `preset_from_zero` for the study/draft/spec files; `mesh-setting study from zero` is the human-readable study and document name.
+
+**Open decisions (owner, before the step or phase named):**
+1. Shipping (open until results exist, Phase 3): if the chosen presets use the ground-gap box (or the study's shell rule or y⁺ branch), whether the shipped presets turn those options on. Project rule: mesh-changing features stay off by default unless the owner decides otherwise.
+2. Approval of the Phase 1 design as a whole for running; each step needs its own go-ahead before its runs.
+3. The step 4 ranges (before step 4).
+4. The step 2(b) rules and step 7–9 second-level values (before their steps).
+5. The seven second levels of step 9 (before step 9).
+6. The scheme set and the wall function (after step 7 and before step 8).
+7. The bracketing values of each benchmark assumption (before step 10).
+8. Keeping or dropping the divergence fallback (before Phase 2, unless step 1 or 8 makes it mandatory).
+9. Whether the realised y⁺ > 100 share becomes a gate (before Phase 2).
+10. The inlet-turbulence choice if the step-8 probe is below half the inlet value (before Phase 2).
+11. The two or three alternative weightings (before Phase 2).
+12. Running the cluster-side cells-inside-`gapLevel` check on real meshes (exporting `cellLevel` and ASCII `ccx/ccy/ccz` when a case diverges).
+13. Freezing the Phase 2/3 mechanics and rules before Phase 2, and depositing each phase's rules on Zenodo before its runs (the plan and Phase 1 rules before step 1; owner's step; fallback: an annotated git tag on the commit holding them).
 
 Every later phase still needs its own go-ahead after its rules are written.
 
@@ -2143,152 +1998,6 @@ Every later phase still needs its own go-ahead after its rules are written.
 
 ## 14. Audit record
 
-**Audit 1 (2026-12-14).** An independent reviewer (a fresh agent with no context from the
-planning conversation, read-only) checked the revision-1 draft against the repository and the
-cited sources. Its repository claims were re-checked before any change (presets override,
-layering-gate overlay, metre-floored wake padding, `auto_gap` default, grid-study ratio from
-background cells, no porous-media support: all confirmed). Findings and what changed:
+Revision 11 changes the study/document name and the presentation of decisions; it alters no rule, threshold, reference value, algorithm or result. The complete revision-10 plan (its revision log and Audits 1–6, including every finding and fix) is preserved unchanged at annotated tag `preset-from-zero-v10` (commit `4f2cc3ebfc40d698c869086d0a4e61609c1acb42`).
 
-| Finding | Severity | Change in revision 2 |
-| :--- | :--- | :--- |
-| Mesh error can cancel turbulence-model error when tuning against data | critical | §1 risk statement; mesh-stability gate on finalists (§6 Ph3); numerical-error labelling (§7); extrapolated values reported |
-| Surface size in metres is not portable across model scales | critical | all sizes relative to L (§3.4); Reynolds-number and component-scaling limits (§9) |
-| Cost 3–5× the approved budget | critical | §10 rewritten with assumptions and options; user decision required |
-| "Test" cases were seen before or are in-family | critical | test set = diffuser and wheel only; others relabelled in-family; Phase 1 excludes test geometries (§4, §3.2) |
-| Varney DrivAer: asymmetric, porous radiator, no CAD, tunnel domain | major | feasibility check before costing or counting (§4); full model if built |
-| V&V 20 incomplete (u<sub>input</sub>, standard vs expanded uncertainty, fit vs validation) | major | §6 Ph4–5 |
-| Selection bias and run noise | major | repeatability runs (Phase 1 step 6), GP noise term, finalist repeats, tie band, node-normalised budget (§6, §8) |
-| Bayesian optimisation vs Sobol claim unsound | major | claim dropped; optional labelled in-silico replay (§6 Ph3) |
-| Leave-one-group-out optimistic, threshold missing | major | described as selection-only; threshold frozen with Phase 3 rules (§6 Ph5) |
-| No outcomes or analysis plan; pre-registration after Phase 1 | major | §7 added; deposit before Phase 1 (§6, §11) |
-| Score ignores `fast`'s trend promise; Tyrrell C<sub>L</sub>-only rule and non-converged runs undefined | major | trend score, C<sub>L</sub>-only note, non-converged rule (§5) |
-| Settings missing from the four groups | major | §3.2 and §3.3 completed |
-| Preset table silently overrides tutorial values | major | explicit overrides and dictionary check (§3.2, §6 Ph0) |
-| Layering gate no longer relaxes non-orthogonality | major | stated explicitly (§3.3) |
-| y⁺ claims overstated; Ansys misattributed | major | §3.4 reworded; realised y⁺ distribution reported |
-| Grid ladder infeasible near the y⁺ edge; ratio from background cells | major | ladder coarsened from the preset, per-rung feasibility, h from realised cells (§6 Ph4) |
-| Strength labels too strong | major | relabelled (§3.2) |
-| Mixed-variable GP and Sobol details | major | §6 Ph2–3 |
-| Minor: §13 missing, Windsor TI exception, discard reasons per round, domain rule scope, base-cell rounding, stop rule on predicted score, citations, literature review, symmetry reference, NC licences | minor | all fixed in place |
-
-**After the audit (2026-12-14):** the user chose one multi-objective search with a Pareto front
-(§6, §10) over the two-search design; the hypervolume stop rule and qNEHVI acquisition (BoTorch, in an Apptainer
-container on the cluster, also decided that day) replace the
-single-objective rules. That design was audited separately (audit 2, below).
-
-Not adopted as written: the reviewer's suggestion of a numerical-error penalty in the objective
-itself is replaced by the finalist mesh-stability gate, which costs less and is simpler to
-pre-register.
-
-**Audit 2 (2026-12-14), the multi-objective search design.** A second fresh, read-only
-reviewer checked the design added after audit 1, against the plan, the earlier run logs and
-BoTorch's source and documentation. The budget evidence was re-checked before any change
-(`search_fast_r2.md`: `c09` 1.66 M cells, 0.74 h; c05 and c01 2.55–2.60 M cells, 1.17–1.18 h on
-the slower node; confirmed). The BoTorch API findings were taken from the reviewer's reading of
-the library source and are to be confirmed in the Phase 0 dry run.
-
-| Finding | Severity | Change in revision 3 |
-| :--- | :--- | :--- |
-| `fast` window may be empty; cells alone do not predict wall time | critical | wall-time/cost bands reported on the front (revisions 6–7); reference node; bands not gates; preset chosen at the end |
-| Cost was a prediction from other geometries | critical | DrivAer meshed for every point; cost a frozen deterministic function; log cost (§6) |
-| Search error and `fast` selection score differed | critical | one search error (primary + w × trend) for all presets (§5) |
-| Infeasible y⁺ cannot be excluded inside BoTorch's mixed optimiser | major | feasible candidate pool, discrete optimisation (§6) |
-| Linear-cost hypervolume misplaces samples | major | log cost, bounded cell range, one reserved batch per window (§6) |
-| Noise fixed to repeat variance understates mesh jumps | major | learned noise with that variance as lower bound; LOO calibration (§6) |
-| qNEHVI superseded by its log form | major | qLogNEHVI, Ament et al. 2023 (§6, §13) |
-| No native classifier for the failure constraint | major | two routes tested in Phase 0, one frozen; failure defined per point (§6) |
-| Reference point and stop rule unreliable under noise | major | domain-based reference point; posterior-mean hypervolume; noise-based threshold; core-hour cap (§6) |
-| Spend not controlled by the acquisition | major | frozen core-hour cap, spend per batch (§10) |
-| Averaging with one repeat keeps the winner's curse | major | rank on two fresh runs only; tie band from repeat SD; bias estimate reported (§6) |
-| RQ2 indices trivial over the whole range; inputs dependent | major | indices per window, Shapley effects, posterior-sample intervals (§7) |
-| Minor: integer handling, Sobol replacement, "jointly" wording, reproducibility claim, stale text, leave-one-group-out re-derivation, tuning set frozen before Phase 2 | minor | fixed in place (§6, §8, §13); the tuning set, including the Varney decision, is frozen before the Sobol design |
-
-**After audit 2 (2026-12-14), audited in audit 3 below:** budget windows decided (wall time binds, §6);
-near-wake level and length made relative, the length searched over about 0.5–2 L (§3.4);
-RapidFOAM-only settings declared (§3.3); the ground-gap box added as a 10th searched setting
-(§3.4), with distance shells, the wake-box start and fixed-floor refinement declared (§3.3).
-
-**Audit 3 (2026-12-14, clean subagent, changes since audit 2 only).** 2 critical, 12 major,
-7 minor. Repo and geometry claims re-checked before fixing.
-
-| Finding | Severity | Fix |
-| :--- | :--- | :--- |
-| Ground-gap box undefined where the lowest point is the ground (stilts, pins, wheels, plinths) | critical | box defined from named body parts; supports split into own STLs; not applied on the wheel (§3.4) |
-| Box would switch on for Tyrrell freestream (0.75 m above a moving ground), adding millions of cells | critical | applied only when min gap / L<sub>f</sub> < 0.5 (§3.4) |
-| Wake length "/ L" does not match the code, which multiplies L<sub>f</sub> | major | stated in L<sub>f</sub>, range 0.5–3, total box length stated (§3.4) |
-| Benchmarks carry tuned mesh keys that would override the search | major | stripped in Phase 0, override asserted (§6) |
-| Distance-shell row mixed two rules | major | one rule in bulk-surface cells and level offsets (§3.3) |
-| Floor refinement: Ahmed missing; ground-gap box changes floor cells | major | Ahmed added; floor under the body declared part of the setting (§3.3, §3.4) |
-| y⁺ estimate switches to laminar Blasius on Tyrrell only | major | turbulent branch forced for the study; attribution marked to confirm (§3.3) |
-| Budget evidence confounded by node type; `fast` 3–5 M target unreachable on the slower node | major | nodes stated, target expectation revised, reference node added to §12 (§6) |
-| Wall time not measurable as written; §6 and §8 freeze points disagree; one cost fit for two core counts | major | budget-run protocol; one freeze point (Phase 2); cost fitted per core count with a standard-size run (§6, §8) |
-| Pool filtered on undefined "predicted cells" | major | frozen cell-count model from DrivAer snappy-only meshes (§6) |
-| Ground-gap range had no "off" | major | "off" added as a value (§3.4) |
-| Offsets "below the finest level" ambiguous; most faces sit at l0 | major | l0 = l1 − 1 fixed; wake and ground-gap offsets from l0, edge from l1 (§3.4) |
-| Underside varies along the body; one box from the lowest point misses ramps | major | box top at the highest underside point, capped (§3.4) |
-| 10 dimensions, 64 points; Sobol order lost after filtering | major | MaxPro selection from the 256-point pool (revisions 5/7); limit stated (§9) |
-| Wrong line cites for the 0.6 start; "full-span wing"; Altair wording; shipping decision; freeze points; ground_z reuse | minor | fixed (§3.3, §3.4, §12) |
-
-**Audit 4 (2026-12-16, independent research-methodology audit subagent, read-only; revision 5–6 plan).**
-2 critical, 18 major, 6 minor findings, all applied in revision 7 before any Phase 1/2 result. The
-critical findings were the impossible 64-run resolution-V 16-factor claim (replaced by a 256-run
-resolution-V design, matrix and alias matrix to be frozen before step 3) and the use of held-out test cases in the end-of-study preset
-decision (removed; the preset(s) are frozen before Phase 4). Major findings fixed in revision 7:
-budget-window/gate contradiction, undefined scalar cost axis, hardest-stack confounding by
-`surface_size`, missing thin-stack-ratio experiment design, undefined step 5 fallback, noise/
-multiplicity definitions, stale repeatability design/cost, Phase 1 and §10 arithmetic/units,
-tuning-set not frozen (Varney/new wing made future work), step 9 on only three geometries,
-undefined LOGO proxy, Phase 2/3 mechanics list, code-plan gaps, bar rule 1 vs evaluator,
-anchor ambiguity, stale revision-4/5 text. Verified independently: `max_surface_level` check, the
-thickness and y⁺>100 readers, feasibility of point A/B/middle stacks and of the hardest corner
-(`surface_size` 0.0034 / y⁺ 80, withdrawn as a stack), EV/motorBike geometry facts.
-
-**Audit 5 (2026-12-16, fresh independent research-methodology audit subagent, read-only, web search
-allowed; revision 7 plan + code).** 1 critical, 15 major, 2 minor findings, all applied in revision
-8 before any Phase 1/2 result. Critical: the r experiment could not work (r is a pool filter, not a
-generator setting; six point-A runs identical and ratios outside 0.07–0.17) — replaced by the
-candidate-point boundary experiment. Major: force-noise S undefined for steps 7/9 (defined with
-additional step-6 repeats); minFaceWeight contradiction (fixed at ESI 0.05); bar rule 1 evaluator
-implementation gap (specified as prerequisite with tests); step-3 follow-up cost omitted interactions
-(follow-up restricted to main effects with decision table); step 2 missing cap sweeps (added);
-step 5 fallback/cost gaps (trigger A or B, re-estimate from measured costs); tuning/test-case
-conflict (isolated wheel test-only, RQ3 contingency); §10 arithmetic/terminology/missing-cost
-(arithmetic corrected, missing-cost rule, numeric reference point); front-confirmation mechanics
-(defined); step 9 missing generator options/saturated design/failed-level rule (defined);
-V&V definitions (defined); stale text/data (swept or listed as prerequisites); auto_gap detection
-implementation (prerequisite); step 2/4/7 operational ambiguities (specified). Web-verified: a
-regular 256-run resolution-V design for 16 factors exists (optimal binary [16,8,5] code; rank 137
-orthogonal model matrix) and 256 is the minimum regular run count; BoTorch MixedSingleTaskGP and
-qLogNEHVI, Daulton 2021, Ament 2023, MaxPro 2015, Loeppky 2009, Celik 2008, ASME V&V 20 conventions,
-OpenFOAM v2606 tutorial values/ESI gate/k-omega SST coefficients/Spalding wall function; MaxPro
-implementation is a greedy heuristic (labelled).
-
-**Audit 6 (2026-12-17, fresh independent three-reviewer audit, read-only, plus online source
-verification and local code/arithmetic checks; revision 9 plan + code + pilot artifacts).** Four
-critical, major and minor findings, all applied in revision 10 before step 1 (no Phase 1 result
-existed; pilot numbers only). Critical: step-3 manifest ignored the 256 design rows and the artifact
-lacked factor→level mapping; rotating-wheel smoke was generated as a half model (symmetry on the
-lateral face; forces doubled; must be re-run); solved steps 7–9 ignored the frozen convergence
-numbers/final settings and hard-coded 800 iterations; mesh-stability refinement made about half the
-feasible pool fail y⁺ buildability (now co-refines y⁺/stack and rejects infeasible refinements).
-Major fixes: manifest propagation of step-2/3/final settings; step-5 point-B fallback uses B; step-7
-separate grad(U)/grad(k)/grad(ω) schemes and defined current U scheme; step-9 l0=l1 levels,
-far-wake bit and bulk_level_offset frozen; V&V 20 conversion `u_num = GCI/k95` (k95=2) and validation
-`|E| ≤ U_val = 2 u_val`; front confirmation k=3 per cost level (up to 24) and §10 arithmetic;
-shipped presets restricted to confirmed/stable candidates; noise fallback hierarchy; Phase-2 pool
-`cells_per_length` filter declared (21.9 % of cube); complete step-3 decision table and step-4
-objective/ties; cap/plateau rules; Phase-4 ladder feasibility/fallback and `u_input` propagation;
-repeatability five distinct core counts 16/24/32/40/48; 96 GB point-B memory floor; draft layering
-nSmoothScale 4; EV prepare script checksum enforced; `auto_gap` gapLevel caveat, step-8 probe and
-benchmark reference uncertainty fields listed as prerequisites; README §10 and stale
-documentation/pilot-JSON cleanup. Web-verified: OpenFOAM v2606 `minMedialAxisAngle` and ESI
-`meshQualityDict` (65/20/4/80, minFaceWeight 0.05), `motorBike` tutorial layer values, BoTorch
-`MixedSingleTaskGP`/`qLogNEHVI`, MaxPro criterion, Celik et al. (2008), NIST IR 8298 `u_h = GCI/k`
-with k=2. Local verification: step-3 artifact rank 137 orthogonal, min defining-word weight 5;
-manifest counts; pilot JSON numbers; no private geometry tracked. Revision 10 also implements and
-tests the step-8 inlet-turbulence probe, the deterministic Phase-1 rule evaluators
-(`benchmarks/phase1_rules.py`) and the `gapLevel` cell-level checker (accepting the cluster
-`cellLevel` / ASCII `ccx/ccy/ccz` export; missing export reports `needs_cluster_check`), and the
-structured benchmark uncertainty and inlet-turbulence fields in every `reference.json`. Remaining
-items before their steps: running the gap-level export/check on real diverged meshes; floor
-refinement claim withdrawn.
+**Audit 7 (2026-12-17, revision 11 consistency audit).** Independent, fresh, read-only review of revision 11 against archived revision 10. Verified: §2–§11 and §13 are byte-identical to revision 10 except four citation-only cross-reference fixes after the §12 renumbering (no rule or value changed); the plan changes are the title/status, the §1 purpose clarification, the rewritten §12/§14, and those reference citations; all genuinely open decisions from old §12 are retained; the annotated tag still points to commit `4f2cc3e` and serves the old path/content; active reference paths were updated; 1,151 Python tests pass (32 skipped) and Ruff is clean. Findings were documentation-only: stale §12 item-number citations, stale wording in `.claude/skills/study/SKILL.md`, a mislabelled revision in `drafts/preset_from_zero.json`, archival wording and optional metadata labels, all fixed before commit. The frozen machine id `preset_from_zero` is intentionally retained for code compatibility; the human-readable study name is `mesh-setting study from zero`.

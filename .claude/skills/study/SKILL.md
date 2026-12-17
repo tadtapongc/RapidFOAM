@@ -1,9 +1,9 @@
 ---
 name: study
-description: Run or evaluate RapidFOAM benchmark and preset-rebuild studies under the pre-registered research rules — plan, generate, submit with owner approval, evaluate with --record, keep dated notes, and never change rules after seeing results. Use when the user types /study or asks to run/evaluate a benchmark, plan or submit a phase of the preset study, record sensitivity results, or check a study.
+description: Run or evaluate RapidFOAM benchmark and mesh-setting studies under the pre-registered research rules — plan, generate, submit with owner approval, evaluate with --record, keep dated notes, and never change rules after seeing results. Use when the user types /study or asks to run/evaluate a benchmark, plan or submit a phase of the mesh-setting study, record sensitivity results, or check a study.
 ---
 
-# Study: pre-registered benchmarks and preset searches
+# Study: pre-registered benchmarks and mesh-setting studies
 
 Scope: RapidFOAM research workflow (`benchmarks/`). Every cluster submission needs the owner's
 go-ahead. This skill enforces the rules in `AGENTS.md`, `CLAUDE.md` and
@@ -12,10 +12,10 @@ go-ahead. This skill enforces the rules in `AGENTS.md`, `CLAUDE.md` and
 ## 0. Read first (always)
 - `CLAUDE.md` + `AGENTS.md` (code and safety rules), `.claude/BRIEF_FOR_OTHER_AI.md` (research
   integrity rules), `.claude/HANDOFF.md` (active jobs, next step, open owner decisions).
-- Active plan: `benchmarks/sensitivity/notes/preset_from_zero.md` — follow its step order as
-  written. Phase 1 (10 steps) is pre-registered and needs the owner's run approval; open
-  decisions are in its §12 item 10.
-- `benchmarks/README.md` §5 (evaluation), §9 (sensitivity studies), §10 (preset rebuild plan).
+- Active plan: `benchmarks/sensitivity/notes/mesh_setting_from_zero.md` — follow its step order as
+  written. Phase 1 (10 steps) is pre-registered and awaits the owner's run approval; open
+  decisions are in its §12.
+- `benchmarks/README.md` §5 (evaluation), §9 (sensitivity studies), §10 (mesh-setting study).
 - Before changing anything in a study spec, re-read its question, decision rule and thresholds.
 
 ## 1. Non-negotiable research rules

@@ -1,6 +1,6 @@
 """Write the team's EV car into the benchmark folder from a private copy of its STL.
 
-The EV car is the study's binding budget case (``benchmarks/sensitivity/notes/preset_from_zero.md``
+The EV car is the study's binding budget case (``benchmarks/sensitivity/notes/mesh_setting_from_zero.md``
 §4). Its geometry is the team's and is **never published** (not in git, not on Zenodo); the
 study publishes only the frozen file's SHA-256 and the numbers measured on it. This script
 reads a copy you already have (``--source``), refuses any file whose SHA-256 is not the frozen

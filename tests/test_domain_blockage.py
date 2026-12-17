@@ -1,6 +1,6 @@
 """Domain sized by blockage (``domain.blockage``) and relative wake-box floors.
 
-Both are opt-in (off by default) for the preset study (`preset_from_zero.md` §3.2, §3.4):
+Both are opt-in (off by default) for the preset study (`mesh_setting_from_zero.md` §3.2, §3.4):
 the side and top walls move out until frontal area / cross-section ≤ ``domain.blockage``, and
 ``mesh_params.wake_padding_floors: "relative"`` reads the wake boxes' smallest side/top padding as
 multiples of the flow-direction length instead of metres.

@@ -14,10 +14,10 @@ Then read, as needed:
 2. [README.md](README.md) — user docs and the full configuration table.
 3. [CHANGELOG.md](CHANGELOG.md) `[Unreleased]` — what changed recently.
 4. [benchmarks/README.md](benchmarks/README.md) and
-   `benchmarks/sensitivity/notes/preset_from_zero.md` — the validation suite and the preset
-   rebuild study (approved plan, pre-registered rules; do not edit reference values or pass rules
+   `benchmarks/sensitivity/notes/mesh_setting_from_zero.md` — the validation suite and the
+   mesh-setting study (approved plan, pre-registered rules; do not edit reference values or pass rules
    after seeing a result). Its Phase 1 (10 steps, §6) is a draft awaiting the owner's run approval;
-   open decisions are listed in its §12 item 10. Finished studies are in `benchmarks/sensitivity/archive/`.
+   open decisions are listed in its §12. Finished studies are in `benchmarks/sensitivity/archive/`.
 
 ## Working agreements
 

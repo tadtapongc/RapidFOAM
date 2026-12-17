@@ -9,7 +9,7 @@
       "windsor_nw_body.stl",
       "windsor_nw_pins.stl"
     ],
-    "note": "Not stored in git (dataset licence CC BY-NC 4.0). Download Geometry.zip from doi:10.17028/rd.lboro.13161284 and run the prepare script on it; it checks the SHA-256 of the assembly STL and writes windsor_nw_body.stl and windsor_nw_pins.stl (ASCII, metres) into this folder. Until 2026-12-14 it wrote one windsor_nw.stl holding both; the pins were split out so a refinement under the body can leave them out (preset_from_zero.md, Phase 0). The geometry is unchanged."
+    "note": "Not stored in git (dataset licence CC BY-NC 4.0). Download Geometry.zip from doi:10.17028/rd.lboro.13161284 and run the prepare script on it; it checks the SHA-256 of the assembly STL and writes windsor_nw_body.stl and windsor_nw_pins.stl (ASCII, metres) into this folder. Until 2026-12-14 it wrote one windsor_nw.stl holding both; the pins were split out so a refinement under the body can leave them out (mesh_setting_from_zero.md, Phase 0). The geometry is unchanged."
   },
   "conditions": {
     "velocity_m_s": 39.67,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Search space of the from-zero preset study (sensitivity/notes/preset_from_zero.md).
+"""Search space of the from-zero mesh-setting study (sensitivity/notes/mesh_setting_from_zero.md).
 
 A *space spec* (JSON) names the ten searched settings of plan §3.4 with their ranges,
 plus the fixed study settings. This module turns a point of the unit hypercube into

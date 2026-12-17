@@ -44,6 +44,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   core counts, 96 GB point-B memory floor, README §10 and pilot-record cleanup.
 
 ### Changed
+- Plan revision 11 (`benchmarks/sensitivity/notes/mesh_setting_from_zero.md`, renamed from
+  `preset_from_zero.md`): the study/document is named a mesh-setting study rather than a preset
+  rebuild; the accumulated revision/open-decision log is replaced by a concise current-decisions
+  section. No rule, threshold, reference value or run result changed; revision 10 and Audits 1–6
+  remain archived at annotated tag `preset-from-zero-v10` (commit `4f2cc3e`). Plan references and
+  study metadata updated accordingly.
 - Finished sensitivity studies (specs, results, notes) and the cfMesh trial results moved to
   `benchmarks/sensitivity/archive/` and `benchmarks/cfmesh/archive/`; `discover_studies()` still
   finds them by name and `--record` writes next to the spec. The `fast` preset's evidence path now

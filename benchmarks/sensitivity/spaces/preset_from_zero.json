@@ -1,6 +1,6 @@
 {
   "name": "preset_from_zero",
-  "status": "DRAFT (2026-12-17). Ranges are provisional (plan preset_from_zero.md §3.4) and are frozen with the Phase 2 rules; the y+ upper bound is set in Phase 0 (plan §12, decision 3) and the shell distances with the Phase 1 rules.",
+  "status": "DRAFT (2026-12-17). Ranges are provisional (plan mesh_setting_from_zero.md §3.4) and are frozen with the Phase 2 rules; the y+ upper bound is set in Phase 0 (plan §3.4) and the shell distances with the Phase 1 rules.",
   "dims": [
     {
       "name": "surface_size",

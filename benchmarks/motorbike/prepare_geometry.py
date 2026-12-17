@@ -3,7 +3,7 @@
 The geometry ships with every OpenFOAM installation
 (``$FOAM_TUTORIALS/resources/geometry/motorBike.obj.gz``, distributed with OpenFOAM under
 GPL-3.0), so it is not stored here. It is the study's published cost reference
-(``benchmarks/sensitivity/notes/preset_from_zero.md`` §4): anyone with OpenFOAM can rebuild
+(``benchmarks/sensitivity/notes/mesh_setting_from_zero.md`` §4): anyone with OpenFOAM can rebuild
 it. This script checks the file's SHA-256 (the OpenFOAM v2606 copy) and writes three binary
 STL files next to itself (``*.stl`` is git-ignored; pass ``--ascii`` for ASCII):
 
