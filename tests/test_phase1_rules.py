@@ -1,4 +1,4 @@
-"""Tests for the deterministic Phase 1 rule evaluators (plan revision 10)."""
+"""Tests for the deterministic Phase 1 rule evaluators (plan revision 14)."""
 
 from __future__ import annotations
 

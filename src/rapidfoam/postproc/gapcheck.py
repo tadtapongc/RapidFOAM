@@ -1,4 +1,4 @@
-"""Blow-up location and automatic-gap refinement diagnostics (Phase 1, revision 10).
+"""Blow-up location and automatic-gap refinement diagnostics (Phase 1, plan §6).
 
 The ``auto_gap`` reopen rule asks whether a diverging run's blow-up location lies
 in cells inside ``gapLevel`` refinement. This module:

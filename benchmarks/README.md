@@ -584,7 +584,7 @@ Full write-ups: [`sensitivity/archive/notes/endplate_layers.md`](sensitivity/arc
 
 Stage 2 changed the old defaults one setting at a time and found no change that helped everywhere. The presets are now rebuilt from scratch: any setting may change, tested as widely as needed, judged against wind-tunnel data on more geometries. This section fixes the rules before any rebuild run; they are not changed after results.
 
-**Cost/wall-time bands.** Earlier rounds used these as hard limits; from the from-zero study's revision 6 (2026-12-16) they are **reporting/reading bands on the Pareto front only** — no point is rejected by a band, and the preset(s) are chosen at the end by owner decision. A setting that reaches its `maxGlobalCells` cap is still out (gate).
+**Cost/wall-time bands.** Earlier rounds used these as hard limits; in the mesh-setting study they are **reporting/reading bands on the Pareto front only** — no point is rejected by a band, and the preset(s) are chosen at the end by owner decision. A setting that reaches its `maxGlobalCells` cap is still out (gate).
 
 | Preset | Use | Cells (half car) | Wall time | Accuracy aimed for |
 | :--- | :--- | :---: | :--- | :--- |
@@ -598,7 +598,7 @@ Sources for the sizes: a Formula Student full car converged at about 20–25 M c
 
 **Score.** For each scored case, the error is in points of the reference: wings ⅔ |C<sub>L</sub> error| + ⅓ |C<sub>D</sub> error|, bodies |C<sub>D</sub> error| (plus lift where a case scores it); errors are relative percent of the reference. A preset's score is the mean over geometry families; trend scores are reported separately. **Selection is not a hard threshold or "lowest score within budget":** the search reports the whole feasible error-versus-cost Pareto front and the owner chooses the shipped preset(s) at the end by explicit recorded decision (accuracy, robustness, mesh stability, wall time/cost); the budget windows are reading bands only. The Zerihan two-element cases are free-transition data scored with a fully turbulent model; they stay in the score but their family is flagged.
 
-**Tuning and test cases (frozen revisions 7/9).** Tuning: the 10 frozen cases — Ahmed 0°, 12.5°, 25°, 35°; Tyrrell h/c 0.112 and free air; the three Zerihan cases; Windsor without wheels. Budget: the team's EV half car (binding, private); reference: OpenFOAM `motorBike` (reported, never a gate). Test-only (never tuned; used only in Phase 4/5 if built): Ruhrmann & Zhang diffuser body and an isolated wheel (revision 8). Varney's DrivAer and a new wing family are out of scope; held-out/test cases never enter the preset decision.
+**Tuning and test cases (current plan).** Tuning: the 10 frozen cases — Ahmed 0°, 12.5°, 25°, 35°; Tyrrell h/c 0.112 and free air; the three Zerihan cases; Windsor without wheels. Budget: the team's EV half car (binding, private); reference: OpenFOAM `motorBike` (reported, never a gate). Test-only (never tuned; used only in Phase 4/5 if built): Ruhrmann & Zhang diffuser body and an isolated wheel. Varney's DrivAer and a new wing family are out of scope; held-out/test cases never enter the preset decision.
 
 **New cases.** Each new benchmark gets its reference and tolerance written before its first run. The old held-back/new-car plans (Tyrrell h/c 0.224/0.448, Windsor in yaw, DrivAer hp-F, Loughborough rear shapes) are withdrawn from the current selection flow; Varney DrivAer is out of scope.
 

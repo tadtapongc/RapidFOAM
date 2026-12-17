@@ -20,7 +20,7 @@ geometry facts of each benchmark), draws the scrambled Sobol candidate pool (sci
 imported only when a pool is drawn) and picks the initial design from the feasible pool
 by a seeded greedy MaxPro-criterion heuristic, because filtering breaks the Sobol balance.
 
-Phase 1 parameterisation (revision 8): the y+ feasibility cap ``fixed.max_face_thickness_ratio``
+Phase 1 parameterisation: the y+ feasibility cap ``fixed.max_face_thickness_ratio``
 is read from the spec (default 0.5); the thin-stack ratio ``fixed.min_last_layer_ratio`` and the
 shells/far-wake rules are spec values; additional searched dimensions may follow the ten
 standard ones in ``dims``, each with a dotted ``key`` config path. The Phase 1 step-3 screen
@@ -85,7 +85,7 @@ PHASE1_SCREEN_FACTORS = (
     "nSmoothNormals",
 )
 
-# Declared low/high factor level overrides for the 16 step-3 screen factors (plan revision 10).
+# Declared low/high factor level overrides for the 16 step-3 screen factors (plan §3.3 steps 3-4).
 # Level 0 (low) is the first listed/tutorial/current value; level 1 (high) is the candidate.
 PHASE1_SCREEN_LEVELS: dict[str, dict[str, dict[str, Any]]] = {
     "featureAngle": {
@@ -374,7 +374,7 @@ def y_plus_check(
     ``velocity`` (m/s) and ``nu`` (m2/s). Returns the requested and largest buildable
     first layer and the y+ the generator would build if it clamped. The cap is
     ``max_face_thickness_ratio`` if given, else ``spec.fixed.max_face_thickness_ratio``,
-    else the default 0.5 (revision 8 parameterisation: the Phase 1 screen tests 0.8).
+    else the default 0.5 (the Phase 1 screen tests 0.8).
     """
     ratio = _face_thickness_ratio(spec, max_face_thickness_ratio)
     base = round(float(facts["longest_extent"]) / round(cells_per_length(point), 4), 4)
@@ -417,7 +417,7 @@ MESH_STABILITY_FACTOR = 1.3
 
 
 def mesh_stability_point(point: Mapping[str, Any], factor: float = MESH_STABILITY_FACTOR) -> dict[str, Any]:
-    """Refined-mesh point for the front-confirmation stability gate (plan revision 10).
+    """Refined-mesh point for the front-confirmation stability gate (plan §6 Phase 3).
 
     Refines the mesh by ``cells_per_length x factor`` (equivalent to
     ``surface_size / factor``) and co-refines the near-wall y+ target by the same

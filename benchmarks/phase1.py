@@ -9,7 +9,7 @@ come from earlier results (4, 5, 6, 10 benchmark assumptions) take those inputs
 as arguments or are skipped until their rules are frozen.
 
 The anchors are explicit key->value dictionaries (no preset-name shorthand) and
-the three layer stacks keep point A's sizes (plan revision 10: hardest y+ 46, 12 layers, 1.05).
+the three layer stacks keep point A's sizes (plan §3.3: hardest y+ 46, 12 layers, 1.05).
 """
 
 from __future__ import annotations
@@ -88,7 +88,7 @@ def load_phase1_inputs() -> dict[str, Any]:
     stacks = {
         "A": point_a,
         "middle": dict(point_a, y_plus=46.0, n_layers=10, expansion=1.10),
-        # Revision 9 (pre-step-1 Windsor pilot): y+ 51.8 at 12 layers / 1.05 failed the
+        # Pre-step-1 Windsor pilot: y+ 51.8 at 12 layers / 1.05 failed the
         # bar on Windsor (coverage 79.96 %, thickness 46.81 %); y+ 46 clears it with margin.
         "hardest": dict(point_a, y_plus=46.0, n_layers=12, expansion=1.05),
     }
@@ -101,7 +101,7 @@ def load_phase1_inputs() -> dict[str, Any]:
     }
 
 
-# Explicit anchor dictionaries (plan revision 8; unchanged in revision 10: no preset-name shorthand).
+# Explicit anchor dictionaries (plan §3.3; no preset-name shorthand).
 ANCHORS: dict[str, dict[str, Any]] = {
     "tutorial": {
         "mesh_params": {"resolveFeatureAngle": 30, "nCellsBetweenLevels": 3,
@@ -476,7 +476,7 @@ def step6_specs(inputs: Mapping[str, Any], design: Mapping[str, Any] | None = No
     return specs
 
 
-# Step-7 scheme sets (plan revision 10): "current" uses point A's limitedLinear 1 U
+# Step-7 scheme sets (plan §3.3 step 7): "current" uses point A's limitedLinear 1 U
 # scheme with cell-limited gradients for U, k and omega; "tutorial" uses
 # linearUpwindV grad(U), upwind k/omega, and unrestricted Gauss linear gradients for
 # k and omega (cell-limited for grad(U) only).
@@ -690,7 +690,7 @@ def case_config_layers(entry: Mapping[str, Any], inputs: Mapping[str, Any],
         point = inputs["stacks"][stack]
     combo = {"name": entry["name"], "settings": point_to_settings(point, inputs["spec"])}
     layers = search_case_layers(study, case, combo)
-    # Revision 8 fixed main gate minFaceWeight 0.05 (ESI default, plan section 3.2).
+    # Main gate minFaceWeight 0.05 fixed at the ESI default (plan section 3.2).
     layers.append({"mesh_quality": {"minFaceWeight": 0.05}})
     if entry.get("anchor") in ANCHORS:
         layers.append(json.loads(json.dumps(ANCHORS[entry["anchor"]])))

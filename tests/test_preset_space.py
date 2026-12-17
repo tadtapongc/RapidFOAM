@@ -415,7 +415,7 @@ class MaxSurfaceLevelTest(unittest.TestCase):
 
 
 class Phase1ParameterisationTest(unittest.TestCase):
-    """Revision 8: preset_space reads the frozen Phase 1 values and supports added dimensions."""
+    """preset_space reads the frozen Phase 1 values and supports added dimensions."""
 
     def test_fixed_max_face_thickness_ratio_drives_feasibility_and_settings(self):
         spec = json.loads(json.dumps(SPEC))

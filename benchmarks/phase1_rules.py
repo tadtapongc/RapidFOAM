@@ -1,4 +1,4 @@
-"""Deterministic Phase 1 rule evaluators (plan revision 10, §6).
+"""Deterministic Phase 1 rule evaluators (plan revision 14, §6).
 
 These helpers turn recorded Phase 1 metrics/forces into the decisions the plan
 declares: repeat noise, plateau choice, auto_gap choice, step-3 classification

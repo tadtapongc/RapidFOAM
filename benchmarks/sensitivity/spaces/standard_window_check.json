@@ -1,21 +1,57 @@
 {
   "name": "standard_window_check",
   "spec": "preset_from_zero.json",
-  "status": "DRAFT (2026-12-14). Phase 0 check of decision A (plan section 3.4): with y+ >= 30 the finest surface cell starts at about 0.0014 L, so does the standard budget window (10-15 M half-car cells target, at most 4 h on 64 cores) still hold feasible points? Mesh only, on the DrivAer half car, set up as the draft study's budget case.",
+  "status": "COMPLETED Phase 0 record (2026-12-14; plan §3.4): decision A with y+ >= 30, finest surface cell about 0.0014 L, and whether the standard budget window (10-15 M half-car cells target, at most 4 h on 64 cores) holds feasible points. Mesh only, on the DrivAer half car, used as the Phase 0 prototype budget case (DrivAer is not a current budget case).",
   "slurm_time": "04:00:00",
-  "_points": "finest_d3 and finest_d6: every refinement setting at its finest within the draft ranges, at the two ends of the level depth (the depth changes the background and far-wake cells around the same finest cell). middle: near the centre of every range. coarsest: every setting at its coarsest, which bounds the fast window from below. The scheme does not change the mesh.",
+  "_points": "finest_d3 and finest_d6: every refinement setting at its finest within the trial ranges, at the two ends of the level depth (the depth changes the background and far-wake cells around the same finest cell). middle: near the centre of every range. coarsest: every setting at its coarsest, which bounds the fast window from below. The scheme does not change the mesh.",
   "points": {
-    "finest_d3": {"surface_size": 0.0014, "depth": 3, "edge_offset": 2, "wake_offset": 0, "wake_length": 3.0,
-                  "ground_gap": 0, "y_plus": 30.0, "n_layers": 12, "expansion": 1.05,
-                  "u_scheme": "bounded Gauss limitedLinear 1"},
-    "finest_d6": {"surface_size": 0.0014, "depth": 6, "edge_offset": 2, "wake_offset": 0, "wake_length": 3.0,
-                  "ground_gap": 0, "y_plus": 30.0, "n_layers": 12, "expansion": 1.05,
-                  "u_scheme": "bounded Gauss limitedLinear 1"},
-    "middle": {"surface_size": 0.0022, "depth": 4, "edge_offset": 0, "wake_offset": -1, "wake_length": 1.75,
-               "ground_gap": -1, "y_plus": 40.0, "n_layers": 8, "expansion": 1.15,
-               "u_scheme": "bounded Gauss limitedLinear 1"},
-    "coarsest": {"surface_size": 0.0035, "depth": 3, "edge_offset": -1, "wake_offset": -2, "wake_length": 0.5,
-                 "ground_gap": "off", "y_plus": 30.0, "n_layers": 3, "expansion": 1.3,
-                 "u_scheme": "bounded Gauss limitedLinear 1"}
+    "finest_d3": {
+      "surface_size": 0.0014,
+      "depth": 3,
+      "edge_offset": 2,
+      "wake_offset": 0,
+      "wake_length": 3.0,
+      "ground_gap": 0,
+      "y_plus": 30.0,
+      "n_layers": 12,
+      "expansion": 1.05,
+      "u_scheme": "bounded Gauss limitedLinear 1"
+    },
+    "finest_d6": {
+      "surface_size": 0.0014,
+      "depth": 6,
+      "edge_offset": 2,
+      "wake_offset": 0,
+      "wake_length": 3.0,
+      "ground_gap": 0,
+      "y_plus": 30.0,
+      "n_layers": 12,
+      "expansion": 1.05,
+      "u_scheme": "bounded Gauss limitedLinear 1"
+    },
+    "middle": {
+      "surface_size": 0.0022,
+      "depth": 4,
+      "edge_offset": 0,
+      "wake_offset": -1,
+      "wake_length": 1.75,
+      "ground_gap": -1,
+      "y_plus": 40.0,
+      "n_layers": 8,
+      "expansion": 1.15,
+      "u_scheme": "bounded Gauss limitedLinear 1"
+    },
+    "coarsest": {
+      "surface_size": 0.0035,
+      "depth": 3,
+      "edge_offset": -1,
+      "wake_offset": -2,
+      "wake_length": 0.5,
+      "ground_gap": "off",
+      "y_plus": 30.0,
+      "n_layers": 3,
+      "expansion": 1.3,
+      "u_scheme": "bounded Gauss limitedLinear 1"
+    }
   }
 }

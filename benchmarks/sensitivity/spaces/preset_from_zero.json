@@ -1,13 +1,13 @@
 {
   "name": "preset_from_zero",
-  "status": "DRAFT (2026-12-17). Ranges are provisional (plan mesh_setting_from_zero.md §3.4) and are frozen with the Phase 2 rules; the y+ upper bound is set in Phase 0 (plan §3.4) and the shell distances with the Phase 1 rules.",
+  "status": "DRAFT (2026-12-18). Ranges are provisional (plan mesh_setting_from_zero.md §3.4) and are frozen with the Phase 2 rules; the y+ upper bound is fixed at 80 (§3.4) and shell distances remain provisional until the Phase 1 rules.",
   "dims": [
     {
       "name": "surface_size",
       "type": "log",
       "low": 0.0014,
       "high": 0.0035,
-      "_note": "finest surface cell / L; the shipped fast and standard presets sit at about 0.0022 and 0.0010. Low end 0.0014 (was 0.0007) by decision A, 2026-12-14: y+ >= 30 cannot be built on the small wings below it (plan section 3.4, trial pool)"
+      "_note": "finest surface cell / L; the shipped fast and standard presets sit at about 0.0022 and 0.0010. Low end 0.0014: y+ >= 30 cannot be built on the small wings below it (plan §3.4 trial pool)."
     },
     {
       "name": "depth",
@@ -47,7 +47,7 @@
       "type": "float",
       "low": 30.0,
       "high": 80.0,
-      "_note": "upper bound 80, set 2026-12-15 (plan section 3.4): the wings' log layer ends near y+ 90, and nothing above 82.5 is buildable on them"
+      "_note": "upper bound 80 (plan §3.4): the wings' log layer ends near y+ 90, and nothing above 82.5 is buildable on them."
     },
     {
       "name": "n_layers",
@@ -85,12 +85,12 @@
     "far_wake_offset": -2,
     "_far_wake_offset": "far-wake level as an offset from l0, the same as the outer shell, so it follows the level depth (the presets set it as an absolute level); provisional",
     "min_last_layer_ratio": 0.1,
-    "_min_last_layer_ratio": "thin-stack rule (plan section 3.4): reject a point whose last prism layer is thinner than this fraction of the finest surface cell on any case. PROVISIONAL 0.1: it lies between 0.07 (no layers) and 0.17 (69-70 % coverage) and is measured in Phase 1 step 1 by the candidate-point boundary experiment (revision 8)",
+    "_min_last_layer_ratio": "thin-stack rule (plan §3.4): reject a point whose last prism layer is thinner than this fraction of the finest surface cell on any case. Provisional 0.1: it lies between 0.07 (no layers) and 0.17 (69-70 % coverage) and is measured in Phase 1 step 1 by the candidate-point boundary experiment.",
     "max_face_thickness_ratio": 0.5,
-    "_max_face_thickness_ratio": "y+ feasibility cap (maxFaceThicknessRatio, plan §3.3 step 3; revision 8 parameterisation). Fixed at 0.5 for the search; Phase 1 step 3 screens 0.5 / 0.8 and the chosen value replaces this before Phase 2.",
+    "_max_face_thickness_ratio": "y+ feasibility cap (maxFaceThicknessRatio, plan §3.3 step 3). Fixed at 0.5 for the search; Phase 1 step 3 screens 0.5 / 0.8 and the chosen value replaces this before Phase 2.",
     "far_wake_length_factor": 4.0,
     "_far_wake_length_factor": "one multiple of the flow-direction length for every case; provisional",
     "bulk_level_offset": -1,
-    "_bulk_level_offset": "l0 = l1 + bulk_level_offset = depth - 1 (plan section 3.4); frozen in revision 10 for the step-9 l0 = l1 factor."
+    "_bulk_level_offset": "l0 = l1 + bulk_level_offset = depth - 1 (plan §3.4); fixed for the step-9 l0 = l1 factor."
   }
 }

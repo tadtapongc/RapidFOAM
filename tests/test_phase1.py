@@ -1,4 +1,4 @@
-"""Tests for the Phase 1 case generator (benchmarks/phase1.py, plan revision 10)."""
+"""Tests for the Phase 1 case generator (benchmarks/phase1.py, plan revision 14)."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ class Phase1ManifestTest(unittest.TestCase):
                           stacks["middle"]["expansion"]), (46.0, 10, 1.10))
         self.assertEqual((stacks["hardest"]["y_plus"], stacks["hardest"]["n_layers"],
                           stacks["hardest"]["expansion"]), (46.0, 12, 1.05))
-        # All stacks keep point A's sizes (revision 10).
+        # All stacks keep point A's sizes (plan §3.3).
         for stack in stacks.values():
             self.assertEqual((stack["surface_size"], stack["depth"]),
                              (stacks["A"]["surface_size"], stacks["A"]["depth"]))
