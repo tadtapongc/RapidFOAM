@@ -22,7 +22,7 @@ if it was not already given. Read `AGENTS.md` / `CLAUDE.md` for repo rules.
 node --test --test-force-exit tests/js/app.test.mjs tests/js/viewer.test.mjs
 .venv/Scripts/python.exe -m ruff check src tests
 ```
-Baseline (2026-12-16): ~1,098 Python tests OK (32 skipped on Windows), 182 JS pass, ruff clean.
+Baseline (2026-12-18): 1,153 Python tests OK (32 skipped on Windows), 182 JS pass, ruff clean.
 Check `git diff --stat -- tests/golden` — no unintended golden changes. A real failure stops
 the release; report the output.
 

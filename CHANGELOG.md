@@ -44,6 +44,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   core counts, 96 GB point-B memory floor, README §10 and pilot-record cleanup.
 
 ### Changed
+- Synced agent guides, knowledge base and study metadata for the mesh-setting study revision 14
+  (`AGENTS.md`, `CLAUDE.md`, `docs/KNOWLEDGE_BASE.md`, `benchmarks/README.md`, study skill): Phase 1
+  step 1 submitted 2026-12-18, plan/artifact checker documented; no code or rule change.
 - Plan revision 14 (`benchmarks/sensitivity/notes/mesh_setting_from_zero.md`): corrected the last
   stale wording - step-3 agreed candidates now point to the frozen `phase1_step3_design.json`,
   and the repeatability bullet notes the 37-run design is rebuilt and awaits its runs; no rule or

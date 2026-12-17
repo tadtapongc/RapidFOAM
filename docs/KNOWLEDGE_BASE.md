@@ -475,7 +475,7 @@ target / Custom coordinates (`updateDomainModeUI`; option labels from the factor
 
 | Suite | Command | Notes |
 | --- | --- | --- |
-| Python | `python -m unittest discover -s tests` | ~1,098 tests, a few seconds. Use the project `.venv` — the web tests fail to import without fastapi. Shell-script tests skip on Windows ("Requires Linux bash"); a plot test skips without matplotlib |
+| Python | `python -m unittest discover -s tests` | ~1,153 tests, a few seconds. Use the project `.venv` — the web tests fail to import without fastapi. Shell-script tests skip on Windows ("Requires Linux bash"); a plot test skips without matplotlib |
 | Coverage (CI gate) | `coverage run -m unittest discover tests && coverage report --fail-under=65` | |
 | Lint (CI gate) | `ruff check src tests` | rules E, W, F, I, B; line length 120; target py39 |
 | Types (informational) | `mypy` | `core`, `meshing`, `casegen` only; not blocking |
@@ -562,8 +562,10 @@ rules are in `benchmarks/README.md` §9–10. Search studies give each case a
 role: `tuning`, `heldback`, `budget` (gates cost) or `reference` (reported,
 never a gate). `discover_studies()` also finds `sensitivity/archive/*.json`
 (a current study of the same name wins); `--record` writes next to the spec.
-The active mesh-setting study is `sensitivity/notes/mesh_setting_from_zero.md`: its
-Phase 1 (10 steps, pre-registered rules) must be followed as written.
+The active mesh-setting study is `sensitivity/notes/mesh_setting_from_zero.md` (revision 14,
+2026-12-18; pre-registered at tag `mesh-setting-study-from-zero-v14`): Phase 1 step 1 was submitted
+2026-12-18, later steps await go-ahead, and its rules must be followed as written; `benchmarks/check_plan.py`
+checks plan-artifact consistency.
 
 **Release** — bump `__version__` in `src/rapidfoam/__init__.py` (hatch reads
 it), move `[Unreleased]` in CHANGELOG to a dated version.
