@@ -5,8 +5,8 @@
   "generator": {
     "module": "benchmarks.wing.generate_stl",
     "code": "0012",
-    "chord": 0.30,
-    "half_span": 0.90,
+    "chord": 0.3,
+    "half_span": 0.9,
     "aoa_deg": 8.0,
     "ride_height": null,
     "inverted": true,
@@ -15,20 +15,28 @@
   },
   "conditions": {
     "velocity_m_s": 50.0,
-    "nu_m2_s": 1.516e-5,
+    "nu_m2_s": 1.516e-05,
     "rho_kg_m3": 1.225,
-    "chord_m": 0.30,
-    "span_m": 1.80,
+    "chord_m": 0.3,
+    "span_m": 1.8,
     "aspect_ratio": 6.0,
     "reynolds_chord": 989446,
-    "aref_full_m2": 0.54
+    "aref_full_m2": 0.54,
+    "turbulence_intensity": 0.005,
+    "turbulence_intensity_source": "Study assumption 0.5% (plan section 3.3; no measured data)."
   },
   "reference": {
     "cd": 0.044,
-    "cd_range": [0.036, 0.052],
+    "cd_range": [
+      0.036,
+      0.052
+    ],
     "cd_tolerance_pct": 20.0,
     "cl": 0.625,
-    "cl_range": [0.60, 0.65],
+    "cl_range": [
+      0.6,
+      0.65
+    ],
     "cl_tolerance_pct": 10.0
   },
   "sources": [
@@ -39,5 +47,22 @@
       "notes": "Finite rectangular wing (AR=6, square tips, alpha=8 deg): Cl ~ 0.60-0.65, Cd ~ 0.040-0.052 (induced drag + profile drag). The lift estimate is sound (lifting-line theory suits an AR=6 wing below stall). The drag estimate is uncertain and probably high: induced drag CL^2/(pi*AR*e) ~ 0.021 (CL 0.62, e ~ 0.95) plus profile drag ~ 0.009 (natural transition) to ~ 0.012-0.014 (fully turbulent, as kOmegaSST assumes) gives Cd ~ 0.030-0.035, so a Cd below 0.044 does not by itself mean RapidFOAM under-predicts drag."
     }
   ],
-  "notes": "Exact closed-form NACA 0012 inverted 3D wing (half-wing symmetry at x=0) in free air (ground=false). Validates airfoil meshing, downforce Cl accuracy, induced drag, and 3D tip-vortex capture."
+  "notes": "Exact closed-form NACA 0012 inverted 3D wing (half-wing symmetry at x=0) in free air (ground=false). Validates airfoil meshing, downforce Cl accuracy, induced drag, and 3D tip-vortex capture.",
+  "uncertainty": {
+    "cd": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": ""
+    },
+    "cl": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": ""
+    },
+    "note": "Theory/ lifting-line estimate, not a 3D measurement; no experimental uncertainty."
+  }
 }

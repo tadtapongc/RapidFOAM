@@ -1,4 +1,4 @@
-"""Tests for the Phase 1 evaluation/tooling additions (revision 8)."""
+"""Tests for the Phase 1 evaluation/tooling additions (revision 10)."""
 
 from __future__ import annotations
 
@@ -87,6 +87,9 @@ class BarRuleOneTest(unittest.TestCase):
             path = Path(tmp) / "log.snappyHexMesh"
             path.write_text("Finished meshing in = 9 s.\nSnapping iteration 2\n", encoding="utf-8")
             self.assertTrue(read_layering_diagnostics([path])["complete"])
+            other = Path(tmp) / "log.snappyHexMesh.layering"
+            other.write_text("Create mesh for time = 0\nLayer iteration 2\n", encoding="utf-8")
+            self.assertFalse(read_layering_diagnostics([path, other])["complete"])
             self.assertEqual(read_snappy_iterations([path])["snap_iterations"], 2)
 
 
@@ -127,31 +130,65 @@ class BlockConvergenceTest(unittest.TestCase):
 
 
 class AutoGapReopenCheckTest(unittest.TestCase):
-    def test_blowup_location_in_gap_region_flags_suspect(self):
+    def _case(self, tmp: str) -> Path:
+        case = Path(tmp)
+        (case / "case_config.json").write_text(
+            '{"mesh_params": {"surface_level": [3, 4], "edge_level": 4, '
+            '"near_wake_level": 2, "far_wake_level": 1}}',
+            encoding="utf-8",
+        )
+        (case / "system").mkdir()
+        (case / "system" / "snappyHexMeshDict").write_text(
+            "refinementSurfaces { body { level (3 4); gapLevel (4 3 5); gapMode outside; } }\n",
+            encoding="utf-8",
+        )
+        (case / "monitor_status.json").write_text(
+            '{"status": "diverged", "iteration": 269}', encoding="utf-8")
+        fmm = case / "postProcessing" / "fieldMinMax" / "260"
+        fmm.mkdir(parents=True)
+        (fmm / "fieldMinMax.dat").write_text(
+            "# Time field min loc min max loc max\n"
+            "260 k 1e-5 (0 0 0) 3e6 (0.2 0.5 0.3)\n"
+            "260 omega 1 (0 0 0) 1e8 (0.2 0.5 0.3)\n",
+            encoding="utf-8",
+        )
+        return case
+
+    def test_ground_gap_box_alone_is_not_gap_level(self):
         from rapidfoam.postproc.gapcheck import auto_gap_reopen_check
 
         with tempfile.TemporaryDirectory() as tmp:
-            case = Path(tmp)
-            (case / "case_config.json").write_text(
-                '{"mesh_params": {"refinement_regions": [{"name": "groundGapBox", '
-                '"min": [0, 0, 0], "max": [1, 1, 1]}]}}',
-                encoding="utf-8",
-            )
-            (case / "monitor_status.json").write_text(
-                '{"status": "diverged", "iteration": 269}', encoding="utf-8")
-            fmm = case / "postProcessing" / "fieldMinMax" / "260"
-            fmm.mkdir(parents=True)
-            (fmm / "fieldMinMax.dat").write_text(
-                "# Time field min loc min max loc max\n"
-                "260 k 1e-5 (0 0 0) 3e6 (0.2 0.5 0.3)\n"
-                "260 omega 1 (0 0 0) 1e8 (0.2 0.5 0.3)\n",
-                encoding="utf-8",
-            )
+            case = self._case(tmp)
             result = auto_gap_reopen_check(case)
         self.assertTrue(result["diverged"])
-        self.assertEqual(result["gap_region_hits"], ["k->groundGapBox", "omega->groundGapBox"])
+        self.assertEqual(result["gap_level_specs"][0]["max_level"], 5)
+        self.assertIsNone(result["gap_level_cells"])
+        self.assertFalse(result["suspect"])
+        self.assertTrue(result["needs_cluster_check"])
+
+    def test_gap_level_cells_and_blowup_location(self):
+        from rapidfoam.postproc.gapcheck import auto_gap_reopen_check
+
+        with tempfile.TemporaryDirectory() as tmp:
+            case = self._case(tmp)
+            pm = case / "constant" / "polyMesh"
+            pm.mkdir(parents=True)
+            (pm / "cellLevel").write_text(
+                "/* header */\nformat ascii;\n2\n(\n5 4\n)\n", encoding="utf-8")
+            time_dir = case / "200"
+            time_dir.mkdir()
+            for axis, entries in (("x", ["0.2", "1.0"]), ("y", ["0.5", "1.0"]), ("z", ["0.3", "1.0"])):
+                (time_dir / f"cc{axis}").write_text(
+                    "FoamFile { format ascii; }\n"
+                    f"internalField nonuniform List<scalar> 2 ( {' '.join(entries)} );\n",
+                    encoding="utf-8",
+                )
+            result = auto_gap_reopen_check(case)
+        self.assertEqual(result["gap_level_cells"], 1)
+        self.assertEqual(result["blowup_in_gap_level"], ["k", "omega"])
         self.assertTrue(result["suspect"])
-        self.assertEqual(result["locations"]["k"]["location"], [0.2, 0.5, 0.3])
+        self.assertFalse(result["needs_cluster_check"])
+        self.assertEqual(result["blowup_locations"]["k"]["cell_level"], 5)
 
 
 class Step9ConfigSupportTest(unittest.TestCase):

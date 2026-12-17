@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 1 case generator and manifest for the from-zero preset study (plan revision 8).
+"""Phase 1 case generator and manifest for the from-zero preset study (plan revision 10).
 
 Builds the case specifications (manifest entries) for the smoke tests and Phase 1
 steps 1-10, and can generate any entry with ``generate_benchmark_case``. Case
@@ -9,7 +9,7 @@ come from earlier results (4, 5, 6, 10 benchmark assumptions) take those inputs
 as arguments or are skipped until their rules are frozen.
 
 The anchors are explicit key->value dictionaries (no preset-name shorthand) and
-the three layer stacks keep point A's sizes (plan revision 8).
+the three layer stacks keep point A's sizes (plan revision 10: hardest y+ 46, 12 layers, 1.05).
 """
 
 from __future__ import annotations
@@ -88,7 +88,9 @@ def load_phase1_inputs() -> dict[str, Any]:
     stacks = {
         "A": point_a,
         "middle": dict(point_a, y_plus=46.0, n_layers=10, expansion=1.10),
-        "hardest": dict(point_a, y_plus=51.8, n_layers=12, expansion=1.05),
+        # Revision 9 (pre-step-1 Windsor pilot): y+ 51.8 at 12 layers / 1.05 failed the
+        # bar on Windsor (coverage 79.96 %, thickness 46.81 %); y+ 46 clears it with margin.
+        "hardest": dict(point_a, y_plus=46.0, n_layers=12, expansion=1.05),
     }
     return {
         "study": study,
@@ -99,7 +101,7 @@ def load_phase1_inputs() -> dict[str, Any]:
     }
 
 
-# Explicit anchor dictionaries (plan revision 8: no preset-name shorthand).
+# Explicit anchor dictionaries (plan revision 8; unchanged in revision 10: no preset-name shorthand).
 ANCHORS: dict[str, dict[str, Any]] = {
     "tutorial": {
         "mesh_params": {"resolveFeatureAngle": 30, "nCellsBetweenLevels": 3,
@@ -155,7 +157,8 @@ ANCHORS: dict[str, dict[str, Any]] = {
 def _entry(name: str, step: str, benchmark: str, stack: str, *, purpose: str,
            anchor: str | None = None, overrides: Iterable[dict[str, Any]] = (),
            n_procs: int = 16, mesh_only: bool = True, end_time: int | None = None,
-           custom: str | None = None, slurm: Mapping[str, Any] | None = None) -> dict[str, Any]:
+           custom: str | None = None, slurm: Mapping[str, Any] | None = None,
+           monitor: Mapping[str, Any] | None = None) -> dict[str, Any]:
     return {
         "name": name,
         "step": step,
@@ -169,7 +172,62 @@ def _entry(name: str, step: str, benchmark: str, stack: str, *, purpose: str,
         "end_time": end_time,
         "custom": custom,
         "slurm": dict(slurm or {}),
+        "monitor": dict(monitor or {}),
     }
+
+
+def _deep_merge(base: Mapping[str, Any], extra: Mapping[str, Any]) -> dict[str, Any]:
+    """Recursively merge nested override dictionaries into a new dict."""
+    out = json.loads(json.dumps(base))
+    for key, value in extra.items():
+        if isinstance(value, Mapping) and isinstance(out.get(key), dict):
+            out[key] = _deep_merge(out[key], value)
+        else:
+            out[key] = json.loads(json.dumps(value))
+    return out
+
+
+def _merged_overrides(overrides: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    merged: dict[str, Any] = {}
+    for item in overrides:
+        if item:
+            merged = _deep_merge(merged, item)
+    return merged
+
+
+def _stack_base(inputs: Mapping[str, Any], stack: str) -> dict[str, Any]:
+    if stack == "B":
+        from benchmarks.preset_space import point_to_settings
+
+        return _nested_settings(point_to_settings(inputs["point_b"], inputs["spec"]))
+    return _stack_overrides(inputs, stack)
+
+
+def _nested_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
+    root: dict[str, Any] = {}
+    for dotted, value in settings.items():
+        node = root
+        parts = dotted.split(".")
+        for part in parts[:-1]:
+            node = node.setdefault(part, {})
+        node[parts[-1]] = value
+    return root
+
+
+def _step3_row_overrides(design: Mapping[str, Any], row: Sequence[int],
+                         factors: Sequence[str]) -> dict[str, Any]:
+    levels = design.get("factor_levels")
+    if not isinstance(levels, Mapping):
+        from benchmarks.preset_space import PHASE1_SCREEN_LEVELS
+
+        levels = PHASE1_SCREEN_LEVELS
+    overrides: list[dict[str, Any]] = []
+    for name, bit in zip(factors, row):
+        entry = levels.get(name)
+        if not isinstance(entry, Mapping) or int(bit) not in (0, 1):
+            raise ValueError(f"step-3 design row invalid for factor {name!r}")
+        overrides.append(entry["high" if int(bit) else "low"])
+    return _merged_overrides(overrides)
 
 
 def _stack_overrides(inputs: Mapping[str, Any], stack: str) -> dict[str, Any]:
@@ -253,8 +311,10 @@ def step1_specs(inputs: Mapping[str, Any]) -> list[dict[str, Any]]:
     return specs
 
 
-def step2_specs(inputs: Mapping[str, Any]) -> list[dict[str, Any]]:
+def step2_specs(inputs: Mapping[str, Any],
+                step2a_budgets: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
     specs: list[dict[str, Any]] = []
+    budget_override = dict(step2a_budgets or {})
     for (solve_iter, feature_iter) in STEP2_BUDGETS:
         overrides = [ANCHORS["rapidfoam"], {
             "snap": {"nSolveIter": solve_iter, "nFeatureSnapIter": feature_iter,
@@ -279,7 +339,7 @@ def step2_specs(inputs: Mapping[str, Any]) -> list[dict[str, Any]]:
                                     overrides=overrides, n_procs=16))
     for extra in (True, False):
         # auto_gap_extra_level False writes gapLevel (4 l0 l1), the no-extra-level arm.
-        overrides = [ANCHORS["rapidfoam"], {
+        overrides = [ANCHORS["rapidfoam"], budget_override, {
             "mesh_params": {"auto_gap": True, "auto_gap_extra_level": bool(extra)},
         }]
         for bench in PHASE1_BENCHMARKS:
@@ -289,34 +349,50 @@ def step2_specs(inputs: Mapping[str, Any]) -> list[dict[str, Any]]:
     return specs
 
 
-def step3_specs(inputs: Mapping[str, Any], design: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+def step3_specs(inputs: Mapping[str, Any], design: Mapping[str, Any] | None = None,
+                base_overrides: Sequence[dict[str, Any]] = ()) -> list[dict[str, Any]]:
+    """Step-3 screen manifest: each of the 256 design rows applies its 16 factor levels.
+
+    ``base_overrides`` carries the frozen step-2 settings (selected budgets, caps and
+    auto_gap setting); it is applied after the stack and before the row's levels.
+    """
     if design is None:
         from benchmarks.preset_space import resolution_v_design
 
         design = resolution_v_design()
     runs = design["design"]
+    factors = design.get("factors")
+    if not isinstance(factors, Sequence) or len(factors) != 16:
+        raise ValueError("step 3 design must name its 16 factors")
     if len(runs) != 256:
         raise ValueError("step 3 design must have 256 runs")
     specs: list[dict[str, Any]] = []
-    for idx, _row in enumerate(runs):
+    for idx, row in enumerate(runs):
+        if len(row) != 16:
+            raise ValueError(f"step 3 row {idx} must have 16 levels")
+        row_override = _step3_row_overrides(design, row, factors)
         for stack in STEP3_STACKS:
+            stack_override = _stack_overrides(inputs, stack)
             for bench in PHASE1_BENCHMARKS:
                 specs.append(_entry(
                     f"p1_s3_r{idx:03d}_{stack}_{bench}", "3", bench, stack,
                     purpose="16-setting screen (resolution V)",
-                    overrides=[_stack_overrides(inputs, stack)],
+                    overrides=[stack_override, *base_overrides, row_override],
                     n_procs=16,
                 ))
     return specs
 
 
 def step4_specs(inputs: Mapping[str, Any], setting_points: Mapping[str, Sequence[Any]] | None = None,
-                *, points_per_setting: int = 64) -> list[dict[str, Any]]:
+                *, points_per_setting: int = 64,
+                base_overrides: Sequence[dict[str, Any]] = ()) -> list[dict[str, Any]]:
     """Step 4 per-setting optimisation runs; needs the frozen setting->point list.
 
     ``setting_points`` maps a dotted config key (e.g. ``layers.featureAngle``) to
-    its declared candidate values (about 64 Sobol points per setting). Returns []
-    when not yet supplied (the ranges are frozen before step 4).
+    its declared candidate values (about 64 Sobol points per setting; a categorical
+    setting passes its two declared levels). ``base_overrides`` carries the frozen
+    step-2/3 base settings applied before the searched setting. Returns [] when not
+    yet supplied (the ranges are frozen before step 4).
     """
     if not setting_points:
         return []
@@ -325,11 +401,14 @@ def step4_specs(inputs: Mapping[str, Any], setting_points: Mapping[str, Sequence
         section, key = setting.split(".", 1)
         for idx, value in enumerate(values[:points_per_setting]):
             for stack in STEP3_STACKS:
+                stack_override = _stack_overrides(inputs, stack)
                 for bench in PHASE1_BENCHMARKS:
                     specs.append(_entry(
                         f"p1_s4_{setting.replace('.', '_')}_{idx:02d}_{stack}_{bench}",
                         "4", bench, stack, purpose=f"optimise {setting}",
-                        overrides=[{section: {key: value}}], n_procs=16,
+                        overrides=[stack_override, *base_overrides,
+                                   {section: {key: value}}],
+                        n_procs=16,
                     ))
     return specs
 
@@ -353,19 +432,20 @@ def step5_fallback_specs(inputs: Mapping[str, Any], joint_points: Sequence[Mappi
     specs: list[dict[str, Any]] = []
     for idx, joint in enumerate(joint_points):
         for bench in PHASE1_BENCHMARKS:
-            point_ov = ([_stack_overrides(inputs, "A")] if failed_size == "A" else [])
-            specs.append(_entry(f"p1_s5fb_{failed_size}_{idx:02d}_{bench}", "5", bench, "A",
+            specs.append(_entry(f"p1_s5fb_{failed_size}_{idx:02d}_{bench}", "5", bench, failed_size,
                                 purpose="final-set fallback joint Sobol",
-                                overrides=[*point_ov, dict(joint)], n_procs=16))
+                                overrides=[dict(joint)], n_procs=16))
     return specs
 
 
-def step6_specs(inputs: Mapping[str, Any], design: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+def step6_specs(inputs: Mapping[str, Any], design: Mapping[str, Any] | None = None,
+                final_overrides: Sequence[dict[str, Any]] = ()) -> list[dict[str, Any]]:
     """Step 6 repeatability cases from the rebuilt repeatability design.
 
     The old DrivAer design is retired. Without an explicit design the current
     ``spaces/repeatability.json`` is loaded if it lists the rebuilt runs
     explicitly (benchmark, point A/B, repeat, core count, node, whole-node flag).
+    ``final_overrides`` are the frozen final-set settings applied to every case.
     """
     if design is None and REPEATABILITY_PATH.is_file():
         design = _load_json(REPEATABILITY_PATH)
@@ -391,24 +471,48 @@ def step6_specs(inputs: Mapping[str, Any], design: Mapping[str, Any] | None = No
             name, "6", run["benchmark"], run["point"], purpose=f"repeatability ({kind})",
             n_procs=int(run["n_procs"]), mesh_only=False,
             end_time=int(run.get("end_time", end_time)), slurm=slurm,
+            overrides=list(final_overrides),
         ))
     return specs
 
 
-def step7_specs(inputs: Mapping[str, Any], final_overrides: Sequence[dict[str, Any]] = ()) -> list[dict[str, Any]]:
-    scheme_updates = {
-        "current": {},
-        "tutorial": {
-            "schemes": {
-                "div_U": "bounded Gauss linearUpwindV grad(U)",
-                "div_k": "bounded Gauss upwind",
-                "div_omega": "bounded Gauss upwind",
-                "grad": "cellLimited Gauss linear 1",
-                "laplacian": "Gauss linear corrected",
-                "snGrad": "corrected",
-            },
-        },
-    }
+# Step-7 scheme sets (plan revision 10): "current" uses point A's limitedLinear 1 U
+# scheme with cell-limited gradients for U, k and omega; "tutorial" uses
+# linearUpwindV grad(U), upwind k/omega, and unrestricted Gauss linear gradients for
+# k and omega (cell-limited for grad(U) only).
+STEP7_SCHEME_SETS: dict[str, dict[str, str]] = {
+    "current": {
+        "div_U": "bounded Gauss limitedLinear 1",
+        "div_k": "bounded Gauss limitedLinear 1",
+        "div_omega": "bounded Gauss limitedLinear 1",
+        "grad_U": "cellLimited Gauss linear 1",
+        "grad_k": "cellLimited Gauss linear 1",
+        "grad_omega": "cellLimited Gauss linear 1",
+        "grad": "cellLimited Gauss linear 1",
+        "laplacian": "Gauss linear limited corrected 0.5",
+        "snGrad": "limited corrected 0.5",
+    },
+    "tutorial": {
+        "div_U": "bounded Gauss linearUpwindV grad(U)",
+        "div_k": "bounded Gauss upwind",
+        "div_omega": "bounded Gauss upwind",
+        "grad_U": "cellLimited Gauss linear 1",
+        "grad_k": "Gauss linear",
+        "grad_omega": "Gauss linear",
+        "grad": "cellLimited Gauss linear 1",
+        "laplacian": "Gauss linear corrected",
+        "snGrad": "corrected",
+    },
+}
+
+
+def _monitor_kwargs(monitor: Mapping[str, Any] | None) -> dict[str, Any]:
+    return {"monitor": dict(monitor)} if monitor else {}
+
+
+def step7_specs(inputs: Mapping[str, Any], final_overrides: Sequence[dict[str, Any]] = (),
+                *, end_time: int | None = None,
+                monitor: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
     wall_updates = {
         "spalding": {"nut": "nutUSpaldingWallFunction"},
         "nutk": {"nut": "nutkWallFunction"},
@@ -416,67 +520,95 @@ def step7_specs(inputs: Mapping[str, Any], final_overrides: Sequence[dict[str, A
     specs: list[dict[str, Any]] = []
     for variant in STEP7_VARIANTS:
         scheme_name, wall_name = variant.split("_")
-        overrides = [*final_overrides, scheme_updates[scheme_name],
+        overrides = [*final_overrides,
+                     {"schemes": dict(STEP7_SCHEME_SETS[scheme_name])},
                      {"wall_functions": wall_updates[wall_name]}]
         for bench in PHASE1_BENCHMARKS:
             specs.append(_entry(f"p1_s7_{variant}_{bench}", "7", bench, "A",
                                 purpose="scheme x wall-function check", mesh_only=False,
-                                overrides=overrides, n_procs=16, end_time=800))
+                                overrides=overrides, n_procs=16, end_time=end_time,
+                                **_monitor_kwargs(monitor)))
     return specs
 
 
-def step8_specs(inputs: Mapping[str, Any], final_overrides: Sequence[dict[str, Any]] = ()) -> list[dict[str, Any]]:
+def step8_specs(inputs: Mapping[str, Any], final_overrides: Sequence[dict[str, Any]] = (),
+                *, end_time: int | None = None,
+                monitor: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
     specs: list[dict[str, Any]] = []
     for bench in STEP8_BENCHMARKS:
         specs.append(_entry(f"p1_s8_{bench}", "8", bench, "A",
                             purpose="solver robustness", mesh_only=False,
-                            overrides=list(final_overrides), n_procs=16, end_time=800))
+                            overrides=list(final_overrides), n_procs=16,
+                            end_time=end_time, **_monitor_kwargs(monitor)))
     return specs
 
 
 def _step9_overrides(inputs: Mapping[str, Any], bits: Sequence[int]) -> list[dict[str, Any]]:
+    """Overrides for one step-9 factorial row; all levels follow the selected l0."""
     base = _stack_overrides(inputs, "A")
-    mesh = dict(base.get("mesh_params", {}))
-    layers = dict(base.get("layers", {}))
+    mesh = json.loads(json.dumps(base.get("mesh_params", {})))
+    layers = json.loads(json.dumps(base.get("layers", {})))
+    depth = int(inputs["stacks"]["A"]["depth"])
+    bulk_offset = int(inputs["spec"].get("fixed", {}).get("bulk_level_offset", -1))
+    base_l0 = depth + bulk_offset
+    old_levels = mesh.get("surface_level", [base_l0, depth])
+    old_l0 = int(old_levels[0])
+    wake_off = int(mesh.get("near_wake_level", old_l0 - 1)) - old_l0
+    far_off = int(mesh.get("far_wake_level", old_l0 - 2)) - old_l0
     shells = [list(s) for s in mesh.get("distance_shells", [])]
+    shell_offsets = [int(s[1]) - old_l0 for s in shells]
+    gap = mesh.get("ground_gap")
+    gap_off = int(gap.get("level", old_l0 - 1)) - old_l0 if isinstance(gap, dict) else None
+    new_l0 = depth if bits[1] else base_l0
     if bits[0]:
         shells = [[round(float(s[0]) * 2.0, 6), int(s[1])] for s in shells]
     if bits[1]:
-        # l0 = l1: both surface levels at the depth (point A depth = 4).
-        depth = int(inputs["stacks"]["A"]["depth"])
-        mesh["surface_level"] = [depth, depth]
+        mesh["surface_level"] = [new_l0, depth]
+    mesh["near_wake_level"] = new_l0 + wake_off
+    new_far_off = -1 if bits[3] else far_off
+    mesh["far_wake_level"] = new_l0 + new_far_off
+    mesh["distance_shells"] = [
+        [s[0], new_l0 + off] for s, off in zip(shells, shell_offsets)
+    ]
+    if gap_off is not None:
+        mesh["ground_gap"] = dict(gap, level=new_l0 + gap_off)
     if bits[2]:
         mesh["nCellsBetweenLevels"] = 2
-    if bits[3]:
-        depth = int(inputs["stacks"]["A"]["depth"])
-        bulk_offset = int(inputs["spec"].get("fixed", {}).get("bulk_level_offset", -1))
-        mesh["far_wake_level"] = depth + bulk_offset - 1
     if bits[4]:
         mesh["far_wake_length_factor"] = float(mesh.get("far_wake_length_factor", 4.0)) * 1.5
     if bits[5]:
         mesh["wake_padding_scale"] = 1.5
     if bits[6]:
         mesh["near_wake_start_factor"] = 0.3
-    mesh["distance_shells"] = shells
     return [{"mesh_params": mesh}, {"layers": layers}]
 
 
-def step9_specs(inputs: Mapping[str, Any]) -> list[dict[str, Any]]:
+def step9_specs(inputs: Mapping[str, Any], final_overrides: Sequence[dict[str, Any]] = (),
+                *, end_time: int | None = None,
+                monitor: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
     specs: list[dict[str, Any]] = []
     for mask in range(128):
         bits = [(mask >> i) & 1 for i in range(len(STEP9_FACTORS))]
-        overrides = _step9_overrides(inputs, bits)
+        overrides = [*final_overrides, *_step9_overrides(inputs, bits)]
         for bench in STEP9_BENCHMARKS:
             specs.append(_entry(f"p1_s9_{mask:03d}_{bench}", "9", bench, "A",
                                 purpose="refinement-geometry 2^7 factorial",
                                 mesh_only=False, overrides=overrides, n_procs=16,
-                                end_time=800))
+                                end_time=end_time, **_monitor_kwargs(monitor)))
     return specs
 
 
 def step10_cost_specs(inputs: Mapping[str, Any],
-                      window_points: Mapping[str, Mapping[str, Any]] | None = None
-                      ) -> list[dict[str, Any]]:
+                      window_points: Mapping[str, Mapping[str, Any]] | None = None,
+                      final_overrides: Sequence[dict[str, Any]] = (),
+                      *, n_procs: int = 64, end_time: int | None = None,
+                      monitor: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Step-10(b) EV/motorBike window points and point B, under the budget protocol.
+
+    Runs use whole nodes at the budget core count (default 64) with a fixed
+    iteration count and the frozen final settings; EV point B is generated with
+    point B's settings and the 96 GB memory floor.
+    """
     if window_points is None:
         points_path = BENCHMARKS_DIR / "sensitivity" / "spaces" / "standard_window_check.json"
         if points_path.is_file():
@@ -484,40 +616,36 @@ def step10_cost_specs(inputs: Mapping[str, Any],
     specs: list[dict[str, Any]] = []
     from benchmarks.preset_space import point_to_settings
 
+    slurm = {"time": "12:00:00", "exclusive": True}
     for name, point in (window_points or {}).items():
-        root: dict[str, Any] = {}
-        for dotted, value in point_to_settings(point, inputs["spec"]).items():
-            node = root
-            parts = dotted.split(".")
-            for part in parts[:-1]:
-                node = node.setdefault(part, {})
-            node[parts[-1]] = value
+        root = _nested_settings(point_to_settings(point, inputs["spec"]))
         for bench in ("ev_car", "motorbike"):
             specs.append(_entry(f"p1_s10b_{name}_{bench}", "10b", bench, "A",
-                                purpose="cost/band check", overrides=[root], n_procs=16))
-    # Point B on the EV car.
-    root = {}
-    for dotted, value in point_to_settings(inputs["point_b"], inputs["spec"]).items():
-        node = root
-        parts = dotted.split(".")
-        for part in parts[:-1]:
-            node = node.setdefault(part, {})
-        node[parts[-1]] = value
-    specs.append(_entry("p1_s10b_B_ev_car", "10b", "ev_car", "A",
-                        purpose="point B cell count", overrides=[root], n_procs=16))
+                                purpose="cost/band check", mesh_only=False,
+                                overrides=[root, *final_overrides], n_procs=n_procs,
+                                end_time=end_time, slurm=slurm,
+                                **_monitor_kwargs(monitor)))
+    specs.append(_entry("p1_s10b_B_ev_car", "10b", "ev_car", "B",
+                        purpose="point B cell count / cost", mesh_only=False,
+                        overrides=list(final_overrides), n_procs=n_procs,
+                        end_time=end_time, slurm=slurm, **_monitor_kwargs(monitor)))
     return specs
 
 
 def all_specs(step: str = "all", *, setting_points: Mapping[str, Sequence[Any]] | None = None,
               final_overrides: Sequence[dict[str, Any]] = (),
+              base_overrides: Sequence[dict[str, Any]] = (),
               repeatability_design: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
     inputs = load_phase1_inputs()
     if step == "all":
         return (smoke_specs(inputs) + step1_specs(inputs) + step2_specs(inputs) +
-                step3_specs(inputs) + step4_specs(inputs, setting_points) +
-                step5_specs(inputs, final_overrides) + step6_specs(inputs, repeatability_design) +
+                step3_specs(inputs, base_overrides=base_overrides) +
+                step4_specs(inputs, setting_points, base_overrides=base_overrides) +
+                step5_specs(inputs, final_overrides) +
+                step6_specs(inputs, repeatability_design, final_overrides) +
                 step7_specs(inputs, final_overrides) + step8_specs(inputs, final_overrides) +
-                step9_specs(inputs) + step10_cost_specs(inputs))
+                step9_specs(inputs, final_overrides) +
+                step10_cost_specs(inputs, final_overrides=final_overrides))
     builders: dict[str, Any] = {
         "smoke": smoke_specs,
         "1": step1_specs,
@@ -529,16 +657,21 @@ def all_specs(step: str = "all", *, setting_points: Mapping[str, Sequence[Any]] 
         "10b": step10_cost_specs,
     }
     if step == "4":
-        return step4_specs(inputs, setting_points, points_per_setting=64)
+        return step4_specs(inputs, setting_points, points_per_setting=64,
+                           base_overrides=base_overrides)
     if step == "5":
         return step5_specs(inputs, final_overrides)
     if step == "6":
-        return step6_specs(inputs, repeatability_design)
+        return step6_specs(inputs, repeatability_design, final_overrides)
     if step not in builders:
         raise ValueError(f"unknown step {step!r}")
     builder = builders[step]
-    if step == "7" or step == "8":
+    if step == "3":
+        return step3_specs(inputs, base_overrides=base_overrides)
+    if step in ("7", "8", "9"):
         return builder(inputs, final_overrides)
+    if step == "10b":
+        return builder(inputs, final_overrides=final_overrides)
     return builder(inputs)
 
 
@@ -557,24 +690,37 @@ def case_config_layers(entry: Mapping[str, Any], inputs: Mapping[str, Any],
         point = inputs["stacks"][stack]
     combo = {"name": entry["name"], "settings": point_to_settings(point, inputs["spec"])}
     layers = search_case_layers(study, case, combo)
-    # Revision 8 fixed main gate minFaceWeight 0.05 (the stale draft study still has 0.02).
+    # Revision 8 fixed main gate minFaceWeight 0.05 (ESI default, plan section 3.2).
     layers.append({"mesh_quality": {"minFaceWeight": 0.05}})
     if entry.get("anchor") in ANCHORS:
         layers.append(json.loads(json.dumps(ANCHORS[entry["anchor"]])))
     layers.extend(json.loads(json.dumps(entry.get("overrides") or [])))
+    n_procs = int(entry["n_procs"])
+    default_mem = "2G"
+    if stack == "B":
+        # Plan section 6: every point-B run requests at least 96 GB.
+        default_mem = f"{max(2, math.ceil(96 / max(1, n_procs)))}G"
+    slurm = {"time": "04:00:00", "mem_per_cpu": default_mem,
+             **dict(entry.get("slurm") or {})}
     own: dict[str, Any] = {
         "case_name": entry["name"],
-        "parallel": {"n_procs": int(entry["n_procs"])},
-        "slurm": {"time": "04:00:00", "mem_per_cpu": "2G", **dict(entry.get("slurm") or {})},
+        "parallel": {"n_procs": n_procs},
+        "slurm": slurm,
     }
     if entry["mesh_only"]:
         own["solver"] = {"end_time": 1, "write_interval": 1}
-    elif entry.get("end_time"):
-        own["solver"] = {"end_time": int(entry["end_time"]),
-                         "write_interval": int(entry["end_time"]),
-                         "reconstruct": "latest"}
-        if entry["step"] == "6":
-            own["monitor"] = {"min_iters": int(entry["end_time"]) + 1}
+    else:
+        own["field_outputs"] = {"inlet_probe": True}
+        if entry.get("end_time"):
+            own["solver"] = {"end_time": int(entry["end_time"]),
+                             "write_interval": int(entry["end_time"]),
+                             "reconstruct": "latest"}
+            if entry["step"] == "6":
+                own["monitor"] = {"min_iters": int(entry["end_time"]) + 1}
+    if entry.get("monitor"):
+        merged = dict(own.get("monitor") or {})
+        merged.update(dict(entry["monitor"]))
+        own["monitor"] = merged
     layers.append(own)
     return layers
 
@@ -603,18 +749,20 @@ def bar_check(metrics: Mapping[str, Any]) -> dict[str, Any]:
     """
     failures: list[str] = []
     fatal = metrics.get("mesh_fatal")
-    if fatal:
+    if not isinstance(fatal, list):
+        failures.append("rule1: mesh_fatal missing or not a list")
+    elif fatal:
         failures.extend(f"rule1: {item}" for item in fatal)
     coverage = metrics.get("first_layer")
     if not isinstance(coverage, (int, float)) or isinstance(coverage, bool):
         failures.append("rule2: first-layer coverage missing")
     elif coverage < 0.80:
-        failures.append(f"rule2: first-layer coverage {coverage:.3f} < 0.80")
+        failures.append(f"rule2: first-layer coverage {coverage:.5f} < 0.80")
     thickness = metrics.get("thickness_built")
     if not isinstance(thickness, (int, float)) or isinstance(thickness, bool):
         failures.append("rule3: layer thickness built missing")
     elif thickness < 0.50:
-        failures.append(f"rule3: layer thickness built {thickness:.3f} < 0.50")
+        failures.append(f"rule3: layer thickness built {thickness:.5f} < 0.50")
     skew_per_10k = metrics.get("skew_faces_per_10k")
     if not isinstance(skew_per_10k, (int, float)) or isinstance(skew_per_10k, bool):
         failures.append("rule4: skewness>4 face count/wetted faces missing")
@@ -682,6 +830,20 @@ def evaluate_case_entry(entry: Mapping[str, Any], cases_root: Path,
             }
         except Exception as exc:  # broken/incomplete case: report, do not guess
             row["run"] = {"note": f"not evaluable: {exc}"}
+        try:
+            from rapidfoam.postproc.inlet import inlet_turbulence_summary
+
+            row["inlet_turbulence"] = inlet_turbulence_summary(case_dir)
+        except Exception as exc:
+            row["inlet_turbulence"] = {"available": False, "note": f"not evaluable: {exc}"}
+        try:
+            from rapidfoam.postproc.gapcheck import auto_gap_reopen_check
+
+            gap = auto_gap_reopen_check(case_dir)
+            if gap.get("diverged") or gap.get("gap_level_cells") is not None:
+                row["auto_gap"] = gap
+        except Exception as exc:
+            row["auto_gap"] = {"note": f"not evaluable: {exc}"}
     return row
 
 
@@ -776,8 +938,14 @@ def rotating_wheel_config() -> dict[str, Any]:
         "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
         "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
         "force_refs": {"lRef": 0.5, "Aref": 0.09, "CofR": [0.0, 0.25, 0.0]},
+        "field_outputs": {"inlet_probe": True},
         "domain_box": "auto",
-        "symmetry_plane": None,
+        # Full-wheel case: no symmetry face (flow is -z, up +y, lateral x).
+        "domain_faces": {
+            "-x": "farField", "+x": "farField",
+            "-y": "ground", "+y": "farField",
+            "+z": "inlet", "-z": "outlet",
+        },
         "wheels": {
             "parts": [{"stl": "wheel_standin", "rotating": True, "centre": [0.0, 0.25, 0.0],
                        "axis": "+x", "radius": 0.25}],

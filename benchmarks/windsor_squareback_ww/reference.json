@@ -27,7 +27,8 @@
       1.32
     ],
     "turbulence_intensity": 0.002,
-    "wheel_radius_m": 0.075
+    "wheel_radius_m": 0.075,
+    "turbulence_intensity_source": "Not stated in the dataset; study assumption 0.2% (README section 3.10)."
   },
   "reference": {
     "cd": 0.389,
@@ -47,5 +48,22 @@
       "notes": "Set A, Force_Mean/FCAV0D_WW_0_0yaw_Force.csv: square-back, with wheels, aerodynamic 0 deg yaw, 300 s mean. 39.56 m/s, 275.93 K, 100549 Pa, rho 1.269 kg/m3, frontal area 0.118 m2, wheelbase 0.637 m; drag 45.55 N, lift 16.81 N; Cd 0.3889, Cl 0.1435, pitch coefficient 0.0699. Same tunnel and floor as the no-wheels set; 'No corrections (for example blockage) have been applied to the data' (README). Wheels stationary (the README's rotating-wheel work is a separate campaign with different mounting). nu from Sutherland's law at 275.93 K, the same method as windsor_squareback_nw."
     }
   ],
-  "notes": "Same domain, floor and inlet as windsor_squareback_nw (half model, the tunnel's working section, slip side and top walls, no-slip floor from x = -2.5 m). Differences, fixed before any run: the with-wheels assembly with its open wheel arches; two stationary wheels on the +y side (rotating false: the floor is fixed and the wheels did not turn); a contact plinth under each tyre (RapidFOAM's default 2 % of the 75 mm radius, 1.5 mm) to remove the tyre/floor wedge, where the tunnel had a 25 mm pocket under each tyre that is not modelled; the conditions and frontal area of the with-wheels run. Inlet turbulence intensity 0.2 % and nut_ratio 10 as for the no-wheels case. The pass band (Cd +-10 %) was set before any run."
+  "notes": "Same domain, floor and inlet as windsor_squareback_nw (half model, the tunnel's working section, slip side and top walls, no-slip floor from x = -2.5 m). Differences, fixed before any run: the with-wheels assembly with its open wheel arches; two stationary wheels on the +y side (rotating false: the floor is fixed and the wheels did not turn); a contact plinth under each tyre (RapidFOAM's default 2 % of the 75 mm radius, 1.5 mm) to remove the tyre/floor wedge, where the tunnel had a 25 mm pocket under each tyre that is not modelled; the conditions and frontal area of the with-wheels run. Inlet turbulence intensity 0.2 % and nut_ratio 10 as for the no-wheels case. The pass band (Cd +-10 %) was set before any run.",
+  "uncertainty": {
+    "cd": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": "Dataset force file is a 300 s mean; the dataset README (as recorded in the benchmark notes) states no measurement uncertainty and no blockage correction. Not read-off."
+    },
+    "cl": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": "Lift reported by the dataset; not scored; no uncertainty stated in the recorded notes."
+    },
+    "note": "No numerical uncertainty recorded in the dataset notes; 300 s mean, unblocked."
+  }
 }

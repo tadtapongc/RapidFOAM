@@ -397,6 +397,28 @@ class BenchmarkSuiteTest(unittest.TestCase):
             self.assertFalse(div_report["passed"])
             self.assertEqual(div_report["status"], "diverged")
 
+    def test_study_benchmarks_have_uncertainty_and_inlet_turbulence_fields(self):
+        names = (
+            "ahmed_0deg", "ahmed_12_5deg", "ahmed_25deg", "ahmed_35deg",
+            "tyrrell026_freestream", "tyrrell026_ground_h0112",
+            "zerihan_double_datum_h0158", "zerihan_double_datum_h0395",
+            "zerihan_double_low_h0395", "windsor_squareback_nw", "ev_car", "motorbike",
+        )
+        for name in names:
+            with self.subTest(benchmark=name):
+                ref, _cfg, _dir = load_benchmark_spec(name)
+                cond = ref["conditions"]
+                self.assertIsInstance(cond.get("turbulence_intensity"), (int, float))
+                self.assertTrue(cond.get("turbulence_intensity_source"))
+                unc = ref.get("uncertainty")
+                self.assertIsInstance(unc, dict)
+                for metric in ("cd", "cl"):
+                    block = unc.get(metric)
+                    self.assertIsInstance(block, dict)
+                    for key in ("source_stated", "read_off", "repeatability", "inter_source_scatter", "note"):
+                        self.assertIn(key, block)
+                self.assertTrue(unc.get("note"))
+
     def test_ahmed_references_score_body_only_forces(self):
         # Ahmed 1984 and Meile 2011 subtract the stilts' tare drag from their data.
         for name in ("ahmed_0deg", "ahmed_12_5deg", "ahmed_25deg", "ahmed_35deg"):

@@ -36,6 +36,218 @@
     "0": "low",
     "1": "high"
   },
+  "factor_levels": {
+    "featureAngle": {
+      "low": {
+        "layers": {
+          "featureAngle": 60
+        }
+      },
+      "high": {
+        "layers": {
+          "featureAngle": 170
+        }
+      }
+    },
+    "nSmoothSurfaceNormals": {
+      "low": {
+        "layers": {
+          "nSmoothSurfaceNormals": 1
+        }
+      },
+      "high": {
+        "layers": {
+          "nSmoothSurfaceNormals": 3
+        }
+      }
+    },
+    "nSmoothThickness": {
+      "low": {
+        "layers": {
+          "nSmoothThickness": 10
+        }
+      },
+      "high": {
+        "layers": {
+          "nSmoothThickness": 20
+        }
+      }
+    },
+    "implicitFeatureSnap": {
+      "low": {
+        "snap": {
+          "implicitFeatureSnap": false
+        }
+      },
+      "high": {
+        "snap": {
+          "implicitFeatureSnap": true
+        }
+      }
+    },
+    "nSmoothPatch": {
+      "low": {
+        "snap": {
+          "nSmoothPatch": 3
+        }
+      },
+      "high": {
+        "snap": {
+          "nSmoothPatch": 5
+        }
+      }
+    },
+    "feature_angle_pair": {
+      "low": {
+        "mesh_params": {
+          "resolveFeatureAngle": 30
+        },
+        "feature_extract": {
+          "includedAngle": 150
+        }
+      },
+      "high": {
+        "mesh_params": {
+          "resolveFeatureAngle": 35
+        },
+        "feature_extract": {
+          "includedAngle": 140
+        }
+      }
+    },
+    "maxThicknessToMedialRatio": {
+      "low": {
+        "layers": {
+          "maxThicknessToMedialRatio": 0.3
+        }
+      },
+      "high": {
+        "layers": {
+          "maxThicknessToMedialRatio": 0.5
+        }
+      }
+    },
+    "min_thickness_ratio": {
+      "low": {
+        "layers": {
+          "min_thickness_ratio": 0.35
+        }
+      },
+      "high": {
+        "layers": {
+          "min_thickness_ratio": 1.0
+        }
+      }
+    },
+    "two_pass": {
+      "low": {
+        "layers": {
+          "two_pass": true
+        }
+      },
+      "high": {
+        "layers": {
+          "two_pass": false
+        }
+      }
+    },
+    "layering_pass_gate": {
+      "low": {
+        "mesh_quality": {
+          "layering_relaxed": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 22,
+            "maxInternalSkewness": 5,
+            "maxConcave": 82,
+            "minFaceWeight": 0.05
+          }
+        }
+      },
+      "high": {
+        "mesh_quality": {
+          "layering_relaxed": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minFaceWeight": 0.05
+          }
+        }
+      }
+    },
+    "relaxed_tier": {
+      "low": {
+        "layers": {
+          "nRelaxedIter": 20
+        }
+      },
+      "high": {
+        "layers": {
+          "nRelaxedIter": 0
+        }
+      }
+    },
+    "detectExtrusionIsland": {
+      "low": {
+        "layers": {
+          "detectExtrusionIsland": true
+        }
+      },
+      "high": {
+        "layers": {
+          "detectExtrusionIsland": false
+        }
+      }
+    },
+    "maxFaceThicknessRatio": {
+      "low": {
+        "layers": {
+          "maxFaceThicknessRatio": 0.5
+        }
+      },
+      "high": {
+        "layers": {
+          "maxFaceThicknessRatio": 0.8
+        }
+      }
+    },
+    "slipFeatureAngle": {
+      "low": {
+        "layers": {
+          "slipFeatureAngle": 30
+        }
+      },
+      "high": {
+        "layers": {
+          "slipFeatureAngle": 45
+        }
+      }
+    },
+    "minMedialAxisAngle": {
+      "low": {
+        "layers": {
+          "minMedialAxisAngle": 90
+        }
+      },
+      "high": {
+        "layers": {
+          "minMedialAxisAngle": 130
+        }
+      }
+    },
+    "nSmoothNormals": {
+      "low": {
+        "layers": {
+          "nSmoothNormals": 3
+        }
+      },
+      "high": {
+        "layers": {
+          "nSmoothNormals": 10
+        }
+      }
+    }
+  },
   "design": [
     [
       0,

@@ -85,6 +85,81 @@ PHASE1_SCREEN_FACTORS = (
     "nSmoothNormals",
 )
 
+# Declared low/high factor level overrides for the 16 step-3 screen factors (plan revision 10).
+# Level 0 (low) is the first listed/tutorial/current value; level 1 (high) is the candidate.
+PHASE1_SCREEN_LEVELS: dict[str, dict[str, dict[str, Any]]] = {
+    "featureAngle": {
+        "low": {"layers": {"featureAngle": 60}},
+        "high": {"layers": {"featureAngle": 170}},
+    },
+    "nSmoothSurfaceNormals": {
+        "low": {"layers": {"nSmoothSurfaceNormals": 1}},
+        "high": {"layers": {"nSmoothSurfaceNormals": 3}},
+    },
+    "nSmoothThickness": {
+        "low": {"layers": {"nSmoothThickness": 10}},
+        "high": {"layers": {"nSmoothThickness": 20}},
+    },
+    "implicitFeatureSnap": {
+        "low": {"snap": {"implicitFeatureSnap": False}},
+        "high": {"snap": {"implicitFeatureSnap": True}},
+    },
+    "nSmoothPatch": {
+        "low": {"snap": {"nSmoothPatch": 3}},
+        "high": {"snap": {"nSmoothPatch": 5}},
+    },
+    "feature_angle_pair": {
+        "low": {"mesh_params": {"resolveFeatureAngle": 30}, "feature_extract": {"includedAngle": 150}},
+        "high": {"mesh_params": {"resolveFeatureAngle": 35}, "feature_extract": {"includedAngle": 140}},
+    },
+    "maxThicknessToMedialRatio": {
+        "low": {"layers": {"maxThicknessToMedialRatio": 0.3}},
+        "high": {"layers": {"maxThicknessToMedialRatio": 0.5}},
+    },
+    "min_thickness_ratio": {
+        "low": {"layers": {"min_thickness_ratio": 0.35}},
+        "high": {"layers": {"min_thickness_ratio": 1.0}},
+    },
+    "two_pass": {
+        "low": {"layers": {"two_pass": True}},
+        "high": {"layers": {"two_pass": False}},
+    },
+    "layering_pass_gate": {
+        "low": {"mesh_quality": {"layering_relaxed": {
+            "maxNonOrtho": 65, "maxBoundarySkewness": 22, "maxInternalSkewness": 5,
+            "maxConcave": 82, "minFaceWeight": 0.05,
+        }}},
+        "high": {"mesh_quality": {"layering_relaxed": {
+            "maxNonOrtho": 65, "maxBoundarySkewness": 20, "maxInternalSkewness": 4,
+            "maxConcave": 80, "minFaceWeight": 0.05,
+        }}},
+    },
+    "relaxed_tier": {
+        "low": {"layers": {"nRelaxedIter": 20}},
+        "high": {"layers": {"nRelaxedIter": 0}},
+    },
+    "detectExtrusionIsland": {
+        "low": {"layers": {"detectExtrusionIsland": True}},
+        "high": {"layers": {"detectExtrusionIsland": False}},
+    },
+    "maxFaceThicknessRatio": {
+        "low": {"layers": {"maxFaceThicknessRatio": 0.5}},
+        "high": {"layers": {"maxFaceThicknessRatio": 0.8}},
+    },
+    "slipFeatureAngle": {
+        "low": {"layers": {"slipFeatureAngle": 30}},
+        "high": {"layers": {"slipFeatureAngle": 45}},
+    },
+    "minMedialAxisAngle": {
+        "low": {"layers": {"minMedialAxisAngle": 90}},
+        "high": {"layers": {"minMedialAxisAngle": 130}},
+    },
+    "nSmoothNormals": {
+        "low": {"layers": {"nSmoothNormals": 3}},
+        "high": {"layers": {"nSmoothNormals": 10}},
+    },
+}
+
 # Generator matrix of the optimal binary [16,8,5] code (codetables.de / Bayreuth code table,
 # https://mathe2.uni-bayreuth.de/michael/codes/2/8/16.html, fetched 2026-12-16). Its 16 columns
 # are the factors: the 256 runs u^T G have minimum defining-relation weight 5 (resolution V),
@@ -338,6 +413,27 @@ def last_layer_ratio(
     return last / res["finest_m"]
 
 
+MESH_STABILITY_FACTOR = 1.3
+
+
+def mesh_stability_point(point: Mapping[str, Any], factor: float = MESH_STABILITY_FACTOR) -> dict[str, Any]:
+    """Refined-mesh point for the front-confirmation stability gate (plan revision 10).
+
+    Refines the mesh by ``cells_per_length x factor`` (equivalent to
+    ``surface_size / factor``) and co-refines the near-wall y+ target by the same
+    factor with the layer count and expansion unchanged, so prism-to-cell ratios
+    and y+ buildability are preserved. The caller checks the refined point with
+    :func:`point_problems`, :func:`y_plus_check` and :func:`last_layer_ratio`; a
+    candidate whose refined point fails those checks fails the stability gate.
+    """
+    if factor <= 0:
+        raise ValueError("mesh-stability refinement factor must be positive")
+    refined = dict(point)
+    refined["surface_size"] = float(point["surface_size"]) / float(factor)
+    refined["y_plus"] = float(point["y_plus"]) / float(factor)
+    return refined
+
+
 def max_surface_level_check(
     spec: Mapping[str, Any],
     *,
@@ -420,8 +516,9 @@ def resolution_v_design(
     has factor j at level ``parity(u & g_j)`` (0 = low, 1 = high), where ``g_j`` is column j
     of the generator. The result is verified by :func:`verify_resolution_v_design`: all 16
     main effects and all 120 two-factor interactions are estimable with an orthogonal model
-    matrix (rank 137), and the minimum defining-relation weight is 5 (resolution V), so each
-    two-factor interaction is aliased only with three-factor interactions.
+    matrix (rank 137), and the minimum defining-relation weight is 5 (resolution V): no main
+    effect or 2FI is aliased with another main effect or 2FI; 2FIs are aliased with 3FIs and
+    with higher-order interactions (the frozen artifact stores the 2FI-to-3FI subset).
     """
     if len(factors) != 16:
         raise ValueError("resolution_v_design expects exactly 16 factor names")
@@ -461,6 +558,10 @@ def resolution_v_design(
         "factors": list(factors),
         "generator_rows": list(generator),
         "level_codes": {"0": "low", "1": "high"},
+        "factor_levels": {
+            f: {"low": PHASE1_SCREEN_LEVELS[f]["low"], "high": PHASE1_SCREEN_LEVELS[f]["high"]}
+            for f in factors
+        },
         "design": runs,
         "aliases_2fi_3fi": dict(sorted(pair_alias.items())),
     }
@@ -483,6 +584,10 @@ def verify_resolution_v_design(doc: Mapping[str, Any] | None = None) -> dict[str
         problems.append("design does not match the regenerated resolution-v design")
     if isinstance(doc, Mapping) and doc.get("generator_rows") not in (None, list(RESOLUTION_V_GENERATOR)):
         problems.append("generator_rows differ from the frozen [16,8,5] matrix")
+    if isinstance(doc, Mapping):
+        levels = doc.get("factor_levels")
+        if levels != regenerated["factor_levels"]:
+            problems.append("factor_levels missing or differ from the declared screen levels")
     keys = _bits_from_rows(RESOLUTION_V_GENERATOR)
     min_weight = _xor_relation_min_weight(keys)
     if min_weight < 5:
@@ -876,7 +981,7 @@ def _point_case(
 
     benchmark = case["benchmark"]
     problems = point_problems(point, spec)
-    y_plus = y_plus_check(point, facts)
+    y_plus = y_plus_check(point, facts, spec)
     if problems or not y_plus["feasible"]:
         raise ValueError(f"point {name!r} is not feasible on {benchmark}: {problems or y_plus}")
     combo = {"name": name, "settings": point_to_settings(point, spec)}
@@ -919,7 +1024,7 @@ def window_cases(
     written: list[Path] = []
     for name, point in doc["points"].items():
         # The thin-stack rule is not applied here: window checks are how its fraction is measured.
-        print(f"{name}: last prism layer / finest surface cell = {last_layer_ratio(point, facts):.3f}")
+        print(f"{name}: last prism layer / finest surface cell = {last_layer_ratio(point, facts, spec):.3f}")
         extra = {"case_name": window_case_name(name, benchmark),
                  "solver": {"end_time": 1, "write_interval": 1},
                  "slurm": {"time": doc.get("slurm_time", "04:00:00")}}
@@ -986,7 +1091,7 @@ def repeat_cases(
         if bench not in facts:
             facts[bench] = benchmark_facts(bench)
         point = doc["points"][run["point"]]
-        ratio = last_layer_ratio(point, facts[bench])
+        ratio = last_layer_ratio(point, facts[bench], spec)
         if min_ratio is not None and ratio < float(min_ratio):
             raise ValueError(f"point {run['point']!r}: prism stack too thin on {bench} ({ratio:.3f})")
         name = repeat_case_name(run)

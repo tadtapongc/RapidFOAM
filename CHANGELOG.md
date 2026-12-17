@@ -26,6 +26,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reporting; `mesh_params.near_wake_start_factor`, `wake_padding_scale`, `auto_gap_extra_level`.
 - Unit tests for all of the above (`tests/test_phase1.py`, `tests/test_phase1_tools.py` and
   additions to existing test modules).
+- Phase 1 pre-step-1 tooling completion (revision 10): deterministic rule evaluators
+  (`benchmarks/phase1_rules.py`: noise/force-noise, plateau, auto_gap, decision table, step-4
+  ranking, step-7/8/9 rules), stagnation-line `inletProbe` function object + ASCII reader
+  (`postproc/inlet.py`, reported by the Phase 1 evaluator), and `gapLevel` cell-level blow-up
+  check (`postproc/gapcheck.py`, reading exported `cellLevel` and cell centres), and structured
+  uncertainty/inlet-turbulence fields in every benchmark `reference.json` (with sources or null
+  where the source states none).
+- Pre-step-1 smoke/pilot results (`sensitivity/spaces/phase1_pilot_results.json`): EV/motorBike
+  point A, EV point B re-pick (`surface_size` 0.0018, 14.31 M cells; 0.0016 gave 18.91 M before
+  layering), rotating-wheel stand-in (later found to be a half-model bug; re-run required), four
+  layer-setting candidates on Tyrrell/EV, and Windsor layer stacks. Plan revision 9 changed the
+  hardest stack to y⁺ 46/12 layers/1.05 (y⁺ 51.8 fails the bar on Windsor). Plan revision 10 applies
+  Audit 6 fixes: step-3 manifest applies all 256 factor rows, full-wheel smoke domain, final/
+  convergence propagation into steps 6–10, feasibility-preserving mesh-stability refinement, V&V
+  20 GCI/k95 conversion, front-confirmation count/cost, complete step-3/4 rules, distinct step-6
+  core counts, 96 GB point-B memory floor, README §10 and pilot-record cleanup.
 
 ### Changed
 - Finished sensitivity studies (specs, results, notes) and the cfMesh trial results moved to

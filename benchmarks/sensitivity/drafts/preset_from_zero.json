@@ -2,9 +2,9 @@
   "name": "preset_from_zero",
   "kind": "search",
   "preset": "standard",
-  "status": "DRAFT (2026-12-16, revision 8; not approved to run). Wiring for the from-zero plan benchmarks/sensitivity/notes/preset_from_zero.md: the 12 study cases, ground-gap body parts, removal of benchmark mesh settings and section 3.2/3.3 fixed overrides (main quality gate minFaceWeight 0.05, ESI default; revision 8). Phase 1 case generation/evaluation lives in benchmarks/phase1.py; Phase 2/3 scoring thresholds below are round-2 placeholders only so the study loads. Tuning set frozen at the 10 built cases (Varney DrivAer and a new wing out of scope, revision 7).",
-  "question": "From-zero preset study (notes/preset_from_zero.md, revision 8): the error-versus-cost Pareto front of the ten searched settings on the frozen tuning cases; preset(s) are chosen at the end from the measured front by owner decision.",
-  "decision": "NOT YET FIXED. Gates, scoring, front confirmation and end-of-study preset selection follow notes/preset_from_zero.md (revision 8) once their rules are frozen before Phase 2; nothing is run from this draft before then.",
+  "status": "DRAFT (2026-12-17, revision 10; not approved to run). Wiring for the from-zero plan benchmarks/sensitivity/notes/preset_from_zero.md: the 12 study cases, ground-gap body parts, removal of benchmark mesh settings and section 3.2/3.3 fixed overrides (main quality gate minFaceWeight 0.05, ESI default; layering nSmoothScale 4). Phase 1 case generation/evaluation lives in benchmarks/phase1.py; Phase 2/3 scoring thresholds below are round-2 placeholders only so the study loads. Tuning set frozen at the 10 built cases (Varney DrivAer and a new wing out of scope, revision 7). Pre-step-1 pilot decisions (revision 9) and Audit 6 fixes (revision 10) applied.",
+  "question": "From-zero preset study (notes/preset_from_zero.md, revision 10): the error-versus-cost Pareto front of the ten searched settings on the frozen tuning cases; preset(s) are chosen at the end from the measured front by owner decision.",
+  "decision": "NOT YET FIXED. Gates, scoring, front confirmation and end-of-study preset selection follow notes/preset_from_zero.md (revision 10) once their rules are frozen before Phase 2; nothing is run from this draft before then.",
   "design": "spaces/preset_from_zero_design.json",
   "include_preset": false,
   "strip_benchmark_mesh": true,
@@ -159,7 +159,7 @@
         "minDeterminant": 0.001,
         "minFaceWeight": 0.05,
         "minVolRatio": 0.01,
-        "nSmoothScale": 6,
+        "nSmoothScale": 4,
         "errorReduction": 0.75
       }
     }

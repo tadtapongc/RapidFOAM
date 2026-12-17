@@ -6,7 +6,7 @@
     "module": "benchmarks.wing.generate_stl",
     "code": "4412",
     "chord": 0.25,
-    "half_span": 0.50,
+    "half_span": 0.5,
     "aoa_deg": 4.0,
     "ride_height": 0.0375,
     "inverted": true,
@@ -20,21 +20,26 @@
   },
   "conditions": {
     "velocity_m_s": 30.0,
-    "nu_m2_s": 1.516e-5,
+    "nu_m2_s": 1.516e-05,
     "rho_kg_m3": 1.225,
     "chord_m": 0.25,
-    "span_m": 1.00,
+    "span_m": 1.0,
     "aspect_ratio": 4.0,
     "h_over_c": 0.15,
     "ground_clearance_m": 0.0375,
     "reynolds_chord": 494723,
-    "aref_full_m2": 0.25
+    "aref_full_m2": 0.25,
+    "turbulence_intensity": 0.005,
+    "turbulence_intensity_source": "Study assumption 0.5% (plan section 3.3; no measured data)."
   },
   "reference": {
     "cd": null,
     "cd_tolerance_pct": null,
     "cl": 1.25,
-    "cl_range": [1.0, 1.6],
+    "cl_range": [
+      1.0,
+      1.6
+    ],
     "cl_tolerance_pct": 25.0
   },
   "sources": [
@@ -43,5 +48,22 @@
       "notes": "Regression check, not validation: confirms that moving-ground cases, multi-STL wing + endplate snapping and per-part forces (forces_wing, forces_endplate) still work. A pass does not show accuracy. For validation against wind-tunnel data in ground effect, see the tyrrell026_ground_* benchmarks."
     }
   ],
-  "notes": "Exercises exact RapidWing physics: cambered inverted wing + rectangular endplate over a moving ground belt (flow.ground_mode='moving') at h/c = 0.15 (37.5 mm clearance) with multiRegionFeatureSnap."
+  "notes": "Exercises exact RapidWing physics: cambered inverted wing + rectangular endplate over a moving ground belt (flow.ground_mode='moving') at h/c = 0.15 (37.5 mm clearance) with multiRegionFeatureSnap.",
+  "uncertainty": {
+    "cd": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": ""
+    },
+    "cl": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": ""
+    },
+    "note": "Engineering estimate/regression check, no published measurement; no experimental uncertainty."
+  }
 }

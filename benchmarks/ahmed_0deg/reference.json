@@ -15,15 +15,22 @@
     "length_m": 1.044,
     "reynolds_length": 4290411,
     "aref_full_m2": 0.112032,
-    "ground_clearance_m": 0.05
+    "ground_clearance_m": 0.05,
+    "turbulence_intensity": 0.005,
+    "turbulence_intensity_source": "Study assumption 0.5% (plan section 3.3; source does not publish inlet turbulence)."
   },
   "reference": {
     "cd": 0.25,
-    "cd_range": [0.25, 0.25],
+    "cd_range": [
+      0.25,
+      0.25
+    ],
     "cd_tolerance_pct": 12.0,
     "cl": null,
     "cl_tolerance_pct": null,
-    "force_parts": ["ahmed_body"],
+    "force_parts": [
+      "ahmed_body"
+    ],
     "force_parts_note": "Scored on body-only forces: Ahmed et al. (1984) and Meile et al. (2011) corrected their measured drag for the tare drag of the stilts. The stilts are still meshed and solved (they shape the underbody flow) and the total-model Cd is reported as cd_total."
   },
   "sources": [
@@ -34,5 +41,22 @@
       "doi": "10.4271/840300"
     }
   ],
-  "notes": "Squareback point of the Ahmed (1984) slant-angle curve, the only published reference for 0 deg. The benchmark runs at the reference's own conditions: 60 m/s with nu = 1.46e-5 m2/s (ISA sea level, 15 C), giving Re_L = 4.29e6 as in the test. Before 2026-12-04 it ran at 40 m/s (Re_L = 2.75e6), the speed of Meile et al. (2011), which has no 0 deg data."
+  "notes": "Squareback point of the Ahmed (1984) slant-angle curve, the only published reference for 0 deg. The benchmark runs at the reference's own conditions: 60 m/s with nu = 1.46e-5 m2/s (ISA sea level, 15 C), giving Re_L = 4.29e6 as in the test. Before 2026-12-04 it ran at 40 m/s (Re_L = 2.75e6), the speed of Meile et al. (2011), which has no 0 deg data.",
+  "uncertainty": {
+    "cd": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": "Ahmed et al. (1984) print Cd = 0.250 (Fig. 4 labelled 0 deg point); the paper states no measurement uncertainty and no read-off is needed. Only source for this angle."
+    },
+    "cl": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": "Not measured/scored for this case."
+    },
+    "note": "No experimental uncertainty stated in Ahmed et al. (1984); tare-drag correction described in Section 3."
+  }
 }

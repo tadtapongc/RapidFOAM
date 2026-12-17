@@ -108,8 +108,6 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--source", type=Path, required=True, help="the team's EV_assem_openfoam.STL")
     ap.add_argument("--out-dir", type=Path, default=HERE)
-    ap.add_argument("--skip-checksum", action="store_true",
-                    help="accept a source whose SHA-256 differs (not the frozen budget geometry)")
     ap.add_argument("--ascii", action="store_true", help="write ASCII STL instead of binary")
     args = ap.parse_args(argv)
 
@@ -117,7 +115,7 @@ def main(argv=None) -> int:
         print(f"{args.source} not found", file=sys.stderr)
         return 1
     digest = sha256_of(args.source)
-    if digest != SHA256 and not args.skip_checksum:
+    if digest != SHA256:
         print(f"SHA-256 mismatch for {args.source}: {digest} (expected the frozen {SHA256})", file=sys.stderr)
         return 1
     facets = read_facets(args.source)

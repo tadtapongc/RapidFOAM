@@ -17,7 +17,10 @@
         "name": "flap",
         "code": "zerihan_de_flap",
         "deflection_deg": -8.5,
-        "pivot": [0.567, 0.076]
+        "pivot": [
+          0.567,
+          0.076
+        ]
       }
     ],
     "endplate": {
@@ -43,7 +46,9 @@
     "h_over_c": 0.395,
     "ground_clearance_m": 0.1501,
     "reynolds_chord": 751979,
-    "aref_full_m2": 0.418
+    "aref_full_m2": 0.418,
+    "turbulence_intensity": 0.002,
+    "turbulence_intensity_source": "Same Southampton tunnel as single-element tests: 0.2% free-stream turbulence (Zerihan 2001 thesis section 2.7, via README section 3.4/3.5)."
   },
   "reference": {
     "cl": 1.46,
@@ -86,5 +91,28 @@
       "notes": "Geometry: Tables 3 and 4 (main element and flap coordinates in the combined-chord frame, datum flap), Section 2.2.2 (combined chord 380 mm used to non-dimensionalise all double-element results, flap chord 165.7 mm, span 1100 mm, aspect ratio 2.89, endplates 400 x 170 x 4 mm). Flap deflections rotate the flap about x/c = 0.567, y/c = 0.076 (Section 8.1); the -8.5 deg flap reproduces the stated 381.5 mm main-LE-to-flap-TE length and the datum the stated 378.9 mm. Forces: Figures 36b and 38a, transition free (Section 8.1: all double-element tests used free transition)."
     }
   ],
-  "notes": "Two-element wing in ground effect: tests slot flow between the elements, the main-element wake over the flap and per-element meshing of a narrow gap (narrowest clearance 8.6 mm datum, 7.6 mm at -8.5 deg). TRANSITION: the experiment had free transition and kOmegaSST is fully turbulent; the single-element data show what this can do near the downforce peak (tripped CL 1.39 vs free 1.72), so these cases test trends with height and flap angle more than absolute accuracy, and the tolerances do not allow for a transition effect. GAP: measured on the published coordinates by the thesis's definition (main-element TE to the lowest point of the flap suction surface) the gap is 0.026c, not the 0.032c stated in Section 8.2; the coordinates are used as published. Endplate placement is not given: lower edge 2 mm below the wing's lowest point, centred on the combined chord, as for the single-element cases. The flap's aft 35 mm is 1 mm thick, so the main element and flap are refined one level finer than the single-element wing (mesh_regions). Tunnel walls and struts are not modelled. Drag tolerance is wider because drag is read less precisely and is more sensitive to transition."
+  "notes": "Two-element wing in ground effect: tests slot flow between the elements, the main-element wake over the flap and per-element meshing of a narrow gap (narrowest clearance 8.6 mm datum, 7.6 mm at -8.5 deg). TRANSITION: the experiment had free transition and kOmegaSST is fully turbulent; the single-element data show what this can do near the downforce peak (tripped CL 1.39 vs free 1.72), so these cases test trends with height and flap angle more than absolute accuracy, and the tolerances do not allow for a transition effect. GAP: measured on the published coordinates by the thesis's definition (main-element TE to the lowest point of the flap suction surface) the gap is 0.026c, not the 0.032c stated in Section 8.2; the coordinates are used as published. Endplate placement is not given: lower edge 2 mm below the wing's lowest point, centred on the combined chord, as for the single-element cases. The flap's aft 35 mm is 1 mm thick, so the main element and flap are refined one level finer than the single-element wing (mesh_regions). Tunnel walls and struts are not modelled. Drag tolerance is wider because drag is read less precisely and is more sensitive to transition.",
+  "uncertainty": {
+    "cd": {
+      "source_stated": null,
+      "read_off": {
+        "value": 0.002,
+        "source": "Zerihan (2001) Figs. 36b/38a marker-centring (+/-0.002 CD)"
+      },
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": "Drag read less precisely and more sensitive to transition (README section 3.5)."
+    },
+    "cl": {
+      "source_stated": null,
+      "read_off": {
+        "value": 0.01,
+        "source": "Zerihan (2001) Figs. 36b/38a marker-centring (+/-0.01 CL)"
+      },
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": "No numeric measurement uncertainty stated for the double-element free-transition data in the benchmark notes."
+    },
+    "note": "Thesis Appendix C values are recorded on the single-element free-transition wing; not assumed here for the double-element free-transition data."
+  }
 }

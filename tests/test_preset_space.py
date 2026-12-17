@@ -28,6 +28,7 @@ from benchmarks.preset_space import (  # noqa: E402
     maximin_select,
     maxpro_select,
     maxpro_terms,
+    mesh_stability_point,
     point_problems,
     point_to_settings,
     r_boundary_candidates,
@@ -509,6 +510,24 @@ class RBoundaryCandidatesTest(unittest.TestCase):
             for bench in facts.values():
                 self.assertTrue(y_plus_check(cand["point"], bench, SPEC)["feasible"])
         self.assertEqual(len({json.dumps(c["point"], sort_keys=True) for c in cands}), len(cands))
+
+
+class MeshStabilityAndLevelsTest(unittest.TestCase):
+    def test_mesh_stability_point_co_refines_y_plus_and_keeps_layers(self):
+        point = _point(surface_size=0.0022, depth=4, y_plus=40.0, n_layers=8, expansion=1.15)
+        refined = mesh_stability_point(point)
+        self.assertAlmostEqual(refined["surface_size"], 0.0022 / 1.3)
+        self.assertAlmostEqual(refined["y_plus"], 40.0 / 1.3)
+        self.assertEqual(refined["n_layers"], point["n_layers"])
+        self.assertEqual(refined["expansion"], point["expansion"])
+        self.assertTrue(cells_per_length(refined) > cells_per_length(point))
+
+    def test_design_artifact_freezes_factor_levels(self):
+        doc = resolution_v_design()
+        self.assertEqual(len(doc["factor_levels"]), 16)
+        self.assertEqual(doc["factor_levels"]["two_pass"]["low"]["layers"]["two_pass"], True)
+        self.assertEqual(doc["factor_levels"]["two_pass"]["high"]["layers"]["two_pass"], False)
+        self.assertTrue(verify_resolution_v_design(doc)["ok"])
 
 
 class FactsTest(unittest.TestCase):

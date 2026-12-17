@@ -52,6 +52,7 @@ def build_case(
     """
     report: Reporter = reporter if reporter is not None else _default_reporter
 
+    from rapidfoam.casegen.inlet_probe import stagnation_probe
     from rapidfoam.casegen.wheels import (
         add_plinths_to_mesh,
         build_contact_plinths,
@@ -206,6 +207,8 @@ def build_case(
         raise CaseGenerationError(
             "ERROR: Derived domain has nonpositive dimensions; check ground and symmetry planes"
         )
+    if (cfg.get("field_outputs") or {}).get("inlet_probe", False):
+        cfg["inlet_probe"] = stagnation_probe(cfg, combined_bounds)
 
     split_start = ground_no_slip_start(cfg)
     if split_start is not None:

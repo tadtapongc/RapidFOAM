@@ -1,0 +1,816 @@
+{
+  "name": "phase1_pre_step1_pilot",
+  "date": "2026-12-17",
+  "status": "pre-step-1 smoke and pilot runs, tooling/feasibility only; numbers are not used by any scoring rule; see plan section 6 revisions 9-10. Rotating-wheel smoke re-run completed (job 339394, full domain).",
+  "note": "EV car is private (half model, SHA-256 f2b1e285...87b2d5); only measured numbers are stored here.",
+  "rows": [
+    {
+      "name": "p1_smoke_A_ev_car",
+      "step": "smoke",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "smoke at point A",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.883,
+      "thickness_built": 0.548,
+      "thickness_patches": {
+        "ev_car": 0.548
+      },
+      "skew_faces_per_10k": 0.08,
+      "cells": 2210644,
+      "max_skewness": 4.6247829,
+      "max_non_ortho": 64.998126,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 309.0,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.3604,
+      "yplus_patches": {
+        "ev_car": 0.3604
+      }
+    },
+    {
+      "name": "p1_smoke_A_motorbike",
+      "step": "smoke",
+      "benchmark": "motorbike",
+      "stack": "A",
+      "purpose": "smoke at point A",
+      "gated": false,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.48072 > 6)",
+          "rule2: first-layer coverage 0.530 < 0.80",
+          "rule3: layer thickness built 0.135 < 0.50"
+        ]
+      },
+      "coverage": 0.5297,
+      "thickness_built": 0.1352,
+      "thickness_patches": {
+        "motorbike_body": 0.126,
+        "motorbike_wheels": 0.139,
+        "motorbike_rider": 0.193
+      },
+      "skew_faces_per_10k": 1.08,
+      "cells": 5022271,
+      "max_skewness": 6.4807158,
+      "max_non_ortho": 64.999249,
+      "mesh_fatal": [
+        "extreme skewness (6.48072 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 731.7,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.3882,
+      "yplus_patches": {
+        "motorbike_body": 0.3319,
+        "motorbike_rider": 0.5584,
+        "motorbike_wheels": 0.4297
+      }
+    },
+    {
+      "name": "p1_pilot_B_ev_car_ss0018",
+      "step": "smoke",
+      "benchmark": "ev_car",
+      "stack": "B",
+      "purpose": "point B re-pick cell count (surface_size 0.0018)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (3)",
+          "rule1: 3 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.704 < 0.80",
+          "rule3: layer thickness built 0.349 < 0.50"
+        ]
+      },
+      "coverage": 0.7036,
+      "thickness_built": 0.349,
+      "thickness_patches": {
+        "ev_car": 0.349
+      },
+      "skew_faces_per_10k": 0.0,
+      "cells": 14310594,
+      "max_skewness": 3.8847468,
+      "max_non_ortho": 64.995612,
+      "mesh_fatal": [
+        "illegal faces left after layering (3)",
+        "3 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 3,
+        "has_illegal": true,
+        "snappy_time_s": 1069.0,
+        "complete": true
+      },
+      "yplus_above_100_sq": null,
+      "yplus_patches": null
+    },
+    {
+      "name": "p1_pilot_windsor_old_hardest_y51_8",
+      "step": "pilot",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "old_hardest_y51_8",
+      "purpose": "Windsor stack pilot (old hardest stack y+51.8; replaced in revision 9)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule2: first-layer coverage 0.79960 < 0.80",
+          "rule3: layer thickness built 0.46810 < 0.50"
+        ]
+      },
+      "coverage": 0.7996,
+      "thickness_built": 0.4681,
+      "thickness_patches": {
+        "windsor_nw_body": 0.469,
+        "windsor_nw_pins": 0.334
+      },
+      "skew_faces_per_10k": 0.25,
+      "cells": 2232583,
+      "max_skewness": 4.5065133,
+      "max_non_ortho": 64.973937,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 604.7,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.2619,
+      "yplus_patches": {
+        "windsor_nw_body": 0.2626,
+        "windsor_nw_pins": 0.0873
+      }
+    },
+    {
+      "name": "p1_pilot_windsor_middle",
+      "step": "pilot",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "middle",
+      "purpose": "Windsor stack pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8835,
+      "thickness_built": 0.5715,
+      "thickness_patches": {
+        "windsor_nw_body": 0.573,
+        "windsor_nw_pins": 0.358
+      },
+      "skew_faces_per_10k": 0.13,
+      "cells": 2344861,
+      "max_skewness": 4.1553035,
+      "max_non_ortho": 64.997116,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 300.6,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.1363,
+      "yplus_patches": {
+        "windsor_nw_body": 0.1366,
+        "windsor_nw_pins": 0.0744
+      }
+    },
+    {
+      "name": "p1_pilot_windsor_A",
+      "step": "pilot",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "A",
+      "purpose": "Windsor stack pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9181,
+      "thickness_built": 0.6405,
+      "thickness_patches": {
+        "windsor_nw_body": 0.642,
+        "windsor_nw_pins": 0.43
+      },
+      "skew_faces_per_10k": 0.63,
+      "cells": 2276592,
+      "max_skewness": 4.8250305,
+      "max_non_ortho": 64.918832,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 399.1,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.0752,
+      "yplus_patches": {
+        "windsor_nw_body": 0.0752,
+        "windsor_nw_pins": 0.0629
+      }
+    },
+    {
+      "name": "p1_pilot_windsor_hard_y46",
+      "step": "pilot",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "hard_y46",
+      "purpose": "Windsor stack pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.858,
+      "thickness_built": 0.5497,
+      "thickness_patches": {
+        "windsor_nw_body": 0.551,
+        "windsor_nw_pins": 0.357
+      },
+      "skew_faces_per_10k": 0.0,
+      "cells": 2348006,
+      "max_skewness": 3.5159412,
+      "max_non_ortho": 64.997128,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 306.0,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.2015,
+      "yplus_patches": {
+        "windsor_nw_body": 0.2018,
+        "windsor_nw_pins": 0.1043
+      },
+      "note": "y+ 46, 12 layers, 1.05; adopted as the hardest stack in revision 9"
+    },
+    {
+      "name": "p1_pilot_windsor_hard_y40",
+      "step": "pilot",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "hard_y40",
+      "purpose": "Windsor stack pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.882,
+      "thickness_built": 0.5926,
+      "thickness_patches": {
+        "windsor_nw_body": 0.594,
+        "windsor_nw_pins": 0.391
+      },
+      "skew_faces_per_10k": 0.19,
+      "cells": 2412964,
+      "max_skewness": 4.5562194,
+      "max_non_ortho": 64.997239,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 386.0,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.16,
+      "yplus_patches": {
+        "windsor_nw_body": 0.1603,
+        "windsor_nw_pins": 0.0848
+      }
+    },
+    {
+      "name": "p1_pilot_windsor_hard_y48",
+      "step": "pilot",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "hard_y48",
+      "purpose": "Windsor stack pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8285,
+      "thickness_built": 0.5118,
+      "thickness_patches": {
+        "windsor_nw_body": 0.513,
+        "windsor_nw_pins": 0.345
+      },
+      "skew_faces_per_10k": 0.13,
+      "cells": 2300875,
+      "max_skewness": 4.6984765,
+      "max_non_ortho": 64.999826,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 341.4,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.2165,
+      "yplus_patches": {
+        "windsor_nw_body": 0.2168,
+        "windsor_nw_pins": 0.1625
+      }
+    },
+    {
+      "name": "p1_pilot_layers_baseline_tyrrell026_ground_h0112",
+      "step": "pilot",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "purpose": "layer-setting screening candidate pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8923,
+      "thickness_built": 0.6779,
+      "thickness_patches": {
+        "wing": 0.682,
+        "endplate": 0.667
+      },
+      "skew_faces_per_10k": 1.32,
+      "cells": 664500,
+      "max_skewness": 4.7939652,
+      "max_non_ortho": 64.969978,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 100.3,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.0804,
+      "yplus_patches": {
+        "endplate": 0.2013,
+        "wing": 0.0573
+      }
+    },
+    {
+      "name": "p1_pilot_layers_mftr08_tyrrell026_ground_h0112",
+      "step": "pilot",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "purpose": "layer-setting screening candidate pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8923,
+      "thickness_built": 0.6779,
+      "thickness_patches": {
+        "wing": 0.682,
+        "endplate": 0.667
+      },
+      "skew_faces_per_10k": 1.32,
+      "cells": 664500,
+      "max_skewness": 4.7939652,
+      "max_non_ortho": 64.969978,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 99.5,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.0804,
+      "yplus_patches": {
+        "endplate": 0.2013,
+        "wing": 0.0573
+      }
+    },
+    {
+      "name": "p1_pilot_layers_slip45_tyrrell026_ground_h0112",
+      "step": "pilot",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "purpose": "layer-setting screening candidate pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8945,
+      "thickness_built": 0.6779,
+      "thickness_patches": {
+        "wing": 0.682,
+        "endplate": 0.667
+      },
+      "skew_faces_per_10k": 1.32,
+      "cells": 664555,
+      "max_skewness": 4.7939652,
+      "max_non_ortho": 64.969978,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 138.8,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.0799,
+      "yplus_patches": {
+        "endplate": 0.1974,
+        "wing": 0.0574
+      }
+    },
+    {
+      "name": "p1_pilot_layers_medial130_tyrrell026_ground_h0112",
+      "step": "pilot",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "purpose": "layer-setting screening candidate pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (2)",
+          "rule2: first-layer coverage 0.789 < 0.80"
+        ]
+      },
+      "coverage": 0.7894,
+      "thickness_built": 0.572,
+      "thickness_patches": {
+        "wing": 0.582,
+        "endplate": 0.545
+      },
+      "skew_faces_per_10k": 1.32,
+      "cells": 623072,
+      "max_skewness": 4.7939652,
+      "max_non_ortho": 64.708062,
+      "mesh_fatal": [
+        "illegal faces left after layering (2)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 2,
+        "has_illegal": true,
+        "snappy_time_s": 210.9,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.1848,
+      "yplus_patches": {
+        "endplate": 0.4396,
+        "wing": 0.1361
+      }
+    },
+    {
+      "name": "p1_pilot_layers_smoothnormals10_tyrrell026_ground_h0112",
+      "step": "pilot",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "purpose": "layer-setting screening candidate pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8614,
+      "thickness_built": 0.637,
+      "thickness_patches": {
+        "wing": 0.624,
+        "endplate": 0.672
+      },
+      "skew_faces_per_10k": 1.32,
+      "cells": 655051,
+      "max_skewness": 4.7939652,
+      "max_non_ortho": 64.993306,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 79.1,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.1107,
+      "yplus_patches": {
+        "endplate": 0.19,
+        "wing": 0.0956
+      }
+    },
+    {
+      "name": "p1_pilot_layers_baseline_ev_car",
+      "step": "pilot",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "layer-setting screening candidate pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.82021 > 6)",
+          "rule1: illegal faces left after layering (3)",
+          "rule1: 2 face(s) incorrectly oriented",
+          "rule1: 6 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      },
+      "coverage": 0.8752,
+      "thickness_built": 0.534,
+      "thickness_patches": {
+        "ev_car": 0.534
+      },
+      "skew_faces_per_10k": 1.54,
+      "cells": 2245133,
+      "max_skewness": 6.8202062,
+      "max_non_ortho": 64.909926,
+      "mesh_fatal": [
+        "extreme skewness (6.82021 > 6)",
+        "illegal faces left after layering (3)",
+        "2 face(s) incorrectly oriented",
+        "6 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 3,
+        "has_illegal": true,
+        "snappy_time_s": 598.3,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.3039,
+      "yplus_patches": {
+        "ev_car": 0.3039
+      }
+    },
+    {
+      "name": "p1_pilot_layers_mftr08_ev_car",
+      "step": "pilot",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "layer-setting screening candidate pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.82021 > 6)",
+          "rule1: illegal faces left after layering (3)",
+          "rule1: 2 face(s) incorrectly oriented",
+          "rule1: 6 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      },
+      "coverage": 0.8752,
+      "thickness_built": 0.534,
+      "thickness_patches": {
+        "ev_car": 0.534
+      },
+      "skew_faces_per_10k": 1.54,
+      "cells": 2245133,
+      "max_skewness": 6.8202062,
+      "max_non_ortho": 64.909926,
+      "mesh_fatal": [
+        "extreme skewness (6.82021 > 6)",
+        "illegal faces left after layering (3)",
+        "2 face(s) incorrectly oriented",
+        "6 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 3,
+        "has_illegal": true,
+        "snappy_time_s": 370.3,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.3039,
+      "yplus_patches": {
+        "ev_car": 0.3039
+      }
+    },
+    {
+      "name": "p1_pilot_layers_slip45_ev_car",
+      "step": "pilot",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "layer-setting screening candidate pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.82021 > 6)",
+          "rule1: illegal faces left after layering (3)",
+          "rule1: 2 face(s) incorrectly oriented",
+          "rule1: 6 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      },
+      "coverage": 0.8756,
+      "thickness_built": 0.535,
+      "thickness_patches": {
+        "ev_car": 0.535
+      },
+      "skew_faces_per_10k": 1.7,
+      "cells": 2247091,
+      "max_skewness": 6.8202062,
+      "max_non_ortho": 64.970011,
+      "mesh_fatal": [
+        "extreme skewness (6.82021 > 6)",
+        "illegal faces left after layering (3)",
+        "2 face(s) incorrectly oriented",
+        "6 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 3,
+        "has_illegal": true,
+        "snappy_time_s": 410.7,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.3015,
+      "yplus_patches": {
+        "ev_car": 0.3015
+      }
+    },
+    {
+      "name": "p1_pilot_layers_medial130_ev_car",
+      "step": "pilot",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "layer-setting screening candidate pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.82021 > 6)",
+          "rule1: illegal faces left after layering (3)",
+          "rule1: 2 face(s) incorrectly oriented",
+          "rule1: 6 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      },
+      "coverage": 0.8692,
+      "thickness_built": 0.57,
+      "thickness_patches": {
+        "ev_car": 0.57
+      },
+      "skew_faces_per_10k": 1.54,
+      "cells": 2236466,
+      "max_skewness": 6.8202062,
+      "max_non_ortho": 64.982082,
+      "mesh_fatal": [
+        "extreme skewness (6.82021 > 6)",
+        "illegal faces left after layering (3)",
+        "2 face(s) incorrectly oriented",
+        "6 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 3,
+        "has_illegal": true,
+        "snappy_time_s": 429.9,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.3554,
+      "yplus_patches": {
+        "ev_car": 0.3554
+      }
+    },
+    {
+      "name": "p1_pilot_layers_smoothnormals10_ev_car",
+      "step": "pilot",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "layer-setting screening candidate pilot",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.82021 > 6)",
+          "rule1: illegal faces left after layering (3)",
+          "rule1: 2 face(s) incorrectly oriented",
+          "rule1: 6 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      },
+      "coverage": 0.8796,
+      "thickness_built": 0.541,
+      "thickness_patches": {
+        "ev_car": 0.541
+      },
+      "skew_faces_per_10k": 1.54,
+      "cells": 2251794,
+      "max_skewness": 6.8202062,
+      "max_non_ortho": 64.999601,
+      "mesh_fatal": [
+        "extreme skewness (6.82021 > 6)",
+        "illegal faces left after layering (3)",
+        "2 face(s) incorrectly oriented",
+        "6 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 3,
+        "has_illegal": true,
+        "snappy_time_s": 402.0,
+        "complete": true
+      },
+      "yplus_above_100_sq": 0.2951,
+      "yplus_patches": {
+        "ev_car": 0.2951
+      }
+    },
+    {
+      "name": "p1_smoke_B_ev_car_original_ss0016_stopped",
+      "step": "smoke",
+      "benchmark": "ev_car",
+      "stack": "B",
+      "purpose": "wrong-size original B check",
+      "present": true,
+      "cells": 18914882,
+      "note": "main snappyHexMesh pass only (before layering); layer pass was adding about 1.0 M cells (1,006,331 at iteration 5) when stopped after the >18 M limit was confirmed; surface_size 0.0016, re-picked to 0.0018 in revision 9"
+    },
+    {
+      "name": "p1_pilot_B_ev_car_ss0018_components",
+      "step": "smoke",
+      "benchmark": "ev_car",
+      "stack": "B",
+      "purpose": "cell-count split",
+      "present": true,
+      "cells": 14310594,
+      "note": "13,481,178 main snappyHexMesh cells + 829,416 layer cells = 14,310,594"
+    }
+  ],
+  "rotating_wheel": {
+    "case": "p1_smoke_rotating_wheel",
+    "job_id": 339394,
+    "date": "2026-12-17",
+    "status": "completed full-domain smoke re-run; supersedes the pre-revision-10 half-model run",
+    "cells": 8838285,
+    "mesh_time_s": 1104,
+    "solve_time_s": 3470,
+    "iterations": 200,
+    "first_layer_coverage": 0.7609,
+    "wetted_faces": 154269,
+    "mean_layers": 5.16,
+    "thickness_built": 0.649,
+    "checkmesh": {
+      "max_skewness": 1.5303978,
+      "max_non_ortho": 64.965309,
+      "failed": [
+        "cells with determinant < 0.001 (24)",
+        "concave cells (96819)"
+      ]
+    },
+    "force_on_wheel_patch_last_Fx_N": 0.00713534,
+    "force_on_wheel_patch_last_Fy_N": 8.40861478,
+    "force_on_wheel_patch_last_Fz_N": -20.9268728,
+    "solved_wall_speed_m_per_s": {
+      "min": 0.1263,
+      "mean": 16.5527,
+      "max": 19.9965
+    },
+    "max_abs_Ux_on_wheel": 3.77642,
+    "wall_velocity_bc": "rotatingWallVelocity (origin (0 0.25 0), axis (1 0 0), omega constant 80)",
+    "inlet_probe": {
+      "location": [
+        0.0,
+        0.25,
+        0.75
+      ],
+      "k": 0.0089242957,
+      "omega": 61.303701,
+      "intensity": 0.003857,
+      "inlet_intensity": 0.005,
+      "intensity_ratio": 0.7713,
+      "below_half_inlet": false
+    }
+  }
+}

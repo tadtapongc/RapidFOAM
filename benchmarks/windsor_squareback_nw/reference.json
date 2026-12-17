@@ -21,8 +21,12 @@
     "aref_full_m2": 0.112,
     "ground_clearance_m": 0.05,
     "air_temperature_k": 277.73,
-    "test_section_m": [1.92, 1.32],
-    "turbulence_intensity": 0.002
+    "test_section_m": [
+      1.92,
+      1.32
+    ],
+    "turbulence_intensity": 0.002,
+    "turbulence_intensity_source": "Not stated in the dataset; study assumption 0.2% (README section 3.9)."
   },
   "reference": {
     "cd": 0.307,
@@ -46,5 +50,22 @@
       "notes": "Main publication for the dataset; not read for this benchmark."
     }
   ],
-  "notes": "Half model with a symmetry plane at y = 0, in the dataset's own frame (x rearward = flow, z up, origin mid-wheelbase on the floor). Because the data are not blockage-corrected, the domain is the tunnel's working section: 1.92 m wide (half: 0.96 m) and 1.32 m high, sliced from the dataset's tunnel geometry (Lboro_LWT.stl; the walls diverge by about 10 mm over the section, ignored). Side and top walls are slip; the floor is a fixed no-slip wall from x = -2.5 m (the end of the contraction in the tunnel geometry), with a slip floor upstream to the inlet at x = -4.0 m, so the floor boundary layer grows from about the real start. The outlet is at x = +6.0 m, a straight extension where the real tunnel has its diffuser. Assumptions fixed before any run: inlet turbulence intensity 0.2 % (not stated in the dataset), nut_ratio 10, and the force basis above. The pass band (Cd +-10 %) was set before any run. The flow is known to be bi-stable laterally (Pavia et al. 2020); a steady RANS solve on a half model cannot show that."
+  "notes": "Half model with a symmetry plane at y = 0, in the dataset's own frame (x rearward = flow, z up, origin mid-wheelbase on the floor). Because the data are not blockage-corrected, the domain is the tunnel's working section: 1.92 m wide (half: 0.96 m) and 1.32 m high, sliced from the dataset's tunnel geometry (Lboro_LWT.stl; the walls diverge by about 10 mm over the section, ignored). Side and top walls are slip; the floor is a fixed no-slip wall from x = -2.5 m (the end of the contraction in the tunnel geometry), with a slip floor upstream to the inlet at x = -4.0 m, so the floor boundary layer grows from about the real start. The outlet is at x = +6.0 m, a straight extension where the real tunnel has its diffuser. Assumptions fixed before any run: inlet turbulence intensity 0.2 % (not stated in the dataset), nut_ratio 10, and the force basis above. The pass band (Cd +-10 %) was set before any run. The flow is known to be bi-stable laterally (Pavia et al. 2020); a steady RANS solve on a half model cannot show that.",
+  "uncertainty": {
+    "cd": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": "Dataset force file is a 300 s mean; the dataset README (as recorded in the benchmark notes) states no measurement uncertainty and no blockage correction. Not read-off."
+    },
+    "cl": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": "Lift reported by the dataset; not scored; no uncertainty stated in the recorded notes."
+    },
+    "note": "No numerical uncertainty recorded in the dataset notes; 300 s mean, unblocked."
+  }
 }

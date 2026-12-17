@@ -1,11 +1,11 @@
 {
   "name": "repeatability",
   "spec": "preset_from_zero.json",
-  "status": "DRAFT (2026-12-16, revision 8), not approved: no repeat run before the user go-ahead. Rebuilt Phase 1 step 6 repeatability design on Ahmed 25 deg (small) and the EV half car (large), points A and B, five repeats each varying core count/decomposition, plus whole-node timing runs on both node types for the cost fit and speed factor, plus three point-A repeats on one case per remaining tuning group (Tyrrell h/c 0.112, Zerihan datum h0158, Windsor nw) for force noise S_force.",
+  "status": "DRAFT (2026-12-17, revision 10), not approved: no repeat run before the user go-ahead. Rebuilt Phase 1 step 6 repeatability design on Ahmed 25 deg (small) and the EV half car (large), points A and B, five repeats each with five distinct core counts/decompositions (16/24/32/40/48), plus whole-node timing runs on both node types for the cost fit and speed factor, plus three point-A repeats on one case per remaining tuning group (Tyrrell h/c 0.112, Zerihan datum h0158, Windsor nw) for force noise S_force. Point B on the EV car is surface_size 0.0018 (revision 9 re-pick, 14.31 M cells).",
   "_source": "Plan benchmarks/sensitivity/notes/preset_from_zero.md section 6 Phase 1 step 6 (revision 8).",
   "end_time": 4000,
   "_end_time": "Fixed 4,000 iterations, no convergence stop (monitor.min_iters above it; divergence guard on), so every repeat has a full history for replaying candidate stop rules; the same end_time is used for noise_group runs (their force noise does not depend on stopping early).",
-  "_points": "A: the standard_window_check 'middle' point (2.2 M DrivAer cells measured), fast-size, limitedLinear 1. B: standard-size, linearUpwind, DrivAer cells not measured (about 10-16 M by interpolation).",
+  "_points": "A: the standard_window_check middle point (2.2 M DrivAer cells measured), fast-size, limitedLinear 1. B: standard-size, linearUpwind, originally DrivAer; EV car re-pick (revision 9): surface_size 0.0018 (14,310,594 cells with layers; original 0.0016 gave 18,914,882 cells before layering, outside 8-18 M).",
   "points": {
     "A": {
       "surface_size": 0.0022,
@@ -20,7 +20,7 @@
       "u_scheme": "bounded Gauss limitedLinear 1"
     },
     "B": {
-      "surface_size": 0.0016,
+      "surface_size": 0.0018,
       "depth": 4,
       "edge_offset": 1,
       "wake_offset": 0,
@@ -32,7 +32,7 @@
       "u_scheme": "bounded Gauss linearUpwind grad(U)"
     }
   },
-  "_runs": "37 runs: 20 shared noise repeats (Ahmed 25 + EV car, points A/B, 5 repeats, core counts 16/32/48/32/48, pinned to cpu-x3850x6-01); 9 shared tuning-group noise repeats (3 cases x 3 repeats at point A, 16/32/48 cores); 8 whole-node timing runs (Ahmed 25 + EV, point A at 32 cores and point B at 64 cores, both node types). Point-B runs request at least 96 GB (mem_per_cpu 6G at 16, 3G at 32, 2G at 48/64 cores). Whole-node times come only from the timing runs; shared wall times are recorded but not used for cost.",
+  "_runs": "37 runs: 20 shared noise repeats (Ahmed 25 + EV car, points A/B, 5 repeats, five distinct core counts 16/24/32/40/48, pinned to cpu-x3850x6-01); 9 shared tuning-group noise repeats (3 cases x 3 repeats at point A, 16/32/48 cores); 8 whole-node timing runs (Ahmed 25 + EV, point A at 32 cores and point B at 64 cores, both node types). Point-B runs request at least 96 GB (mem_per_cpu 6G@16, 4G@24, 3G@32, 2500M@40, 2G@48/64 cores). Whole-node times come only from the timing runs; shared wall times are recorded but not used for cost.",
   "runs": [
     {
       "batch": 1,
@@ -53,7 +53,7 @@
       "benchmark": "ahmed_25deg",
       "repeat": 2,
       "node": "cpu-x3850x6-01",
-      "n_procs": 32,
+      "n_procs": 24,
       "exclusive": false,
       "time": "12:00:00",
       "mem_per_cpu": "2G"
@@ -65,7 +65,7 @@
       "benchmark": "ahmed_25deg",
       "repeat": 3,
       "node": "cpu-x3850x6-01",
-      "n_procs": 48,
+      "n_procs": 32,
       "exclusive": false,
       "time": "12:00:00",
       "mem_per_cpu": "2G"
@@ -77,7 +77,7 @@
       "benchmark": "ahmed_25deg",
       "repeat": 4,
       "node": "cpu-x3850x6-01",
-      "n_procs": 32,
+      "n_procs": 40,
       "exclusive": false,
       "time": "12:00:00",
       "mem_per_cpu": "2G"
@@ -113,10 +113,10 @@
       "benchmark": "ahmed_25deg",
       "repeat": 2,
       "node": "cpu-x3850x6-01",
-      "n_procs": 32,
+      "n_procs": 24,
       "exclusive": false,
       "time": "1-00:00:00",
-      "mem_per_cpu": "3G"
+      "mem_per_cpu": "4G"
     },
     {
       "batch": 1,
@@ -125,10 +125,10 @@
       "benchmark": "ahmed_25deg",
       "repeat": 3,
       "node": "cpu-x3850x6-01",
-      "n_procs": 48,
+      "n_procs": 32,
       "exclusive": false,
       "time": "1-00:00:00",
-      "mem_per_cpu": "2G"
+      "mem_per_cpu": "3G"
     },
     {
       "batch": 1,
@@ -137,10 +137,10 @@
       "benchmark": "ahmed_25deg",
       "repeat": 4,
       "node": "cpu-x3850x6-01",
-      "n_procs": 32,
+      "n_procs": 40,
       "exclusive": false,
       "time": "1-00:00:00",
-      "mem_per_cpu": "3G"
+      "mem_per_cpu": "2500M"
     },
     {
       "batch": 1,
@@ -173,7 +173,7 @@
       "benchmark": "ev_car",
       "repeat": 2,
       "node": "cpu-x3850x6-01",
-      "n_procs": 32,
+      "n_procs": 24,
       "exclusive": false,
       "time": "12:00:00",
       "mem_per_cpu": "2G"
@@ -185,7 +185,7 @@
       "benchmark": "ev_car",
       "repeat": 3,
       "node": "cpu-x3850x6-01",
-      "n_procs": 48,
+      "n_procs": 32,
       "exclusive": false,
       "time": "12:00:00",
       "mem_per_cpu": "2G"
@@ -197,7 +197,7 @@
       "benchmark": "ev_car",
       "repeat": 4,
       "node": "cpu-x3850x6-01",
-      "n_procs": 32,
+      "n_procs": 40,
       "exclusive": false,
       "time": "12:00:00",
       "mem_per_cpu": "2G"
@@ -233,10 +233,10 @@
       "benchmark": "ev_car",
       "repeat": 2,
       "node": "cpu-x3850x6-01",
-      "n_procs": 32,
+      "n_procs": 24,
       "exclusive": false,
       "time": "1-00:00:00",
-      "mem_per_cpu": "3G"
+      "mem_per_cpu": "4G"
     },
     {
       "batch": 1,
@@ -245,10 +245,10 @@
       "benchmark": "ev_car",
       "repeat": 3,
       "node": "cpu-x3850x6-01",
-      "n_procs": 48,
+      "n_procs": 32,
       "exclusive": false,
       "time": "1-00:00:00",
-      "mem_per_cpu": "2G"
+      "mem_per_cpu": "3G"
     },
     {
       "batch": 1,
@@ -257,10 +257,10 @@
       "benchmark": "ev_car",
       "repeat": 4,
       "node": "cpu-x3850x6-01",
-      "n_procs": 32,
+      "n_procs": 40,
       "exclusive": false,
       "time": "1-00:00:00",
-      "mem_per_cpu": "3G"
+      "mem_per_cpu": "2500M"
     },
     {
       "batch": 1,

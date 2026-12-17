@@ -21,7 +21,8 @@
     "reynolds_length": 11903595,
     "aref_full_m2": 2.17,
     "floor_z_m": -0.3176,
-    "turbulence_intensity": 0.0026
+    "turbulence_intensity": 0.0026,
+    "turbulence_intensity_source": "AutoCFD5 case 2 description, TI 0.26% (README section 3.8)."
   },
   "reference": {
     "cd": 0.255,
@@ -49,5 +50,22 @@
       "notes": "Boundary conditions: 140 km/h (38.889 m/s), rho 1.204 kg/m3, mu 1.8138e-5 Pa s, TI 0.26 %, static floor and wheels, no-slip floor starting at x = -2.339 m to reproduce the tunnel floor boundary layer, frontal area 2.17 m2, wheelbase 2.7862 m."
     }
   ],
-  "notes": "Full model, no symmetry plane. The floor splits at x = -2.339 m (flow.ground_no_slip_start: slip upstream, fixed no-slip downstream) to match the workshop's floor boundary-layer start. Known remaining differences from the experiment, fixed before any run: the inlet turbulence uses nut_ratio 10 rather than the workshop's 5 m length scale; no open-jet correction is applied (Ashton et al. give none). The pass band (Cd +-10 %) was set before any run."
+  "notes": "Full model, no symmetry plane. The floor splits at x = -2.339 m (flow.ground_no_slip_start: slip upstream, fixed no-slip downstream) to match the workshop's floor boundary-layer start. Known remaining differences from the experiment, fixed before any run: the inlet turbulence uses nut_ratio 10 rather than the workshop's 5 m length scale; no open-jet correction is applied (Ashton et al. give none). The pass band (Cd +-10 %) was set before any run.",
+  "uncertainty": {
+    "cd": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": "Cd 0.255 quoted in Table 1 of Ashton et al. (2024) from Hupertz et al. (2021); the SAE paper was not read and no measurement uncertainty is recorded in the benchmark notes."
+    },
+    "cl": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": "Cl 0.087 (front -0.023, rear 0.111) quoted via Ashton et al. Table 1; not scored; no uncertainty stated."
+    },
+    "note": "No measurement uncertainty recorded in the accessible source notes."
+  }
 }

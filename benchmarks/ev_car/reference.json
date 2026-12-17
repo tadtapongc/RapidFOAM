@@ -21,7 +21,8 @@
     "reynolds_length": 3427796,
     "aref_full_m2": 1.0,
     "floor_y_m": 0.0,
-    "turbulence_intensity": null
+    "turbulence_intensity": 0.005,
+    "turbulence_intensity_source": "RapidFOAM default 0.5% (plan section 3.3; no measured data)."
   },
   "reference": {
     "cd": null,
@@ -34,5 +35,22 @@
     {
       "citation": "The team's FSAE EV car, internal CAD export (not published)."
     }
-  ]
+  ],
+  "uncertainty": {
+    "cd": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": ""
+    },
+    "cl": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": ""
+    },
+    "note": "Cost-only budget case with no measured forces; no experimental uncertainty."
+  }
 }

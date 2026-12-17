@@ -29,7 +29,9 @@
     "h_over_c": 0.448,
     "ground_clearance_m": 0.100083,
     "reynolds_chord": 442084,
-    "aref_full_m2": 0.24574
+    "aref_full_m2": 0.24574,
+    "turbulence_intensity": 0.002,
+    "turbulence_intensity_source": "Zerihan (2001) thesis section 2.7: 0.2% free-stream turbulence in the Southampton tunnel."
   },
   "reference": {
     "cl": 0.91,
@@ -93,5 +95,41 @@
       "doi": "10.2514/2.2711"
     }
   ],
-  "notes": "Scored against the transition-fixed results because steady kOmegaSST is fully turbulent; the free-transition wing peaks higher (CL = 1.72 at h/c = 0.082). Assumptions not fixed by the source: the endplate's lower edge sits 2 mm below the wing's lowest point and the chord is centred on the 250 mm endplate (Figure 1a is a sketch); h is set at the 1 deg reference incidence, while the thesis sets it at 0 deg before pitching about the quarter chord (difference under 0.001c). Tunnel walls (2.1 m x 1.7 m) and the support struts are not modelled. The thesis notes the tripped drag balance readings were less repeatable, hence the wider CD tolerance."
+  "notes": "Scored against the transition-fixed results because steady kOmegaSST is fully turbulent; the free-transition wing peaks higher (CL = 1.72 at h/c = 0.082). Assumptions not fixed by the source: the endplate's lower edge sits 2 mm below the wing's lowest point and the chord is centred on the 250 mm endplate (Figure 1a is a sketch); h is set at the 1 deg reference incidence, while the thesis sets it at 0 deg before pitching about the quarter chord (difference under 0.001c). Tunnel walls (2.1 m x 1.7 m) and the support struts are not modelled. The thesis notes the tripped drag balance readings were less repeatable, hence the wider CD tolerance.",
+  "uncertainty": {
+    "cd": {
+      "source_stated": null,
+      "read_off": {
+        "value": 0.001,
+        "source": "Zerihan (2001) Fig. 20/21 marker reading (+/-0.001 CD)"
+      },
+      "repeatability": {
+        "short_term": 0.0012,
+        "medium_term": 0.004,
+        "source": "Zerihan (2001) thesis Appendix C, free-transition wing (see note)"
+      },
+      "inter_source_scatter": null,
+      "note": "No numeric drag uncertainty for the transition-fixed configuration (balance repeatability caveat, thesis section 6.3)."
+    },
+    "cl": {
+      "source_stated": {
+        "average": 0.0028,
+        "worst": 0.0052,
+        "confidence": "Moffat root-sum-square, 95%",
+        "source": "Zerihan (2001) thesis Appendix C, free-transition wing"
+      },
+      "read_off": {
+        "value": 0.01,
+        "source": "Zerihan (2001) Fig. 20/21 marker reading (+/-0.01 CL)"
+      },
+      "repeatability": {
+        "short_term": 0.0012,
+        "medium_term": 0.004,
+        "source": "Zerihan (2001) thesis Appendix C, free-transition wing"
+      },
+      "inter_source_scatter": null,
+      "note": ""
+    },
+    "note": "Thesis Appendix C values are for the free-transition wing (README section 3.4); these cases use the transition-fixed data, for which the thesis states drag readings were \"not as repeatable as found in other tests\" (section 6.3, no numeric value)."
+  }
 }

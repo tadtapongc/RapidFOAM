@@ -1,23 +1,86 @@
 {
   "name": "preset_from_zero",
-  "status": "DRAFT (2026-12-14). Ranges are provisional (plan preset_from_zero.md §3.4) and are frozen with the Phase 2 rules; the y+ upper bound is set in Phase 0 (plan §12, decision 3) and the shell distances with the Phase 1 rules.",
+  "status": "DRAFT (2026-12-17). Ranges are provisional (plan preset_from_zero.md §3.4) and are frozen with the Phase 2 rules; the y+ upper bound is set in Phase 0 (plan §12, decision 3) and the shell distances with the Phase 1 rules.",
   "dims": [
-    {"name": "surface_size", "type": "log", "low": 0.0014, "high": 0.0035,
-     "_note": "finest surface cell / L; the shipped fast and standard presets sit at about 0.0022 and 0.0010. Low end 0.0014 (was 0.0007) by decision A, 2026-12-14: y+ >= 30 cannot be built on the small wings below it (plan section 3.4, trial pool)"},
-    {"name": "depth", "type": "int", "low": 3, "high": 6},
-    {"name": "edge_offset", "type": "int", "low": -1, "high": 2},
-    {"name": "wake_offset", "type": "int", "low": -2, "high": 0},
-    {"name": "wake_length", "type": "float", "low": 0.5, "high": 3.0},
-    {"name": "ground_gap", "type": "ordinal", "values": ["off", 0, -1]},
-    {"name": "y_plus", "type": "float", "low": 30.0, "high": 80.0,
-     "_note": "upper bound 80, set 2026-12-15 (plan section 3.4): the wings' log layer ends near y+ 90, and nothing above 82.5 is buildable on them"},
-    {"name": "n_layers", "type": "int", "low": 3, "high": 12},
-    {"name": "expansion", "type": "float", "low": 1.05, "high": 1.3},
-    {"name": "u_scheme", "type": "categorical",
-     "values": ["bounded Gauss linearUpwind grad(U)", "bounded Gauss limitedLinear 1"]}
+    {
+      "name": "surface_size",
+      "type": "log",
+      "low": 0.0014,
+      "high": 0.0035,
+      "_note": "finest surface cell / L; the shipped fast and standard presets sit at about 0.0022 and 0.0010. Low end 0.0014 (was 0.0007) by decision A, 2026-12-14: y+ >= 30 cannot be built on the small wings below it (plan section 3.4, trial pool)"
+    },
+    {
+      "name": "depth",
+      "type": "int",
+      "low": 3,
+      "high": 6
+    },
+    {
+      "name": "edge_offset",
+      "type": "int",
+      "low": -1,
+      "high": 2
+    },
+    {
+      "name": "wake_offset",
+      "type": "int",
+      "low": -2,
+      "high": 0
+    },
+    {
+      "name": "wake_length",
+      "type": "float",
+      "low": 0.5,
+      "high": 3.0
+    },
+    {
+      "name": "ground_gap",
+      "type": "ordinal",
+      "values": [
+        "off",
+        0,
+        -1
+      ]
+    },
+    {
+      "name": "y_plus",
+      "type": "float",
+      "low": 30.0,
+      "high": 80.0,
+      "_note": "upper bound 80, set 2026-12-15 (plan section 3.4): the wings' log layer ends near y+ 90, and nothing above 82.5 is buildable on them"
+    },
+    {
+      "name": "n_layers",
+      "type": "int",
+      "low": 3,
+      "high": 12
+    },
+    {
+      "name": "expansion",
+      "type": "float",
+      "low": 1.05,
+      "high": 1.3
+    },
+    {
+      "name": "u_scheme",
+      "type": "categorical",
+      "values": [
+        "bounded Gauss linearUpwind grad(U)",
+        "bounded Gauss limitedLinear 1"
+      ]
+    }
   ],
   "fixed": {
-    "shells": [[4, -1], [12, -2]],
+    "shells": [
+      [
+        4,
+        -1
+      ],
+      [
+        12,
+        -2
+      ]
+    ],
     "_shells": "distance shells as [bulk-surface cells, level offset from l0]; provisional",
     "far_wake_offset": -2,
     "_far_wake_offset": "far-wake level as an offset from l0, the same as the outer shell, so it follows the level depth (the presets set it as an absolute level); provisional",
@@ -26,6 +89,8 @@
     "max_face_thickness_ratio": 0.5,
     "_max_face_thickness_ratio": "y+ feasibility cap (maxFaceThicknessRatio, plan section 3.2; revision 8 parameterisation). Fixed at 0.5 for the search; Phase 1 step 3 screens 0.5 / 0.8 and the chosen value replaces this before Phase 2.",
     "far_wake_length_factor": 4.0,
-    "_far_wake_length_factor": "one multiple of the flow-direction length for every case; provisional"
+    "_far_wake_length_factor": "one multiple of the flow-direction length for every case; provisional",
+    "bulk_level_offset": -1,
+    "_bulk_level_offset": "l0 = l1 + bulk_level_offset = depth - 1 (plan section 3.4); frozen in revision 10 for the step-9 l0 = l1 factor."
   }
 }

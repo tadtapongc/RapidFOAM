@@ -119,6 +119,20 @@ def write_control_dict(cfg: dict[str, Any], case_dir: Path) -> None:
             "    }\n"
         )
 
+    inlet_probe = cfg.get("inlet_probe")
+    probe_block = ""
+    if isinstance(inlet_probe, dict) and isinstance(inlet_probe.get("location"), list):
+        px, py, pz = [float(v) for v in inlet_probe["location"][:3]]
+        probe_block = (
+            "\n    inletProbe\n    {\n"
+            "        type            probes;\n"
+            "        libs            (sampling);\n"
+            "        writeControl    writeTime;\n"
+            "        fields          (k omega);\n"
+            f"        probeLocations  (({px:.8g} {py:.8g} {pz:.8g}));\n"
+            "    }\n"
+        )
+
     # Per-patch forces for multi-part geometry
     per_patch = ""
     if len(stl_names) > 1:
@@ -203,7 +217,7 @@ functions
         libs            (fieldFunctionObjects);
         writeControl    writeTime;
 {y_plus_write}    }}
-{wall_fields}}}
+{probe_block}{wall_fields}}}
 
 """
     (case_dir / "system" / "controlDict").write_text(
@@ -225,9 +239,9 @@ ddtSchemes      {{ default steadyState; }}
 gradSchemes
 {{
     default         Gauss linear;
-    grad(U)         {s["grad"]};
-    grad(k)         {s["grad"]};
-    grad(omega)     {s["grad"]};
+    grad(U)         {s.get("grad_U", s["grad"])};
+    grad(k)         {s.get("grad_k", s["grad"])};
+    grad(omega)     {s.get("grad_omega", s["grad"])};
 }}
 
 divSchemes

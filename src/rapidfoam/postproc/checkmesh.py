@@ -632,6 +632,7 @@ def read_layering_diagnostics(files: Iterable[Path]) -> dict[str, Any]:
         "available": False, "illegal_faces": None, "has_illegal": False,
         "snappy_time_s": None, "complete": None,
     }
+    complete_values: list[bool] = []
     for path in files:
         try:
             diag = parse_layering_diagnostics(path.read_text(encoding="utf-8", errors="replace"))
@@ -643,8 +644,10 @@ def read_layering_diagnostics(files: Iterable[Path]) -> dict[str, Any]:
         if diag.get("illegal_faces") is not None:
             merged["has_illegal"] = bool(diag["illegal_faces"] > 0)
         if diag.get("complete") is not None:
-            merged["complete"] = bool(merged.get("complete")) or bool(diag["complete"])
+            complete_values.append(bool(diag["complete"]))
         merged["available"] = bool(merged["available"] or diag.get("available"))
+    if complete_values:
+        merged["complete"] = all(complete_values)
     return merged
 
 

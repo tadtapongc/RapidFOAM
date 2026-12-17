@@ -22,7 +22,8 @@
     "reynolds_length": 2723733,
     "aref_full_m2": 0.75,
     "floor_z_m": 0.0,
-    "turbulence_intensity": 0.02
+    "turbulence_intensity": 0.02,
+    "turbulence_intensity_source": "OpenFOAM tutorial k = 0.24 m2/s2 at 20 m/s (2%)."
   },
   "reference": {
     "cd": null,
@@ -36,5 +37,22 @@
       "citation": "OpenFOAM v2606 (ESI-OpenCFD), tutorial incompressible/simpleFoam/motorBike and its geometry resources/geometry/motorBike.obj.gz. GPL-3.0.",
       "url": "https://develop.openfoam.com/Development/openfoam/-/tree/master/tutorials/incompressible/simpleFoam/motorBike"
     }
-  ]
+  ],
+  "uncertainty": {
+    "cd": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": ""
+    },
+    "cl": {
+      "source_stated": null,
+      "read_off": null,
+      "repeatability": null,
+      "inter_source_scatter": null,
+      "note": ""
+    },
+    "note": "Published cost reference with no measured forces; no experimental uncertainty."
+  }
 }
