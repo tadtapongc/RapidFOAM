@@ -44,6 +44,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   core counts, 96 GB point-B memory floor, README §10 and pilot-record cleanup.
 
 ### Changed
+- Plan revision 12 (`benchmarks/sensitivity/notes/mesh_setting_from_zero.md`): clean rewrite
+  containing only current rules and decisions; revision history, draft labels, superseded
+  alternatives, old job/diagnostic logs and audit tables removed. Every current rule, threshold,
+  value, formula and open item preserved (independent rule-equivalence audit); earlier revisions
+  remain archived at tags `preset-from-zero-v10` and `mesh-setting-study-from-zero-v11`. Study
+  metadata labels updated to revision 12; no code or generated output changed.
 - Plan revision 11 (`benchmarks/sensitivity/notes/mesh_setting_from_zero.md`, renamed from
   `preset_from_zero.md`): the study/document is named a mesh-setting study rather than a preset
   rebuild; the accumulated revision/open-decision log is replaced by a concise current-decisions
