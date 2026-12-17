@@ -104,8 +104,8 @@ npm ci && npm test                                              # JSDOM front-en
   cluster checkout — only when each is a clean fast-forward; otherwise stop and ask.
 - Never commit `.opencode/HANDOFF.md`, `.opencode/BRIEF_FOR_OTHER_AI.md`, `.opencode/worktrees/`,
   `datasets/`, `docs/poster/`, `*.rapidfoam-cluster.json`, thesis PDFs,
-  DrivAer geometry or secrets (committed OpenCode config/skills live in `.opencode/opencode.jsonc`
-  and `.opencode/skills/`). The team EV car
+  DrivAer geometry or secrets (committed OpenCode config/skills live in `.opencode/opencode.jsonc`,
+  `.opencode/skills/` and `.opencode/commands/`). The team EV car
   geometry (`ev_car.stl`, `EV_assem_openfoam*.STL`) is private: never commit, upload or publish it
   (Zenodo/paper carry only its SHA-256 and numbers).
 - Ask before cancelling cluster jobs, deleting cases or folders, expensive submissions, downloads,

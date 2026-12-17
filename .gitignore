@@ -90,6 +90,7 @@ npm-debug.log*
 .opencode/*
 !.opencode/opencode.jsonc
 !.opencode/skills/
+!.opencode/commands/
 *.swp
 *.swo
 *~

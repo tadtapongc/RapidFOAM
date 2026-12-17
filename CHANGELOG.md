@@ -44,6 +44,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   core counts, 96 GB point-B memory floor, README §10 and pilot-record cleanup.
 
 ### Changed
+- OpenCode harness cleanup: added repo-local slash commands for `release` and `study`
+  (`.opencode/commands/`, un-ignored in `.gitignore`), and slimmed the local standing brief to
+  research-integrity rules that point to `AGENTS.md` instead of duplicating it.
 - Plan revision 15 (`benchmarks/sensitivity/notes/mesh_setting_from_zero.md`): status updated
   after Phase 1 step-1 submission; corrected the Phase-1 anchor decision wording, distance-shell
   tooling description, repeatability/step-6 status, motorBike solve scope and §12 item 4/5 overlap;
