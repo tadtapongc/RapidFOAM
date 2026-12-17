@@ -1,21 +1,20 @@
 # RapidFOAM mesh-setting study from zero: study plan
 
-*Earlier studies (2026-12-16):* the specs, results and notes of the studies before this plan
-(`search_fast_r1`/`r2`, `search_standard_r1`, the screens, tet, wing, confirm, endplate and global
-layer studies, the cfMesh trial) are in `benchmarks/sensitivity/archive/` and
-`benchmarks/cfmesh/archive/`, unchanged. File names cited below without a path refer to them.
-Earlier revision history and audits are archived at annotated tags `preset-from-zero-v10`
-(commit `4f2cc3ebfc40d698c869086d0a4e61609c1acb42`; the plan there has the former path
-`benchmarks/sensitivity/notes/preset_from_zero.md`) and `mesh-setting-study-from-zero-v11`
-(commit `c1fe644d66a7ef1e56414cc3edd0be8660b56c4c`). Revision 12 is pre-registered by annotated
-tag `mesh-setting-study-from-zero-v12` placed on the commit holding this plan before step 1
-(§12 item 13).
-
-**Status (revision 12, 2026-12-17, before step 1).** RapidFOAM mesh-setting study from zero.
+**Status (revision 13, 2026-12-18, before step 1).** RapidFOAM mesh-setting study from zero.
 Phase 0 preparation is recorded in §6; Phase 1 awaits the owner's approval to run, and no
 Phase 1, 2 or later production run has started (pre-step-1 pilot/smoke numbers are
 tooling/feasibility only). Later phases are written and frozen before their runs. The plan is
-frozen and pre-registered as stated above.
+frozen and pre-registered as stated below.
+
+*Provenance.* Earlier revisions and audits are archived at annotated tags `preset-from-zero-v10`
+(commit `4f2cc3ebfc40d698c869086d0a4e61609c1acb42`; the plan there has the former path
+`benchmarks/sensitivity/notes/preset_from_zero.md`), `mesh-setting-study-from-zero-v11`
+(commit `c1fe644d66a7ef1e56414cc3edd0be8660b56c4c`) and `mesh-setting-study-from-zero-v12`
+(commit `9591109`). Revision 13 is pre-registered by annotated tag
+`mesh-setting-study-from-zero-v13` placed on the commit holding this plan before step 1 (§12 item
+13). Earlier studies (2026-12-16; specs, results and notes in `benchmarks/sensitivity/archive/`
+and `benchmarks/cfmesh/archive/`) are archived unchanged; file names cited below without a path
+refer to them.
 
 This study is meant to be published (arXiv preprint + Zenodo archive, §11). Everything below is
 written so that a reviewer can check every choice: each fixed value names its source and how
@@ -93,6 +92,14 @@ The motorBike tutorial adds a single layer at expansion ratio 1.0, so its layer 
 expansion ratio are not used, and its layer smoothing and iteration controls are only weak
 evidence for multi-layer stacks (Phase 1 checks them).
 
+The five groups: **3.1** conditions fixed by the benchmark; **3.2** study-wide settings that are
+fixed and not varied by Phase 1 or the search; **3.3** mesh-control and anchor settings that
+Phase 1 tests against the tutorial and/or RapidFOAM values (organised by Phase 1 step); **3.4**
+the settings searched in Phases 2–3; **3.5** settings with no effect on the converged result.
+Every setting in §3.3 (the Phase-1-tested controls) or §3.4 (the search) is **not fixed**: it is
+tested or searched under the decision rule stated with it; the fixed solver set (§3.2) is named
+in Phase 1 step 8 only because that step checks its robustness.
+
 ### 3.1 Fixed by the benchmark (not a choice)
 
 Free-stream velocity and Reynolds number, fluid properties, ground condition (moving, fixed or
@@ -100,23 +107,28 @@ none), reference area and length, the tunnel working section where it is modelle
 Varney DrivAer if built), and the tunnel's inlet turbulence where the source publishes it. All
 are recorded per benchmark in `benchmarks/<case>/reference.json`.
 
-### 3.2 Fixed by best practice
+### 3.2 Fixed study-wide settings (not varied by Phase 1 or the search)
 
 | Setting | Value | Source | Strength |
 | :--- | :--- | :--- | :--- |
-| Turbulence model | k-ω SST: OpenFOAM v2606 `kOmegaSST` with its built-in coefficients, unchanged (checked 2026-12-16 in `kOmegaSSTBase.C`): α<sub>k1</sub> 0.85, α<sub>k2</sub> 1.0, α<sub>ω1</sub> 0.5, α<sub>ω2</sub> 0.856, γ<sub>1</sub> 5/9, γ<sub>2</sub> 0.44, β<sub>1</sub> 0.075, β<sub>2</sub> 0.0828, β* 0.09, a<sub>1</sub> 0.31, b<sub>1</sub> 1.0, production limiter c<sub>1</sub> 10, `F3` off, `decayControl` off (no ambient sustaining terms; see inlet turbulence, §3.3) | Common RANS choice for external aero (citation to find in the Phase 0 literature review; the coefficient set to be matched to its paper, e.g. Menter, Kuntz & Langtry 2003, and any difference stated). Physics is not fitted to data: calibrating a model to the data it is judged on hides its errors | P until cited |
-| Wall treatment | `nutUSpaldingWallFunction`, `kqRWallFunction`, `omegaWallFunction` | Spalding's law covers the whole inner layer; buffer-layer advice: §3.4 | P Tested against `nutkWallFunction` in Phase 1 step 7. |
-| Domain boundary conditions | inlet: fixed U, zero-gradient p, fixed k and ω from the inlet intensity and viscosity ratio; outlet: fixed p = 0, `pressureInletOutletVelocity` for U, `inletOutlet` for k and ω; side and top far field: `slip`; moving ground: fixed U at the free-stream speed with wall functions; fixed floor: `noSlip` with wall functions; symmetry plane: `symmetry`; body walls: `noSlip` with the wall functions above (`casegen/fields.py`) | The tutorial's set-up for an open-road domain (its far-field faces are slip, its outlet fixes p); not tested, as no second sourced set exists. With 0.5 % blockage the far-field type has little effect (domain row, below) | D |
-| Convection, k and ω | `bounded Gauss limitedLinear 1` | The JFE policy requires artificial viscosity to be "assessed and minimized"; the tutorial's first-order `upwind` is not followed. The same policy counts blended or limited schemes as first-order unless shown otherwise, so the policy supports the requirement, not this value: the observed order from Phase 4 is the demonstration | P (requirement S) |
-| Gradient | `cellLimited Gauss linear 1` for U, k and ω | Tutorial limits `grad(U)` only; RapidFOAM also limits k and ω for robustness | D (U), P (k, ω) |
-| Laplacian / snGrad | `Gauss linear limited corrected 0.5` / `limited corrected 0.5` | Tutorial uses `corrected`; the limiter is kept for meshes near 65° non-orthogonality | P |
-| Linear solvers, SIMPLEC, relaxation, non-orthogonal correctors | values: p GAMG (DICGaussSeidel, tol 1e-7, relTol 0.01); U PBiCGStab (DILU, tol 1e-8, relTol 0.01); SIMPLEC (`consistent` on); relaxation p 0.7, U 0.7, k 0.5, ω 0.5; 2 non-orthogonal correctors; `wallDist` meshWave; potentialFoam initialisation | Change run time and robustness, not the converged answer, if iterative convergence is shown (Celik et al. 2008 require it before any error estimate) | P (convergence requirement S) |
+| Turbulence model | k-ω SST: OpenFOAM v2606 `kOmegaSST` with its built-in coefficients, unchanged (checked 2026-12-16 in `kOmegaSSTBase.C`): α<sub>k1</sub> 0.85, α<sub>k2</sub> 1.0, α<sub>ω1</sub> 0.5, α<sub>ω2</sub> 0.856, γ<sub>1</sub> 5/9, γ<sub>2</sub> 0.44, β<sub>1</sub> 0.075, β<sub>2</sub> 0.0828, β* 0.09, a<sub>1</sub> 0.31, b<sub>1</sub> 1.0, production limiter c<sub>1</sub> 10, `F3` off, `decayControl` off (no ambient sustaining terms; see inlet turbulence, §3.3 step 8; the only open change is the inlet-turbulence decision there) | Common RANS choice for external aero (citation to find in the Phase 0 literature review; the coefficient set to be matched to its paper, e.g. Menter, Kuntz & Langtry 2003, and any difference stated). Physics is not fitted to data: calibrating a model to the data it is judged on hides its errors | P until cited |
+| Domain boundary conditions | inlet: fixed U, zero-gradient p, fixed k and ω from the inlet intensity and viscosity ratio (values where the source does not publish one: §3.3 step 8); outlet: fixed p = 0, `pressureInletOutletVelocity` for U, `inletOutlet` for k and ω; side and top far field: `slip`; moving ground: fixed U at the free-stream speed with wall functions (§3.3 step 7); fixed floor: `noSlip` with wall functions; symmetry plane: `symmetry`; body walls: `noSlip` with the wall functions of §3.3 step 7 (`casegen/fields.py`) | The tutorial's set-up for an open-road domain (its far-field faces are slip, its outlet fixes p); not tested, as no second sourced set exists. With 0.5 % blockage the far-field type has little effect (domain row, below) | D |
+| Linear solvers, SIMPLEC, relaxation, non-orthogonal correctors | values: p GAMG (DICGaussSeidel, tol 1e-7, relTol 0.01); U PBiCGStab (DILU, tol 1e-8, relTol 0.01); SIMPLEC (`consistent` on); relaxation p 0.7, U 0.7, k 0.5, ω 0.5; 2 non-orthogonal correctors; `wallDist` meshWave; potentialFoam initialisation | Change run time and robustness, not the converged answer, if iterative convergence is shown (Celik et al. 2008 require it before any error estimate). Checked for robustness in Phase 1 step 8 and not searched; the conservative divergence fallback for search runs is open (§3.3 step 8, §12 item 8) | P (convergence requirement S) |
 | Iterative convergence | block-average rule (§6; numbers frozen before Phase 2) | Celik et al. 2008; JFE policy | S |
-| Mesh quality gate, main pass | ESI `etc/caseDicts/meshQualityDict`: maxNonOrtho 65, maxBoundarySkewness 20, maxInternalSkewness 4, maxConcave 80, minVol 1e-13, minTetQuality 1e-15, minDeterminant 0.001, **minFaceWeight 0.05 (ESI default; the tutorial's 0.02 override is not used in the study's fixed gate)**, minVolRatio 0.01, minTwist 0.02; nSmoothScale 4, errorReduction 0.75 (tutorial) | ESI defaults and tutorial; study fixed gate uses ESI minFaceWeight 0.05 | D |
-| snappyHexMesh snapping | nSmoothPatch 3, tolerance 2.0, nSolveIter 30, nRelaxIter 5, nFeatureSnapIter 10, explicitFeatureSnap true, implicitFeatureSnap false, multiRegionFeatureSnap false | Tutorial | D |
-| snappyHexMesh refinement | nCellsBetweenLevels 3, resolveFeatureAngle 30, feature-edge includedAngle 150, minRefinementCells 10 | Tutorial. `nCellsBetweenLevels` (RapidFOAM agrees) is tested against 2 in Phase 1 step 9 and the feature pair in step 3 | D |
-| Layer-addition controls | featureAngle 60, slipFeatureAngle 30, nGrow 0, nSmoothSurfaceNormals 1, nSmoothNormals 3, nSmoothThickness 10, maxFaceThicknessRatio 0.5, maxThicknessToMedialRatio 0.3, minMedialAxisAngle 90, nBufferCellsNoExtrude 0, nRelaxIter 3, nLayerIter 50 | Tutorial (its 1-layer, ER 1.0 stack never exercises these on a multi-layer stack) | D (weak) |
-| Domain size, open-road bluff bodies and the car | about 5 L upstream, 10 L downstream, sides and top set so blockage ≤ 0.5 % | Autodesk (5–10 lengths upstream, 10–20 downstream); DrivAerML (blockage ≈ 0.25 %; a DDES study on a 160 M-cell ANSA mesh, so weaker evidence for a RANS preset); Altair (≈ 0.5 %, with 5 L upstream, 10 L downstream; the page moved and is live again at `help.altair.com/vwt/topics/solvers/ultraFluidX/bp_wind_tunnel_setup_r.htm`); a general CFD manual (Dlubal: < 1 % for a single body, never above 2–3 %). **Done in code:** `domain.blockage` 0.005 with `domain.upstream_factor` 5 and `downstream_factor` 10 (study `fixed_overrides`); the walls move out by the same clearance on each side and the top. The factor-sized domain it replaces blocked 3.5 % (Ahmed half model) and 3.0 % (DrivAer half car). To keep the far field affordable the background mesh is graded (below) | V |
+| Force-convergence monitor and divergence guard | RapidFOAM's monitor (`runtime/convergence_monitor.py`): threshold 0.5 %, window 200, minimum 300 iterations; divergence guard ×50 over 50 iterations. The study's convergence criterion is the opt-in block-average rule (`monitor.rule: "blocks"`, §6); the default rule is unchanged | RapidFOAM-specific. The lift test never passes on Ahmed 0° and 12.5° although the forces have settled (`search_fast_r2.md`, deviation 5), so the criterion is set and frozen before Phase 2 (§5, §6) | P |
+| Mesh quality gate, main pass | ESI `etc/caseDicts/meshQualityDict`: maxNonOrtho 65, maxBoundarySkewness 20, maxInternalSkewness 4, maxConcave 80, minVol 1e-13, minTetQuality 1e-15, minDeterminant 0.001, **minFaceWeight 0.05 (ESI default; the tutorial's 0.02 override is not used in the study's fixed gate)**, minVolRatio 0.01, minTwist 0.02; nSmoothScale 4, errorReduction 0.75 (tutorial) | ESI defaults and tutorial; study fixed gate uses ESI minFaceWeight 0.05. A kind-2 guard rail, not optimised for coverage; bar rule 1 and Phase 1 step 8 judge whether the final set solves. The main pass's in-iteration `relaxed` gate stays pinned at its RapidFOAM value; the ESI gate keys the gates do not reach in practice (`minVol`, `minTetQuality`, `minArea`, `minTriangleTwist`) are fixed | D |
+| Fixed snapping controls | snap `tolerance` 2.0, `explicitFeatureSnap true`, `minRefinementCells` 10 | Tutorial. Fixed because they cannot move the result in any way that matters here | D |
+| Fixed layer controls and pinned keys | `nGrow` 0 (no layer growth at feature edges), `nBufferCellsNoExtrude` 0 (tutorial); `nMedialAxisIter` 10, `nSmoothDisplacement` 0 (RapidFOAM values, stay and are reported); `y_plus_fit` off, ground layers off (project values; `y_plus_fit` off because the search rejects infeasible y⁺ instead, §3.4); the main pass's in-iteration `relaxed` gate pinned at its RapidFOAM value | Tutorial for the shared controls (fixed because they cannot move the result in any way that matters here); RapidFOAM/project values for the rest. Listed so nothing is implicit | D / P |
+| Multi-region feature snap (`multiRegionFeatureSnap`) | Fixed per benchmark (decision; the tutorial's single-region value is `multiRegionFeatureSnap false`): multi-region STL cases (Ahmed body and stilts, the wings) true, single-region cases false, recorded in the benchmark configs | Each benchmark keeps its matching value | P |
+| Domain size, open-road bluff bodies and the car | about 5 L upstream, 10 L downstream, sides and top set so blockage ≤ 0.5 % | Autodesk (5–10 lengths upstream, 10–20 downstream); DrivAerML (blockage ≈ 0.25 %; a DDES study on a 160 M-cell ANSA mesh, so weaker evidence for a RANS preset); Altair (≈ 0.5 %, with 5 L upstream, 10 L downstream; the page moved and is live again at `help.altair.com/vwt/topics/solvers/ultraFluidX/bp_wind_tunnel_setup_r.htm`); a general CFD manual (Dlubal: < 1 % for a single body, never above 2–3 %). **Done in code:** `domain.blockage` 0.005 with `domain.upstream_factor` 5 and `downstream_factor` 10 (study `fixed_overrides`); the walls move out by the same clearance on each side and the top. The factor-sized domain it replaces blocked 3.5 % (Ahmed half model) and 3.0 % (DrivAer half car). To keep the far field affordable the background mesh is graded (background-mesh grading, below) | V |
+| Background-mesh grading | **Open-road 0.5 %-blockage cases** (Ahmed ×4, EV car, `motorBike`): `grading: "core"`, `grading_ratio: 8` (cubic background cells over everything snappy refines plus 4 padding cells, graded outward on all three axes to 8× base cell, per-cell growth $\beta \le 1.11$, capped at $\le 1.20$). **Compact explicit-tunnel cases** (Tyrrell ×2, Zerihan ×3, Windsor): `grading: "off"` (uniform). **Decided** after the full DrivAer, EV, Tyrrell and Ahmed grading checks (§6): cuts 61–72 % of final cells and 4.6× Ahmed solve core-hours against uniform on 0.5 % domains while keeping body cells cubic | Decided from the grading checks; cost choice (not searched) | P (cost) |
+| First-layer thickness from y⁺ | flat-plate estimate with Re on the **whole model's flow-direction length** (`meshing/layers.py:118–135, 231–235`); for the study the **turbulent branch** C<sub>f</sub> = 0.026 Re<sup>−1/7</sup> is used for every case | The code switches to the laminar Blasius mean C<sub>f</sub> below Re 5 × 10⁵. Tyrrell (Re ≈ 4.9 × 10⁵ on its 0.25 m length) would take that branch and Zerihan (≈ 7.5 × 10⁵) the other: C<sub>f</sub> jumps about 2× at the switch, so the same y⁺ target would mean a first layer about 1.4× thicker on Tyrrell, although every run is fully turbulent. Forcing the turbulent branch (a study option, `layers.y_plus_correlation`, off by default) makes the searched y⁺ mean the same thing in every family. The correlation is the 1/7-power-law skin friction (attribution to confirm, e.g. White, *Viscous Fluid Flow*). Using one length for the whole model is RapidFOAM's choice; the realised y⁺ (§3.4) shows its effect | P |
+| Two reference lengths | sizes use the **longest extent L** (`cells_per_length`); the y⁺ estimate and the wake lengths use the **flow-direction length L<sub>f</sub>** of the combined bounding box | For a car both are the car length. For the half-span wings L is the span and L<sub>f</sub> the endplate length (0.25 m against a 0.2234 m chord on Tyrrell). Declared so a reader can reproduce both | P |
+| Symmetry plane for bodies and cars | half model where the geometry is symmetric (Phase 0 check) | Matches how the presets are used and halves the cost. A symmetry plane forces a symmetric mean flow while real bluff-body wakes can switch between asymmetric states, so its error is measured (Phase 5). Cases: Ahmed, Tyrrell and Zerihan half models; Windsor half model; EV full-width STL run on a half-domain symmetry cut at x = 0 (the STL itself is not cut); `motorBike` full model (not mirror-symmetric). Asymmetric geometry runs as a full model | P |
+| Free-transition benchmarks (Zerihan wings) | run fully turbulent | RapidFOAM has no transition model; reported as model-form error, not tuned away | P |
+| Floor refinement on fixed-ground benchmarks | **no separate floor refinement:** fixed floors get only the background mesh, distance shells and ground-gap box (where applicable); no per-benchmark floor refinement exists because no such generator option exists | A fixed tunnel floor grows a boundary layer a moving ground does not; it would belong to the benchmark set-up (§3.1), not the preset. Reported as a known limit instead of an untested implicit feature | P |
+| Wheel contact patch | RapidFOAM's optional contact plinth (`wheels.contact.plinth`, `config.py` wheels block) or none | Only for the isolated-wheel test case. Chosen from the reference paper's set-up when the case is built, before any run of it (test cases are never tuned, §4) | P |
+| RapidFOAM automations kept **off** | `auto_size` (feature-based surface levels), `auto_feature_angle`, per-surface level overrides, `y_plus_fit` | Off by default (`meshing/params.py:94, 119`); each would change the mesh in ways the search does not control. `y_plus_fit` is also off because the search rejects infeasible y⁺ instead (§3.4). Listed so nothing is implicit | P |
 
 The domain rule does not apply to benchmarks modelled in their tunnel (Windsor; Varney DrivAer is
 out of scope) or to the full-span tunnel wings, whose domains follow their experiments
@@ -137,69 +149,232 @@ effect on C<sub>D</sub> and C<sub>L</sub>, reported with the Ahmed comparisons.
 
 **Generator overrides must not win.** `apply_fidelity_preset` writes nLayerIter, layer
 nRelaxIter, snap nSolveIter and nFeatureSnapIter from the preset table unless the config sets
-them (`meshing/presets.py:243–254`). Phase 0 sets every §3.2 value explicitly in the study
-overrides and checks each one in a generated `snappyHexMeshDict` and `fvSchemes`.
+them (`meshing/presets.py:243–254`). Phase 0 sets every fixed study value (§3.2) and every
+tutorial-anchor value of the Phase-1-tested controls (§3.3) explicitly in the study overrides and
+checks each one in a generated `snappyHexMeshDict` and `fvSchemes`.
 
 The study sets them in `fixed_overrides`, merged after each case's own
 overrides and before the searched settings, and lists the expected dictionary entries in
 `fixed_expect`; generating a search or window case stops if any is missing or different, and a
 test generates the Ahmed case to confirm all of them. **Without these overrides, 16 values were
-generated differently** (the RapidFOAM defaults and the `standard` preset): includedAngle 140
-(not 150), resolveFeatureAngle 35 (30), snapping nSmoothPatch 5 (3), nSolveIter 200 (30),
-nRelaxIter 10 (5), nFeatureSnapIter 15 (10), implicitFeatureSnap on (off); main gate
-maxNonOrtho 60 (65), maxInternalSkewness 3.5 (4), minFaceWeight 0.05 (0.02), nSmoothScale 6 (4);
-layer controls featureAngle 170 (60), nSmoothSurfaceNormals 3 (1), nSmoothThickness 20 (10),
-nRelaxIter 15 (3), nLayerIter 75 (50). Earlier rounds ran with the RapidFOAM values, so their
-cell counts, times and layer coverage are not those of the §3.2 settings; Phase 1 meshes with
-the §3.2 values. The solver settings already matched.
+generated differently** (the RapidFOAM defaults and the `standard` preset) from the tutorial
+anchor (§3.3): includedAngle 140 (not 150), resolveFeatureAngle 35 (30), snapping nSmoothPatch 5
+(3), nSolveIter 200 (30), nRelaxIter 10 (5), nFeatureSnapIter 15 (10), implicitFeatureSnap on
+(off); main gate maxNonOrtho 60 (65), maxInternalSkewness 3.5 (4), minFaceWeight 0.05 (0.02; the
+tutorial's 0.02 override is not used by the study's fixed gate, §3.2), nSmoothScale 6 (4); layer
+controls featureAngle 170 (60), nSmoothSurfaceNormals 3 (1), nSmoothThickness 20 (10), nRelaxIter
+15 (3), nLayerIter 75 (50). Earlier rounds ran with the RapidFOAM values, so their cell counts,
+times and layer coverage are not those of the tutorial anchor; Phase 1 meshes with both anchors
+(§3.3), and every study search point uses the fixed ESI gate (§3.2). The solver settings already
+matched.
 
-Not covered by §3.2, held at the RapidFOAM values until Phase 1 decides them, and listed
-in the study's `_fixed_not_from_3_2`: the main pass's in-iteration `relaxed` gate; the two-pass
-layer pass and its whole quality gate (`layering_relaxed`, pinned so the main gate's §3.2 values
-do not loosen it: its minFaceWeight stays 0.05, the limit behind the thin-stack failures, §3.4);
-and the layer keys `min_thickness_ratio`, `nRelaxedIter`, `nMedialAxisIter`,
-`nSmoothDisplacement`, `detectExtrusionIsland`. **Conflict:** §3.2 gives
-`multiRegionFeatureSnap false` (the tutorial's single-region value), but the multi-part
-benchmarks (Ahmed body and stilts, the wings) set it true, and the study leaves it to them;
-**decision:** each benchmark keeps its matching value (multi-region STL cases true, single-region
-cases false), recorded in the benchmark configs.
+The remaining `_fixed_not_from_3_2` keys are classified across §3.2 and §3.3: `auto_gap` is
+tested in Phase 1 step 2; two-pass meshing, its layering-pass quality gate (`layering_relaxed`,
+pinned so the main gate's §3.2 values do not loosen it: its minFaceWeight stays 0.05, the limit
+behind the thin-stack failures, §3.4), the relaxed in-iteration tier (`nRelaxedIter`),
+`min_thickness_ratio` and `detectExtrusionIsland` are screened in Phase 1 step 3; the main
+pass's in-iteration `relaxed` gate stays pinned at its RapidFOAM value; `nMedialAxisIter` and
+`nSmoothDisplacement` stay at their RapidFOAM values and are reported (§3.2). **Multi-region feature snap** is fixed per benchmark: multi-region STL
+cases (Ahmed body and stilts, the wings) true, single-region cases false, recorded in the
+benchmark configs (§3.2; the tutorial's single-region value is false).
 
-**Check before these are frozen (Phase 1 tests these values and RapidFOAM's own as equal
-candidates, §6).** The §3.2 values are meshed once, without a solve,
-on the **tuning** benchmarks, and the two budget cases, the team's EV car and OpenFOAM's `motorBike` (not on the test cases,
+### 3.3 Phase-1-tested and checked settings (current values, candidates and decision rules; varied only where stated)
+
+The settings in this group are tested, checked or reported under the rule stated for their step;
+where a step freezes a result, that value is used for Phases 2–3. Not every item is varied: the
+fixed solver set (§3.2) is checked for robustness in step 8, the step-10 benchmark assumptions are
+reported and never tuned, and step 9 uses the four family cases plus the EV car (not `motorBike`).
+Both anchor sets are on **equal footing**,
+judged against one absolute bar (§6): the **tutorial anchor** takes the ESI motorBike tutorial
+values listed below (where the tutorial has one); the **RapidFOAM anchor** takes the current
+`fast` preset's mesh-control values (mesh_params, feature_extract, snap and layers) at point A;
+both share the fixed ESI main gate and fixed solver/BC set (§3.2) and differ only in the screened
+mesh controls. The tutorial adds **one** layer at expansion ratio 1.0 and so never exercises the
+layer controls on a multi-layer stack, while RapidFOAM's own values come from the project's
+earlier hand-tuning and one-change-at-a-time searches, used in earlier runs but never compared
+setting by setting; the settings are the base of every search point, so Phase 1 also looks for
+values outside both lists where it matters. **Agreement is not a test:** where the tutorial and
+RapidFOAM agree on a setting that can change the mesh or the forces, it gets a second, declared
+candidate level and is tested too: `maxFaceThicknessRatio`, `slipFeatureAngle`,
+`minMedialAxisAngle` and `nSmoothNormals` in the step 3 screen, and `nCellsBetweenLevels` in step
+9.
+
+**How Phase-1-tested values are decided (§6).** The §3.3 values are tested as equal candidates in
+Phase 1, on the geometries and under the rule named for each step (the tuning benchmarks and the
+budget cases where that step says so; step 9 uses the four family cases plus the EV car, without
+`motorBike`; `motorBike` is solved and reported only where named; test cases are never used,
 §4). A value is replaced only if a rule frozen before Phase 1 fails (for example a fatal mesh
-error, or layer coverage below a set threshold on any of those geometries). The replaced
-setting then joins §3.4 and the change is logged.
+error, or layer coverage below a set threshold on any of those geometries). The replaced setting
+then joins §3.4 and the change is logged. Step-specific open
+values are listed in §12 (step 4 ranges; the step 2(b) rule and step 7–9 second-level values; the
+seven step-9 second levels; the scheme set and wall function after step 7; the benchmark
+assumption bracketing values; the divergence fallback; the realised-y⁺ gate; the inlet-turbulence
+choice; alternative weightings).
 
-### 3.3 Project choices without a published source (fixed and declared)
+**Phase 1 step 2: iteration budgets and `auto_gap`.**
 
-| Setting | Value | Why |
-| :--- | :--- | :--- |
-| Two-pass meshing (`layers.two_pass`) | on | RapidFOAM-specific; no published equivalent. Screened on/off in Phase 1 step 3. |
-| Layering-pass quality gate | main gate (§3.2) overlaid with `LAYERING_LIMITS` (`meshing/quality.py:129`): maxNonOrtho 65 (no relaxation once the main gate is ESI's 65), maxBoundarySkewness 22, maxInternalSkewness 5, other keys as the main gate. The exact values are printed into the Phase 1 rules | Bounds the final mesh quality. Changing the main gate changes this tier, so the resulting values are stated rather than "current". This gate, not the main one, decides layer coverage in two-pass meshing; screened against the ESI gate in Phase 1 step 3 as a guard rail. |
-| Relaxed in-iteration tier | `RELAXED_LIMITS` (`meshing/quality.py:56–69`) | snappyHexMesh fallback during its quality loop. Screened on/off (`nRelaxedIter` 20 / 0) in Phase 1 step 3 as a guard rail. |
-| `min_thickness_ratio` | 0.35 | Keeps partial layer stacks instead of dropping them (`config.py:230–233`). It is the main coverage lever, so Phase 1 reports coverage with it; if a Phase 1 rule fails, it moves to §3.4 |
-| Other layer settings outside the tutorial | nRelaxedIter 20, nMedialAxisIter 10, nSmoothDisplacement 0, detectExtrusionIsland true, `y_plus_fit` off, ground layers off | `y_plus_fit` off because the search rejects infeasible y⁺ instead (§3.4). `detectExtrusionIsland` and `nRelaxedIter` screened in Phase 1 step 3; `nMedialAxisIter` and `nSmoothDisplacement` stay and are reported. |
-| Automatic gap refinement (`auto_gap`) | on (default, `meshing/params.py:296`); settings `gapLevel (4 l0 min(l1 + 1, max_surface_level))`, `gapMode outside`, tested in Phase 1 step 2 | Resolves narrow gaps; mesh-changing, reported in Phase 1. **Kept on.** On the DrivAer half car at point A it made the §3.2 solve (339297) and its `upwind k/ω` variant (339302) diverge at one cell, and the same case with it off (339312) solved cleanly (§6, *§3.2 DrivAer solve check*); DrivAer is no longer the budget case (§4), and the failure is a known limit (§9). **Reopen rule, fixed now:** if any tuning or budget case diverges at a cell inside `gapLevel` refinement during Phase 1–3, `auto_gap` is reopened before the next phase's rules. Detection: the blow-up location written by the monitor/fieldMinMax is compared with the cells inside `gapLevel` refinement (counted in the case summary) |
-| Distance shells, far-wake level and length | one frozen rule: shell distances in **bulk-surface cells** and shell levels as offsets from l0 (two shells, at l0 − 1 and l0 − 2), so they follow the searched sizes. The code stores them as base-cell multiples at absolute levels (`meshing/presets.py`, applied at `meshing/params.py:106`), which do not follow a searched level depth, so Phase 0 changes this for the study. Far-wake length: one multiple of L<sub>f</sub> for every case (the benchmarks' own factors are stripped, §6). Shell distance, far-wake level and far-wake length are tested in Phase 1 step 9 | Not searched, to keep the space small, so RQ2 cannot test them (a stated limit, §9). On thin gaps (Tyrrell h/c 0.112, 25 mm) the shells already fill the gap, so the ground-gap box adds little there; that is a finding to report, not to tune. Car guidance (Altair) offsets about 4 surface cells around the body; for cars only, so not adopted as a value |
-| Near-wake box start | 0.6 L<sub>f</sub> along the body (`meshing/params.py:214, 218`), hard-coded | RapidFOAM-specific; matters less once the ground-gap box (§3.4) refines the front of the gap. Declared; tested in Phase 1 step 9. |
-| Floor refinement on fixed-ground benchmarks | **no separate floor refinement:** fixed floors get only the background mesh, distance shells and ground-gap box (where applicable); no per-benchmark floor refinement exists because no such generator option exists | A fixed tunnel floor grows a boundary layer a moving ground does not; it would belong to the benchmark set-up (§3.1), not the preset. Reported as a known limit instead of an untested implicit feature |
-| Wake-box side and top padding | `max(floor, fraction of the body)`, with the floors 0.10, 0.15, 0.20, 0.25 **× the flow-direction length** (`mesh_params.wake_padding_floors: "relative"`) | The metre floors (RapidFOAM's default) set the padding on every Ahmed case and never on DrivAer, so one preset meshed small and large models in different proportions. Relative floors keep Ahmed almost unchanged (L<sub>f</sub> 1.04 m) and widen DrivAer's boxes (near box sides 0.30 → 0.46 m, far box roof 0.57 → 1.15 m). Tested in Phase 1 step 9. |
-| First-layer thickness from y⁺ | flat-plate estimate with Re on the **whole model's flow-direction length** (`meshing/layers.py:118–135, 231–235`); for the study the **turbulent branch** C<sub>f</sub> = 0.026 Re<sup>−1/7</sup> is used for every case | The code switches to the laminar Blasius mean C<sub>f</sub> below Re 5 × 10⁵. Tyrrell (Re ≈ 4.9 × 10⁵ on its 0.25 m length) would take that branch and Zerihan (≈ 7.5 × 10⁵) the other: C<sub>f</sub> jumps about 2× at the switch, so the same y⁺ target would mean a first layer about 1.4× thicker on Tyrrell, although every run is fully turbulent. Forcing the turbulent branch (a study option, off by default) makes the searched y⁺ mean the same thing in every family. The correlation is the 1/7-power-law skin friction (attribution to confirm, e.g. White, *Viscous Fluid Flow*). Using one length for the whole model is RapidFOAM's choice; the realised y⁺ (§3.4) shows its effect |
-| Two reference lengths | sizes use the **longest extent L** (`cells_per_length`); the y⁺ estimate and the wake lengths use the **flow-direction length L<sub>f</sub>** of the combined bounding box | For a car both are the car length. For the half-span wings L is the span and L<sub>f</sub> the endplate length (0.25 m against a 0.2234 m chord on Tyrrell). Declared so a reader can reproduce both |
-| Force-convergence stop and divergence guard | RapidFOAM's monitor (`runtime/convergence_monitor.py`): threshold 0.5 %, window 200, minimum 300 iterations; divergence guard ×50 over 50 iterations | RapidFOAM-specific. The lift test never passes on Ahmed 0° and 12.5° although the forces have settled (`search_fast_r2.md`, deviation 5), so the criterion is set and frozen before Phase 2 (§5, §6) |
-| Wheel contact patch | RapidFOAM's optional contact plinth (`wheels.contact.plinth`, `config.py` wheels block) or none | Only for the isolated-wheel test case. Chosen from the reference paper's set-up when the case is built, before any run of it (test cases are never tuned, §4) |
-| Background-mesh grading | **Open-road 0.5 %-blockage cases** (Ahmed ×4, EV car, motorBike): `grading: "core"`, `grading_ratio: 8` (cubic background cells over everything snappy refines plus 4 padding cells, graded outward on all three axes to 8× base cell, per-cell growth $\beta \le 1.11$, capped at $\le 1.20$). **Compact explicit-tunnel cases** (Tyrrell ×2, Zerihan ×3, Windsor): `grading: "off"` (uniform). **Decided** after the full DrivAer, EV, Tyrrell and Ahmed grading checks (§6): cuts 61–72 % of final cells and 4.6× Ahmed solve core-hours against uniform on 0.5 % domains while keeping body cells cubic | P (cost) |
-| RapidFOAM automations kept **off** | `auto_size` (feature-based surface levels), `auto_feature_angle`, per-surface level overrides, `y_plus_fit` | Off by default (`meshing/params.py:94, 119`); each would change the mesh in ways the search does not control. Listed so nothing is implicit |
-| Inlet turbulence where a benchmark does not publish one | 0.5 % intensity, viscosity ratio 10 | Typical low-turbulence tunnel. Set at the inlet; without `decayControl` it decays on the way to the body, so the intensity the body sees is measured (Phase 1 step 8) and any change is decided before Phase 2. Exceptions kept from the existing benchmarks: Windsor uses 0.2 % (`benchmarks/README.md` §3.9); `motorBike` uses the tutorial's 2 % (`benchmarks/motorbike/config.json`); the EV car uses the 0.5 % default |
-| Free-transition benchmarks (Zerihan wings) | run fully turbulent | RapidFOAM has no transition model; reported as model-form error, not tuned away |
-| Symmetry plane for bodies and cars | half model where the geometry is symmetric (Phase 0 check) | Matches how the presets are used and halves the cost. A symmetry plane forces a symmetric mean flow while real bluff-body wakes can switch between asymmetric states, so its error is measured (Phase 5). Cases: Ahmed, Tyrrell and Zerihan half models; Windsor half model; EV full-width STL run on a half-domain symmetry cut at x = 0 (the STL itself is not cut); `motorBike` full model (not mirror-symmetric). Asymmetric geometry runs as a full model |
+| Setting | Current anchor / values | Tested alternative | Phase 1 treatment and decision rule |
+| :--- | :--- | :--- | :--- |
+| Snapping iteration budgets `nSolveIter`, `nFeatureSnapIter` | tutorial 30 and 10; RapidFOAM default 200 and 15; preset table 100 / 200 / 300 and 10 / 15 / 20 (`fast` / `standard` / `fine`) | paired levels (30, 10), (100, 10), (200, 15), (300, 20), plus single-count sweeps: `nSolveIter` 30/100/200/300 at `nFeatureSnapIter` 20, and `nFeatureSnapIter` 10/15/20 at `nSolveIter` 300 | Kind 1 (iteration budget), swept with the caps below in step 2(a) (252 runs total, all 12 geometries, point A with RapidFOAM anchor and ESI main gate, caps raised to 200): **plateau rule** on the five mesh metrics at the step-1 threshold T; choose the next higher tested level after the smallest settled level; the one-level margin; values settled here are used for Phases 2–3; final readable caps 1.5× the most iterations used in steps 2–5, rounded up to the next 10 (or 300 and re-mesh if the 200 cap is reached; §6 step 2) |
+| Snap `nRelaxIter` | tutorial 5; RapidFOAM default 10 | 5, 10, 15, 20 | Kind 1 sweep, plateau rule; not readable from the log, so it keeps its step-2 plateau value as the final cap (§6 step 2) |
+| Layer `nRelaxIter` | tutorial 3; RapidFOAM 15 | 3, 15, 30, 60 | Kind 1 sweep, plateau rule; caps stay at 200 through steps 3–5, final cap rule as above |
+| `nLayerIter` | tutorial 50; RapidFOAM 75 | 50, 75, 150, 200 | Kind 1 sweep, plateau rule; final readable cap 1.5× most iterations used, rounded up to next 10 (§6 step 2) |
+| Automatic gap refinement (`auto_gap`) | on (default, `meshing/params.py:296`); settings `gapLevel (4 l0 min(l1 + 1, max_surface_level))`, `gapMode outside`; `max_surface_level` 6 / 7 / 8 (`fast` / `standard` / `fine`; 7 at the benchmarks' `standard` fidelity) | no extra level `gapLevel (4 l0 l1)` (step 2(b): 24 mesh-only runs on all 12 geometries, budgets from step 2(a) and current set otherwise) | Mesh-changing; resolves narrow gaps; reported in Phase 1. **Kept on** with the reopen rule below. **Rule (proposed; open before step 2, §12 item 4):** the extra level stays if, on every tuning geometry and the EV car, it keeps the bar and does not add more than T in faces with skewness > 4; otherwise the no-extra-level setting is used; if neither clears the bar the result is recorded and the user decides before step 3. Its cell and time cost on the EV car is reported either way. **Reopen rule, fixed now:** if any tuning or budget case diverges at a cell inside `gapLevel` refinement during Phase 1–3, `auto_gap` is reopened before the next phase's rules. Detection: the blow-up location written by the monitor/fieldMinMax is compared with the cells inside `gapLevel` refinement (counted in the case summary) |
 
-### 3.4 Searched (no source gives a number)
+*Auto_gap basis (Phase 0 diagnostic).* The `auto_gap` settings are project values hard-coded in
+the generator (`meshing/writers/snappy.py`). On the DrivAer half car at point A it made the
+tutorial-anchor solve (339297) and its `upwind k/ω` variant (339302) diverge at one cell, and the
+same case with it off (339312) solved cleanly (§6, *Phase 0 DrivAer solve check*); DrivAer is no
+longer the budget case (§4), and the failure is a known limit (§9). It is the one mesh setting
+linked to a divergence, and it adds cells in the Zerihan slot and around the EV car. The Phase 0
+mesh-only ladder used layer keys outside the tutorial anchor, so it does not replace the Phase 1
+mesh-only check of the pure tutorial-anchor values.
 
-Ranges are provisional and frozen with the Phase 2 rules. **All sizes are relative to the
-model's reference length L** (its longest extent, as `cells_per_length` uses today), so that a
-preset carries over to a new geometry the same way the shipped presets do: a preset is applied
+**Phase 1 steps 3–4: layer and snapping screen, and optimisation of the settings that matter.**
+
+Tutorial layer values are **D (weak)**: the tutorial's single layer at expansion ratio 1.0 never
+exercises the layer controls on a multi-layer stack, so Phase 1 checks them.
+Step 3 screens **16 settings** (the feature angles as one pair) at two levels each in a 256-run
+two-level resolution-V design (all 12 geometries at all three layer stacks; 256 × 12 × 3 = 9,216
+runs), with the step-2 budgets and `auto_gap` setting and the ESI main gate. Except the two
+kind-2 gate settings, they are kind 3 (algorithm behaviour): a **clear-positive** main effect (or
+a clear-positive two-setting interaction on a kind-3 setting) enters **step 4 optimisation**; a
+**clear-null** setting does not matter and takes the sourced value (tutorial value where tutorial
+and RapidFOAM differ and it clears the bar, else the RapidFOAM value, else it moves to the search
+§3.4 with a range covering both); a **borderline** main effect gets the declared third-level
+midpoint run (quadratic contrast; if significant, enters step 4, otherwise declared not mattering
+and takes the sourced value); categorical/binary borderline settings have no third level and
+enter step 4 directly; interactions are not followed at a third level; a clear-null 2FI alone
+adds no setting to step 4. Step 4 optimises every kind-3 setting that matters (no cap at two to
+four; gate settings excluded) over a continuous or wide range **declared before step 4** (open,
+§12 item 3; examples `featureAngle` 60–180, medial ratio 0.3–0.6) with about 64 Sobol points on
+all 12 geometries at all three stacks, or, for binary/categorical settings, its two declared
+levels (72 runs at 2 × 36); objective: maximise the lowest first-layer coverage over the 11
+decision geometries (10 tuning geometries + EV car; `motorBike` excluded) and all three stacks,
+subject to the bar's rules 1, 3 and 4, with the near-best coverage rule and ties broken by
+sourced value then lower measured mesh cost (§6 step 4). Kind-2 gates are guard rails, **never
+optimised for coverage**: they keep the ESI-sourced (or off) level unless that level fails the
+bar, and step 8 judges whether the meshes solve. Any kind-3 setting that fails in both candidates
+joins §3.4 (§6).
+
+| Setting | Anchor / current level | Second level / candidate | Type and notes |
+| :--- | :--- | :--- | :--- |
+| `featureAngle` (layer) | tutorial 60 | RapidFOAM 170 | Kind 3, screened in step 3 → step 4 if it matters |
+| `nSmoothSurfaceNormals` | tutorial 1 | RapidFOAM 3 | Kind 3, screened in step 3 → step 4 if it matters |
+| `nSmoothThickness` | tutorial 10 | RapidFOAM 20 | Kind 3, screened in step 3 → step 4 if it matters |
+| `implicitFeatureSnap` | tutorial off | RapidFOAM on | Kind 3 (binary), screened in step 3 → step 4 if it matters |
+| `nSmoothPatch` | tutorial 3 | RapidFOAM 5 | Kind 3, screened in step 3 → step 4 if it matters |
+| Feature-angle pair (`resolveFeatureAngle`, `includedAngle`) | tutorial 30 and 150 | RapidFOAM 35 and 140 | Kind 3, pair counted as one setting, screened in step 3 → step 4 if it matters |
+| `maxThicknessToMedialRatio` | 0.3 (tutorial and RapidFOAM) | 0.5 (earlier screening candidate) | Kind 3, screened in step 3 → step 4 if it matters; candidate level declared as such |
+| `min_thickness_ratio` | 0.35 (current: snappy may keep a partial stack down to 0.35 of the first layer) | 1.0 (RapidFOAM's own neutral value, `meshing/layers.py`: a layer is kept only at the full first-layer thickness) | Kind 3, screened in step 3 → step 4 if it matters. Keeps partial layer stacks instead of dropping them (`config.py:230–233`); it is the main coverage lever, so Phase 1 reports coverage with it; if a Phase 1 rule fails, it moves to §3.4. No published value is known; the tutorial's `minThickness 0.1` is relative to the cell size, a setting of a different kind. With bar rule 3 in place, the low level cannot win on collapsed prisms |
+| Two-pass meshing (`layers.two_pass`) | on (current) | off (one pass, layers added with the main gate) | Kind 3 (binary), screened on/off in step 3 → step 4 if it matters. RapidFOAM-specific; no published equivalent |
+| Layering-pass quality gate | current `LAYERING_LIMITS` (`meshing/quality.py:129`): main gate (§3.2) overlaid with maxNonOrtho 65 (no relaxation once the main gate is ESI's 65), maxBoundarySkewness 22, maxInternalSkewness 5, maxConcave 82, minFaceWeight 0.05, other keys as the main gate (the exact values are printed into the Phase 1 rules) | ESI gate (maxNonOrtho 65, maxInternalSkewness 4, maxBoundarySkewness 20, maxConcave 80, minFaceWeight 0.05) | Kind 2 guard rail, screened in step 3 (never optimised for coverage); keeps the ESI-sourced level unless that level fails the bar, step 8 judges whether the meshes solve. Bounds the final mesh quality; changing the main gate changes this tier, so the resulting values are stated rather than "current". This gate, not the main one, decides layer coverage in two-pass meshing; `layering_relaxed` stays pinned at minFaceWeight 0.05 (the limit behind the thin-stack failures, §3.4), so the main gate's fixed §3.2 values do not loosen it |
+| Relaxed in-iteration tier | on: `RELAXED_LIMITS` (`meshing/quality.py:56–69`), `nRelaxedIter` 20 | off: `nRelaxedIter` 0 | Kind 2 guard rail, screened on/off in step 3 (never optimised for coverage). snappyHexMesh fallback during its quality loop; keeps the ESI-sourced (or off) level unless that level fails the bar, step 8 judges whether the meshes solve |
+| `detectExtrusionIsland` | true (current) | false | Kind 3 (binary), screened in step 3 → step 4 if it matters |
+| `maxFaceThicknessRatio` | 0.5 (tutorial and RapidFOAM agree) | 0.8 (declared screening candidate in `phase1_step3_design.json`) | Kind 3, agreed setting given a declared candidate, screened in step 3 → step 4 if it matters; pilot showed 0.8 identical/null on Tyrrell and EV at the anchor (tooling/feasibility only) |
+| `slipFeatureAngle` | 30 (tutorial and RapidFOAM agree) | 45 (declared screening candidate in `phase1_step3_design.json`) | Kind 3, agreed setting given a declared candidate, screened in step 3 → step 4 if it matters; pilot nearly null |
+| `minMedialAxisAngle` | 90 (tutorial and RapidFOAM agree) | 130 (declared screening candidate in `phase1_step3_design.json`) | Kind 3, agreed setting given a declared candidate, screened in step 3 → step 4 if it matters |
+| `nSmoothNormals` | 3 (tutorial and RapidFOAM agree) | 10 (declared screening candidate in `phase1_step3_design.json`) | Kind 3, agreed setting given a declared candidate, screened in step 3 → step 4 if it matters |
+
+The three kinds in step 3: kind 1 iteration budgets (step 2), kind 2 quality-gate limits (main
+gate fixed in §3.2; the layering-pass gate and relaxed tier screened here as guard rails, not
+optimised), kind 3 algorithm behaviour (screened, then the settings that matter optimised in step
+4). Every candidate level is labelled as such in the write-up (§6).
+
+**Phase 1 step 7: numerical schemes and wall function.**
+
+| Setting | Current anchor | Tutorial alternative | Source / strength and notes |
+| :--- | :--- | :--- | :--- |
+| U convection scheme | `bounded Gauss limitedLinear 1` (point A's scheme) | `bounded Gauss linearUpwindV grad(U)` | Current P. If the tutorial scheme set is chosen after step 7, the U scheme dimension is fixed to `linearUpwindV grad(U)` and removed from the Phase 2 search; with the current set it stays searched as declared (§3.4). The JFE policy requires artificial viscosity to be "assessed and minimized"; the tutorial's first-order `upwind` is not followed; the policy counts blended or limited schemes as first-order unless shown otherwise, so it supports the requirement, not this value: the observed order from Phase 4 is the demonstration (requirement S) |
+| k and ω convection | `bounded Gauss limitedLinear 1` | `bounded Gauss upwind` | Current P |
+| Gradient | `cellLimited Gauss linear 1` for U, k and ω | `cellLimited Gauss linear 1` for U only (`Gauss linear` unrestricted for grad(k) and grad(ω)) | Tutorial limits `grad(U)` only; RapidFOAM also limits k and ω for robustness: D (U), P (k, ω) |
+| Laplacian / snGrad | `Gauss linear limited corrected 0.5` / `limited corrected 0.5` | `Gauss linear corrected` / `corrected` | Tutorial uses `corrected`; the limiter is kept for meshes near 65° non-orthogonality: P |
+| Wall treatment | `nutUSpaldingWallFunction`, `kqRWallFunction`, `omegaWallFunction` | `nutkWallFunction` | Spalding's law covers the whole inner layer; buffer-layer advice: §3.4. P; tested against `nutkWallFunction` in Phase 1 step 7 |
+
+Step 7 solves the step-5 meshes of **all 12 study geometries at point A** in a **2 × 2 design
+(48 solves)** with the exact scheme sets above × `nutUSpaldingWallFunction` vs
+`nutkWallFunction`; the 4th cell (tutorial schemes + `nutk`) measures the scheme × wall-function
+interaction. Our limiters (P) add numerical diffusion and drop half the non-orthogonal
+correction, exactly on the 60–65° meshes the gate allows, so they can change the converged forces
+the search scores, and the search would then tune mesh settings to offset scheme error; Phase 4's
+order-of-accuracy check sees only the total. **Rule (proposed):**
+if C<sub>D</sub> or C<sub>L</sub> differs between variants by more than the threshold
+T<sub>force</sub> (2 × S<sub>force</sub> from step 6) on any tuning geometry or the EV car, the
+difference is reported as a modelling uncertainty; any variant that diverges is recorded as such,
+and the user chooses the scheme set and wall function **after step 7** on robustness (step 7
+divergence evidence) and source, never on closeness to experiment (open, §12 item 6); within T<sub>force</sub>, the
+current schemes and wall function stay. When variants differ by > T<sub>force</sub> but none
+diverges, the difference is reported as a modelling uncertainty and the current schemes stay
+unless the source and robustness evidence favour the tutorial set; the choice and reasons are
+recorded. `motorBike` is solved and reported only (not gated). **If the scheme set or the wall
+function changes:** the full step 6 repeatability design (points A and B, both cases, five
+repeats, including the timing runs needed for the noise and cost numbers under the new numerics)
+is re-run before step 8 (about 3,200–4,200 core-hours, only in that case), and all force noise
+and convergence numbers are taken from the re-run (§6 step 7).
+
+**Phase 1 step 8: solver robustness and the inlet-turbulence probe.**
+
+| Item | Current value | Alternative / open decision | Treatment |
+| :--- | :--- | :--- | :--- |
+| Solver set (fixed study-wide, §3.2) | p GAMG (DICGaussSeidel, tol 1e-7, relTol 0.01); U PBiCGStab (DILU, tol 1e-8, relTol 0.01); SIMPLEC `consistent` on; relaxation p 0.7, U 0.7, k 0.5, ω 0.5; 2 non-orthogonal correctors; `wallDist` meshWave; potentialFoam initialisation | Conservative solver set already run on DrivAer (339311: relaxation U 0.5, p 0.3; `consistent` off; 3 non-orthogonal correctors; `linearUpwindV grad(U)` for U, `upwind` for k and ω), proposed as the divergence fallback for search runs (open before Phase 2, §12 item 8) | **Not searched.** Step 8 checks the robustness of the fixed solver set on the step-5 meshes at point A on all 12 study geometries (about 750 core-hours) with the scheme set from step 7 and the frozen convergence numbers from step 6: **rule (proposed):** the solver set passes if every tuning geometry and the EV car runs to its end time without divergence and with the per-run convergence criterion met (§5); `motorBike` is solved and reported only (not gated). A divergence is investigated: if the mesh is at fault the gate (kind 2) is revisited as a declared deviation; if the same mesh runs with the conservative set, the solver set has failed and the divergence fallback below becomes mandatory for the search. If step 8 passes, the user decides whether to keep the fallback. *Divergence fallback (proposed; adopted, changed or dropped before Phase 2, §12 item 8):* a search run that diverges is re-run **once**, on the same mesh, with the conservative solver set; the run is marked as a fallback, its cost counts both attempts, and it is gated like any other run; a run that diverges twice stays out; the number of fallback runs is reported per phase; if step 8 (or the early solves of step 1) shows the solver set fails, the fallback is mandatory, and if step 8 passes the user decides whether to keep it (§6) |
+| Inlet turbulence where a benchmark does not publish one | 0.5 % intensity, viscosity ratio 10 (default; typical low-turbulence tunnel); set at the inlet; without `decayControl` it decays on the way to the body, so the intensity the body sees is measured in step 8 and any change is decided before Phase 2. Exceptions kept from the existing benchmarks: Windsor uses 0.2 % (`benchmarks/README.md` §3.9); `motorBike` uses the tutorial's 2 % (`benchmarks/motorbike/config.json`); the EV car uses the 0.5 % default | If the probe shows intensity at the body below half the inlet value on any tuning case: the user decides before Phase 2 whether to keep the inlet values or adopt free-stream values with sustaining terms (Spalart & Rumsey 2007; `decayControl` in v2606's `kOmegaSST`), as a declared change (open, §12 item 10) | Reported, not a rule. Each step-8 solve reports k and ω sampled at a probe on the stagnation line one body length L<sub>f</sub> upstream of the body's front, reported against the inlet value. k-ω SST without ambient (sustaining) source terms lets free-stream turbulence decay over the 5 L upstream length, so the declared inlet intensity is not what the body sees, and the decay changed when the domain grew from 4 L to 5 L. Tooling: the `inletProbe` probes function object (stagnation-line location one L<sub>f</sub> upstream of the body front), the ASCII probe reader (`postproc/inlet.py`) and its report in the Phase 1 evaluator rows (`inlet_turbulence`) are implemented and tested. Each solve also reports the fraction of wall area with realised y⁺ > 100 (§3.4) |
+
+**Phase 1 step 9: refinement-geometry settings.**
+
+| Setting | Current value | Second level (proposed; declared before step 9) | Notes and decision rule |
+| :--- | :--- | :--- | :--- |
+| Distance shells | one rule: shell distances in **bulk-surface cells** and shell levels as offsets from l0 (two shells, at l0 − 1 and l0 − 2), so they follow the searched sizes. The code stores them as base-cell multiples at absolute levels (`meshing/presets.py`, applied at `meshing/params.py:106`), which do not follow a searched level depth, so Phase 0 changes this for the study | shell distances doubled | Tested in step 9; joins the search (range covering both levels) if its main effect or a two-setting interaction exceeds T<sub>force</sub> on any of the five cases and both levels pass the bar; otherwise stays at its current value and its measured effect is reported (replacing the §9 limit). On thin gaps (Tyrrell h/c 0.112, 25 mm) the shells already fill the gap, so the ground-gap box adds little there; that is a finding to report, not to tune. Car guidance (Altair) offsets about 4 surface cells around the body; for cars only, so not adopted as a value |
+| Bulk-level offset (`l0 = l1 − 1`) | l0 = l1 − 1 (as every shipped preset does); `surface_level` is a pair [l0, l1]; l1 is reached only where curvature exceeds `resolveFeatureAngle`, so most body faces sit at l0; all relative levels are stated against l0 | l0 = l1, that is no bulk offset | Tested in step 9; decision rule as below. Forced-level coding for the `l0 = l1` bit: all relative levels (surface, near wake, far wake, distance shells and ground-gap box) follow the selected `l0`, and `bulk_level_offset` is frozen in the spec |
+| `nCellsBetweenLevels` | 3 (tutorial and RapidFOAM agree) | 2 | Tested in step 9; decision rule as below. Agreed setting, so given a declared second level under "agreement is not a test" (§6) |
+| Far-wake level | l0 − 2 (follows l0 as the outer shell; the presets set an absolute level) | l0 − 1 | Tested in step 9; decision rule as below |
+| Far-wake length | one multiple of L<sub>f</sub> for every case (the benchmarks' own factors are stripped, §6) | ×1.5 | Tested in step 9; decision rule as below |
+| Wake-box side and top padding | `max(floor, fraction of the body)`, with floors 0.10, 0.15, 0.20, 0.25 **× the flow-direction length** (`mesh_params.wake_padding_floors: "relative"`) | floors ×1.5 | Tested in step 9; decision rule as below. The metre floors (RapidFOAM's default) set the padding on every Ahmed case and never on DrivAer, so one preset meshed small and large models in different proportions; relative floors keep Ahmed almost unchanged (L<sub>f</sub> 1.04 m) and widen DrivAer's boxes (near box sides 0.30 → 0.46 m, far box roof 0.57 → 1.15 m) |
+| Near-wake box start | 0.6 L<sub>f</sub> along the body (`meshing/params.py:214, 218`), hard-coded | 0.3 L<sub>f</sub> | Tested in step 9; decision rule as below. RapidFOAM-specific; matters less once the ground-gap box (§3.4) refines the front of the gap; declared |
+
+These seven settings are held out of the initial search to keep the space small (a stated limit,
+§9); **Phase 1 step 9** tests them in a full 2^7 = 128-run factorial, meshed and solved at point
+A on **one case per scoring family plus the EV car** (Ahmed 25°, Tyrrell wing at h/c 0.112,
+Zerihan datum h/c 0.158, Windsor square-back, EV car; 128 × 5 = 640 solves, about 10,700
+core-hours; §6 step 9). **Generator support required before step 9:** near-wake start override,
+wake-padding-floor scale (×1.5), and `l0 = l1` support (or a documented `refinement_regions`
+override path) must be implemented and tested. **Rule (proposed):** a setting whose main effect **or two-setting interaction** moves C<sub>D</sub> or
+C<sub>L</sub> by more than the threshold T<sub>force</sub> (2 × force noise S<sub>force</sub> from
+step 6) on any of the five joins the search space (§3.4) with a range covering both levels,
+before Phase 2; otherwise it stays at its current value and its measured effect is reported (for
+the shells, replacing the §9 limit). **Failed-level rule:** a setting joins the search only if
+**both** levels pass the bar; if one level fails the bar, the setting is not added as a free
+search dimension — it stays at the passing level (the current value if it passes, otherwise the
+other tested level) and the failure is reported; if both levels fail, the result is recorded and
+the current value is kept unless the user decides otherwise. Cell counts and times are reported
+for every run, and every step-9 mesh is checked against the bar. The forces are compared with
+each other, not with experiment. The seven second levels are open before step 9 (§12 items 4–5).
+
+**Phase 1 step 10: benchmark assumptions.**
+
+**Benchmark assumptions (the list and the bracketing values here, the runs in Phase 1 step 10
+(a) on the final settings).** For every tuning benchmark, each set-up value its source does not
+fix is listed from `reference.json` (for example the Tyrrell endplate's lower edge assumed 2 mm
+below the wing's lowest point and the chord centred on the 250 mm endplate, Figure 1a being a
+sketch; the Windsor details assumed from the dataset's description). Current assumed values are
+the listed values; the tested alternatives are **two values bracketing the plausible range**,
+declared before the runs (open before step 10, §12 item 7). The search minimises the error
+against these set-ups, so a wrong assumption pulls the presets towards it. Each assumption that
+could plausibly move a scored force (the Tyrrell endplate gap first) is solved at point A at the
+two bracketing values with the final meshes, schemes and convergence numbers; the spread is
+**added to that benchmark's experimental uncertainty** and is first used in Phase 2's scoring.
+Reported, never tuned: the assumed value stays. Phase 1 step 10(b) also redoes the cost/band
+check and fits the cost function on the EV car with the final settings (§6 step 10).
+
+### 3.4 Searched in Phases 2–3 (no source gives a number)
+
+These ten settings are the Phase 2/3 search dimensions. Phase-1-tested settings from §3.3 may
+join the search **only where the Phase 1 decision rules say they matter**: a kind-3 setting that
+fails in both candidates, a step-3 setting declared not mattering that then moves to the search
+under the step-4 rule, or a step-9 refinement-geometry setting whose main effect or two-setting
+interaction exceeds T<sub>force</sub> on any of the five cases with both levels passing the bar
+(§3.3; §6). Ranges are provisional and frozen with the Phase 2 rules. **All sizes are relative to
+the model's reference length L** (its longest extent, as `cells_per_length` uses today), so that
+a preset carries over to a new geometry the same way the shipped presets do: a preset is applied
 to a new model by multiplying its relative sizes by that model's L. For the half-domain wing cases
 L is the **full-span STL extent** (Tyrrell/Zerihan L ≈ 1.106 m), not the half-span (≈ 0.553 m).
 
@@ -208,13 +383,13 @@ L is the **full-span STL extent** (Tyrrell/Zerihan L ≈ 1.106 m), not the half-
 | Finest surface cell size / L | continuous | snappyHexMesh halves cells per level, so surface size = base cell ÷ 2<sup>level</sup>. The search draws surface size and level depth and derives the base cell (`mesh_params.base_cell_size`), which is rounded to 0.1 mm and per block axis (`meshing/params.py:279`, `meshing/grading.py:94`): realised sizes are recorded |
 | Level depth (base cell to finest surface cell) | integer, from the budgets | with the surface size it fixes the base cell and far field |
 | Edge refinement level | integer, relative to the finest surface level l1 | |
-| Near-wake level | integer, **levels relative to the bulk surface level l0** (0 to −2: wake cells 1×, 2× or 4× the bulk surface cell) | `surface_level` is a pair [l0, l1]; l1 is reached only where curvature exceeds `resolveFeatureAngle`, so most body faces sit at l0. The study fixes l0 = l1 − 1, as every shipped preset does, and states the offset against l0; the offset is tested against l0 = l1 in Phase 1 step 9 and joins the search if it matters. Altair's car guidance puts the wake about one level below its body-offset zone; its cells are far finer than `fast` affords, so the ratio is not assumed to carry over |
+| Near-wake level | integer, **levels relative to the bulk surface level l0** (0 to −2: wake cells 1×, 2× or 4× the bulk surface cell) | `surface_level` is a pair [l0, l1]; l1 is reached only where curvature exceeds `resolveFeatureAngle`, so most body faces sit at l0. The study uses l0 = l1 − 1, as every shipped preset does, and states the offset against l0; the offset is tested against l0 = l1 in Phase 1 step 9 (§3.3) and joins the search if it matters. Altair's car guidance puts the wake about one level below its body-offset zone; its cells are far finer than `fast` affords, so the ratio is not assumed to carry over |
 | Near-wake length / L<sub>f</sub> | continuous, about 0.5–3, as a multiple of the **flow-direction length L<sub>f</sub>** (what `near_wake_length_factor` multiplies, `meshing/params.py:192–193`), measured from the body's rear; the box itself starts at 0.6 L<sub>f</sub> along the body, so its total length is 0.4 L<sub>f</sub> + this | L<sub>f</sub>, not the longest extent L, because for the half-span wings L is the span and 0.5–2 L would be a different physical length per family. The only source found is car-specific (Altair ultraFluidX, 2022: the medium wake zone ends about one car length behind the vehicle, the finest about 0.3 car length); it does not cover wings, simple bluff bodies, the diffuser or the wheel, so it informs the range, not the value. The upper end of 3 covers the wing benchmarks' current set-ups (factor 2.5–3.0), which are stripped (§6), not used as starting points. Forces stop changing once the box is long enough, so the search is expected to find the shortest length that harms no family |
 | Ground-gap level | ordinal: **off**, or a level relative to l0 of **0 or −1**; applied only on ground-effect cases (below) | a new refinement box under the body, defined in the next paragraph. Ground effect is the core physics of a Formula Student car (floor, diffuser, front wing), and today the front 60 % of the gap is refined only by the distance shells, because the near-wake box starts at 0.6 L<sub>f</sub> (`meshing/params.py:214, 218`) and the automatic gap refinement sees only gaps between refinement surfaces; the ground is a background-mesh patch. "Off" is a value, so the search and RQ2 can show whether the box helps at all (§2: nothing adopted untested). Car guidance (Altair) shifts its underbody wraps down to cover the underbody; for cars only, so it informs the range, not the value. New generator option, **off by default** in RapidFOAM (project rule for mesh-changing features) |
 | First-layer y⁺ target (flat-plate estimate) | continuous, 30 to an upper bound | see below |
 | Layer count | integer | with y⁺ and expansion ratio this sets the stack height |
 | Expansion ratio | continuous, 1.05–1.3 | published car meshes: 1.05–1.5 (AutoCFD 1 committee meshes), 1.2 (Fotiadis et al., OpenFOAM), 1.2–1.4 (DrivAerML) |
-| U convection scheme | categorical: `bounded Gauss linearUpwind grad(U)` or `bounded Gauss limitedLinear 1` | both bounded, nominally second-order; the tutorial uses `linearUpwindV` |
+| U convection scheme | categorical: `bounded Gauss linearUpwind grad(U)` or `bounded Gauss limitedLinear 1` | both bounded, nominally second-order; the tutorial uses `linearUpwindV`; if the tutorial scheme set is chosen in Phase 1 step 7 the U dimension is fixed to `linearUpwindV grad(U)` and removed from the Phase 2 search (§3.3 step 7) |
 
 Ten settings: six integer, ordinal or categorical, four continuous.
 
@@ -279,7 +454,8 @@ generator's own record (`layers._resolved.clamped`).
 **Trial pool and the wing limit (decision by the user).** A trial pool was
 drawn on the cluster with the trial ranges and a trial seed (20261214, not the frozen Phase 2
 seed): 3,041 of 16,384 scrambled Sobol points (18.6 %) build their y⁺ on all ten tuning cases and
-the DrivAer budget case. The binding cases are the small wings (Tyrrell and Zerihan, 30 m/s,
+the then-planned DrivAer budget case (the Phase 0 prototype cost case; DrivAer is not a budget
+case in this plan, §4). The binding cases are the small wings (Tyrrell and Zerihan, 30 m/s,
 0.25–0.4 m chord): with the first layer at most half the finest surface cell, the largest buildable
 y⁺ on them is 24 at a finest surface cell of 0.0010 L (about the shipped `standard` preset), 33 at
 0.0014 L, 47 at 0.0020 L and 66 at 0.0028 L (L the longest model extent); Ahmed at 25° allows 27,
@@ -287,19 +463,21 @@ y⁺ on them is 24 at a finest surface cell of 0.0010 L (about the shipped `stan
 0.6 % of those between 0.0010 and 0.0014 L. **Decision A:** keep y⁺ ≥ 30 on every case, so the
 searched finest surface cell starts at about 0.0014 L (range 0.0014–0.0035 L). The
 `standard` preset can therefore gain accuracy only from wake, edge and level-depth refinement,
-not from finer surface cells; whether that reaches the `standard` budget window on DrivAer is a
-Phase 0 check (gap table, §6), and if it cannot, that is reported as a finding about wall-function meshes on
-these cases. Alternatives considered and not taken: searching y⁺ as a fraction of the largest
-buildable value (fine surfaces allowed, but the wings' first cell falls into the buffer layer on
-them), and a near-wall-resolved set-up for the wings only (presets would depend on geometry).
-Re-drawn with the narrowed range (same trial seed): 5,314 of 16,384 points (32.4 %) are
-feasible; by y⁺ band, 80 % of points with y⁺ 30–47.5, 40 % at 47.5–65, 10 % at 65–82.5 and none
-above 82.5, so an upper bound of 100 is unreachable on the wings; this informs the y⁺ upper
-bound, fixed at 80 (the y⁺ paragraph above).
+not from finer surface cells; whether that reaches the `standard` budget window on DrivAer is
+settled by the Phase 0 `standard` window check below (Phase 0 diagnostics, §6), and if it cannot,
+that is reported as a finding about wall-function meshes on these cases. Alternatives considered
+and not taken: searching y⁺ as a fraction of the largest buildable value (fine surfaces allowed,
+but the wings' first cell falls into the buffer layer on them), and a near-wall-resolved set-up
+for the wings only (presets would depend on geometry). Re-drawn with the narrowed range (same
+trial seed): 5,314 of 16,384 points (32.4 %) are feasible; by y⁺ band, 80 % of points with y⁺
+30–47.5, 40 % at 47.5–65, 10 % at 65–82.5 and none above 82.5, so an upper bound of 100 is
+unreachable on the wings; this informs the y⁺ upper bound, fixed at 80 (the y⁺ paragraph above).
 
 **`standard` window check (Phase 0 result).** Four points of the trial ranges
 (`sensitivity/spaces/standard_window_check.json`) were meshed on the DrivAer half car, set up as
-the DrivAer budget case, on 64 cores of `cpu-x3850x6-01` (the slower node type), with a one-iteration solve; SLURM jobs 338928–338931, all completed.
+the then-planned DrivAer budget case (the Phase 0 prototype cost case; DrivAer is not a budget
+case in the current plan, §4), on 64 cores of `cpu-x3850x6-01` (the slower node type), with a
+one-iteration solve; SLURM jobs 338928–338931, all completed.
 
 | Point | Cells | Job wall time | snappyHexMesh: refine and snap / layers | Car faces with layers | checkMesh |
 | :--- | ---: | ---: | :--- | ---: | :--- |
@@ -398,7 +576,7 @@ Varney DrivAer rear shapes and a new wing family are out of scope for this study
 | Tuning, out of scope this study | DrivAer, Varney 2020 (Loughborough, CC BY-NC 4.0) | up to three rear shapes | feasibility not pursued; future study (below) |
 | Tuning, out of scope this study | a wing from a source other than the Tyrrell 026 section | — | future study; not counted |
 | **Test** | Diffuser body in ground effect (Ruhrmann & Zhang 2003) | diffuser angles chosen from the paper before any run | to build |
-| **Test** | Isolated wheel (Fackrell; McManus & Zhang 2006) | rotating wheel on a moving ground | **test-only; never a tuning case.** To build if data and geometry can be obtained; RapidFOAM's rotating-wheel support to be checked on the case first. **Priority** (Phase 0 *Rotating wheels*): the only benchmark that would test a rotating wheel |
+| **Test** | Isolated wheel (Fackrell; McManus & Zhang 2006) | rotating wheel on a moving ground | **test-only; never a tuning case.** To build if data and geometry can be obtained; rotating-wheel support was verified end to end on a stand-in wheel in the pre-step-1 smoke (§6; tooling/feasibility only), while the isolated-wheel geometry and data remain to be obtained. **Priority** (Phase 0 *Rotating wheels*): the only benchmark that would test a rotating wheel |
 | In-family check (previously seen) | Tyrrell h/c 0.224 and 0.448; Windsor with wheels | — | built; used as held-back checks in `search_fast_r2` and `search_standard_r1`, so not untouched |
 | Budget (binding) | The team's FSAE EV car, half car; private, frozen by SHA-256, geometry not published | — | built (grading check, §6); forces reported, not gated (no tunnel data) |
 | Budget (published reference) | OpenFOAM v2606 tutorial `motorBike` (`tutorials/resources/geometry/motorBike.obj.gz`, distributed with OpenFOAM, GPL-3.0) | — | built |
@@ -407,7 +585,7 @@ Varney DrivAer rear shapes and a new wing family are out of scope for this study
 (figshare 12881213) states the model is not symmetric in the engine bay or underside, has an open
 grille with a porous radiator, detailed wheels and drivetrain, was tested in a closed working
 section on a fixed ground without blockage correction, and does not include the DrivAer CAD.
-RapidFOAM has no porous-media model. The check settles: where the CAD comes from and whether it
+RapidFOAM has no porous-media model. For that future study, the check settles: where the CAD comes from and whether it
 matches the tested configuration, how the radiator is represented (closed grille only if the
 dataset has a closed-cooling configuration), and the tunnel geometry for a working-section
 domain. If any of these fails, the family is dropped and logged. Without it, the tuning set has
@@ -419,8 +597,8 @@ cost reference. The AutoCFD5 DrivAer notchback is not a budget case. Reasons:
 (1) the budget windows exist for the team's own turnaround, so the team's car gives the cost that
 matters; (2) the DrivAer workshop STL was already `usable=False` (5,628 self-intersections, max
 skewness 15.95, `benchmarks/README.md`), and at point A with `auto_gap` on it diverged twice
-(339297, 339302; §6, *§3.2 DrivAer solve check*). A budget case that diverges gives missing or
-noisy cost, and the owner keeps `auto_gap` on (§3.3). **This choice follows a failure of the
+(339297, 339302; §6, *Phase 0 DrivAer solve check*). A budget case that diverges gives missing or
+noisy cost, and the owner keeps `auto_gap` on (§3.3 step 2). **This choice follows a failure of the
 owner's preferred setting on DrivAer; that is stated here and in §9.** (3) The team's car is not
 published (owner), so `motorBike`, which ships with every OpenFOAM installation, lets others
 reproduce a cost measurement.
@@ -443,12 +621,12 @@ reproduce a cost measurement.
   (geometry on cluster). Its Phase 0 records stand as history.
 
 **Still to do before Phase 2:** the repeatability design with Ahmed 25° and the EV car as the small
-and large cases is rebuilt and frozen in `spaces/repeatability.json` (37 runs, five
+and large cases is to be rebuilt and frozen in `spaces/repeatability.json` (37 runs, five
 distinct core counts, point B surface_size 0.0018); the step-6 runs themselves await the final set;
 re-run the thin-stack pool filter on all 12 study geometries with the frozen r from step 1 before
 drawing the Phase 2 design.
 
-**Done (not yet run on the cluster):** `benchmarks/ev_car` (prepare script accepts only the
+**Prepared and built:** `benchmarks/ev_car` (prepare script accepts only the
 frozen file, SHA-256 `f2b1e285…87b2d5`, 111,902 facets, full-width STL run on a half-domain symmetry
 cut at x = 0, the STL itself not cut; `EV_assem_openfoam.STL`
 and `_v2` are the same file; surfaceCheck/symmetry verified in the smoke test) and `benchmarks/motorbike` (OpenFOAM v2606 `motorBike.obj.gz`, SHA-256
@@ -458,7 +636,9 @@ model). The study lists `ev_car` (role `budget`, half car) and `motorbike` (role
 `reference`: run and reported, never a gate) in place of DrivAer, and pins `mesh_params.auto_gap: true`
 in `fixed_overrides`. All four `standard_window_check` points generate on both (blockage 0.5 %, `core`
 R=8; the depth-4 middle point writes `gapLevel (4 3 5)`, the depth-3/6 points give other levels);
-cell counts need the cluster.
+the EV car and `motorBike` have since been meshed on the cluster in the pre-step-1 smoke/pilot runs
+(§6; tooling/feasibility only), while the four window-point cell counts still need the cluster (the
+EV points are re-measured with the final settings in Phase 1 step 10(b)).
 
 **Not added:** DrivAer hp-F (the balance measures the body only, the strut CAD is missing, 9.6 %
 blockage uncorrected), further Ahmed angles (same shape again).
@@ -470,7 +650,7 @@ Ahmed, Tyrrell-section wings, Windsor. The two budget/reference geometries (EV, 
 not scored tuning families. Varney DrivAer and a new wing are future work.
 
 **Symmetry check (Phase 0).** Each body geometry is mirrored across its centre plane and the
-distance between the two sides measured; the result decides half or full model (§3.3).
+distance between the two sides measured; the result decides half or full model (§3.2).
 
 **Experimental uncertainty.** Each benchmark record gains: the source's stated measurement
 uncertainty (for example Zerihan, thesis Appendix C), the read-off uncertainty where values come
@@ -535,23 +715,28 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
   feasibility rejection; the per-run force-convergence criterion; Sobol design and Bayesian optimisation
   (BoTorch, §6 Phase 3, in an Apptainer container; development-only, never a dependency of the
   RapidFOAM package); fixed seeds for every random
-  step; explicit §3.2 overrides with a check of the generated dictionaries; scripts that rebuild
+  step; explicit fixed-study and tutorial-anchor overrides (§3.2, §3.3) with a check of the generated dictionaries; scripts that rebuild
   every table and figure from raw results.
 - Benchmarks: build the new test benchmarks (diffuser, isolated wheel — test-only; see §4
-  contingency if they cannot be built), symmetry check, experimental uncertainty records, y⁺ upper
-  bound; EV budget geometry frozen and `motorBike` built (§4). Varney DrivAer feasibility
-  is out of scope for this study.
+  contingency if they cannot be built); symmetry check; experimental uncertainty records
+  (implemented, §4); y⁺ upper bound (fixed at 80, §3.4); EV budget geometry frozen and `motorBike`
+  built (§4). Varney DrivAer feasibility is out of scope for this study.
 - **Rotating wheels (priority).** The team runs a moving ground, and an FSAE
   car's open wheels carry a large share of its drag, yet no benchmark in the study has a rotating
   wheel: Ahmed, Windsor and the wings have none or a fixed floor, `windsor_squareback_ww` sets
   `"rotating": false` on both wheels (as its experiment), and the EV car is one STL solid, so its
   wheels cannot rotate without splitting the geometry. RapidFOAM has an opt-in `wheels` section
   (`core/wheels.py`, `casegen/wheels.py`: `rotatingWallVelocity` with ω = U / r, tyre contact plinths,
-  `tests/test_wheels.py`), tested only in generation. Tasks, in order: (1) run one rotating-wheel case
-  end to end on the cluster (mesh, solve, forces on the wheel patch, the wall velocity checked in the
-  solved field), on the isolated-wheel geometry if obtained (§4, Fackrell; McManus & Zhang 2006),
-  else a stand-in; (2) if it works, building the isolated-wheel case moves from "if data can be
-  obtained" to a Phase 0 priority; (3) the EV car **stays one solid** with static wheels: the frozen
+  `tests/test_wheels.py`), covered by generation tests and, in the pre-step-1 smoke, one end-to-end
+  stand-in solve (job 339394; §6; tooling/feasibility only). Tasks, in order: (1) run one
+  rotating-wheel case end to end on the cluster (mesh, solve, forces on the wheel patch, the wall
+  velocity checked in the solved field), on the isolated-wheel geometry if obtained (§4, Fackrell;
+  McManus & Zhang 2006), else a stand-in — **done on the closed procedural stand-in wheel** in the
+  pre-step-1 smoke (job 339394: 8,838,285 cells, forces on the wheel patch and the wall velocity
+  confirmed in the solved field; §6), the isolated-wheel geometry/data still to be obtained;
+  (2) since the stand-in works end to end, building the isolated-wheel case moves from "if data can
+  be obtained" to a Phase 0 priority, conditional on the geometry and data being obtained;
+  (3) the EV car **stays one solid** with static wheels: the frozen
   file and hash do not change, and the budget case measures cost, which rotating wheels would barely
   move; rotating-wheel accuracy is left to the isolated wheel, and the static EV wheels are a stated
   limit (§9). **Isolated wheel role: test-only, never a tuning case**; it
@@ -561,7 +746,7 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
 - **`max_surface_level` cap.** The generator caps the `auto_gap` level (and the
   feature-based `auto_size` levels, off in the study) at an absolute `max_surface_level` taken from the
   preset (6 / 7 / 8; 7 at the benchmarks' `standard` fidelity), which does not follow the searched level depth (the same kind of
-  problem §3.3 fixes for the shells). Check with `preset_space.py` whether any point of the search
+  problem §3.3 step 9 fixes for the shells). Check with `preset_space.py` whether any point of the search
   space reaches the cap on any benchmark; if one does, the cap is raised or made relative for the study
   before Phase 2, as a declared change. No cluster runs needed. **Checked with
   `preset_space.py cap-check`:** depths 3–6 request `auto_gap` levels 4–7 at the `standard`-fidelity
@@ -577,14 +762,15 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
   gap first) is solved at point A at two values bracketing the plausible range, declared before the
   runs (Phase 1 step 10 (a)), and the spread is **added to that benchmark's experimental uncertainty**. Reported, never
   tuned: the assumed value stays.
-- Literature review (§1) and the two unread guidelines (ERCOFTAC, SAE J2966).
-- **Repeatability measurement** (Phase 1 step 6, on the final mesh set): two combinations × three repeats on a
-  small and a large benchmark, varying the processor count and decomposition, to measure
-  run-to-run noise in forces, cells and wall time. The noise sets the lower bound of the
-  Gaussian-process noise and the tie band. The repeats run on both CPU node types, which gives
-  the speed factor that converts slower-node wall times to the reference node (§6). The same runs, with the c09-era budget runs
-  (`search_fast_r2.md`), fit the frozen cost function (below) and test whether each budget window
-  is feasible (§6).
+- Literature review (§1) and the two unread guidelines (ERCOFTAC, SAE J2966), still open.
+- **Repeatability measurement** (Phase 1 step 6, on the final mesh set): points A and B, five
+  repeats each on Ahmed 25° and the EV car at five distinct core counts/decompositions
+  (16/24/32/40/48), plus whole-node timing runs on both CPU node types for the speed factor and
+  cost fit, plus three point-A repeats on one case per remaining tuning group (Tyrrell h/c 0.112,
+  Zerihan datum h0158, Windsor nw) for force noise S_force; 37 runs in
+  `spaces/repeatability.json` (§6 step 6). The noise sets the lower bound of the Gaussian-process
+  noise and the tie band. The same runs, with the c09-era budget runs (`search_fast_r2.md`), fit
+  the frozen cost function (below) and supply the band/cost measurements (§6, §10).
 
   **Phase 0 diagnostics recorded (basis for current settings).** The repeatability design was
   moved to Phase 1 step 6 and is rebuilt there before its runs (`spaces/repeatability.json`; §4).
@@ -599,7 +785,7 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
   3 checks failed (max skewness 7.8), 12.9 min. Both points pass the space limits, y⁺ and the
   thin-stack rule on both cases (last layer / finest cell: A 0.89 Ahmed, 0.23 DrivAer; B 0.81,
   0.21).
-  The grading checks fixed the current grading (§3.3): `grading: "core"` with `grading_ratio: 8`
+  The grading checks fixed the current grading (§3.2): `grading: "core"` with `grading_ratio: 8`
   on open-road 0.5 %-blockage domains (Ahmed ×4, EV car, `motorBike`) and `grading: "off"`
   (uniform) on compact explicit-tunnel domains (Tyrrell ×2, Zerihan ×3, Windsor). Basis: core R=8
   kept an identical body mesh to R=3 on both DrivAer and Ahmed while staying within +0.39 % C_D /
@@ -611,18 +797,18 @@ settled within 0.5 % but lift swung about ±8 %, `benchmarks/README.md` §6).
   The domain change from 3.5 % to 0.5 % blockage shifted uniform Ahmed 25° body C_D from 0.3026
   to 0.2862 (−5.4 %).
 
-  **§3.2 DrivAer solve check (Phase 0 diagnostic).** At point A on the DrivAer half car on the
-  0.5 % domain with `core` R=8 grading, the §3.2-style layer set with `auto_gap` on diverged at
+  **Phase 0 DrivAer solve check.** At point A on the DrivAer half car on the
+  0.5 % domain with `core` R=8 grading, the tutorial-anchor layer set (§3.3) with `auto_gap` on diverged at
   iteration 269 (job 339297), and its `upwind` k/ω variant (339302) diverged slowly; the same case
   with `auto_gap` off (339312) solved to 2,500 iterations (C_D 0.27414, C_L −0.05936; monitor band
   drag ±0.47 %, downforce ±6.3 %), and a conservative solver set (339311) kept the `auto_gap` mesh
   alive (C_D 0.27362, C_L −0.05968; downforce band ±19.0 %). Neither completed run met the
   monitor's ±0.5 % downforce rule. The divergence guard's slow-rise miss was fixed
   (`detect_blowup` in `runtime/convergence_monitor.py` now also checks the full-run median, with a
-  regression test). `auto_gap` stays on with the reopen rule (§3.3), and the DrivAer notchback was
+  regression test). `auto_gap` stays on with the reopen rule (§3.3 step 2), and the DrivAer notchback was
   replaced as budget case by the team's EV car and `motorBike` (§4). The mesh-only ladder used
-  layer keys outside §3.2, so it does not replace the Phase 1 mesh-only check of the pure §3.2
-  values.
+  layer keys outside the tutorial anchor (§3.3), so it does not replace the Phase 1 mesh-only
+  check of the pure tutorial-anchor values.
 - **Optimiser dry run**: the BoTorch pipeline is run on a synthetic two-objective test problem
   in the container, to check the failure-constraint route, the discrete-pool optimisation, the
   stop statistic and that a re-run on the same image and node type proposes the same batch.
@@ -639,7 +825,7 @@ study tooling):
 | Distance shells and y⁺ branch | shell rule in bulk-surface cells and level offsets, written by the search tooling as metre-valued `distance_levels` (it sets the base cell, so no generator change); turbulent-branch y⁺ option `layers.y_plus_correlation` (done) | small |
 | Budget-run protocol | below. Done in code: `run.sh` writes a stage clock (`log.timing`: job start, mesh start and end, solver start and end) and the study reads a run's wall time as job start to solver end, with mesh and solve hours per run; older cases fall back to the OpenFOAM logs. `slurm.exclusive` requests the whole node (off by default): it makes a job wait for an empty node and may count every core of it against the 192-core QoS, so whether timed runs use it is decided with the repeatability runs | small |
 | Reject infeasible y⁺ | `layers.y_plus_infeasible: "error"` refuses the case, also in a dry run (done) | small |
-| §3.2 values not overridden | set explicitly; assert in generated dictionaries (`meshing/presets.py:243–254`). Done: study `fixed_overrides` and `fixed_expect`, checked at generation (§3.2) | small |
+| Fixed study and tutorial-anchor values not overridden | set explicitly; assert in generated dictionaries (`meshing/presets.py:243–254`). Done: study `fixed_overrides` and `fixed_expect`, checked at generation (§3.2, §3.3) | small |
 | Domain sized by blockage | Done: `domain.blockage` rasterises the frontal area from the STLs (`geometry/frontal.py`) and moves the side and top walls out until the target holds; recorded per case as `domain_blockage` | small–medium |
 | Wake-box padding floors in metres | Done: `mesh_params.wake_padding_floors: "relative"` | small |
 | Mixed-variable search, Sobol, Bayesian optimisation | search tool samples lists with a Latin hypercube. Done: a study can take its combinations from a design file (`design`), and the study `sensitivity/drafts/preset_from_zero.json` names the cases and each case's ground-gap body parts (endplates, stilts, pins, wheels and plinths excluded). A stand-in design of 8 points dry-ran on the five small tuning benchmarks (40 cases, all generated, every searched value applied). Still to do: draw the real pool and design on the cluster, and the Bayesian optimisation loop | medium |
@@ -648,7 +834,7 @@ study tooling):
 | Optimiser container | Apptainer image with Python, PyTorch (CPU) and BoTorch at pinned versions, built from a definition file kept in the repository; the optimiser step runs as a short SLURM job inside it | small–medium |
 | GCI per Celik et al. (2008) | `postproc/gridstudy.py` uses one ratio from background cells; needs h from realised cell counts, unequal ratios, oscillatory convergence | small–medium |
 | Thin-stack feasibility rule | reject points whose last prism layer is thinner than r × the finest surface cell on any case (§3.4); computed in the pool check next to y⁺; r measured in Phase 1. Done: `fixed.min_last_layer_ratio` in the space file, provisional 0.1 until Phase 1; the pool counts rejections as "prism stack too thin: <case>"; the `window` command reports each point's ratio and does not apply the rule, since window runs were the earlier r probe. On a 16,384-point stand-in pool it rejected 563 points, all on DrivAer (7,405 → 6,842 feasible) | small |
-| `standard` window reachable at y⁺ ≥ 30 | decision A (§3.4) bounds the finest surface cell at about 0.0014 L; mesh-only DrivAer runs at that bound with the finest wake, edge and depth settings in range show whether the `standard` window (10–15 M cells target, ≤ 4 h on 64 cores) contains feasible points. **Done:** 1.3–23.9 M cells across the four points, so the target lies inside the space (§3.4, `standard` window check); layer failure at the coarsest corner to diagnose in Phase 1. Set-up: four named points (finest corner at level depth 3 and 6, middle, coarsest) in `sensitivity/spaces/standard_window_check.json`, built by `preset_space.py window` with the study's DrivAer set-up (half model, ground-gap body parts) and a one-iteration solve; the far-wake level now follows l0 (l0 − 2, as the outer shell), where the presets set an absolute level. Runs need a go-ahead | small (cluster, mesh only) |
+| `standard` window reachable at y⁺ ≥ 30 | decision A (§3.4) bounds the finest surface cell at about 0.0014 L; mesh-only DrivAer runs at that bound with the finest wake, edge and depth settings in range show whether the `standard` window (10–15 M cells target, ≤ 4 h on 64 cores) contains feasible points. **Done (Phase 0, DrivAer half car, jobs 338928–338931):** 1.3–23.9 M cells across the four points, so the target lies inside the space (§3.4, `standard` window check); the layer failure at the coarsest corner is diagnosed as thin prism stacks (§3.4), with the rejection threshold r measured in Phase 1 step 1. Set-up: four named points (finest corner at level depth 3 and 6, middle, coarsest) in `sensitivity/spaces/standard_window_check.json`, built by `preset_space.py window` with the study's DrivAer set-up (half model, ground-gap body parts) and a one-iteration solve; the far-wake level now follows l0 (l0 − 2, as the outer shell), where the presets set an absolute level. The EV-car window points are re-measured with the final settings in Phase 1 step 10(b) (§6) | small (cluster, mesh only) |
 | Realised y⁺ distribution per run | area-weighted distribution and fraction of 5 < y⁺ < 30. Done in code: `field_outputs.y_plus_distribution` samples y⁺ on the model walls (legacy ASCII VTK) and the case summary reports the area shares below 5, 5–30, 30–300 and above, and area-weighted percentiles; the study turns it on. Checked on the cluster (job 339080, Ahmed 25° `fast`, 40 iterations): the reader read all 44,257 wall faces (0.768 m², the half model); area-weighted mean y⁺ 38.8 against OpenFOAM's face average 40.7 on the body; 14.5 % of the wall area in 5–30. The sample is about 65 bytes per face for each write time | small |
 | Fields kept on an early stop | a clean early stop with `reconstruct: none` deletes fields (forces survive). Done: with `reconstruct: none` the scripts delete `processor*/` only when the run reached its end time or the convergence monitor stopped it; any other clean stop (a manual `writeNow`), or an unreadable end time, keeps them for a restart or reconstruction. Shell tests run on Linux (cluster login node) | small |
 
@@ -663,8 +849,8 @@ the final meshes and test the other foundations every search point stands on (th
 solver set, the distance shells and the budget window). Each step's rules
 are frozen and deposited (above) before its runs, and each step needs its own go-ahead.
 
-Both candidate setting lists are on **equal footing**, judged against one absolute bar: the §3.2
-values come from the motorBike tutorial, which adds **one** layer at expansion ratio 1.0 and so
+Both candidate setting lists are on **equal footing**, judged against one absolute bar: the tutorial-anchor
+values (§3.3) come from the motorBike tutorial, which adds **one** layer at expansion ratio 1.0 and so
 never exercises the layer controls on a multi-layer stack, while RapidFOAM's own values come from
 the project's earlier hand-tuning and one-change-at-a-time searches, used in earlier runs but
 never compared setting by setting. The settings are the base of every search point, so a pick
@@ -675,10 +861,10 @@ it matters.
 - Tyrrell wing, grading check (Phase 0, 339250–339258): with the tutorial's layer `nRelaxIter 3` the
   uniform mesh failed with 9 negative-volume cells; `nRelaxIter 15` fixed it and moved C<sub>L</sub>
   by −10.9 %; `nLayerIter 50` ran out with 2 illegal faces left.
-- DrivAer ladder (§6, *§3.2 DrivAer solve check*): tutorial snapping with the tutorial's gate gave max
+- DrivAer ladder (§6, *Phase 0 DrivAer solve check*): tutorial snapping with the tutorial's gate gave max
   skewness 9.36 (50 faces > 4); RapidFOAM snapping with `minFaceWeight 0.05` gave 5.54 (10 faces);
   coverage 75–79 % on every rung.
-- Mesh-only §3.2 check cases on Ahmed 25° and the Tyrrell wing (`sec32_check`, one
+- Tutorial-anchor mesh-only check cases on Ahmed 25° and the Tyrrell wing (`sec32_check`, one
   iteration each; layer keys nSmoothSurfaceNormals 3, nSmoothThickness 20, nRelaxIter 15,
   nLayerIter 100; RapidFOAM snapping; gate 65 / 4 / minFaceWeight 0.05 / nSmoothScale 4):
 
@@ -692,7 +878,7 @@ it matters.
 `etc/caseDicts/meshQualityDict`: maxNonOrtho 65, maxBoundarySkewness 20, maxInternalSkewness 4,
 maxConcave 80, minVol 1e-13, minTetQuality 1e-15, minTwist 0.02, minDeterminant 0.001,
 **minFaceWeight 0.05**, minVolRatio 0.01. The motorBike tutorial includes that file and overrides only
-**minFaceWeight to 0.02**. Its snapping, refinement and layer values are those in §3.2. RapidFOAM's
+**minFaceWeight to 0.02**. Its snapping, refinement and layer values are the tutorial-anchor values listed in §3.3. RapidFOAM's
 values: `config.DEFAULT_CONFIG` (snapping, layers, `includedAngle`), `meshing/quality.py`
 (`QUALITY_LIMITS`) and the preset table, which differs by preset (`nSolveIter` 100 / 200 / 300,
 `nFeatureSnapIter` 10 / 15 / 20, `resolveFeatureAngle` 35 / 35 / 30, `nLayerIter` 75 for all). Every
@@ -704,21 +890,22 @@ or earlier screening candidate.
 | Kind | Settings | Question | How "best" is decided |
 |---|---|---|---|
 | **1. Iteration budgets** | snapping `nSolveIter`, `nFeatureSnapIter`, snap `nRelaxIter`; layer `nRelaxIter`, `nLayerIter` | How many are **enough**? More never makes a mesh worse, only slower, until nothing changes | A value safely past the plateau on every geometry, with a margin (not the cheapest) |
-| **2. Quality-gate limits** | main gate: `maxNonOrtho`, `maxInternalSkewness`, `minFaceWeight`, `nSmoothScale`; **layering-pass gate** (`LAYERING_LIMITS`, the gate that decides layer coverage in two-pass meshing) and the in-loop **relaxed tier** (`RELAXED_LIMITS`, `nRelaxedIter`) | Guard rails for the solver, **not optimised**: loosening a gate always raises layer coverage, so optimising coverage would drive them loose | ESI's published gate (`minFaceWeight 0.05`, not the tutorial's 0.02) unless it makes a fatal mesh or blocks layers; judged by whether the final set solves |
+| **2. Quality-gate limits** | main gate (§3.2, fixed): `maxNonOrtho`, `maxInternalSkewness`, `minFaceWeight`, `nSmoothScale`; **layering-pass gate** (`LAYERING_LIMITS`, the gate that decides layer coverage in two-pass meshing) and the in-loop **relaxed tier** (`RELAXED_LIMITS`, `nRelaxedIter`) | Guard rails for the solver, **not optimised**: loosening a gate always raises layer coverage, so optimising coverage would drive them loose | ESI's published gate (`minFaceWeight 0.05`, not the tutorial's 0.02) unless it makes a fatal mesh or blocks layers; judged by whether the final set solves |
 | **3. Algorithm behaviour** | layer `featureAngle`, `nSmoothSurfaceNormals`, `nSmoothThickness`, `maxThicknessToMedialRatio`, `min_thickness_ratio`, `implicitFeatureSnap`, `nSmoothPatch`, and the feature-angle pair (`resolveFeatureAngle`, `includedAngle`); two-pass meshing on/off, `detectExtrusionIsland`, and the four layer settings the tutorial and RapidFOAM agree on (`maxFaceThicknessRatio`, `slipFeatureAngle`, `minMedialAxisAngle`, `nSmoothNormals`) | Real trade-offs: **screen** which matter, then **optimise** those | Worst-geometry objective (below); settings that do not matter take their sourced value |
 
 **Agreement is not a test.** Where the tutorial and RapidFOAM agree on a
 setting that can change the mesh or the forces, it gets a second, declared candidate level and is
 tested too: `maxFaceThicknessRatio`, `slipFeatureAngle`, `minMedialAxisAngle` and `nSmoothNormals`
-in the step 3 screen, and `nCellsBetweenLevels` in step 9. Still fixed, because they cannot move the
-result in any way that matters here: snap `tolerance`, `explicitFeatureSnap`, `minRefinementCells`,
+in the step 3 screen, and `nCellsBetweenLevels` in step 9. Still fixed (§3.2), because they cannot
+move the result in any way that matters here: snap `tolerance`, `explicitFeatureSnap`, `minRefinementCells`,
 `nGrow` (0, no layer growth at feature edges), `nBufferCellsNoExtrude` and the ESI gate keys the
 gates do not reach in practice (`minVol`, `minTetQuality`, `minArea`, `minTriangleTwist`).
 `multiRegionFeatureSnap` is fixed per benchmark (multi-region STL cases true, single-region false).
 Of the other
-`_fixed_not_from_3_2` keys, two-pass meshing, its layering gate, the relaxed tier (`nRelaxedIter`)
-and `detectExtrusionIsland` are screened (step 3); `nMedialAxisIter` and `nSmoothDisplacement`
-stay at their RapidFOAM values and are reported.
+`_fixed_not_from_3_2` keys, two-pass meshing, its layering gate, the relaxed tier (`nRelaxedIter`),
+`min_thickness_ratio` and `detectExtrusionIsland` are screened (step 3); the main pass's
+in-iteration `relaxed` gate stays pinned at its RapidFOAM value; `nMedialAxisIter` and
+`nSmoothDisplacement` stay at their RapidFOAM values and are reported.
 
 **Three layer stacks.** The search varies the layer count, the expansion ratio
 (1.05–1.3) and the y⁺ target (30–80), and layer settings interact strongly with the stack, so steps 3
@@ -738,7 +925,7 @@ Ahmed 0°, 12.5°, 25° and 35°; Tyrrell 026 at h/c 0.112 and in free air; the 
 Windsor square-back (no wheels). Budget: the team's EV car (half). Reference: `motorBike` (full). The
 tuning set is frozen at these ten; Varney DrivAer and a new wing are future work (§4). All twelve
 study geometries run. No test case is meshed (§4). Every run is set up as the study's case (§6,
-the 0.5 % domain, grading per §3.3, `auto_gap` on) at **point A** (`repeatability.json`, the
+the 0.5 % domain, grading per §3.2, `auto_gap` on) at **point A** (`repeatability.json`, the
 `fast`-size point), 16 cores (step 1 also 32 and 48; more cores may shorten calendar time within the
 192-CPU QoS cap), mesh only (one solver iteration) unless stated.
 
@@ -809,41 +996,37 @@ final settings (step 10).
 
 *Before step 1.* (a) Local: the Phase 1 case generator and evaluator, the explicit
 anchor dictionaries, the readers and metric parsers listed below, the `max_surface_level` check and
-the rotating-wheel case set-up (Phase 0). **Done:** the face-weighted layer-thickness
-reader (`sensitivity.mesh_metrics` `thickness_built`), the realised y⁺ > 100 total area share
-(`postproc.yplus`), and the `max_surface_level` check (no point capped); the Phase 1 generator,
-per-patch y⁺ > 100 sampling, skewness>4/iteration parsers, explicit anchor files and the
-rotating-wheel case set-up remain. (b) The plan with these rules is deposited on Zenodo, or an
-annotated git tag is pushed on the commit that holds them (user). (c) **Smoke tests** (a few
-core-hours; tooling only, their numbers are not used by any rule): the EV car and `motorBike` meshed
+the rotating-wheel case set-up (Phase 0). **Done:** the Phase 1 generator/manifest/evaluator
+(`benchmarks/phase1.py`) with explicit anchor dictionaries, the face-weighted layer-thickness
+reader (`sensitivity.mesh_metrics` `thickness_built`), realised y⁺ > 100 total and per-patch
+sampling (`postproc.yplus`), skewness>4/iteration parsers, blow-up cell-location logging and
+cells-inside-`gapLevel` counting (`postproc/gapcheck.py`), step-9 config support, the
+`max_surface_level` check (no point capped) and the rotating-wheel case set-up. (b) The plan with these rules is deposited on Zenodo, or an
+annotated git tag is pushed on the commit that holds them (user). (c) **Smoke tests** (done; a few
+core-hours; tooling only, their numbers are not used by any rule; results below): the EV car and `motorBike` meshed
 once each at point A, the **EV car meshed once at point B** (about 40 core-hours), and one
 rotating-wheel case run end to end (Phase 0 *Rotating wheels*). The wheel stand-in is a closed
 procedural cylindrical wheel STL generated by the script (one STL = one rotating wheel), moving
-ground, `rotatingWallVelocity`, 16 cores, short fixed solve; the smoke run verifies the mesh,
-force on the wheel patch and wall velocity in the solved field. The isolated wheel's role is fixed:
+ground, `rotatingWallVelocity`, 16 cores, short fixed solve; the smoke run verified the mesh,
+force on the wheel patch and wall velocity in the solved field (job 339394; §6). The isolated wheel's role is fixed:
 test-only, never a tuning case. **Point B on the EV car:** B was picked
 for DrivAer's size (14.85 M cells), but steps 5 and 6 use it on the EV car; if the EV mesh at B falls
 outside 8–18 M cells, B is re-picked by the Phase 0 rule before step 1, so that no later step runs
 at an unchecked point. (d) The **three layer stacks** (below) and both **anchor sets** are frozen
 before step 1 as explicit key→value dictionaries in the Phase 1 design file (no preset-name
-shorthand): the tutorial anchor is the §3.2 tutorial set; the RapidFOAM anchor is the current `fast`
+shorthand): the tutorial anchor is the tutorial values listed in §3.3; the RapidFOAM anchor is the current `fast`
 preset's mesh-control values (mesh_params, feature_extract, snap and layers) at point A, with the
 study fixed ESI main gate (65/20/4/4, minFaceWeight 0.05) and the study fixed solver/BC set; both
 anchors therefore share the fixed main gate and differ only in the screened mesh controls.
 Exact values are recorded, because step 1 measures noise at the middle and hardest
-stacks. (e) **Tooling and document prerequisites before step 1/2/3:** implement the
-Phase 1 case generator/manifest/evaluator; parameterise `preset_space.py` from the frozen Phase 1
-values (`maxFaceThicknessRatio`, shells, thin-stack r, any added search dimensions; CLI defaults 256
-points and MaxPro; select the r-boundary candidate points with it); make coefficient averaging use
-the block convergence rule with τ<sub>cap</sub> and u<sub>it</sub> stored; implement the full bar-1
-predicate in the evaluator (illegal faces, snappy completion, negative/zero volume, face
-pyramids/tets by parser label, non-orthogonality > 75°, skewness > 6, open patches, refinement cap,
-incomplete checkMesh) with regression tests; add skewness>4 count / wetted-face / layer- and
-snap-iteration parsers and per-patch y⁺ > 100 sampling; add blow-up cell-location logging and cells-
-inside-`gapLevel` counting for the `auto_gap` reopen rule with a test; add step-9 config support
-(near-wake start override, wake-padding-floor ×1.5 scale, `l0 = l1`/override path) with tests; update
-the study (`minFaceWeight` 0.05 per §3.2 ESI main gate, status/thresholds/question),
-`spaces/repeatability.json` (before step 6) and README §10 to these rules.
+stacks. (e) **Tooling and document prerequisites before step 1/2/3:** the Phase 1 case
+generator/manifest/evaluator, `preset_space.py` parameterisation from the frozen Phase 1 values
+(`maxFaceThicknessRatio`, shells, thin-stack r, any added search dimensions; CLI defaults 256
+points and MaxPro; r-boundary candidate selection), block-convergence coefficient averaging with
+τ<sub>cap</sub> and u<sub>it</sub> stored, full bar-1 predicate, skewness>4/iteration parsers,
+per-patch y⁺ > 100 sampling, blow-up/`gapLevel` counting and step-9 config support are implemented
+with regression tests; the study, `spaces/repeatability.json` and README §10 are updated to these
+rules. Remaining before their steps are the declared open values in §12.
 
 *Pre-step-1 smoke and pilot results (tooling/feasibility only, their numbers are not
 used by any scoring rule; machine-readable copy in `sensitivity/spaces/phase1_pilot_results.json`).*
@@ -921,7 +1104,7 @@ bar check.
    binding wings (Zerihan datum h0158, Tyrrell h/c 0.112), 6 × 3 = 18 runs; r is fixed by the rule
    in §3.4. **Early
    solves (about 150 core-hours):** one mesh of each anchor set is solved at point A
-   on the Tyrrell wing at h/c 0.112, Ahmed 25° and the EV car with the §3.2 solver set and schemes
+   on the Tyrrell wing at h/c 0.112, Ahmed 25° and the EV car with the fixed solver set (§3.2) and the current scheme set (§3.3 step 7)
    (6 solves). A divergence
    here, before the expensive steps, means the gate or the solver set fails on a candidate set: it is
    investigated and recorded, and the user decides whether to change the gate or solver set (a declared
@@ -930,7 +1113,7 @@ bar check.
    pair also gives the forces of both candidate sets for the write-up.
 2. **Iteration budgets, then the `auto_gap` settings (276 runs, about 1,100 core-hours).** *(a) Budgets (252 runs).* All runs use **point A with the RapidFOAM anchor settings and the ESI main gate (`minFaceWeight` 0.05)**, with the caps raised to 200 so each run records how many iterations each geometry really uses. The two snapping counts are swept on all 12 geometries at the four paired levels (`nSolveIter`, `nFeatureSnapIter`) = (30, 10), (100, 10), (200, 15), (300, 20) — the tutorial's and the three presets' values — plus single-count sweeps to separate them: `nSolveIter` 30/100/200/300 at `nFeatureSnapIter` 20 (3 new combos) and `nFeatureSnapIter` 10/15/20 at `nSolveIter` 300 (2 new combos), nine combinations × 12 = 108 runs. **The three cap settings are also swept:** snap `nRelaxIter` 5/10/15/20 (4 × 12 = 48 runs), layer `nRelaxIter` 3/15/30/60 (4 × 12 = 48) and `nLayerIter` 50/75/150/200 (4 × 12 = 48); total 21 combinations × 12 = 252 runs. **Plateau rule:** for each count, compare adjacent tested levels on the five mesh metrics (cells, max non-orthogonality, max skewness, first-layer coverage, thickness built) on every decision geometry at the point-A stack; level k is settled when every adjacent change from k upward through the largest tested level is ≤ the step-1 threshold T on every decision geometry and metric. Choose the next higher tested level after the smallest settled level (the one-level margin; if the largest level has not settled, use it and record that). The chosen values are fixed for Phases 2–3. **The caps (snap
    and layer `nRelaxIter`, `nLayerIter`) stay at 200 through steps 3–5** (the
-   settings changed in steps 3–4 change how many iterations a mesh needs). **Final caps:** for readable iteration counts (`nSolveIter`, `nFeatureSnapIter`, `nLayerIter`) the final cap is 1.5× the most iterations any geometry used in steps 2–5, rounded up to the next 10; if any run in steps 2–5 reaches the 200 cap, the cap is raised to 300 for that loop and the affected meshes are re-meshed at 300 before the step that needs them (recorded deviation), rather than treating a capped run as settled. Snap `nRelaxIter` is not readable from the log (§6 measured-in-every-run) and keeps its step-2 plateau value as the final cap. *(b) `auto_gap` (24 runs; it changes every later mesh).* `auto_gap` stays on (§3.3), but its settings are
+   settings changed in steps 3–4 change how many iterations a mesh needs). **Final caps:** for readable iteration counts (`nSolveIter`, `nFeatureSnapIter`, `nLayerIter`) the final cap is 1.5× the most iterations any geometry used in steps 2–5, rounded up to the next 10; if any run in steps 2–5 reaches the 200 cap, the cap is raised to 300 for that loop and the affected meshes are re-meshed at 300 before the step that needs them (recorded deviation), rather than treating a capped run as settled. Snap `nRelaxIter` is not readable from the log (§6 measured-in-every-run) and keeps its step-2 plateau value as the final cap. *(b) `auto_gap` (24 runs; it changes every later mesh).* `auto_gap` stays on (§3.3 step 2), but its settings are
    project values hard-coded in the generator (`meshing/writers/snappy.py`): `gapLevel (4 l0
    min(l1 + 1, max_surface_level))`, that is 4 cells across a gap, refining up to **one level finer**
    than the finest surface level, capped at `max_surface_level` (6 / 7 / 8 in the `fast` / `standard`
@@ -1052,7 +1235,7 @@ bar check.
    datum h0158 and Windsor nw. The design enumerates every run (benchmark, point, core count, node,
    whole-node flag, memory) before step 6, and the core-hour estimate is recomputed from the measured
    per-cell-iteration cost. It gives the force noise S<sub>force</sub> used by steps 7 and 9 and by
-   the search (defined in §3.4), the iterative-convergence numbers (B, K, τ, τ<sub>cap</sub>, the
+   the search (defined above in this section), the iterative-convergence numbers (B, K, τ, τ<sub>cap</sub>, the
    iteration cap, §6), the node speed factor and the cost data. Measuring them on the final mesh set means none has to be
    re-measured when the settings change; Phase 0's rules stand.
 7. **Numerical-scheme and wall-function check (about 2,650 core-hours).** The step 5 meshes of **all 12 study geometries at point A** are solved in a
@@ -1095,7 +1278,7 @@ bar check.
    by "it does not change the converged answer". That is true of the answer, but the search **gates
    out diverged runs**, so a point lost to a fragile solver set, not to its mesh, silently drops off
    the Pareto front (DrivAer 339297 diverged at iteration 269 with this set; the conservative set ran
-   2,500 iterations on the same mesh, §6 *§3.2 DrivAer solve check*). **Rule (proposed):** the solver
+   2,500 iterations on the same mesh, §6 *Phase 0 DrivAer solve check*). **Rule (proposed):** the solver
    set passes if every tuning geometry and the EV car runs to its end time without divergence and
    with the per-run convergence criterion met (§5). A divergence is investigated: if the mesh is at
    fault the gate (kind 2) is revisited as a declared deviation; if the same mesh runs with the
@@ -1103,7 +1286,7 @@ bar check.
    the search. Each solve also reports the fraction of wall area with realised y⁺ > 100 (§3.4) and
    the **inlet turbulence reaching the body** (free): k and ω sampled at a
    probe on the stagnation line one body length L<sub>f</sub> upstream of the body's front, reported
-   against the inlet value (§3.3). k-ω SST without ambient (sustaining) source terms lets free-stream
+   against the inlet value (§3.3 step 8). k-ω SST without ambient (sustaining) source terms lets free-stream
    turbulence decay over the 5 L upstream length, so the declared inlet intensity is not what the body
    sees, and the decay changed when the domain grew from 4 L to 5 L. **Tooling:** the `inletProbe` probes function object
    (stagnation-line location one L<sub>f</sub> upstream of the body front), the ASCII probe reader
@@ -1112,12 +1295,12 @@ bar check.
    decides before Phase 2 whether to keep the inlet values or adopt free-stream values with
    sustaining terms (Spalart & Rumsey 2007; `decayControl` in v2606's `kOmegaSST`), as a declared
    change.
-9. **Fixed refinement-geometry check (640 solves, about 10,700 core-hours).**
-   Seven fixed resolution settings that set cells the way the searched ones do: the **shell distance**
-   (§3.3; §9 admits the study cannot say whether it matters), the **bulk-level offset** (l0 = l1 − 1,
-   §3.4), **`nCellsBetweenLevels`** (3, tutorial and RapidFOAM agree), the **far-wake level** (l0 − 2)
-   and **far-wake length**, the **wake-box padding** floors (§3.3) and the **near-wake box start**
-   (0.6 L<sub>f</sub>, §3.3). Each at its current value and a second level **declared before step 9**
+9. **Refinement-geometry check (640 solves, about 10,700 core-hours).**
+   Seven refinement-geometry settings, held out of the initial search and tested here, that set cells the way the searched ones do: the **shell distance**
+   (§3.3 step 9; §9 states the limit while it is held out), the **bulk-level offset** (l0 = l1 − 1,
+   §3.3 step 9), **`nCellsBetweenLevels`** (3, tutorial and RapidFOAM agree, §3.3 step 9), the **far-wake level** (l0 − 2, §3.3 step 9)
+   and **far-wake length**, the **wake-box padding** floors (§3.3 step 9) and the **near-wake box start**
+   (0.6 L<sub>f</sub>, §3.3 step 9). Each at its current value and a second level **declared before step 9**
    (proposed: shell distances doubled; l0 = l1, that is no bulk offset; `nCellsBetweenLevels` 2; far
    wake at l0 − 1; far-wake length ×1.5; padding floors ×1.5; near-wake start 0.3 L<sub>f</sub>), in a
    full 2^7 = 128-run factorial (all seven main effects and every interaction estimable; the 128
@@ -1131,11 +1314,11 @@ bar check.
    **Rule (proposed):** a setting whose main effect **or two-setting
    interaction** moves C<sub>D</sub> or C<sub>L</sub> by more than the threshold T<sub>force</sub>
    (2 × force noise S<sub>force</sub> from step 6) on any of the five joins
-   the search space (§3.4) with a range covering both levels, before Phase 2; otherwise it stays fixed
+   the search space (§3.4) with a range covering both levels, before Phase 2; otherwise it stays
    at its current value and its measured effect is reported (for the shells, replacing the §9 limit).
    **Failed-level rule:** a setting joins the
    search only if **both** levels pass the bar; if one level fails the bar, the setting is not added
-   as a free search dimension — it stays fixed at the passing level (the current value if it passes,
+   as a free search dimension — it stays at the passing level (the current value if it passes,
    otherwise the other tested level) and the failure is reported; if both levels fail, the result is
    recorded and the current value is kept unless the user decides otherwise.
    Cell counts and times are reported for every run, and **every step 9 mesh is checked against the
@@ -1151,8 +1334,9 @@ bar check.
    The `standard` band points (§3.4, its four named points) and point B's cell count are redone on the
    **EV car** with the final settings, with `motorBike` meshed at the same points as the published
    reference, and the frozen scalar cost function (below) is fitted from them, step 6 and the
-   declared prior/check runs. This replaces the pre-Phase-1 EV window check in §4: measured with the
-   §3.2 values, its cell counts and times would not be those of the final settings. No point is
+   declared prior/check runs. This re-measures the `standard` window points on the EV car with the
+   final settings (the Phase 0 window check was on DrivAer; §3.4): measured with the tutorial-anchor
+   values (§3.3), its cell counts and times would not be those of the final settings. No point is
    rejected by a band.
 
 *Divergence fallback for the search (proposed; adopted, changed or dropped before Phase 2).* A search
@@ -1194,7 +1378,7 @@ base/fallback and step 6 figures are estimates to be replaced from measured mesh
 repeatability design; run counts and core-hours are approximate ±10 %.
 
 *Outputs into the search.* Every kind-1 and kind-2 value and every kind-3 value is fixed for
-Phases 2–3 in `fixed_overrides` (replacing the §3.2 entries it changes) and checked in the generated
+Phases 2–3 in `fixed_overrides` (replacing the tutorial-anchor entries (§3.3) it changes) and checked in the generated
 dictionaries; any kind-3 setting that fails in both candidates joins §3.4. The thin-stack ratio r is
 set from the EV car (step 1) and applied to all 12 study geometries. The later steps also fix, before
 Phase 2, the `auto_gap` setting (step 2), the noise, convergence numbers and speed factor (step 6),
@@ -1230,8 +1414,9 @@ it was converted. The node evidence behind the windows: the shipped `c09` passed
 slower node** (`search_fast_r2.md`, line 30 and deviation 1), so that evidence is confounded by
 node type. On the slower node, `fast` would fit only below about 2–2.5 M cells; on the faster
 (reference) node more, which the speed factor quantifies. `c09` and the legacy baselines are
-compared on reference-node time. Phase 0 checks that each band contains
-feasible points (reported, not a constraint).
+compared on reference-node time. Whether each band contains feasible points is checked with the
+final settings on the EV car in Phase 1 step 10(b) (the Phase 0 `standard` window check showed
+feasible points in the `standard` target; §3.4) and reported, not a constraint.
 
 **Per-run convergence rule (numbers frozen with the Phase 2 rules).**
 For drag and lift, the last K blocks of B iterations are averaged block by block; the
@@ -1246,7 +1431,7 @@ and the chosen one is the cheapest whose stopped value stays within τ of the lo
 every repeat.
 
 The evidence behind the rule (force histories of 114 earlier runs, 28 of them ≥ 800
-iterations; RapidFOAM settings, not §3.2):
+iterations; RapidFOAM settings, not the tutorial anchor, §3.3):
 - The current monitor rule (scatter and drift each < 0.5 % over 200 iterations) was met in 1 of
   the 28 long runs: lift on bluff bodies keeps oscillating after its average has settled.
 - A drift-only rule (the two halves of the window agree within 0.5 %) stops falsely: on Ahmed
@@ -1397,9 +1582,9 @@ rules; the candidate pool excludes points already evaluated.
   4/9 (design re-drawn at ≥25 points per setting); the failure-model route (a/b) and its reported
   calibration; cost-function form/predictors/training and prior-run list, missing-cost rule, numeric
   reference point; front confirmation cost levels, k, repeat aggregation, ranking/tie/gate rule,
-  refined-mesh recipe and mesh-stability threshold (all fixed above as proposed
-  values); all GP/acquisition settings and seeds; and the stop threshold. All are frozen with the
-  Phase 2/3 rules before their runs.
+  refined-mesh recipe and mesh-stability threshold (all proposed above, frozen with the
+  Phase 2/3 rules before their runs); all GP/acquisition settings and seeds; and the stop threshold.
+  All are frozen with the Phase 2/3 rules before their runs.
 - No claim is made that the optimiser beats the Sobol design: a fair comparison needs repeated
   independent runs; with core-hours unconstrained this is not a budget limit, but if reported it is
   an in-silico replay on a surrogate fitted to all runs, with many seeds, labelled as such.
@@ -1518,16 +1703,17 @@ errors, never from the tuning score (it is biased low by selection).
 - Leave-one-group-out is selection-only and optimistic (§6).
 - The EV budget case keeps static wheels (one STL solid), so its cost is measured
   without rotating-wheel boundary conditions; rotating wheels are tested only on the isolated wheel.
-- Distance shells are fixed, not searched, so the study cannot say whether they matter. (Phase 1
-  step 9 checks this and six other fixed refinement settings on one case per
-  tuning group plus the EV car — five geometries; any that matters joins the search.)
+- Distance shells and the six other refinement-geometry settings are held out of the initial
+  search, so before Phase 1 step 9 the study cannot say whether they matter. (Step 9 tests them on
+  one case per tuning group plus the EV car — five geometries; any that matters joins the search,
+  and the ones that do not stay at their current values, a stated limit for RQ2.)
 - The initial design has about 25 points per searched setting (256 points) in 10
   dimensions; RQ2's Shapley effects per reported cost band rest on part of those points, so their
   intervals may still be wide. Step 9 tests only one geometry per tuning group, so a family-specific
   effect on the omitted cases can be missed.
 - The ground-gap setting acts only on ground-effect cases and the near-wake length is expected to
   plateau, so both may show small effects that are real but hard to resolve.
-- **Budget case chosen after a failure.** The DrivAer budget case was replaced (§4) after `auto_gap`, which
+- **Budget case chosen after a failure.** The then-planned DrivAer budget case was replaced (§4) after `auto_gap`, which
   the owner keeps on, diverged on it; its STL was already flagged. The binding budget case, the team's car,
   is private, so its cost can be checked only through the published hashes and numbers; `motorBike`
   gives a public cost record but no window. `auto_gap` is not tested on a clean full car with tunnel data.
@@ -1627,7 +1813,7 @@ Every later phase still needs its own go-ahead after its rules are written.
 - BETA CAE, AutoCFD 1 Case 2a meshing. <https://autocfd1.s3.eu-west-1.amazonaws.com/Presentations/BETA-CAE-Case2aMeshing.pdf>
 - Fotiadis et al., BETA CAE OpenFOAM DrivAer study. <https://www.beta-cae.com/events/c6pdf/3B_2_Fotiadis.pdf>
 - Altair ultraFluidX best practice, refinement zones for passenger vehicles, 2022 documentation (read 2026-12-14). <https://2022.help.altair.com/2022/vwt/topics/solvers/ultraFluidX/bp_refinement_zones_passenger_vehicles_r.htm>
-- Altair ultraFluidX best practice, wind tunnel setup (returned 404 on 2026-12-14; value unverified). <https://help.altair.com/vwt/topics/solvers/ultraFluidX/bp_wind_tunnel_setup_r.htm>
+- Altair ultraFluidX best practice, wind tunnel setup (page moved and live again at this URL; value not independently verified). <https://help.altair.com/vwt/topics/solvers/ultraFluidX/bp_wind_tunnel_setup_r.htm>
 - Autodesk CFD, external incompressible flow. <https://help.autodesk.com/cloudhelp/2023/ENU/SimCFD-UsersGuide/files/GUID-4EED9E6E-A694-4505-9502-8D9CC42A5EC2.htm>
 - Ansys Fluent theory guide, y⁺-insensitive wall treatment for ω-based models. <https://ansyshelp.ansys.com/public/Views/Secured/corp/v251/en/flu_th/section_kbf_dl4_vvb.html>
 - SimScale forum, buffer-layer y⁺. <https://www.simscale.com/forum/t/can-i-expect-accurate-turbulence-modelling-if-my-y-is-in-the-buffer-layer/96852>
@@ -1642,4 +1828,4 @@ Every later phase still needs its own go-ahead after its rules are written.
 - Ruhrmann & Zhang (2003); Senior (2002) — as cited in `preset_bayes_search.md`.
 - Varney, M., Passmore, M., Wittmeier, F., & Kuthada, T. (2020). DrivAer experimental aerodynamic dataset, Loughborough University, CC BY-NC 4.0. <https://figshare.com/articles/dataset/DrivAer_Experimental_Aerodynamic_Dataset/12881213>
 - McManus, J., & Zhang, X. (2006). *J. Fluids Eng.*, doi:10.1115/1.2175158 (compares with the Fackrell wheel data; title and volume to confirm when read).
-- Not yet obtained, to read in Phase 0: ERCOFTAC Best Practice Guidelines (Casey & Wintergerste 2000; sold by ERCOFTAC) and SAE J2966.
+- Not yet obtained; still open in the Phase 0 literature review: ERCOFTAC Best Practice Guidelines (Casey & Wintergerste 2000; sold by ERCOFTAC) and SAE J2966.

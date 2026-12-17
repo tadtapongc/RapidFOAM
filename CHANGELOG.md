@@ -44,6 +44,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   core counts, 96 GB point-B memory floor, README §10 and pilot-record cleanup.
 
 ### Changed
+- Plan revision 13 (`benchmarks/sensitivity/notes/mesh_setting_from_zero.md`): rewritten from
+  zero with accurate §3 classification (fixed study-wide settings vs Phase-1-tested anchors vs
+  Phase-2/3 search settings vs no-effect settings), all stale Phase-0/budget-case/tooling-status
+  wording corrected, and all current rules/values preserved. Added `benchmarks/check_plan.py` and
+  `tests/test_study_plan.py` to check plan-code/artifact consistency; metadata labels updated.
 - Plan revision 12 (`benchmarks/sensitivity/notes/mesh_setting_from_zero.md`): clean rewrite
   containing only current rules and decisions; revision history, draft labels, superseded
   alternatives, old job/diagnostic logs and audit tables removed. Every current rule, threshold,
