@@ -16,8 +16,8 @@ Then read, as needed:
 4. [benchmarks/README.md](benchmarks/README.md) and
    `benchmarks/sensitivity/notes/mesh_setting_from_zero.md` — the validation suite and the
    mesh-setting study (approved plan, pre-registered rules; do not edit reference values or pass rules
-   after seeing a result). Plan revision 14 (2026-12-18), pre-registered at tag
-   `mesh-setting-study-from-zero-v14`; Phase 1 step 1 was approved and submitted 2026-12-18 (168 jobs),
+   after seeing a result). Plan revision 15 (2026-12-18), pre-registered at tag
+   `mesh-setting-study-from-zero-v15`; Phase 1 step 1 was approved and submitted 2026-12-18 (168 jobs),
    later steps await their own go-aheads, and open decisions are listed in its §12. `benchmarks/check_plan.py`
    checks plan-artifact consistency. Finished studies are in `benchmarks/sensitivity/archive/`.
 

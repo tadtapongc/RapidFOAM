@@ -13,7 +13,7 @@ go-ahead. This skill enforces the rules in `AGENTS.md`, `CLAUDE.md` and
 - `CLAUDE.md` + `AGENTS.md` (code and safety rules), `.claude/BRIEF_FOR_OTHER_AI.md` (research
   integrity rules), `.claude/HANDOFF.md` (active jobs, next step, open owner decisions).
 - Active plan: `benchmarks/sensitivity/notes/mesh_setting_from_zero.md` — follow its step order as
-  written. Phase 1 (10 steps) is pre-registered at tag `mesh-setting-study-from-zero-v14`; step 1
+  written. Phase 1 (10 steps) is pre-registered at tag `mesh-setting-study-from-zero-v15`; step 1
   was approved and submitted 2026-12-18, later steps await their own go-aheads; open decisions are
   in its §12.
 - `benchmarks/README.md` §5 (evaluation), §9 (sensitivity studies), §10 (mesh-setting study).

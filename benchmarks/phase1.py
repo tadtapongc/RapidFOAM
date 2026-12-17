@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 1 case generator and manifest for the from-zero mesh-setting study (plan revision 14).
+"""Phase 1 case generator and manifest for the from-zero mesh-setting study (plan revision 15).
 
 Builds the case specifications (manifest entries) for the smoke tests and Phase 1
 steps 1-10, and can generate any entry with ``generate_benchmark_case``. Case

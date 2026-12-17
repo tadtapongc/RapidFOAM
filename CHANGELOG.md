@@ -35,7 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   where the source states none).
 - Pre-step-1 smoke/pilot results (`sensitivity/spaces/phase1_pilot_results.json`): EV/motorBike
   point A, EV point B re-pick (`surface_size` 0.0018, 14.31 M cells; 0.0016 gave 18.91 M before
-  layering), rotating-wheel stand-in (later found to be a half-model bug; re-run required), four
+  layering), rotating-wheel stand-in (later found to be a half-model bug; full-domain re-run completed, job 339394), four
   layer-setting candidates on Tyrrell/EV, and Windsor layer stacks. Plan revision 9 changed the
   hardest stack to y⁺ 46/12 layers/1.05 (y⁺ 51.8 fails the bar on Windsor). Plan revision 10 applies
   Audit 6 fixes: step-3 manifest applies all 256 factor rows, full-wheel smoke domain, final/
@@ -44,6 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   core counts, 96 GB point-B memory floor, README §10 and pilot-record cleanup.
 
 ### Changed
+- Plan revision 15 (`benchmarks/sensitivity/notes/mesh_setting_from_zero.md`): status updated
+  after Phase 1 step-1 submission; corrected the Phase-1 anchor decision wording, distance-shell
+  tooling description, repeatability/step-6 status, motorBike solve scope and §12 item 4/5 overlap;
+  no rule, threshold or reference value changed from revision 14.
 - Synced agent guides, knowledge base and study metadata for the mesh-setting study revision 14
   (`AGENTS.md`, `CLAUDE.md`, `docs/KNOWLEDGE_BASE.md`, `benchmarks/README.md`, study skill): Phase 1
   step 1 submitted 2026-12-18, plan/artifact checker documented; no code or rule change.

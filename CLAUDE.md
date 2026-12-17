@@ -71,7 +71,7 @@ npm ci && npm test                                              # JSDOM front-en
   Slurm settings generic (no institution-specific QoS/paths; club specifics live in `.rapidfoam-cluster.json`
   profiles), and every optional key either documented or `_`-prefixed (inactive).
 - Benchmarks and the mesh-setting study: `benchmarks/sensitivity/notes/mesh_setting_from_zero.md` is the
-  pre-registered plan (revision 14, 2026-12-18; Phase 1 step 1 submitted 2026-12-18, later steps await
+  pre-registered plan (revision 15, 2026-12-18; Phase 1 step 1 submitted 2026-12-18, later steps await
   go-ahead; `benchmarks/check_plan.py` checks plan-code consistency). Never change a rule,
   threshold or reference value after seeing a result; record every run. Finished studies live in
   `benchmarks/sensitivity/archive/` (still loadable by name). The team EV car (`benchmarks/ev_car`) is

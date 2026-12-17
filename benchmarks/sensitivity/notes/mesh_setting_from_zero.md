@@ -1,18 +1,22 @@
 # RapidFOAM mesh-setting study from zero: study plan
 
-**Status (revision 14, 2026-12-18, before step 1).** RapidFOAM mesh-setting study from zero.
-Phase 0 preparation is recorded in §6; Phase 1 awaits the owner's approval to run, and no
-Phase 1, 2 or later production run has started (pre-step-1 pilot/smoke numbers are
-tooling/feasibility only). Later phases are written and frozen before their runs. The plan is
-frozen and pre-registered as stated below.
+**Status (revision 15, 2026-12-18, after Phase 1 step 1 submission).** RapidFOAM mesh-setting
+study from zero. Phase 0 preparation is recorded in §6; Phase 1 step 1 was approved and submitted
+2026-12-18 (168 jobs); later steps await their own go-aheads, and no Phase 1 steps 2–10 or
+Phase 2 or later production run has started (pre-step-1 pilot/smoke numbers are
+tooling/feasibility only). Later phases are written and frozen before their runs. The plan rules
+are unchanged from the pre-registered revision 14 (tag `mesh-setting-study-from-zero-v14`); this
+revision updates status and wording only and is pre-registered by annotated tag
+`mesh-setting-study-from-zero-v15` placed on the commit holding this plan.
 
 *Provenance.* Earlier revisions and audits are archived at annotated tags `preset-from-zero-v10`
 (commit `4f2cc3ebfc40d698c869086d0a4e61609c1acb42`; the plan there has the former path
 `benchmarks/sensitivity/notes/preset_from_zero.md`), `mesh-setting-study-from-zero-v11`
 (commit `c1fe644d66a7ef1e56414cc3edd0be8660b56c4c`), `mesh-setting-study-from-zero-v12`
-(commit `9591109`) and revision 13 at commit `fb79cc49cabc9c81bd9173a75c147b68c3d1b1e1`. Revision
-14 is pre-registered by annotated tag `mesh-setting-study-from-zero-v14` placed on the commit
-holding this plan before step 1 (§12 item 13). Earlier studies (2026-12-16; specs, results and notes in `benchmarks/sensitivity/archive/`
+(commit `9591109`), revision 13 at commit `fb79cc49cabc9c81bd9173a75c147b68c3d1b1e1`, and
+revision 14 at tag `mesh-setting-study-from-zero-v14` (commit `a995d81f547f05f48ba7dab052c1fc472d96fc34`).
+Revision 15 is pre-registered by annotated tag `mesh-setting-study-from-zero-v15` placed on the
+commit holding this plan. Earlier studies (2026-12-16; specs, results and notes in `benchmarks/sensitivity/archive/`
 and `benchmarks/cfmesh/archive/`) are archived unchanged; file names cited below without a path
 refer to them.
 
@@ -203,11 +207,12 @@ candidate level and is tested too: `maxFaceThicknessRatio`, `slipFeatureAngle`,
 Phase 1, on the geometries and under the rule named for each step (the tuning benchmarks and the
 budget cases where that step says so; step 9 uses the four family cases plus the EV car, without
 `motorBike`; `motorBike` is solved and reported only where named; test cases are never used,
-§4). A value is replaced only if a rule frozen before Phase 1 fails (for example a fatal mesh
-error, or layer coverage below a set threshold on any of those geometries). The replaced setting
-then joins §3.4 and the change is logged. Step-specific open
-values are listed in §12 (step 4 ranges; the step 2(b) rule and step 7–9 second-level values; the
-seven step-9 second levels; the scheme set and wall function after step 7; the benchmark
+§4). The value fixed for Phases 2–3 is the value that step's rule selects (plateau for iteration
+budgets, sourced level for clear-null settings, the step-4 optimum for settings that matter, the
+step-7 source/robustness choice, etc.); the change is logged. Only a kind-3 setting that fails in
+both candidates (or a step-9 setting whose effect rule qualifies) joins §3.4 (§6). Step-specific
+open values are listed in §12 (step 4 ranges; the step 2(b) rule and step 7–8 second-level values;
+the seven step-9 second levels; the scheme set and wall function after step 7; the benchmark
 assumption bracketing values; the divergence fallback; the realised-y⁺ gate; the inlet-turbulence
 choice; alternative weightings).
 
@@ -266,7 +271,7 @@ joins §3.4 (§6).
 | `nSmoothPatch` | tutorial 3 | RapidFOAM 5 | Kind 3, screened in step 3 → step 4 if it matters |
 | Feature-angle pair (`resolveFeatureAngle`, `includedAngle`) | tutorial 30 and 150 | RapidFOAM 35 and 140 | Kind 3, pair counted as one setting, screened in step 3 → step 4 if it matters |
 | `maxThicknessToMedialRatio` | 0.3 (tutorial and RapidFOAM) | 0.5 (earlier screening candidate) | Kind 3, screened in step 3 → step 4 if it matters; candidate level declared as such |
-| `min_thickness_ratio` | 0.35 (current: snappy may keep a partial stack down to 0.35 of the first layer) | 1.0 (RapidFOAM's own neutral value, `meshing/layers.py`: a layer is kept only at the full first-layer thickness) | Kind 3, screened in step 3 → step 4 if it matters. Keeps partial layer stacks instead of dropping them (`config.py:230–233`); it is the main coverage lever, so Phase 1 reports coverage with it; if a Phase 1 rule fails, it moves to §3.4. No published value is known; the tutorial's `minThickness 0.1` is relative to the cell size, a setting of a different kind. With bar rule 3 in place, the low level cannot win on collapsed prisms |
+| `min_thickness_ratio` | 0.35 (current: snappy may keep a partial stack down to 0.35 of the first layer) | 1.0 (RapidFOAM's own neutral value, `meshing/layers.py`: a layer is kept only at the full first-layer thickness) | Kind 3, screened in step 3 → step 4 if it matters. Keeps partial layer stacks instead of dropping them (`config.py:230–233`); it is the main coverage lever, so Phase 1 reports coverage with it; if it fails in both candidates it joins §3.4 (§6). No published value is known; the tutorial's `minThickness 0.1` is relative to the cell size, a setting of a different kind. With bar rule 3 in place, the low level cannot win on collapsed prisms |
 | Two-pass meshing (`layers.two_pass`) | on (current) | off (one pass, layers added with the main gate) | Kind 3 (binary), screened on/off in step 3 → step 4 if it matters. RapidFOAM-specific; no published equivalent |
 | Layering-pass quality gate | current `LAYERING_LIMITS` (`meshing/quality.py:129`): main gate (§3.2) overlaid with maxNonOrtho 65 (no relaxation once the main gate is ESI's 65), maxBoundarySkewness 22, maxInternalSkewness 5, maxConcave 82, minFaceWeight 0.05, other keys as the main gate (the exact values are printed into the Phase 1 rules) | ESI gate (maxNonOrtho 65, maxInternalSkewness 4, maxBoundarySkewness 20, maxConcave 80, minFaceWeight 0.05) | Kind 2 guard rail, screened in step 3 (never optimised for coverage); keeps the ESI-sourced level unless that level fails the bar, step 8 judges whether the meshes solve. Bounds the final mesh quality; changing the main gate changes this tier, so the resulting values are stated rather than "current". This gate, not the main one, decides layer coverage in two-pass meshing; `layering_relaxed` stays pinned at minFaceWeight 0.05 (the limit behind the thin-stack failures, §3.4), so the main gate's fixed §3.2 values do not loosen it |
 | Relaxed in-iteration tier | on: `RELAXED_LIMITS` (`meshing/quality.py:56–69`), `nRelaxedIter` 20 | off: `nRelaxedIter` 0 | Kind 2 guard rail, screened on/off in step 3 (never optimised for coverage). snappyHexMesh fallback during its quality loop; keeps the ESI-sourced (or off) level unless that level fails the bar, step 8 judges whether the meshes solve |
@@ -323,7 +328,7 @@ and convergence numbers are taken from the re-run (§6 step 7).
 
 | Setting | Current value | Second level (proposed; declared before step 9) | Notes and decision rule |
 | :--- | :--- | :--- | :--- |
-| Distance shells | one rule: shell distances in **bulk-surface cells** and shell levels as offsets from l0 (two shells, at l0 − 1 and l0 − 2), so they follow the searched sizes. The code stores them as base-cell multiples at absolute levels (`meshing/presets.py`, applied at `meshing/params.py:106`), which do not follow a searched level depth, so Phase 0 changes this for the study | shell distances doubled | Tested in step 9; joins the search (range covering both levels) if its main effect or a two-setting interaction exceeds T<sub>force</sub> on any of the five cases and both levels pass the bar; otherwise stays at its current value and its measured effect is reported (replacing the §9 limit). On thin gaps (Tyrrell h/c 0.112, 25 mm) the shells already fill the gap, so the ground-gap box adds little there; that is a finding to report, not to tune. Car guidance (Altair) offsets about 4 surface cells around the body; for cars only, so not adopted as a value |
+| Distance shells | one rule: shell distances in **bulk-surface cells** and shell levels as offsets from l0 (two shells, at l0 − 1 and l0 − 2), so they follow the searched sizes. The preset table stores base-cell multiples at absolute levels; the study tooling writes `mesh_params.distance_shells` in bulk-surface-cell units scaled by `1/2**l0` (so it follows the searched depth), and the generator converts it to metre-valued `distance_levels` (`meshing/params.py:117–121`) | shell distances doubled | Tested in step 9; joins the search (range covering both levels) if its main effect or a two-setting interaction exceeds T<sub>force</sub> on any of the five cases and both levels pass the bar; otherwise stays at its current value and its measured effect is reported (replacing the §9 limit). On thin gaps (Tyrrell h/c 0.112, 25 mm) the shells already fill the gap, so the ground-gap box adds little there; that is a finding to report, not to tune. Car guidance (Altair) offsets about 4 surface cells around the body; for cars only, so not adopted as a value |
 | Bulk-level offset (`l0 = l1 − 1`) | l0 = l1 − 1 (as every shipped preset does); `surface_level` is a pair [l0, l1]; l1 is reached only where curvature exceeds `resolveFeatureAngle`, so most body faces sit at l0; all relative levels are stated against l0 | l0 = l1, that is no bulk offset | Tested in step 9; decision rule as below. Forced-level coding for the `l0 = l1` bit: all relative levels (surface, near wake, far wake, distance shells and ground-gap box) follow the selected `l0`, and `bulk_level_offset` is frozen in the spec |
 | `nCellsBetweenLevels` | 3 (tutorial and RapidFOAM agree) | 2 | Tested in step 9; decision rule as below. Agreed setting, so given a declared second level under "agreement is not a test" (§6) |
 | Far-wake level | l0 − 2 (follows l0 as the outer shell; the presets set an absolute level) | l0 − 1 | Tested in step 9; decision rule as below |
@@ -609,8 +614,8 @@ reproduce a cost measurement.
   private: the paper and Zenodo carry their SHA-256 hashes and every number measured on them
   (cells, layer coverage, stage times), not the geometry.
 - **`motorBike` (published reference, not a gate).** Every evaluated point is also meshed on it
-  (no solve), and its cells and mesh times are published. It is solved at the repeatability points
-  and for each front-confirmation candidate, as a reproducible cost record and a check of
+  (no solve), and its cells and mesh times are published. It is meshed in step 10(b) and solved in
+  steps 7–8 and for each front-confirmation candidate, as a reproducible cost record and a check of
   `auto_gap` on a geometry with many narrow gaps. It gates nothing and is not part of the cost
   axis (no cost/wall-time band is defined for it).
 - **DrivAer notchback (not a budget case).** The Phase 0 numbers measured on it are
@@ -621,10 +626,10 @@ reproduce a cost measurement.
   (geometry on cluster). Its Phase 0 records stand as history.
 
 **Still to do before Phase 2:** the repeatability design with Ahmed 25° and the EV car as the small
-and large cases is to be rebuilt and frozen in `spaces/repeatability.json` (37 runs, five
-distinct core counts, point B surface_size 0.0018); the step-6 runs themselves await the final set;
-re-run the thin-stack pool filter on all 12 study geometries with the frozen r from step 1 before
-drawing the Phase 2 design.
+and large cases is rebuilt in `spaces/repeatability.json` (37 runs, five distinct core counts,
+point B surface_size 0.0018); its step-6 runs await the final set and go-ahead; the thin-stack pool
+filter is re-run on all 12 study geometries with the frozen r from step 1 before drawing the Phase 2
+design.
 
 **Prepared and built:** `benchmarks/ev_car` (prepare script accepts only the
 frozen file, SHA-256 `f2b1e285…87b2d5`, 111,902 facets, full-width STL run on a half-domain symmetry
@@ -822,7 +827,7 @@ study tooling):
 | Ground-gap box | `mesh_params.ground_gap` (done, off by default), defined from named body parts as in §3.4. Ahmed's stilts were already their own STL (`ahmed_stilts`); Windsor's four pins now are too (`windsor_nw_pins`, split by the prepare script, done) | medium |
 | Relative levels and wake length | search sets `edge_level` from l1 and `near_wake_level` and the ground-gap level from l0 (l0 = l1 − 1), and the wake length through the existing `mesh_params.near_wake_length_factor` (`meshing/params.py:192`) (done, `preset_space.py`; ranges in `sensitivity/spaces/preset_from_zero.json`) | small |
 | Benchmark mesh keys | strip per-benchmark mesh settings (Ahmed wake factors 1.5 / 4.0; wing `base_cell_size`, `surface_level`, `edge_level`, wake factors 2.5–3.0 / 6.0–7.0) so the study's values apply. Done: a study with `strip_benchmark_mesh: true` fails its check while any benchmark setting in `mesh_params`, `layers`, `mesh_regions` or `mesh_quality` is neither deleted nor searched, and generation stops if a case's `case_config.json` differs from a searched value | small |
-| Distance shells and y⁺ branch | shell rule in bulk-surface cells and level offsets, written by the search tooling as metre-valued `distance_levels` (it sets the base cell, so no generator change); turbulent-branch y⁺ option `layers.y_plus_correlation` (done) | small |
+| Distance shells and y⁺ branch | shell rule in bulk-surface cells and level offsets: study tooling writes `mesh_params.distance_shells` scaled by `1/2**l0` (follows searched depth), generator converts to metre-valued `distance_levels`; turbulent-branch y⁺ option `layers.y_plus_correlation` (done) | small |
 | Budget-run protocol | below. Done in code: `run.sh` writes a stage clock (`log.timing`: job start, mesh start and end, solver start and end) and the study reads a run's wall time as job start to solver end, with mesh and solve hours per run; older cases fall back to the OpenFOAM logs. `slurm.exclusive` requests the whole node (off by default): it makes a job wait for an empty node and may count every core of it against the 192-core QoS, so whether timed runs use it is decided with the repeatability runs | small |
 | Reject infeasible y⁺ | `layers.y_plus_infeasible: "error"` refuses the case, also in a dry run (done) | small |
 | Fixed study and tutorial-anchor values not overridden | set explicitly; assert in generated dictionaries (`meshing/presets.py:243–254`). Done: study `fixed_overrides` and `fixed_expect`, checked at generation (§3.2, §3.3) | small |
@@ -843,8 +848,8 @@ Zenodo version 1. Later phases' rules are added as further versions before their
 
 **Phase 1: test the mesh-control settings (mostly mesh only).**
 
-The design as a whole still needs approval to run, and each step's open values are
-declared before that step. Steps 1–5 test the mesh controls; steps 6–10 measure noise and cost on
+Phase 1 step 1 was approved and submitted 2026-12-18; each later step needs its own go-ahead
+before its runs, and each step's open values are declared before that step. Steps 1–5 test the mesh controls; steps 6–10 measure noise and cost on
 the final meshes and test the other foundations every search point stands on (the schemes, the
 solver set, the distance shells and the budget window). Each step's rules
 are frozen and deposited (above) before its runs, and each step needs its own go-ahead.
@@ -1786,9 +1791,9 @@ This section lists the current decisions and open items only.
 
 **Open decisions (owner, before the step or phase named):**
 1. Shipping (open until results exist, Phase 3): if the chosen presets use the ground-gap box (or the study's shell rule or y⁺ branch), whether the shipped presets turn those options on. Project rule: mesh-changing features stay off by default unless the owner decides otherwise.
-2. Approval of the Phase 1 design as a whole for running; each step needs its own go-ahead before its runs.
+2. Phase 1 step approvals: step 1 was approved and submitted 2026-12-18; each later step needs its own go-ahead before its runs.
 3. The step 4 ranges (before step 4).
-4. The step 2(b) rules and step 7–9 second-level values (before their steps).
+4. The step 2(b) rules and step 7–8 second-level values (before their steps).
 5. The seven second levels of step 9 (before step 9).
 6. The scheme set and the wall function (after step 7 and before step 8).
 7. The bracketing values of each benchmark assumption (before step 10).
@@ -1797,7 +1802,7 @@ This section lists the current decisions and open items only.
 10. The inlet-turbulence choice if the step-8 probe is below half the inlet value (before Phase 2).
 11. The two or three alternative weightings (before Phase 2).
 12. Running the cluster-side cells-inside-`gapLevel` check on real meshes (exporting `cellLevel` and ASCII `ccx/ccy/ccz` when a case diverges).
-13. Freezing the Phase 2/3 mechanics and rules before Phase 2, and depositing each phase's rules on Zenodo before its runs (the plan and Phase 1 rules before step 1; owner's step; fallback: an annotated git tag on the commit holding them).
+13. Freezing the Phase 2/3 mechanics and rules before Phase 2, and depositing each phase's rules on Zenodo before its runs (the plan and Phase 1 rules were pre-registered at tag `mesh-setting-study-from-zero-v14` on commit `a995d81`; later phases remain open).
 
 Every later phase still needs its own go-ahead after its rules are written.
 

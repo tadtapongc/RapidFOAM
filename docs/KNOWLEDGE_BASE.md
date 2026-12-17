@@ -562,8 +562,8 @@ rules are in `benchmarks/README.md` §9–10. Search studies give each case a
 role: `tuning`, `heldback`, `budget` (gates cost) or `reference` (reported,
 never a gate). `discover_studies()` also finds `sensitivity/archive/*.json`
 (a current study of the same name wins); `--record` writes next to the spec.
-The active mesh-setting study is `sensitivity/notes/mesh_setting_from_zero.md` (revision 14,
-2026-12-18; pre-registered at tag `mesh-setting-study-from-zero-v14`): Phase 1 step 1 was submitted
+The active mesh-setting study is `sensitivity/notes/mesh_setting_from_zero.md` (revision 15,
+2026-12-18; pre-registered at tag `mesh-setting-study-from-zero-v15`): Phase 1 step 1 was submitted
 2026-12-18, later steps await go-ahead, and its rules must be followed as written; `benchmarks/check_plan.py`
 checks plan-artifact consistency.
 
