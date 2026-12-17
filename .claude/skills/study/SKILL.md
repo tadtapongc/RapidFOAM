@@ -27,6 +27,9 @@ go-ahead. This skill enforces the rules in `AGENTS.md`, `CLAUDE.md` and
 - Forces are reported, never used to choose mesh settings. Tutorial and RapidFOAM values are
   equal untested candidates; "agreement is not a test".
 - Never invent citations, authors or values; say in notes when a value cannot be checked.
+- Before recording any benchmark/reference value in `reference.json`, confirm it verbatim in
+  the cited source (paper/table/URL) and note the source; if it cannot be checked, say so in
+  the notes instead of guessing.
 - Keep research-grade provenance: dated notes in `benchmarks/sensitivity/notes/<study>.md`,
   and `--record` output next to the spec.
 - Private geometry: the team EV car (`benchmarks/ev_car`, `ev_car.stl`) is never committed,
