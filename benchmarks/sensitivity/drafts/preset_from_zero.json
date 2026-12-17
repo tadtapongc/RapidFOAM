@@ -2,9 +2,9 @@
   "name": "preset_from_zero",
   "kind": "search",
   "preset": "standard",
-  "status": "DRAFT (2026-12-18, plan revision 13; not approved to run). Wiring for the from-zero mesh-setting plan benchmarks/sensitivity/notes/mesh_setting_from_zero.md: the 12 study cases, ground-gap body parts, removal of benchmark mesh settings and the fixed study-wide values (§3.2) and Phase-1 anchor values (§3.3) (main quality gate minFaceWeight 0.05, ESI default; layering nSmoothScale 4). Phase 1 case generation/evaluation lives in benchmarks/phase1.py; Phase 2/3 scoring thresholds below are round-2 placeholders only so the study loads. Tuning set frozen at the 10 built cases; pre-step-1 pilot decisions applied.",
-  "question": "From-zero mesh-setting study (notes/mesh_setting_from_zero.md, revision 13): the error-versus-cost Pareto front of the ten searched settings on the frozen tuning cases; preset(s) are chosen at the end from the measured front by owner decision.",
-  "decision": "NOT YET FIXED. Gates, scoring, front confirmation and end-of-study preset selection follow notes/mesh_setting_from_zero.md (revision 13) once their rules are frozen before Phase 2; nothing is run from this draft before then.",
+  "status": "DRAFT (2026-12-18, plan revision 14; not approved to run). Wiring for the from-zero mesh-setting plan benchmarks/sensitivity/notes/mesh_setting_from_zero.md: the 12 study cases, ground-gap body parts, removal of benchmark mesh settings and the fixed study-wide values (§3.2) and Phase-1 anchor values (§3.3) (main quality gate minFaceWeight 0.05, ESI default; layering nSmoothScale 4). Phase 1 case generation/evaluation lives in benchmarks/phase1.py; Phase 2/3 scoring thresholds below are round-2 placeholders only so the study loads. Tuning set frozen at the 10 built cases; pre-step-1 pilot decisions applied.",
+  "question": "From-zero mesh-setting study (notes/mesh_setting_from_zero.md, revision 14): the error-versus-cost Pareto front of the ten searched settings on the frozen tuning cases; preset(s) are chosen at the end from the measured front by owner decision.",
+  "decision": "NOT YET FIXED. Gates, scoring, front confirmation and end-of-study preset selection follow notes/mesh_setting_from_zero.md (revision 14) once their rules are frozen before Phase 2; nothing is run from this draft before then.",
   "design": "spaces/preset_from_zero_design.json",
   "include_preset": false,
   "strip_benchmark_mesh": true,
@@ -29,7 +29,7 @@
       "mem_per_cpu": "2G"
     }
   },
-  "_fixed_overrides": "Plan §3.2 values, set explicitly so neither a benchmark's config nor the preset table changes them (merged after the case overrides, before the searched settings). The searched div(phi,U) scheme is not here. Entries marked in _fixed_not_from_3_2 are not in §3.2: they hold the current RapidFOAM value until Phase 1 decides them. The domain block (blockage 0.005, 5 L upstream, 10 L downstream) and wake_padding_floors relative are §3.2 values decided 2026-12-15 and differ from the RapidFOAM defaults; the blockage rule acts only on auto-sized domains (open-road bodies and the car), so tunnel benchmarks keep their boxes. Background grading was finalised 2026-12-16 (user) after the DrivAer, EV, Tyrrell and Ahmed grading checks: common_overrides defaults grading to 'off' (uniform) for compact explicit-tunnel benchmarks, while open-road 0.5 %-blockage cases (Ahmed x4, and since 2026-12-16 the budget cases EV car and motorBike in place of DrivAer) set grading 'core' with grading_ratio 8.0 in their case overrides. Revision 8: main gate minFaceWeight fixed at ESI 0.05 (the tutorial 0.02 override is not used; Phase 0 checks used 0.02 and are superseded).",
+  "_fixed_overrides": "Fixed study-wide values (§3.2) and tutorial anchors (§3.3), set explicitly so neither a benchmark's config nor the preset table changes them (merged after the case overrides, before the searched settings). The searched div(phi,U) scheme is not here. Entries marked in _fixed_not_from_3_2 are not in §3.2: they hold the current RapidFOAM value until Phase 1 decides them. The domain block (blockage 0.005, 5 L upstream, 10 L downstream) and wake_padding_floors relative are §3.2 values decided 2026-12-15 and differ from the RapidFOAM defaults; the blockage rule acts only on auto-sized domains (open-road bodies and the car), so tunnel benchmarks keep their boxes. Background grading was finalised 2026-12-16 (user) after the DrivAer, EV, Tyrrell and Ahmed grading checks: common_overrides defaults grading to 'off' (uniform) for compact explicit-tunnel benchmarks, while open-road 0.5 %-blockage cases (Ahmed x4, and since 2026-12-16 the budget cases EV car and motorBike in place of DrivAer) set grading 'core' with grading_ratio 8.0 in their case overrides. Revision 8: main gate minFaceWeight fixed at ESI 0.05 (the tutorial 0.02 override is not used; Phase 0 checks used 0.02 and are superseded).",
   "_fixed_not_from_3_2": "mesh_params.auto_gap (set true explicitly, plan section 3.3, decided 2026-12-16 with a reopen rule, so a change of the RapidFOAM default cannot change the study), mesh_quality.relaxed (main pass in-iteration fallback), mesh_quality.layering_relaxed (the two-pass layer pass gate, all keys, so the main gate's 3.2 values do not change it), layers.two_pass, min_thickness_ratio, nRelaxedIter, nMedialAxisIter, nSmoothDisplacement, detectExtrusionIsland. snap.multiRegionFeatureSnap (3.2: false) is left to each benchmark, whose multi-part geometry sets it true.",
   "fixed_overrides": {
     "field_outputs": {
@@ -164,7 +164,7 @@
       }
     }
   },
-  "_fixed_expect": "What the generated dictionaries must contain for the §3.2 values; generation stops if one is missing or different. A '*' path segment checks every patch.",
+  "_fixed_expect": "What the generated dictionaries must contain for the fixed study-wide values (§3.2) and tutorial anchors (§3.3); generation stops if one is missing or different. A '*' path segment checks every patch.",
   "fixed_expect": {
     "constant/turbulenceProperties": {
       "RAS/RASModel": "kOmegaSST"

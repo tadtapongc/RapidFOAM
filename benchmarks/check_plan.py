@@ -62,14 +62,16 @@ def _check_plan_text(plan: str) -> list[str]:
     failures: list[str] = []
     if "# RapidFOAM mesh-setting study from zero: study plan" not in plan:
         failures.append("plan title is not 'RapidFOAM mesh-setting study from zero: study plan'")
-    if "revision 13" not in plan:
-        failures.append("plan front matter does not identify revision 13")
+    rev_match = re.search(r"revision (\d+)", plan)
+    if not rev_match:
+        failures.append("plan front matter does not identify a revision")
 
     stale_phrases = [
         "Preset rebuild from zero",
         "§3.2 DrivAer solve check",
         "not yet run on the cluster",
         "DRAFT (",
+        "proposed, declared before step 3",
         "superseded",
         "withdrawn",
     ]
@@ -219,18 +221,20 @@ def _check_artifacts(plan: str) -> list[str]:
         failures.append("plan does not state ten tuning cases")
 
     draft = _read_json(DRAFTS_DIR / "preset_from_zero.json")
-    if "revision 13" not in draft.get("status", ""):
-        failures.append("study draft metadata does not name revision 13")
+    rev_match = re.search(r"revision (\d+)", plan)
+    rev = rev_match.group(1) if rev_match else "?"
+    if ("revision %s" % rev) not in draft.get("status", ""):
+        failures.append("study draft metadata does not name revision %s" % rev)
     if "section 3.2/3.3 fixed overrides" in draft.get("status", ""):
         failures.append("study draft metadata has stale section 3.2/3.3 wording")
-    if "revision 13" not in draft.get("question", "") or "revision 13" not in draft.get("decision", ""):
-        failures.append("study draft question/decision does not name revision 13")
+    if ("revision %s" % rev) not in draft.get("question", "") or ("revision %s" % rev) not in draft.get("decision", ""):
+        failures.append("study draft question/decision does not name revision %s" % rev)
     # phase1.py docstring is updated with the plan revision; keep a soft check here.
-    if "plan revision 13" not in p1[:400]:
-        failures.append("phase1.py docstring does not name plan revision 13")
+    if ("plan revision %s" % rev) not in p1[:400]:
+        failures.append("phase1.py docstring does not name plan revision %s" % rev)
     repeat = _read_json(SPACES_DIR / "repeatability.json")
-    if "revision 13" not in repeat.get("status", ""):
-        failures.append("repeatability metadata does not name plan revision 13")
+    if ("revision %s" % rev) not in repeat.get("status", ""):
+        failures.append("repeatability metadata does not name plan revision %s" % rev)
     return failures
 
 

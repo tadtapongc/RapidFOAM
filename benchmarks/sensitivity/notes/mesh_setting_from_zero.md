@@ -1,6 +1,6 @@
 # RapidFOAM mesh-setting study from zero: study plan
 
-**Status (revision 13, 2026-12-18, before step 1).** RapidFOAM mesh-setting study from zero.
+**Status (revision 14, 2026-12-18, before step 1).** RapidFOAM mesh-setting study from zero.
 Phase 0 preparation is recorded in §6; Phase 1 awaits the owner's approval to run, and no
 Phase 1, 2 or later production run has started (pre-step-1 pilot/smoke numbers are
 tooling/feasibility only). Later phases are written and frozen before their runs. The plan is
@@ -9,10 +9,10 @@ frozen and pre-registered as stated below.
 *Provenance.* Earlier revisions and audits are archived at annotated tags `preset-from-zero-v10`
 (commit `4f2cc3ebfc40d698c869086d0a4e61609c1acb42`; the plan there has the former path
 `benchmarks/sensitivity/notes/preset_from_zero.md`), `mesh-setting-study-from-zero-v11`
-(commit `c1fe644d66a7ef1e56414cc3edd0be8660b56c4c`) and `mesh-setting-study-from-zero-v12`
-(commit `9591109`). Revision 13 is pre-registered by annotated tag
-`mesh-setting-study-from-zero-v13` placed on the commit holding this plan before step 1 (§12 item
-13). Earlier studies (2026-12-16; specs, results and notes in `benchmarks/sensitivity/archive/`
+(commit `c1fe644d66a7ef1e56414cc3edd0be8660b56c4c`), `mesh-setting-study-from-zero-v12`
+(commit `9591109`) and revision 13 at commit `fb79cc49cabc9c81bd9173a75c147b68c3d1b1e1`. Revision
+14 is pre-registered by annotated tag `mesh-setting-study-from-zero-v14` placed on the commit
+holding this plan before step 1 (§12 item 13). Earlier studies (2026-12-16; specs, results and notes in `benchmarks/sensitivity/archive/`
 and `benchmarks/cfmesh/archive/`) are archived unchanged; file names cited below without a path
 refer to them.
 
@@ -1160,7 +1160,7 @@ bar check.
    maxInternalSkewness 5, maxBoundarySkewness 22, maxConcave 82, minFaceWeight 0.05) / the ESI gate
    (65, 4, 20, 80, 0.05); the **relaxed tier** on (`nRelaxedIter` 20 with `RELAXED_LIMITS`) / off
    (`nRelaxedIter` 0); `detectExtrusionIsland` true (current) / false; and the four agreed layer
-   settings against a declared screening candidate each (proposed, declared before step 3:
+   settings against a declared screening candidate each (declared in `phase1_step3_design.json`:
    `maxFaceThicknessRatio` 0.5 / 0.8, `slipFeatureAngle` 30 / 45, `minMedialAxisAngle` 90 / 130,
    `nSmoothNormals` 3 / 10). Every candidate level is labelled as such in the write-up.
    **Decision table.** For each main effect and each

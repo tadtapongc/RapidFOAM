@@ -44,6 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   core counts, 96 GB point-B memory floor, README §10 and pilot-record cleanup.
 
 ### Changed
+- Plan revision 14 (`benchmarks/sensitivity/notes/mesh_setting_from_zero.md`): corrected the last
+  stale wording - step-3 agreed candidates now point to the frozen `phase1_step3_design.json`,
+  and the repeatability bullet notes the 37-run design is rebuilt and awaits its runs; no rule or
+  value changed.
 - Plan revision 13 (`benchmarks/sensitivity/notes/mesh_setting_from_zero.md`): rewritten from
   zero with accurate §3 classification (fixed study-wide settings vs Phase-1-tested anchors vs
   Phase-2/3 search settings vs no-effect settings), all stale Phase-0/budget-case/tooling-status
