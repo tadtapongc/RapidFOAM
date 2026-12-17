@@ -86,9 +86,10 @@ npm-debug.log*
 .vscode/
 .idea/
 .agents/
-# Personal agent working state (never commit). Committed agent skills live in .claude/skills/.
-.claude/*
-!.claude/skills/
+# Personal agent working state (never commit). Committed OpenCode config/skills live in .opencode/.
+.opencode/*
+!.opencode/opencode.jsonc
+!.opencode/skills/
 *.swp
 *.swo
 *~

@@ -6,12 +6,12 @@ description: Run or evaluate RapidFOAM benchmark and mesh-setting studies under 
 # Study: pre-registered benchmarks and mesh-setting studies
 
 Scope: RapidFOAM research workflow (`benchmarks/`). Every cluster submission needs the owner's
-go-ahead. This skill enforces the rules in `AGENTS.md`, `CLAUDE.md` and
-`.claude/BRIEF_FOR_OTHER_AI.md`; read them plus the active plan before acting.
+go-ahead. This skill enforces the rules in `AGENTS.md` and
+`.opencode/BRIEF_FOR_OTHER_AI.md`; read them plus the active plan before acting.
 
 ## 0. Read first (always)
-- `CLAUDE.md` + `AGENTS.md` (code and safety rules), `.claude/BRIEF_FOR_OTHER_AI.md` (research
-  integrity rules), `.claude/HANDOFF.md` (active jobs, next step, open owner decisions).
+- `AGENTS.md` (code and safety rules), `.opencode/BRIEF_FOR_OTHER_AI.md` (research
+  integrity rules), `.opencode/HANDOFF.md` (active jobs, next step, open owner decisions).
 - Active plan: `benchmarks/sensitivity/notes/mesh_setting_from_zero.md` — follow its step order as
   written. Phase 1 (10 steps) is pre-registered at tag `mesh-setting-study-from-zero-v15`; step 1
   was approved and submitted 2026-12-18, later steps await their own go-aheads; open decisions are

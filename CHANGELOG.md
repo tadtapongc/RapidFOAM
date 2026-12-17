@@ -49,8 +49,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tooling description, repeatability/step-6 status, motorBike solve scope and §12 item 4/5 overlap;
   no rule, threshold or reference value changed from revision 14.
 - Synced agent guides, knowledge base and study metadata for the mesh-setting study revision 14
-  (`AGENTS.md`, `CLAUDE.md`, `docs/KNOWLEDGE_BASE.md`, `benchmarks/README.md`, study skill): Phase 1
+  (`AGENTS.md`, `docs/KNOWLEDGE_BASE.md`, `benchmarks/README.md`, study skill): Phase 1
   step 1 submitted 2026-12-18, plan/artifact checker documented; no code or rule change.
+- Migrated the agent setup to OpenCode-native paths: merged all rules into `AGENTS.md`, moved
+  committed skills to `.opencode/skills/`, added `.opencode/opencode.jsonc` with owner-approval
+  permissions for pushes/tags/releases/SLURM/deletions, and removed `CLAUDE.md` and Claude Code
+  config paths. No code, rule, threshold or reference value changed.
 - Plan revision 14 (`benchmarks/sensitivity/notes/mesh_setting_from_zero.md`): corrected the last
   stale wording - step-3 agreed candidates now point to the frozen `phase1_step3_design.json`,
   and the repeatability bullet notes the 37-run design is rebuilt and awaits its runs; no rule or

@@ -1,12 +1,12 @@
 ---
 name: release
-description: Release a new RapidFOAM Studio version — bump __version__, promote CHANGELOG [Unreleased], verify checks, commit on main, create the annotated v* tag, and confirm the GitHub/PyInstaller/Velopack release workflow. Use when the user types /release or asks to release, tag, ship or publish a new version of RapidFOAM.
+description: Release a new RapidFOAM Studio version - bump __version__, promote CHANGELOG [Unreleased], verify checks, commit on main, create the annotated v* tag, and confirm the GitHub/PyInstaller/Velopack release workflow. Use when the user types /release or asks to release, tag, ship or publish a new version of RapidFOAM.
 ---
 
 # Release RapidFOAM Studio
 
 Owner approval is required before pushing a tag or publishing a release (AGENTS.md). Ask first
-if it was not already given. Read `AGENTS.md` / `CLAUDE.md` for repo rules.
+if it was not already given. Read `AGENTS.md` for repo rules.
 
 ## 1. Preconditions
 - On `main` with a clean tree and in sync: `git status --short`, `git fetch origin`,
@@ -50,6 +50,6 @@ Velopack pack, GitHub Release with `RapidFOAMStudio-win-Setup.exe`, `RapidFOAMSt
 ## 5. Confirm and record
 - `gh release view vX.Y.Z` — check every asset is present, including the full + delta `.nupkg`
   packages and `SHA256SUMS.txt`; tag and reported version match.
-- Update the release line in `.claude/HANDOFF.md`.
+- Update the release line in `.opencode/HANDOFF.md`.
 - Report: tag, commit, workflow run URL, asset list, and anything not verified. Never push
   tags or releases without explicit approval.
