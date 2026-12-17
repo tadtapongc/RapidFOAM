@@ -23,8 +23,10 @@ Then read, as needed:
 
 - Commit only when the owner asks. A requested commit also pushes `main` and fast-forwards the
   cluster checkout — only when each is a clean fast-forward; otherwise stop and ask.
-- Never commit `.claude/`, `datasets/`, `docs/poster/`, `*.rapidfoam-cluster.json`, thesis PDFs,
-  DrivAer geometry or secrets. The team EV car geometry (`ev_car.stl`, `EV_assem_openfoam*.STL`) is
+- Never commit `.claude/HANDOFF.md`, `.claude/BRIEF_FOR_OTHER_AI.md`, `.claude/worktrees/`,
+  `.claude/launch.json`, `datasets/`, `docs/poster/`, `*.rapidfoam-cluster.json`, thesis PDFs,
+  DrivAer geometry or secrets (committed agent skills live in `.claude/skills/`). The team EV car
+  geometry (`ev_car.stl`, `EV_assem_openfoam*.STL`) is
   private: never commit, upload or publish it (Zenodo/paper carry only its SHA-256 and numbers).
 - Ask before cancelling cluster jobs, deleting cases or folders, expensive submissions, downloads,
   and pushing tags or releases. Never ask for, type or store a password.

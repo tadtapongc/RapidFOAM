@@ -86,8 +86,9 @@ npm-debug.log*
 .vscode/
 .idea/
 .agents/
-# Personal Claude session handoff note (/handoff skill)
-.claude/HANDOFF.md
+# Personal agent working state (never commit). Committed agent skills live in .claude/skills/.
+.claude/*
+!.claude/skills/
 *.swp
 *.swo
 *~
