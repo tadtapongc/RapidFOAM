@@ -11,7 +11,8 @@ go-ahead. This skill enforces the rules in `AGENTS.md` and
 
 ## 0. Read first (always)
 - `AGENTS.md` (code and safety rules), `.opencode/BRIEF_FOR_OTHER_AI.md` (research
-  integrity rules), `.opencode/HANDOFF.md` (active jobs, next step, open owner decisions).
+  integrity rules), newest `.handoffs/YYYY-MM-DD-<topic>.md` handoff (active jobs, next step,
+  open owner decisions).
 - Active plan: `benchmarks/sensitivity/notes/mesh_setting_from_zero.md` — follow its step order as
   written. Phase 1 (10 steps) is pre-registered at tag `mesh-setting-study-from-zero-v15`; step 1
   was approved and submitted 2026-12-18, later steps await their own go-aheads; open decisions are

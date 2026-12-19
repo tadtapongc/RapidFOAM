@@ -22,8 +22,10 @@ Read, as needed:
    `benchmarks/check_plan.py` checks plan-artifact consistency. Finished studies are in
    `benchmarks/sensitivity/archive/`.
 
-The owner's live session state (running jobs, next steps) is kept outside git; before starting, read
-`.opencode/HANDOFF.md` (live state) and `.opencode/BRIEF_FOR_OTHER_AI.md` (standing brief) if present.
+The owner's live session state (running jobs, next steps) is kept outside git in dated handoffs:
+`.handoffs/YYYY-MM-DD-<topic>.md`. Before starting, read the newest `.md` in `.handoffs/` (if
+present) and `.opencode/BRIEF_FOR_OTHER_AI.md` (standing brief) if present, then check current
+branch, job and remote state before acting on them.
 
 ## Commands (Windows dev box; use the project venv)
 
@@ -102,7 +104,7 @@ npm ci && npm test                                              # JSDOM front-en
 
 - Commit only when the owner asks. A requested commit also pushes `main` and fast-forwards the
   cluster checkout — only when each is a clean fast-forward; otherwise stop and ask.
-- Never commit `.opencode/HANDOFF.md`, `.opencode/BRIEF_FOR_OTHER_AI.md`, `.opencode/worktrees/`,
+- Never commit `.handoffs/`, `.opencode/BRIEF_FOR_OTHER_AI.md`, `.opencode/worktrees/`,
   `datasets/`, `docs/poster/`, `*.rapidfoam-cluster.json`, thesis PDFs,
   DrivAer geometry or secrets (committed OpenCode config/skills live in `.opencode/opencode.jsonc`,
   `.opencode/skills/` and `.opencode/commands/`). The team EV car

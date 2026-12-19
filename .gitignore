@@ -92,6 +92,7 @@ npm-debug.log*
 .agents/
 # Personal agent working state (never commit). Committed OpenCode config/skills live in .opencode/.
 .opencode/*
+.handoffs/
 !.opencode/opencode.jsonc
 !.opencode/skills/
 !.opencode/commands/

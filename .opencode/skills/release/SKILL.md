@@ -50,6 +50,6 @@ Velopack pack, GitHub Release with `RapidFOAMStudio-win-Setup.exe`, `RapidFOAMSt
 ## 5. Confirm and record
 - `gh release view vX.Y.Z` — check every asset is present, including the full + delta `.nupkg`
   packages and `SHA256SUMS.txt`; tag and reported version match.
-- Update the release line in `.opencode/HANDOFF.md`.
+- Record the release result in the newest dated handoff under `.handoffs/`.
 - Report: tag, commit, workflow run URL, asset list, and anything not verified. Never push
   tags or releases without explicit approval.
