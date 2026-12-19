@@ -49,6 +49,10 @@ configs/*
 # SLURM output logs
 **/*_*.log
 
+# Local-only study data and poster outputs (never commit)
+datasets/
+docs/poster/
+
 # ============================================================
 # Python
 # ============================================================
