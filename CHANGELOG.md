@@ -62,6 +62,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   those budgets and not submitted. No rule, threshold or reference value changed.
 
 ### Changed
+- Mesh quality budgets updated from the study data (owner decision): `snap.nSolveIter` 300,
+  `snap.nFeatureSnapIter` 20, `snap.nRelaxIter` 20, `layers.nRelaxIter` 15, `layers.nLayerIter` 75.
+  `config.DEFAULT_CONFIG` and the `fast`/`standard` presets updated; `fine` already matched. Golden
+  files regenerated (`case_config.golden.json`, `snappyHexMeshDict.golden`). Further study
+  submissions stopped; existing study artifacts remain as the historical record.
 - OpenCode harness cleanup: added repo-local slash commands for `release` and `study`
   (`.opencode/commands/`, un-ignored in `.gitignore`), and slimmed the local standing brief to
   research-integrity rules that point to `AGENTS.md` instead of duplicating it.

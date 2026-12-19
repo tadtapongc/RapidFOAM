@@ -29,8 +29,8 @@ FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
         "maxGlobalCells": 10_000_000,
         "nCellsBetweenLevels": 3,       # 3 buffer cells: smooth level transitions
         "resolveFeatureAngle": 35,
-        "nSolveIter": 100,             # snap iterations
-        "nFeatureSnapIter": 10,
+        "nSolveIter": 300,             # snap iterations
+        "nFeatureSnapIter": 20,
         "nLayerIter": 75,
         "nRelaxIter_layers": 15,
         "slurm_time": "04:00:00",
@@ -90,8 +90,8 @@ FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
         "maxGlobalCells": 20_000_000,
         "nCellsBetweenLevels": 3,      # 3 buffer cells: smoother transitions, lower non-orthogonality
         "resolveFeatureAngle": 35,     # Prevents general body curvature from ballooning to max level
-        "nSolveIter": 200,
-        "nFeatureSnapIter": 15,
+        "nSolveIter": 300,
+        "nFeatureSnapIter": 20,
         "nLayerIter": 75,
         "nRelaxIter_layers": 15,
         "slurm_time": "08:00:00",
@@ -250,9 +250,9 @@ def apply_fidelity_preset(
     if not is_set("solver", "write_interval"):
         solver["write_interval"] = preset.get("write_interval", solver.get("write_interval"))
     if not is_set("snap", "nSolveIter"):
-        snap["nSolveIter"] = preset.get("nSolveIter", 200)
+        snap["nSolveIter"] = preset.get("nSolveIter", 300)
     if not is_set("snap", "nFeatureSnapIter"):
-        snap["nFeatureSnapIter"] = preset.get("nFeatureSnapIter", 15)
+        snap["nFeatureSnapIter"] = preset.get("nFeatureSnapIter", 20)
     if not is_set("slurm", "time"):
         slurm["time"] = preset.get("slurm_time", "04:00:00")
     if not is_set("slurm", "mem_per_cpu"):

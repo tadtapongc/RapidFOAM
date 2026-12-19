@@ -129,8 +129,9 @@ class TestWebAPI(unittest.TestCase):
         # The full preset generation uses is exposed (PAIN_POINTS #9b/#1).
         self.assertEqual(standard["layers"]["nLayerIter"], 75)
         self.assertEqual(standard["layers"]["nRelaxIter"], 15)
-        self.assertEqual(standard["snap"]["nSolveIter"], 200)
-        self.assertEqual(standard["snap"]["nFeatureSnapIter"], 15)
+        self.assertEqual(standard["snap"]["nSolveIter"], 300)
+        self.assertEqual(standard["snap"]["nFeatureSnapIter"], 20)
+        self.assertEqual(res["default_config"]["snap"]["nRelaxIter"], 20)
         self.assertEqual(standard["slurm"]["time"], "08:00:00")
         self.assertEqual(standard["slurm"]["mem_per_cpu"], "2G")
         self.assertEqual(standard["mesh"]["resolveFeatureAngle"], 35)
