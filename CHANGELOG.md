@@ -43,6 +43,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   20 GCI/k95 conversion, front-confirmation count/cost, complete step-3/4 rules, distinct step-6
   core counts, 96 GB point-B memory floor, README §10 and pilot-record cleanup.
 
+- Phase 1 step 1 results record (`sensitivity/spaces/phase1_step1_results.json`), the record builder
+  (`benchmarks/phase1_record.py`) with tests, and a companion results log
+  (`sensitivity/notes/mesh_setting_from_zero_results.md`): 168 jobs (164 completed, 4 failed mesh
+  outcomes), evaluation summary, anchor bar outcomes, repeat noise S/T, thin-stack r = 0.17
+  conservative fallback and early solves. No rule, threshold or reference value changed.
+
 ### Changed
 - OpenCode harness cleanup: added repo-local slash commands for `release` and `study`
   (`.opencode/commands/`, un-ignored in `.gitignore`), and slimmed the local standing brief to
