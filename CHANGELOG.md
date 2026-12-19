@@ -50,12 +50,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   conservative fallback and early solves. No rule, threshold or reference value changed.
 - Phase 1 step 2(a) results record (`sensitivity/spaces/phase1_step2a_results.json`), plateau
   record builder (`benchmarks/phase1_step2_record.py`) with tests, and generated step-2(b) specs
-  (`sensitivity/spaces/phase1_step2b_specs.json`, provisional pending the extension): 252/252 jobs
-  completed; gated 95 pass / 136 fail; the pre-registered point-A plateau rule selected `nSolveIter`
-  300 / `nFeatureSnapIter` 20 / snap `nRelaxIter` 20 / layer `nRelaxIter` 60 / `nLayerIter` 75.
-  Owner-declared step-2(a) extension specs (`sensitivity/spaces/phase1_step2a_extension_specs.json`,
-  `phase1.step2a_extension_specs`) add higher levels for the three unsettled counts (72 runs, not
-  submitted). No rule, threshold or reference value changed.
+  (`sensitivity/spaces/phase1_step2b_specs.json`): 252/252 jobs completed; gated 95 pass / 136 fail;
+  the pre-registered point-A plateau rule selected `nSolveIter` 300 / `nFeatureSnapIter` 20 / snap
+  `nRelaxIter` 20 / layer `nRelaxIter` 60 / `nLayerIter` 75. Owner-declared step-2(a) extension
+  specs (`sensitivity/spaces/phase1_step2a_extension_specs.json`,
+  `phase1.step2a_extension_specs`) added higher levels for the three unsettled counts (72 runs,
+  submitted and finished): 72/72 completed, gated 27 pass / 39 fail; combined-level rule still
+  unsettled at the new largest levels and recorded final budgets `nSolveIter` 500 /
+  `nFeatureSnapIter` 30 / snap `nRelaxIter` 20 / layer `nRelaxIter` 120 / `nLayerIter` 75
+  (`sensitivity/spaces/phase1_step2a_extension_results.json`); step-2(b) specs regenerated with
+  those budgets and not submitted. No rule, threshold or reference value changed.
 
 ### Changed
 - OpenCode harness cleanup: added repo-local slash commands for `release` and `study`

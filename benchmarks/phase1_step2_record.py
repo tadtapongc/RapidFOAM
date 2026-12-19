@@ -252,6 +252,56 @@ def build_extension_manifest(inputs: Mapping[str, Any],
     }
 
 
+def build_extension_results(extension_evaluation: Mapping[str, Any],
+                            step1_results: Mapping[str, Any],
+                            original_results: Mapping[str, Any],
+                            *, jobs: Mapping[str, Any] | None = None,
+                            sources: Mapping[str, Any] | None = None,
+                            date: str = "2026-12-19") -> dict[str, Any]:
+    """Apply the pre-declared extension rule to combined original + extension levels."""
+    inputs = phase1.load_phase1_inputs()
+    combined_specs = step2a_specs(inputs) + phase1.step2a_extension_specs(inputs)
+    rows = list(original_results.get("rows", [])) + list(extension_evaluation.get("rows", []))
+    combined = build_plateau(step1_results, combined_specs, rows)
+    manifest = build_step2b_manifest(inputs, combined["selected_budgets"], date=date)
+    original_settings = original_results["plateau"]["settings"]
+    combined_settings = combined["settings"]
+    changes = {}
+    for setting in STEP2A_GROUPS:
+        before = original_settings[setting]["chosen"]
+        after = combined_settings[setting]["chosen"]
+        changes[setting] = {
+            "original": before,
+            "final": after,
+            "changed": before != after,
+        }
+    return {
+        "name": "phase1_step2a_extension_results",
+        "date": date,
+        "status": ("Phase 1 step 2(a) extension (72 higher-level mesh-only runs): 72 jobs completed; "
+                   "evaluated and recorded " + date + "; pre-declared plateau rule applied to the "
+                   "combined original + extension ordered levels; plan revision 15; original "
+                   "step-2(a) record unchanged; no threshold or reference value changed."),
+        "note": EV_NOTE,
+        "plan": PLAN,
+        "extension": {
+            "levels_added": EXTENSION_LEVELS,
+            "rule": EXTENSION_RULE,
+            "basis": ("Owner-declared 2026-12-19 extension to step 2(a) recorded before any "
+                      "extension runs; see the results log."),
+        },
+        "sources": dict(sources or {}),
+        "evaluation_summary": dict(extension_evaluation.get("summary", {})),
+        "job_outcomes": dict(jobs or {}),
+        "original_selected_budgets": original_results["plateau"]["selected_budgets"],
+        "selected_budgets": combined["selected_budgets"],
+        "budget_changes": changes,
+        "combined_plateau": combined,
+        "step2b_cases": manifest["cases"],
+        "rows": list(extension_evaluation.get("rows", [])),
+    }
+
+
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -286,14 +336,21 @@ def build_results(evaluation: Mapping[str, Any],
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--evaluation", type=Path, required=True,
-                        help="phase1.py evaluate step-2(a) output JSON")
+    evaluation_group = parser.add_mutually_exclusive_group(required=True)
+    evaluation_group.add_argument("--evaluation", type=Path,
+                                  help="phase1.py evaluate step-2(a) output JSON")
+    evaluation_group.add_argument("--extension-evaluation", type=Path,
+                                  help="phase1.py evaluate step-2(a) extension output JSON")
+    parser.add_argument("--original-results", type=Path,
+                        default=BENCHMARKS_DIR / "sensitivity" / "spaces"
+                        / "phase1_step2a_results.json",
+                        help="original step-2(a) results JSON (extension mode)")
     parser.add_argument("--step1-results", type=Path,
                         default=BENCHMARKS_DIR / "sensitivity" / "spaces" / "phase1_step1_results.json")
     parser.add_argument("--jobs-tsv", type=Path, help="submission job-id TSV (case<TAB>job id)")
     parser.add_argument("--sacct", type=Path,
                         help="sacct --format=JobID,JobName,State,ExitCode,Elapsed -P -n output")
-    parser.add_argument("--out", type=Path, required=True, help="step-2(a) results JSON")
+    parser.add_argument("--out", type=Path, required=True, help="results JSON output")
     parser.add_argument("--step2b-out", type=Path, help="step-2(b) spec manifest JSON")
     parser.add_argument("--extension-out", type=Path,
                         help="step-2(a) extension spec manifest JSON (72 higher-level runs)")
@@ -304,16 +361,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--sacct-command", default="")
     args = parser.parse_args(argv)
 
-    evaluation = json.loads(args.evaluation.read_text(encoding="utf-8-sig"))
     step1_results = json.loads(args.step1_results.read_text(encoding="utf-8"))
     jobs = None
     if args.jobs_tsv and args.sacct:
         jobs = phase1_record.parse_job_outcomes(
             args.jobs_tsv.read_text(encoding="utf-8-sig"),
             args.sacct.read_text(encoding="utf-8-sig"))
+    evaluation_path = args.extension_evaluation or args.evaluation
+    evaluation = json.loads(evaluation_path.read_text(encoding="utf-8-sig"))
     sources = {
-        "evaluation_file": args.cluster_evaluation_file or str(args.evaluation),
-        "evaluation_sha256": _sha256(args.evaluation),
+        "evaluation_file": args.cluster_evaluation_file or str(evaluation_path),
+        "evaluation_sha256": _sha256(evaluation_path),
         "step1_results_file": "benchmarks/sensitivity/spaces/phase1_step1_results.json",
         "step1_results_sha256": _sha256(args.step1_results),
         "cluster_cases_root": args.cluster_cases_root,
@@ -322,6 +380,23 @@ def main(argv: Sequence[str] | None = None) -> int:
         "sacct_output": args.sacct_command,
         "sacct_output_sha256": _sha256(args.sacct) if args.sacct else "",
     }
+    if args.extension_evaluation:
+        sources["original_results_file"] = "benchmarks/sensitivity/spaces/phase1_step2a_results.json"
+        sources["original_results_sha256"] = _sha256(args.original_results)
+        original_results = json.loads(args.original_results.read_text(encoding="utf-8"))
+        record = build_extension_results(evaluation, step1_results, original_results,
+                                         jobs=jobs, sources=sources, date=args.date)
+        budgets = record["selected_budgets"]
+        manifest = build_step2b_manifest(phase1.load_phase1_inputs(), budgets, date=args.date)
+        if args.step2b_out:
+            args.step2b_out.parent.mkdir(parents=True, exist_ok=True)
+            args.step2b_out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        print(f"wrote {args.out}: selected_budgets={json.dumps(budgets, sort_keys=True)} "
+              f"step2b_cases={len(manifest['cases'])} jobs={record['job_outcomes'].get('count', 0)}")
+        return 0
+
     record = build_results(evaluation, step1_results, jobs=jobs, sources=sources, date=args.date)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

@@ -18,6 +18,8 @@ from benchmarks import (  # noqa: E402
 from benchmarks import phase1_step2_record as record  # noqa: E402
 
 RESULTS_PATH = REPO_ROOT / "benchmarks" / "sensitivity" / "spaces" / "phase1_step2a_results.json"
+EXTENSION_RESULTS_PATH = (REPO_ROOT / "benchmarks" / "sensitivity" / "spaces"
+                          / "phase1_step2a_extension_results.json")
 SPECS_PATH = REPO_ROOT / "benchmarks" / "sensitivity" / "spaces" / "phase1_step2b_specs.json"
 EXTENSION_PATH = (REPO_ROOT / "benchmarks" / "sensitivity" / "spaces"
                   / "phase1_step2a_extension_specs.json")
@@ -172,6 +174,32 @@ class RecordedStep2ArtifactTest(unittest.TestCase):
         self.assertEqual(len(doc["cases"]), 72)
         self.assertEqual(doc["extension"]["levels_added"], record.EXTENSION_LEVELS)
         self.assertEqual(doc["cases"], phase1.step2a_extension_specs(self.inputs))
+
+    def test_extension_results_and_final_budgets(self):
+        self.assertTrue(EXTENSION_RESULTS_PATH.is_file(), f"missing {EXTENSION_RESULTS_PATH}")
+        doc = json.loads(EXTENSION_RESULTS_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(doc["name"], "phase1_step2a_extension_results")
+        self.assertEqual(len(doc["rows"]), 72)
+        self.assertEqual(doc["job_outcomes"]["count"], 72)
+        self.assertEqual(doc["job_outcomes"]["states"], {"COMPLETED": 72})
+        summary = doc["evaluation_summary"]
+        self.assertEqual((summary["total"], summary["gated"], summary["reference"]), (72, 66, 6))
+        final = {"snap": {"nSolveIter": 500, "nFeatureSnapIter": 30, "nRelaxIter": 20},
+                 "layers": {"nRelaxIter": 120, "nLayerIter": 75}}
+        self.assertEqual(doc["selected_budgets"], final)
+        self.assertEqual(doc["original_selected_budgets"], {
+            "snap": {"nSolveIter": 300, "nFeatureSnapIter": 20, "nRelaxIter": 20},
+            "layers": {"nRelaxIter": 60, "nLayerIter": 75},
+        })
+        for setting in ("nSolveIter", "nFeatureSnapIter", "layer_nRelaxIter"):
+            combined = doc["combined_plateau"]["settings"][setting]
+            self.assertFalse(combined["settled"], setting)
+            self.assertTrue(doc["budget_changes"][setting]["changed"], setting)
+        self.assertFalse(doc["budget_changes"]["snap_nRelaxIter"]["changed"])
+        self.assertFalse(doc["budget_changes"]["nLayerIter"]["changed"])
+        specs = json.loads(SPECS_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(specs["budgets"], final)
+        self.assertEqual(specs["cases"], doc["step2b_cases"])
 
 
 if __name__ == "__main__":

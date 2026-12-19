@@ -7,12 +7,12 @@
   },
   "budgets": {
     "snap": {
-      "nSolveIter": 300,
-      "nFeatureSnapIter": 20,
+      "nSolveIter": 500,
+      "nFeatureSnapIter": 30,
       "nRelaxIter": 20
     },
     "layers": {
-      "nRelaxIter": 60,
+      "nRelaxIter": 120,
       "nLayerIter": 75
     }
   },
@@ -86,12 +86,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -177,12 +177,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -268,12 +268,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -359,12 +359,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -450,12 +450,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -541,12 +541,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -632,12 +632,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -723,12 +723,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -814,12 +814,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -905,12 +905,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -996,12 +996,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -1087,12 +1087,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -1178,12 +1178,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -1269,12 +1269,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -1360,12 +1360,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -1451,12 +1451,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -1542,12 +1542,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -1633,12 +1633,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -1724,12 +1724,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -1815,12 +1815,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -1906,12 +1906,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -1997,12 +1997,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -2088,12 +2088,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },
@@ -2179,12 +2179,12 @@
         },
         {
           "snap": {
-            "nSolveIter": 300,
-            "nFeatureSnapIter": 20,
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 30,
             "nRelaxIter": 20
           },
           "layers": {
-            "nRelaxIter": 60,
+            "nRelaxIter": 120,
             "nLayerIter": 75
           }
         },

@@ -4,9 +4,10 @@ Companion results log for the pre-registered plan
 [`mesh_setting_from_zero.md`](mesh_setting_from_zero.md) (revision 15, tag
 `mesh-setting-study-from-zero-v15`, 2026-12-18). The plan rules are not edited in this log.
 Every result is recorded, pass or fail; machine-readable copies live in
-[`../spaces/phase1_step1_results.json`](../spaces/phase1_step1_results.json) and
-[`../spaces/phase1_step2a_results.json`](../spaces/phase1_step2a_results.json) (step 2(b) specs:
-[`../spaces/phase1_step2b_specs.json`](../spaces/phase1_step2b_specs.json)).
+[`../spaces/phase1_step1_results.json`](../spaces/phase1_step1_results.json),
+[`../spaces/phase1_step2a_results.json`](../spaces/phase1_step2a_results.json) and
+[`../spaces/phase1_step2a_extension_results.json`](../spaces/phase1_step2a_extension_results.json)
+(step 2(b) specs: [`../spaces/phase1_step2b_specs.json`](../spaces/phase1_step2b_specs.json)).
 
 ## Owner decisions (dated, before the relevant runs)
 
@@ -257,11 +258,11 @@ with the RapidFOAM anchor settings and ESI main gate).
   (full evaluation rows, job outcomes, plateau groups/outcomes and selected budgets; built with
   `benchmarks/phase1_step2_record.py`; input hashes in its `sources` block)
 - Step 2(b) specs generated (not submitted): `benchmarks/sensitivity/spaces/phase1_step2b_specs.json`
-  (24 mesh-only `auto_gap` extra-level vs no-extra-level runs with the selected budgets; provisional
-  until the pre-declared step-2(a) extension is evaluated)
-- Step 2(a) extension specs generated (not submitted): `benchmarks/sensitivity/spaces/phase1_step2a_extension_specs.json`
-  (72 mesh-only higher-level runs declared 2026-12-19 before any runs; see Owner decisions and the
-  extension note below)
+  (24 mesh-only `auto_gap` extra-level vs no-extra-level runs; regenerated 2026-12-19 with the final
+  budgets after the step-2(a) extension; see below)
+- Step 2(a) extension specs and results: `benchmarks/sensitivity/spaces/phase1_step2a_extension_specs.json`
+  and `benchmarks/sensitivity/spaces/phase1_step2a_extension_results.json` (72 mesh-only higher-level
+  runs declared 2026-12-19, submitted, finished, evaluated and recorded; see below)
 - EV car is private (half model, SHA-256
   `f2b1e28561b21689a8b0dbfe0e0357b29df48147aa70e79565b0b8d13087b2d5`); only measured numbers
   are stored.
@@ -300,10 +301,12 @@ JSON record. Selected budgets frozen for step 2(b) and Phases 2-3:
  "layers": {"nRelaxIter": 60, "nLayerIter": 75}}
 ```
 
-Step 2(b)'s 24 specs use these budgets with `auto_gap` on-extra-level against no-extra-level on all
-12 geometries; generation is complete, submission awaits the owner's go-ahead. The recorded owner
-decision (2026-12-18) to keep the current `auto_gap` extra level as an engineering judgement still
-applies, while the 2(b) comparison is run and its rule verdict recorded as it comes out.
+These were the budgets selected by the original step-2(a) grid before the extension below; three
+counts were not settled at the largest tested level. Step 2(b)'s 24 specs were provisional on these
+and are now regenerated with the final extension budgets below; submission awaits the owner's
+go-ahead. The recorded owner decision (2026-12-18) to keep the current `auto_gap` extra level as an
+engineering judgement still applies, while the 2(b) comparison is run and its rule verdict recorded
+as it comes out.
 
 ### Step 2(a) extension (declared 2026-12-19, before any extension runs)
 
@@ -315,6 +318,48 @@ anchor and ESI main gate; 72 mesh-only runs on all 12 geometries). The extension
 the Owner decisions above before any run: apply the unchanged step-2(a) plateau rule (step-1 point-A
 T, five metrics, 11 decision geometries) to the combined ordered levels, choose the next higher
 level after the smallest settled level, or the largest tested level and record it if none settles.
-The original step-2(a) result above is unchanged; generated specs are in
-`benchmarks/sensitivity/spaces/phase1_step2a_extension_specs.json` (`phase1.step2a_extension_specs`)
-and are **not submitted**. No plan rule, threshold or reference value was changed.
+The original step-2(a) result above is unchanged. No plan rule, threshold or reference value was
+changed.
+
+#### Provenance and job outcomes
+
+- Cases root (cluster): `/work/project/escience/tadtapongc/RapidFOAM-cases/phase1_step2a_extension_preflight_v1`
+- Submission map: `/work/project/escience/tadtapongc/RapidFOAM-cases/phase1_step2a_extension_submission_2026-12-19.tsv`
+  (72 jobs, IDs 340249-340320)
+- Evaluation report: `/work/project/escience/tadtapongc/RapidFOAM-cases/phase1_step2a_extension_evaluation_2026-12-19.json`
+  (all 72 entries evaluated on the cluster with the same evaluator and bar)
+- Machine-readable record: `benchmarks/sensitivity/spaces/phase1_step2a_extension_results.json`
+  (72 extension rows, job outcomes, combined plateau groups/outcomes, budget changes and final budgets;
+  built with `benchmarks/phase1_step2_record.py --extension-evaluation`; input hashes in `sources`)
+- Generated specs: `benchmarks/sensitivity/spaces/phase1_step2a_extension_specs.json`
+
+All **72 jobs COMPLETED** (exit `0:0`), no failures, timeouts, OOMs or cancellations; **492.47
+core-hours** (16 cores each). Evaluation summary: **72/72 present**, **66 gated**: **27 pass** /
+**39 fail** the bar, 0 missing; **6 `motorBike` reference: 0 pass**.
+
+#### Combined plateau outcome and final budgets
+
+The extension rule (declared before the runs) applied to the combined ordered levels: all three
+extended counts still had no globally settled level through the new largest tested level, so the
+rule takes the largest tested level for each and records that it was not settled.
+
+| Count | Combined levels | Smallest settled level | Final chosen | Change from original |
+|---|---|---|---|---|
+| `nSolveIter` | 30, 100, 200, 300, 400, 500 | none (largest not settled) | **500** | 300 -> 500 |
+| `nFeatureSnapIter` | 10, 15, 20, 25, 30 | none (largest not settled) | **30** | 20 -> 30 |
+| snap `nRelaxIter` | 5, 10, 15, 20 | 15 | **20** | unchanged |
+| layer `nRelaxIter` | 3, 15, 30, 60, 90, 120 | none (largest not settled) | **120** | 60 -> 120 |
+| `nLayerIter` | 50, 75, 150, 200 | 50 | **75** | unchanged |
+
+Per-geometry settled levels (`null` = never settled through the largest combined tested level) and
+the exact combined row values are in `phase1_step2a_extension_results.json`. Final selected budgets:
+
+```json
+{"snap": {"nSolveIter": 500, "nFeatureSnapIter": 30, "nRelaxIter": 20},
+ "layers": {"nRelaxIter": 120, "nLayerIter": 75}}
+```
+
+Still unsettled at the new largest levels is recorded as such (not a proven plateau); the original
+step-2(a) record is unchanged. The 24 step-2(b) specs were regenerated with these final budgets
+(`step2_specs(inputs, step2a_budgets=...)`, `benchmarks/sensitivity/spaces/phase1_step2b_specs.json`)
+and are **not submitted**; submission awaits the owner's go-ahead.
