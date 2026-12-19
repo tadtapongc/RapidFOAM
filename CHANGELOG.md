@@ -48,6 +48,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`sensitivity/notes/mesh_setting_from_zero_results.md`): 168 jobs (164 completed, 4 failed mesh
   outcomes), evaluation summary, anchor bar outcomes, repeat noise S/T, thin-stack r = 0.17
   conservative fallback and early solves. No rule, threshold or reference value changed.
+- Phase 1 step 2(a) results record (`sensitivity/spaces/phase1_step2a_results.json`), plateau
+  record builder (`benchmarks/phase1_step2_record.py`) with tests, and generated step-2(b) specs
+  (`sensitivity/spaces/phase1_step2b_specs.json`, provisional pending the extension): 252/252 jobs
+  completed; gated 95 pass / 136 fail; the pre-registered point-A plateau rule selected `nSolveIter`
+  300 / `nFeatureSnapIter` 20 / snap `nRelaxIter` 20 / layer `nRelaxIter` 60 / `nLayerIter` 75.
+  Owner-declared step-2(a) extension specs (`sensitivity/spaces/phase1_step2a_extension_specs.json`,
+  `phase1.step2a_extension_specs`) add higher levels for the three unsettled counts (72 runs, not
+  submitted). No rule, threshold or reference value changed.
 
 ### Changed
 - OpenCode harness cleanup: added repo-local slash commands for `release` and `study`

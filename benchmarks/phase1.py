@@ -60,6 +60,10 @@ STEP2_CAPS = (
     ("layer_nRelaxIter", "layers.nRelaxIter", (3, 15, 30, 60)),
     ("nLayerIter", "layers.nLayerIter", (50, 75, 150, 200)),
 )
+# Owner-declared step-2(a) extension (2026-12-19): higher levels only for the three counts
+# left unsettled by the revision-15 level grid. Recorded in the results log before any runs.
+STEP2A_EXTENSION_SOLVE_FEATURES = ((400, 20), (500, 20), (300, 25), (300, 30))
+STEP2A_EXTENSION_LAYER_NRELAX = (90, 120)
 STEP3_STACKS = ("A", "middle", "hardest")
 STEP7_VARIANTS = ("current_spalding", "current_nutk", "tutorial_spalding", "tutorial_nutk")
 STEP8_BENCHMARKS = PHASE1_BENCHMARKS
@@ -346,6 +350,38 @@ def step2_specs(inputs: Mapping[str, Any],
             name = f"p1_s2b_autogap_{'on' if extra else 'noextra'}_{bench}"
             specs.append(_entry(name, "2b", bench, "A", purpose="auto_gap setting",
                                 overrides=overrides, n_procs=16))
+    return specs
+
+
+def step2a_extension_specs(inputs: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Owner-declared step-2(a) extension (2026-12-19): 72 higher-level mesh-only runs.
+
+    Extends the single-count sweeps for the three counts left unsettled by revision 15:
+    nSolveIter 400/500 at nFeatureSnapIter 20, nFeatureSnapIter 25/30 at nSolveIter 300,
+    and layer nRelaxIter 90/120 with the other caps held at 200. Not part of step2_specs().
+    """
+    specs: list[dict[str, Any]] = []
+    for solve_iter, feature_iter in STEP2A_EXTENSION_SOLVE_FEATURES:
+        overrides = [ANCHORS["rapidfoam"], {
+            "snap": {"nSolveIter": solve_iter, "nFeatureSnapIter": feature_iter,
+                     "nRelaxIter": 200},
+            "layers": {"nRelaxIter": 200, "nLayerIter": 200},
+        }]
+        for bench in PHASE1_BENCHMARKS:
+            name = f"p1_s2a_solve{solve_iter}_feat{feature_iter}_{bench}"
+            specs.append(_entry(name, "2a_ext", bench, "A",
+                                purpose="iteration budgets extension", overrides=overrides,
+                                n_procs=16))
+    for level in STEP2A_EXTENSION_LAYER_NRELAX:
+        overrides = [ANCHORS["rapidfoam"], {
+            "snap": {"nRelaxIter": 200},
+            "layers": {"nRelaxIter": 200, "nLayerIter": 200},
+        }, {"layers": {"nRelaxIter": level}}]
+        for bench in PHASE1_BENCHMARKS:
+            name = f"p1_s2a_layer_nRelaxIter_{level}_{bench}"
+            specs.append(_entry(name, "2a_ext", bench, "A",
+                                purpose="iteration budgets extension", overrides=overrides,
+                                n_procs=16))
     return specs
 
 

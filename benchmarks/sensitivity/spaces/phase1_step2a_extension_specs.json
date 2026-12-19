@@ -1,0 +1,6221 @@
+{
+  "name": "phase1_step2a_extension_specs",
+  "date": "2026-12-19",
+  "plan": {
+    "revision": 15,
+    "tag": "mesh-setting-study-from-zero-v15"
+  },
+  "extension": {
+    "basis": "Owner-declared 2026-12-19 extension to step 2(a) for the three counts left unsettled by the revision-15 level grid; recorded in the results log before any extension runs.",
+    "levels_added": {
+      "nSolveIter": [
+        400,
+        500
+      ],
+      "nFeatureSnapIter": [
+        25,
+        30
+      ],
+      "layer_nRelaxIter": [
+        90,
+        120
+      ]
+    },
+    "rule": "Owner-declared extension (2026-12-19), recorded before any extension runs: apply the unchanged step-2(a) plateau rule and step-1 point-A thresholds T on the five metrics and 11 decision geometries to the combined ordered levels of the original sweep plus these higher levels (nSolveIter 400/500 at nFeatureSnapIter 20; nFeatureSnapIter 25/30 at nSolveIter 300; layer nRelaxIter 90/120 with the other caps at 200). Choose the next higher tested level after the smallest settled level, or the largest tested level and record it if none settled. The original step-2(a) record is unchanged."
+  },
+  "note": "72 mesh-only runs on all 12 geometries at point A with the RapidFOAM anchor and ESI main gate; generated with benchmarks/phase1.py step2a_extension_specs. Not submitted.",
+  "cases": [
+    {
+      "name": "p1_s2a_solve400_feat20_ahmed_0deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_0deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 400,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve400_feat20_ahmed_12_5deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_12_5deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 400,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve400_feat20_ahmed_25deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_25deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 400,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve400_feat20_ahmed_35deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_35deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 400,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve400_feat20_tyrrell026_freestream",
+      "step": "2a_ext",
+      "benchmark": "tyrrell026_freestream",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 400,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve400_feat20_tyrrell026_ground_h0112",
+      "step": "2a_ext",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 400,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve400_feat20_zerihan_double_datum_h0158",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_datum_h0158",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 400,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve400_feat20_zerihan_double_datum_h0395",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_datum_h0395",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 400,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve400_feat20_zerihan_double_low_h0395",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_low_h0395",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 400,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve400_feat20_windsor_squareback_nw",
+      "step": "2a_ext",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 400,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve400_feat20_ev_car",
+      "step": "2a_ext",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 400,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve400_feat20_motorbike",
+      "step": "2a_ext",
+      "benchmark": "motorbike",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 400,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve500_feat20_ahmed_0deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_0deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve500_feat20_ahmed_12_5deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_12_5deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve500_feat20_ahmed_25deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_25deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve500_feat20_ahmed_35deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_35deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve500_feat20_tyrrell026_freestream",
+      "step": "2a_ext",
+      "benchmark": "tyrrell026_freestream",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve500_feat20_tyrrell026_ground_h0112",
+      "step": "2a_ext",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve500_feat20_zerihan_double_datum_h0158",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_datum_h0158",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve500_feat20_zerihan_double_datum_h0395",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_datum_h0395",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve500_feat20_zerihan_double_low_h0395",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_low_h0395",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve500_feat20_windsor_squareback_nw",
+      "step": "2a_ext",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve500_feat20_ev_car",
+      "step": "2a_ext",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve500_feat20_motorbike",
+      "step": "2a_ext",
+      "benchmark": "motorbike",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 500,
+            "nFeatureSnapIter": 20,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat25_ahmed_0deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_0deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 25,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat25_ahmed_12_5deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_12_5deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 25,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat25_ahmed_25deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_25deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 25,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat25_ahmed_35deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_35deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 25,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat25_tyrrell026_freestream",
+      "step": "2a_ext",
+      "benchmark": "tyrrell026_freestream",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 25,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat25_tyrrell026_ground_h0112",
+      "step": "2a_ext",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 25,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat25_zerihan_double_datum_h0158",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_datum_h0158",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 25,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat25_zerihan_double_datum_h0395",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_datum_h0395",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 25,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat25_zerihan_double_low_h0395",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_low_h0395",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 25,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat25_windsor_squareback_nw",
+      "step": "2a_ext",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 25,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat25_ev_car",
+      "step": "2a_ext",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 25,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat25_motorbike",
+      "step": "2a_ext",
+      "benchmark": "motorbike",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 25,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat30_ahmed_0deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_0deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 30,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat30_ahmed_12_5deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_12_5deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 30,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat30_ahmed_25deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_25deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 30,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat30_ahmed_35deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_35deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 30,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat30_tyrrell026_freestream",
+      "step": "2a_ext",
+      "benchmark": "tyrrell026_freestream",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 30,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat30_tyrrell026_ground_h0112",
+      "step": "2a_ext",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 30,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat30_zerihan_double_datum_h0158",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_datum_h0158",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 30,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat30_zerihan_double_datum_h0395",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_datum_h0395",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 30,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat30_zerihan_double_low_h0395",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_low_h0395",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 30,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat30_windsor_squareback_nw",
+      "step": "2a_ext",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 30,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat30_ev_car",
+      "step": "2a_ext",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 30,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_solve300_feat30_motorbike",
+      "step": "2a_ext",
+      "benchmark": "motorbike",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nSolveIter": 300,
+            "nFeatureSnapIter": 30,
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_90_ahmed_0deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_0deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 90
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_90_ahmed_12_5deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_12_5deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 90
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_90_ahmed_25deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_25deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 90
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_90_ahmed_35deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_35deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 90
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_90_tyrrell026_freestream",
+      "step": "2a_ext",
+      "benchmark": "tyrrell026_freestream",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 90
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_90_tyrrell026_ground_h0112",
+      "step": "2a_ext",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 90
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_90_zerihan_double_datum_h0158",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_datum_h0158",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 90
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_90_zerihan_double_datum_h0395",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_datum_h0395",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 90
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_90_zerihan_double_low_h0395",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_low_h0395",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 90
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_90_windsor_squareback_nw",
+      "step": "2a_ext",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 90
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_90_ev_car",
+      "step": "2a_ext",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 90
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_90_motorbike",
+      "step": "2a_ext",
+      "benchmark": "motorbike",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 90
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_120_ahmed_0deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_0deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 120
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_120_ahmed_12_5deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_12_5deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 120
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_120_ahmed_25deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_25deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 120
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_120_ahmed_35deg",
+      "step": "2a_ext",
+      "benchmark": "ahmed_35deg",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 120
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_120_tyrrell026_freestream",
+      "step": "2a_ext",
+      "benchmark": "tyrrell026_freestream",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 120
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_120_tyrrell026_ground_h0112",
+      "step": "2a_ext",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 120
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_120_zerihan_double_datum_h0158",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_datum_h0158",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 120
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_120_zerihan_double_datum_h0395",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_datum_h0395",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 120
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_120_zerihan_double_low_h0395",
+      "step": "2a_ext",
+      "benchmark": "zerihan_double_low_h0395",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 120
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_120_windsor_squareback_nw",
+      "step": "2a_ext",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 120
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_120_ev_car",
+      "step": "2a_ext",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 120
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    },
+    {
+      "name": "p1_s2a_layer_nRelaxIter_120_motorbike",
+      "step": "2a_ext",
+      "benchmark": "motorbike",
+      "stack": "A",
+      "anchor": null,
+      "purpose": "iteration budgets extension",
+      "overrides": [
+        {
+          "mesh_params": {
+            "resolveFeatureAngle": 35,
+            "nCellsBetweenLevels": 3,
+            "minRefinementCells": 10
+          },
+          "feature_extract": {
+            "includedAngle": 140
+          },
+          "snap": {
+            "nSmoothPatch": 5,
+            "tolerance": 2.0,
+            "nSolveIter": 100,
+            "nRelaxIter": 10,
+            "nFeatureSnapIter": 10,
+            "explicitFeatureSnap": true,
+            "implicitFeatureSnap": true
+          },
+          "layers": {
+            "featureAngle": 170,
+            "slipFeatureAngle": 30,
+            "nGrow": 0,
+            "nSmoothSurfaceNormals": 3,
+            "nSmoothNormals": 3,
+            "nSmoothThickness": 20,
+            "maxFaceThicknessRatio": 0.5,
+            "maxThicknessToMedialRatio": 0.3,
+            "minMedialAxisAngle": 90,
+            "nBufferCellsNoExtrude": 0,
+            "nRelaxIter": 15,
+            "nLayerIter": 75,
+            "two_pass": true,
+            "nRelaxedIter": 20,
+            "min_thickness_ratio": 0.35,
+            "detectExtrusionIsland": true
+          },
+          "mesh_quality": {
+            "maxNonOrtho": 65,
+            "maxBoundarySkewness": 20,
+            "maxInternalSkewness": 4,
+            "maxConcave": 80,
+            "minVol": 1e-13,
+            "minTetQuality": 1e-15,
+            "minDeterminant": 0.001,
+            "minFaceWeight": 0.05,
+            "minVolRatio": 0.01,
+            "minTwist": 0.02,
+            "nSmoothScale": 4,
+            "errorReduction": 0.75,
+            "layering_relaxed": {
+              "maxNonOrtho": 65,
+              "maxBoundarySkewness": 22,
+              "maxInternalSkewness": 5,
+              "maxConcave": 82,
+              "minFaceWeight": 0.05
+            }
+          }
+        },
+        {
+          "snap": {
+            "nRelaxIter": 200
+          },
+          "layers": {
+            "nRelaxIter": 200,
+            "nLayerIter": 200
+          }
+        },
+        {
+          "layers": {
+            "nRelaxIter": 120
+          }
+        }
+      ],
+      "n_procs": 16,
+      "mesh_only": true,
+      "end_time": null,
+      "custom": null,
+      "slurm": {},
+      "monitor": {}
+    }
+  ]
+}
