@@ -141,10 +141,6 @@ Shared current snap/layer budgets in `DEFAULT_CONFIG` and all presets: `snap.nSo
   `maxGlobalCells` reaching its cap means snappy stopped marking cells partway through
   refinement, so the mesh is not what the settings describe.
 
-> Contradiction: the Conventions section of [README.md](../../README.md) states the case copy in
-> `constant/triSurface` is always ASCII, while `geometry/stl.py` (`copy_stl`) documents and
-> implements preserving binary inputs as binary with a safe header. The code is authoritative.
-
 ## Glossary
 
 | Term | Meaning |

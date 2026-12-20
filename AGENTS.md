@@ -1,6 +1,6 @@
 # AGENTS.md — RapidFOAM
 
-Instructions for AI coding agents (OpenCode).
+Instructions for AI coding agents.
 
 STL + JSON config → runnable OpenFOAM **v2606** external-aero case (snappyHexMesh +
 simpleFoam, k-ω SST), plus post-processing and **RapidFOAM Studio** (FastAPI/JS web app and
@@ -14,14 +14,14 @@ Read, as needed:
    how-tos. Read the relevant page before changing a module.
 2. [README.md](README.md) — user docs and the full configuration table.
 3. [CHANGELOG.md](CHANGELOG.md) `[Unreleased]` — what changed recently.
-4. [benchmarks/README.md](benchmarks/README.md) and
-   `benchmarks/sensitivity/notes/mesh_setting_from_zero.md` — the validation suite and the
-   mesh-setting study (approved plan, pre-registered rules; do not edit reference values or pass rules
-   after seeing a result). Plan revision 15 (2026-12-18), pre-registered at tag
-   `mesh-setting-study-from-zero-v15`; Phase 1 step 1 was approved and submitted 2026-12-18 (168 jobs),
-   later steps await their own go-aheads, and open decisions are listed in its §12.
-   `benchmarks/check_plan.py` checks plan-artifact consistency. Finished studies are in
-   `benchmarks/sensitivity/archive/`.
+4. [benchmarks/README.md](benchmarks/README.md) — the validation suite, scoring method, and
+   research rules. Validation benchmark reference data and tolerances are fixed before runs;
+   recorded results are never rewritten. The mesh-setting study plan (revision 15, tag
+   `mesh-setting-study-from-zero-v15`), its results log (`benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md`),
+   and finished studies in `benchmarks/sensitivity/archive/` are historical records; on
+   2026-12-20 the owner relaxed the old research-method freeze rules, so read the newest handoff
+   for current product-tuning work and owner-approved method. `benchmarks/check_plan.py` checks
+   plan-artifact consistency.
 
 The owner's live session state (running jobs, next steps) is kept outside git in dated handoffs:
 `.handoffs/YYYY-MM-DD-<topic>.md`. Before starting, read the newest `.md` in `.handoffs/` (if
@@ -40,8 +40,8 @@ branch, job and remote state before acting on them.
 npm ci && npm test                                              # JSDOM front-end tests (needs Node >= 18)
 ```
 
-- 32 tests skip on Windows, mostly shell scripts ("Requires Linux bash") — CI runs them on Ubuntu.
-  Expect 1,153 Python tests and 182 JS tests (2026-12-18).
+- Shell-script tests skip on Windows ("Requires Linux bash"); CI runs them on Ubuntu. Run both
+  full suites rather than relying on fixed test counts.
 - OpenFOAM is not installed locally; nothing here can run a real mesh/solve. Verify
   generation with tests, dry runs and goldens; real runs happen on the SLURM cluster.
 
@@ -52,7 +52,8 @@ npm ci && npm test                                              # JSDOM front-en
   `core` imports nothing internal except `config`. Fix the dependency (move shared code
   to `core/`); never add entries to `KNOWN_DEBT`/`CONTEXT_DEBT`.
 - **Single sources of truth** — change values only here:
-  defaults → `config.DEFAULT_CONFIG`; presets → `meshing/presets.py`;
+  universal defaults → `config.DEFAULT_CONFIG`; fidelity presets → `meshing/presets.py`;
+  mesh/domain/layer derivation defaults → `meshing/{domain,params,sizing,grading,ground_gap,layers}.py`;
   snappy quality limits → `meshing/quality.py`; case-config reading →
   `core/caseconfig.py` (never parse `case_config.json` ad hoc);
   monitor logic → `runtime/convergence_monitor.py`.
@@ -92,11 +93,12 @@ npm ci && npm test                                              # JSDOM front-en
 - `configs/config.json` is the config the Studio loads first: keep its `stl_files` empty,
   Slurm settings generic (no institution-specific QoS/paths; club specifics live in `.rapidfoam-cluster.json`
   profiles), and every optional key either documented or `_`-prefixed (inactive).
-- Benchmarks and the mesh-setting study: `benchmarks/sensitivity/notes/mesh_setting_from_zero.md` is the
-  pre-registered plan (revision 15, 2026-12-18; Phase 1 step 1 submitted 2026-12-18, later steps await
-  go-ahead; `benchmarks/check_plan.py` checks plan-code consistency). Never change a rule,
-  threshold or reference value after seeing a result; record every run. Finished studies live in
-  `benchmarks/sensitivity/archive/` (still loadable by name). The team EV car (`benchmarks/ev_car`) is
+- Benchmarks and research: validation benchmark reference data and tolerances are fixed before
+  runs; record every outcome and never rewrite recorded results. The mesh-setting plan
+  (revision 15) and results log are historical records; the owner relaxed the old
+  research-method freeze rules on 2026-12-20, so follow the newest handoff for current work and
+  owner-approved method. `benchmarks/check_plan.py` checks plan-code consistency. Finished
+  studies live in `benchmarks/sensitivity/archive/` (still loadable by name). The team EV car (`benchmarks/ev_car`) is
   **private**: never commit or publish its STL — only its SHA-256 and measured numbers.
 - Commits: conventional style (`feat(meshing): ...`, `fix(postproc): ...`, `docs: ...`). Releases ship
   from annotated `v*` tags on `main` (`.github/workflows/release.yml`; `dev` branch was retired 2026-12-16).

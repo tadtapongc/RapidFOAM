@@ -205,8 +205,8 @@ python read_forces.py --json    # one machine-readable verdict for forces, conve
 
 **The code itself is tested:**
 
-- **500+ Python tests** and **~90 browser (JSDOM) tests**, run in CI on Windows and Ubuntu with
-  Python 3.9–3.14, plus ruff linting and a 65 % coverage gate.
+- **Full Python and JSDOM test suites**, run in CI on Windows and Ubuntu with Python 3.9–3.14,
+  plus ruff linting and a 65 % coverage gate.
 - **Golden snapshots** pin the generated `blockMeshDict`, `snappyHexMeshDict`, run scripts and
   config byte for byte, so any change to generated output is caught and has to be a deliberate decision.
 - **Architecture test** stops case generation and result measurement from depending on each other.
@@ -414,8 +414,11 @@ and a convergence verdict.
 
 Keys starting with `_` are comments and are ignored. An `overrides` block is merged last. Every
 value is validated on load, so out-of-range settings fail immediately instead of deep inside
-OpenFOAM. The complete default set is `DEFAULT_CONFIG` in
-[`src/rapidfoam/config.py`](src/rapidfoam/config.py).
+OpenFOAM. Universal defaults live in `DEFAULT_CONFIG` in
+[`src/rapidfoam/config.py`](src/rapidfoam/config.py); fidelity presets live in
+[`src/rapidfoam/meshing/presets.py`](src/rapidfoam/meshing/presets.py), and geometry-derived
+mesh/domain/layer defaults are derived under `src/rapidfoam/meshing/` (see
+[wiki architecture](wiki/pages/architecture.md)).
 
 | Parameter | Type | Description | Default |
 | :--- | :--- | :--- | :--- |
@@ -493,16 +496,18 @@ there only as commented-out blocks; all are still validated.
 
 | Preset | Base cell* | Surface levels | Edge level | Layers | y+ target | Max iterations | Measured cells** | Measured wall time** |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `fast` | L / 28 | 3–4 | 4 | 8 | ~30 | 1600 | 0.5–1.2 M (≈1 m models); 1.66 M (DrivAer half-car) | 6–20 min on 16 cores; 45 min on 32 cores (DrivAer half-car) |
+| `fast` | L / 28 | 3–4 | 4 | 8 | ~30 | 1600 | 0.5–1.9 M measured | 6–50 min measured |
 | `standard` | L / 30 | 4–5 | 6 | 8 | ~30 | 2500 | 3.5–8.4 M (Tyrrell wing); 21.8 M (DrivAer) | 1.0–2.1 h on 16 cores; 14.9 h on 32 cores |
 | `fine` | L / 37.5 | 4–5 | 7 | 20 | ~1 | 2500 | not measured yet | not measured yet |
 
-\* L = longest STL extent (0.15 / 0.10 / 0.08 m for a ~3 m car). \*\* From the stage 1 preset runs
-in [`benchmarks/README.md` §9](benchmarks/README.md#9-sensitivity-studies): Ahmed body and Tyrrell 026
-wing (≈1 m models) and the full-size DrivAer notchback. Cell count grows with geometry size and
-detail, and wall time also with cores and convergence, so treat these as examples, not a prediction.
-The earlier estimates in this table (~9–13 M cells and ~1–2 h for `standard` on a full car) were
-not based on runs and were too low.
+\* L = longest STL extent (0.15 / 0.10 / 0.08 m for a ~3 m car). \*\* Ranges come from
+`FIDELITY_PRESETS` in [`src/rapidfoam/meshing/presets.py`](src/rapidfoam/meshing/presets.py);
+calibration evidence is in the preset comments and
+[`benchmarks/README.md` §9](benchmarks/README.md#9-sensitivity-studies): `fast` was rebuilt in
+`search_fast_r2`, `standard` uses Stage 1 measured runs, and `fine` has no plain-preset measured
+run yet. Cell count grows with geometry size and detail, and wall time also with cores and
+convergence, so treat these as examples, not predictions. The earlier estimates in this table
+(~9–13 M cells and ~1–2 h for `standard` on a full car) were not based on runs and were too low.
 
 ---
 
@@ -647,7 +652,8 @@ also write `forces_<part>`, shown as the per-component build-up table in the Stu
 ## Conventions
 
 - **Units and format:** STL in metres, ASCII or binary (one part per binary file; the case copy in
-  `constant/triSurface` is always ASCII). To scale a millimetre export:
+  `constant/triSurface` stays binary for binary inputs, with its 80-byte header replaced by a
+  non-`solid` label; ASCII inputs stay ASCII). To scale a millimetre export:
   `surfaceTransformPoints -scale '(0.001 0.001 0.001)' in.stl out.stl`.
 - **Axes (FSAE default):** flow `-z`, height `+y` (downforce `-y`), lateral `x`, symmetry at `x = 0`.
   Other orientations work by setting `flow.direction`, `outputs.drag_axis` and
