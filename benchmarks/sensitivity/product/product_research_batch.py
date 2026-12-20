@@ -21,6 +21,11 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+
+
+def _write_lf(path, text):
+    with Path(path).open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
 from typing import Any, Mapping
 
 PRODUCT_BUDGETS: dict[str, Any] = {
@@ -237,7 +242,7 @@ def manifest_document(repo: Path, batch: str) -> dict[str, Any]:
 def cmd_specs(args: argparse.Namespace) -> int:
     doc = manifest_document(args.repo, args.batch)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+    _write_lf(args.out, json.dumps(doc, indent=2) + "\n")
     print(f"wrote {args.out}: {len(doc['cases'])} cases")
     if args.batch in ("layer_screen", "followup"):
         for label in doc["alternatives"]:
@@ -256,7 +261,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
     cases_root = args.cases_root
     cases_root.mkdir(parents=True, exist_ok=True)
     manifest_path = cases_root.parent / f"{cases_root.name}_manifest.json"
-    manifest_path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+    _write_lf(manifest_path, json.dumps(doc, indent=2) + "\n")
     tmp_project = Path(tempfile.mkdtemp(prefix="rf_product_project_"))
     try:
         (tmp_project / "configs").mkdir(parents=True)
@@ -382,7 +387,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     doc = manifest_document(repo, args.batch)
     report = phase1.evaluate_step(doc["cases"], args.cases_root)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
+    _write_lf(args.out, json.dumps(report, indent=2) + "\n")
     summary = dict(report["summary"])
     summary.pop("failed_cases", None)
     print(f"wrote {args.out}: {json.dumps(summary)}")

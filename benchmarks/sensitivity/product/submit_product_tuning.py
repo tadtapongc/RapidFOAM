@@ -9,6 +9,12 @@ import sys
 import time
 from pathlib import Path
 
+
+def _write_lf(path, text):
+    with Path(path).open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+
+
 PREFIX = "p1_prod_tune_"
 
 
@@ -34,7 +40,7 @@ def read_existing(out: Path) -> dict[str, str]:
 
 def write_map(out: Path, existing: dict[str, str]) -> None:
     lines = [f"{name}\t{jid}" for name, jid in sorted(existing.items())]
-    out.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8", newline="\n")
+    _write_lf(out, "\n".join(lines) + ("\n" if lines else ""))
 
 
 def find_existing(name: str) -> str | None:

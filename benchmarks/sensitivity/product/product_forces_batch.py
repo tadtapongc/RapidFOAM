@@ -19,6 +19,12 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+
+def _write_lf(path, text):
+    with Path(path).open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+
+
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
@@ -86,7 +92,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
     cases_root = args.cases_root
     cases_root.mkdir(parents=True, exist_ok=True)
     manifest_path = cases_root.parent / f"{cases_root.name}_manifest.json"
-    manifest_path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+    _write_lf(manifest_path, json.dumps(doc, indent=2) + "\n")
     tmp_project = Path(tempfile.mkdtemp(prefix="rf_product_project_"))
     try:
         (tmp_project / "configs").mkdir(parents=True)
@@ -212,7 +218,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     doc = manifest_document(repo)
     report = phase1.evaluate_step(doc["cases"], args.cases_root)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
+    _write_lf(args.out, json.dumps(report, indent=2) + "\n")
     summary = dict(report["summary"])
     summary.pop("failed_cases", None)
     print(f"wrote {args.out}: {json.dumps(summary)}")
@@ -237,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "specs":
         doc = manifest_document(args.repo)
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+        _write_lf(args.out, json.dumps(doc, indent=2) + "\n")
         print(f"wrote {args.out}: {len(doc['cases'])} cases")
         return 0
     if args.cmd == "generate":
