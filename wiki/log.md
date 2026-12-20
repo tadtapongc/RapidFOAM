@@ -63,3 +63,8 @@ Approved lint fixes: updated `benchmarks-and-research` with v1.12.0 / tuning-rou
 the `[1.12.0]` changelog reference, trimmed duplicated product numbers to link the product note,
 added `layers.featureAngle=60` and `layers.min_thickness_ratio=1.0` to `domain-conventions`, and
 refreshed the stale current-status note at the top of `benchmarks/README.md`.
+
+## [2026-12-20] auto | Clarify that repo files count as wiki sources
+
+Updated `wiki/AGENTS.md` (from the `llm-wiki` template): sources may be repo files (code, tests,
+configs, README, AGENTS.md), `raw/...` paths, or URLs; `raw/` is for ingested external material.
