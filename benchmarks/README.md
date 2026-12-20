@@ -9,11 +9,15 @@ research-method freeze rules and asked for continued empirical research; the new
 `.handoffs/` records current product-tuning work and the owner-approved method. Product mesh
 budgets shipped in commit `a87f208` are `snap.nSolveIter` 300, `snap.nFeatureSnapIter` 20,
 `snap.nRelaxIter` 20, `layers.nRelaxIter` 15, `layers.nLayerIter` 75 (superseding the plan's
-selected 500/30/20/120/75). The 2026-12-20 auto-gap batch (24 cases) and layer-control screen
-(90 cases) were evaluated; the 110-case follow-up validation batch was submitted and running at
-the handoff snapshot (44 completed, 2 running, 64 pending at 11:34 +07). See the newest handoff
-for active jobs and next steps. Historical §9 (sensitivity studies) and §10 (preset-rebuild plan)
-are in [README-history.md](README-history.md).
+selected 500/30/20/120/75); the adopted product layer defaults `layers.featureAngle` 60 and
+`layers.min_thickness_ratio` 1.0 shipped in `f62debc` and were released as v1.12.0. Product
+research completed and recorded: auto-gap 24 cases, layer-control screen 90, follow-up
+validation 110 (92 pass / 18 fail), held-back validation 29 (baseline 1/6 vs `fa60_mtr1` 4/6),
+force validation 6 solves; summary in `sensitivity/notes/product_mesh_tuning_2026-12-20.md`.
+Tuning round 2 (36 mesh-only cases on the remaining failures and guard geometries) was submitted
+2026-12-20 and was 35 pending / 1 running at 20:27; see the newest handoff for active jobs and
+next steps. Historical §9 (sensitivity studies) and §10 (preset-rebuild plan) are in
+[README-history.md](README-history.md).
 
 This report checks RapidFOAM's simulations against real wind-tunnel measurements. It has two parts:
 

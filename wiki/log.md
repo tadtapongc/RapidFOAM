@@ -56,3 +56,10 @@ Copied the product-tuning batch generators and submission helpers into
 `benchmarks/sensitivity/product/` and wrote `benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md`
 (summary of the five batches, adopted `fa60_mtr1` settings, force validation and remaining
 failures); updated CHANGELOG `[Unreleased]` and the benchmarks-and-research page.
+
+## [2026-12-20] lint | Fix stale status references and missing layer defaults
+
+Approved lint fixes: updated `benchmarks-and-research` with v1.12.0 / tuning-round-2 status and
+the `[1.12.0]` changelog reference, trimmed duplicated product numbers to link the product note,
+added `layers.featureAngle=60` and `layers.min_thickness_ratio=1.0` to `domain-conventions`, and
+refreshed the stale current-status note at the top of `benchmarks/README.md`.

@@ -51,7 +51,10 @@ preset table; `apply_fidelity_preset` fills only unset fields.
 Shared current snap/layer budgets in `DEFAULT_CONFIG` and all presets: `snap.nSolveIter = 300`,
 `snap.nFeatureSnapIter = 20`, `snap.nRelaxIter = 20`, `layers.nRelaxIter = 15`,
 `layers.nLayerIter = 75`, `nCellsBetweenLevels = 3`; `resolveFeatureAngle` is 35° for `fast`/
-`standard` and 30° for `fine`. `standard` is the default when `fidelity` is unset.
+`standard` and 30° for `fine`. Shared layer defaults also include `layers.featureAngle = 60` and
+`layers.min_thickness_ratio = 1.0` (product follow-up, 2026-12-20; see
+[Benchmarks and research](benchmarks-and-research.md)). `standard` is the default when
+`fidelity` is unset.
 
 - `fine` is a wall-resolved **y+ ≈ 1** tier with Spalding wall functions. It relaxes the
   layering-pass gate only: `layering_relaxed` adds `minDeterminant 1e-6`, `minVol 1e-20`,
@@ -100,6 +103,9 @@ Shared current snap/layer budgets in `DEFAULT_CONFIG` and all presets: `snap.nSo
 - `layers.ground_layers` is off by default (`ground_n_layers` 2); `layers.two_pass` is on by
   default: pass 1 castellates/snaps, pass 2 layers with a separate bounded gate
   (`system/snappyHexMeshDict_layering`) so the final mesh is judged against that gate.
+- `layers.featureAngle` defaults to **60** (snappy tutorial value; changed from 170) and
+  `layers.min_thickness_ratio` defaults to **1.0** (all-or-nothing full-first-layer gate;
+  changed from 0.35) — the 2026-12-20 product follow-up choice.
 - Layer coverage tiers: **≥ 90 % healthy**, **50–90 % partial** (normal on complex geometry),
   **< 50 % dropout**. A full stack below 70 % of requested thickness warns separately.
   `max_stack_m` caps total layer-stack thickness.

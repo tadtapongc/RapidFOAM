@@ -87,34 +87,20 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
     the extra gap-refinement level as an engineering preference; the 2(b) comparison would be
     run/recorded, and if the rule selects no-extra-level the owner decision takes precedence
     and is recorded as an engineering judgement.
-  - **Product-focused follow-up (2026-12-20):** the auto-gap batch (24 cases) completed and was
-    evaluated — `on` vs `noextra` metric-identical on all 12 geometries; the layer-control screen
-    (90 cases) completed and was evaluated (67 pass / 23 fail; individual winners
-    `featureAngle=60`, `feature_angle_pair 30/150`, `min_thickness_ratio=1.0`,
-    `detectExtrusionIsland=false`); the 110-case follow-up validation batch completed (110/110)
-    and was evaluated (`sensitivity/spaces/product_followup_evaluation_2026-12-20.json`):
-    110 gated, 92 pass / 18 fail, baseline 8/11. `fa60_mtr1` (`layers.featureAngle=60`,
-    `layers.min_thickness_ratio=1.0`) selected — 10/11 pass, fixes `zerihan_double_datum_h0395`
-    skewness (13.77 → 0) and `zerihan_double_low_h0395` illegal faces with no pass losses; only
-    `tyrrell026_freestream` still fails (1 illegal face). Shipped in `config.DEFAULT_CONFIG`
-    with goldens regenerated. Held-back validation (29 mesh-only cases,
-    `sensitivity/spaces/product_validation_evaluation_2026-12-20.json`): baseline 1/6 vs
-    `fa60_mtr1` 4/6 on six held-back geometries (tyrrell h0224/h0448, wheeled Windsor, NACA
-    0012, NACA 4412, DrivAer) — gains on tyrrell h0224/h0448 and NACA 4412, no losses; wheeled
-    Windsor and DrivAer still fail as at baseline. The untested `fa60_mtr1` +
-    `detectExtrusionIsland=false` combination scored 10/11 (still 1 illegal face on tyrrell
-    freestream) and was not adopted. Force validation (6 full solves, fixed 1,600 iterations,
-    `sensitivity/spaces/product_forces_evaluation_2026-12-20.json`): all runs completed/converged
-    and usable; `fa60_mtr1` lowered Cd on Ahmed 25° (0.3159 → 0.3092), Tyrrell ground h0112
-    (0.07695 → 0.07544) and Zerihan datum h0395 (0.2377 → 0.2237), with small Cl changes
-    (Ahmed −0.4159 → −0.3838, Tyrrell 1.1328 → 1.1292, Zerihan 1.8275 → 1.7822).
-- **Current shipped budgets differ from rule-selected budgets:** `CHANGELOG.md [Unreleased]`
-  records an owner decision updating `snap.nSolveIter=300`, `snap.nFeatureSnapIter=20`,
-  `snap.nRelaxIter=20`, `layers.nRelaxIter=15`, `layers.nLayerIter=75` in `DEFAULT_CONFIG` and
-  presets, regenerating goldens, and stopping further study submissions so existing study
-  artifacts remain the historical record. The code in `config.py` and `presets.py` reflects
-  those shipped values. The product follow-up decision additionally ships
-  `layers.featureAngle=60` and `layers.min_thickness_ratio=1.0` in `config.DEFAULT_CONFIG`.
+  - **Product-focused follow-up (2026-12-20):** see
+    `sensitivity/notes/product_mesh_tuning_2026-12-20.md` for the batch summary and decisions
+    (auto-gap 24, layer screen 90, follow-up 110, held-back validation 29, force validation 6;
+    reports in `sensitivity/spaces/product_*_evaluation_2026-12-20.json`). `fa60_mtr1`
+    (`layers.featureAngle=60`, `layers.min_thickness_ratio=1.0`) selected and shipped; released
+    as v1.12.0 (tag `v1.12.0`, commit `b434812`). Tuning round 2 (36 mesh-only cases on the
+    remaining failures and guard geometries) was submitted 2026-12-20 and was 35 pending /
+    1 running at 20:27; results are not yet evaluated (see newest handoff).
+- **Shipped budgets:** the owner stopped further formal-study submissions and set
+  `snap.nSolveIter=300`, `snap.nFeatureSnapIter=20`, `snap.nRelaxIter=20`,
+  `layers.nRelaxIter=15`, `layers.nLayerIter=75` in `DEFAULT_CONFIG` and presets (CHANGELOG
+  `[1.12.0]`); existing study artifacts remain the historical record. The product follow-up
+  additionally ships `layers.featureAngle=60` and `layers.min_thickness_ratio=1.0` in
+  `config.DEFAULT_CONFIG`.
 
 > Contradiction: the plan header still says "no Phase 1 steps 2-10 or Phase 2 or later
 > production run has started" and only step 1 was submitted, while the results log and
