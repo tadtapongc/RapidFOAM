@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-20
+
 ### Added
 - Benchmarks `ev_car` (the team's EV half car, private geometry pinned by SHA-256, cost-only budget
   case) and `motorbike` (OpenFOAM v2606 tutorial `motorBike`, converted from its OBJ, cost-only
