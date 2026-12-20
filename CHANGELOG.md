@@ -78,6 +78,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `fa60_mtr1` + `detectExtrusionIsland=false` scored 10/11 on the decision geometries (still 1
   illegal face on `tyrrell026_freestream`; zerihan-low coverage 0.8004, borderline) so it was
   not adopted. Report: `benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json`.
+- Force validation of `fa60_mtr1` vs baseline (6 full solves at point A, fixed 1,600 iterations,
+  `ahmed_25deg`, `tyrrell026_ground_h0112`, `zerihan_double_datum_h0395`): all runs completed or
+  converged and usable. `fa60_mtr1` lowered Cd on all three (Ahmed 0.3159 → 0.3092,
+  Tyrrell 0.07695 → 0.07544, Zerihan 0.2377 → 0.2237) and changed Cl only slightly (Ahmed
+  −0.4159 → −0.3838, Tyrrell 1.1328 → 1.1292, Zerihan 1.8275 → 1.7822); baseline Zerihan
+  remains the only mesh-bar failure. Report:
+  `benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json`.
 - Mesh quality budgets updated from the study data (owner decision): `snap.nSolveIter` 300,
   `snap.nFeatureSnapIter` 20, `snap.nRelaxIter` 20, `layers.nRelaxIter` 15, `layers.nLayerIter` 75.
   `config.DEFAULT_CONFIG` and the `fast`/`standard` presets updated; `fine` already matched. Golden

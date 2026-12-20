@@ -42,3 +42,10 @@ Recorded the 29-case validation batch in
 passed 4/6 held-back geometries vs baseline 1/6 with no losses (wheeled Windsor and DrivAer
 still fail); `fa60_mtr1` + `detectExtrusionIsland=false` scored 10/11 on the decision
 geometries and was not adopted.
+
+## [2026-12-20] auto | Record product force validation
+
+Recorded the 6-solve force validation in
+`benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json`: all runs completed or
+converged and usable; `fa60_mtr1` lowered Cd on all three geometries (Ahmed 25°, Tyrrell ground
+h0112, Zerihan datum h0395) with small Cl changes.

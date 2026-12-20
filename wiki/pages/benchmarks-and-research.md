@@ -1,6 +1,6 @@
 # Benchmarks and research
 
-_Updated: 2026-12-20 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
+_Updated: 2026-12-20 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
 
 ## Validation benchmark suite
 
@@ -101,7 +101,11 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
     0012, NACA 4412, DrivAer) — gains on tyrrell h0224/h0448 and NACA 4412, no losses; wheeled
     Windsor and DrivAer still fail as at baseline. The untested `fa60_mtr1` +
     `detectExtrusionIsland=false` combination scored 10/11 (still 1 illegal face on tyrrell
-    freestream) and was not adopted.
+    freestream) and was not adopted. Force validation (6 full solves, fixed 1,600 iterations,
+    `sensitivity/spaces/product_forces_evaluation_2026-12-20.json`): all runs completed/converged
+    and usable; `fa60_mtr1` lowered Cd on Ahmed 25° (0.3159 → 0.3092), Tyrrell ground h0112
+    (0.07695 → 0.07544) and Zerihan datum h0395 (0.2377 → 0.2237), with small Cl changes
+    (Ahmed −0.4159 → −0.3838, Tyrrell 1.1328 → 1.1292, Zerihan 1.8275 → 1.7822).
 - **Current shipped budgets differ from rule-selected budgets:** `CHANGELOG.md [Unreleased]`
   records an owner decision updating `snap.nSolveIter=300`, `snap.nFeatureSnapIter=20`,
   `snap.nRelaxIter=20`, `layers.nRelaxIter=15`, `layers.nLayerIter=75` in `DEFAULT_CONFIG` and
