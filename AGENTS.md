@@ -9,8 +9,9 @@ FSAE team.
 
 Read, as needed:
 
-1. [docs/KNOWLEDGE_BASE.md](docs/KNOWLEDGE_BASE.md) — architecture, data flow, module contracts,
-   gotchas, how-tos. Read the section for a module before changing it.
+1. [wiki/AGENTS.md](wiki/AGENTS.md) and [wiki/index.md](wiki/index.md) — compiled project
+   knowledge: architecture, data flow, module contracts, domain conventions, gotchas, and
+   how-tos. Read the relevant page before changing a module.
 2. [README.md](README.md) — user docs and the full configuration table.
 3. [CHANGELOG.md](CHANGELOG.md) `[Unreleased]` — what changed recently.
 4. [benchmarks/README.md](benchmarks/README.md) and
@@ -115,17 +116,3 @@ npm ci && npm test                                              # JSDOM front-en
 - Report honestly: say what was verified (tests, dry run, Studio check) and what was not
   (OpenFOAM is not installed locally; real meshes and solves run on the cluster).
 - Give a clear recommendation for every decision you put to the owner.
-
-## Agent skills
-
-### Issue tracker
-
-Issues and specs live in GitHub Issues on `tadtapongc/RapidFOAM` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Default canonical vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.

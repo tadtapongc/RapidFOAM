@@ -107,3 +107,9 @@ npm-debug.log*
 Thumbs.db
 .DS_Store
 .mypy_cache/
+
+# ============================================================
+# Project wiki
+# ============================================================
+# **/log.* above must not hide the tracked wiki log
+!wiki/log.md

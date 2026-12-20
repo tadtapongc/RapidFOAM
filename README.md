@@ -681,7 +681,8 @@ RapidFOAM/
 ├── packaging/         # PyInstaller spec, Velopack desktop builder, app icons
 ├── tests/             # unit, regression, golden-snapshot and architecture tests; js/ for the front end
 ├── benchmarks/        # validation cases, reference data, recorded results
-├── docs/              # KNOWLEDGE_BASE.md and Studio screenshots
+├── docs/              # Studio screenshots and posters
+├── wiki/              # compiled project knowledge (agents; start with wiki/index.md)
 ├── configs/           # generic starter config (config.json) and templates
 ├── stl/, cases/       # your geometry and generated cases (git-ignored)
 ├── setup_case.py, read_forces.py, run_app.bat, run_app.sh
@@ -702,8 +703,8 @@ Shell-script tests are skipped on Windows and run in CI on Ubuntu. If you change
 purpose, regenerate the snapshots with `python tests/golden/regenerate.py` and review
 `git diff tests/golden` before committing.
 
-How the code fits together, the design rules and step-by-step recipes for common changes:
-**[docs/KNOWLEDGE_BASE.md](docs/KNOWLEDGE_BASE.md)**. Release history: [CHANGELOG.md](CHANGELOG.md).
+How the code fits together, design rules, and current verified conventions:
+**[wiki/index.md](wiki/index.md)**. Release history: [CHANGELOG.md](CHANGELOG.md).
 
 ## Security & Release Verification
 

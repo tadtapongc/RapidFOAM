@@ -233,7 +233,7 @@ What stands out:
 - The **stilts**, where snappy's layers collapse, get nearly twice the layers (6.2 against 3.2),
   and their in-band share rises from 32 % to 72 %. The body, already near target, barely changes.
 - **Concave cells fall by 7.5 ×.** snappy's 2:1 refinement steps are the usual source of these
-  (`KNOWLEDGE_BASE.md` §5).
+  ([domain conventions](../../../wiki/pages/domain-conventions.md)).
 - **Max skewness is higher** (3.95 against 3.33). Both are below checkMesh's limit of 4.
 
 ### Stage 1: Tyrrell h/c 0.112 and Ahmed 25° at `standard`, mesh only (2026-12-13)
