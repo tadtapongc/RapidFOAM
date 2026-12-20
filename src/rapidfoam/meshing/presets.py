@@ -10,7 +10,7 @@ from typing import Any, Callable
 
 FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
     "fast": {
-        # Quick look. Rebuilt in search_fast_r2 (c09, benchmarks/README.md §10): tuning 12.89 vs old 16.43,
+        # Quick look. Rebuilt in search_fast_r2 (c09, benchmarks/README-history.md §10): tuning 12.89 vs old 16.43,
         # held-back 12.93 (zero flagged families); DrivAer half-car 2.01 M cells and 53 min on 32 cores
         # (68.3 % layers); FSAE EV half-car 1.92 M cells, 91.2 % layers, converged at iter 998.
         # The older 1.66 M / 0.74 h / 69.3 % figures were confounded by the node type (plan §4).
@@ -71,7 +71,7 @@ FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
         },
     },
     "standard": {
-        # Default. Measured (benchmarks/README.md §9, stage 1): 3.5-8.4 M cells and 1.0-2.1 h on 16 cores
+        # Default. Measured (benchmarks/README-history.md §9, stage 1): 3.5-8.4 M cells and 1.0-2.1 h on 16 cores
         # for the Tyrrell wing; 21.8 M cells and 14.9 h on 32 cores for the full DrivAer car.
         "desc": "Balanced accuracy and speed for FSAE aero",
         "cell_estimate": "3.5-22 M cells measured",
@@ -125,12 +125,12 @@ FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
                 "Stage 1 measured: Ahmed 25° C_D −0.9 %; Tyrrell wing 3.5–8.4 M cells (1–2 h on 16c); "
                 "DrivAer full car 21.8 M cells (14.9 h on 32c, above the rebuild target budget)."
             ),
-            "source": "benchmarks/README.md §9–§10",
+            "source": "benchmarks/README-history.md §9–§10",
         },
     },
     "fine": {
         # Wall-resolved low-Re tier. No plain-preset run has finished yet, so there is no measured
-        # cell count or run time (benchmarks/README.md §9).
+        # cell count or run time (benchmarks/README-history.md §9).
         "desc": "Wall-resolved tier (y+ ~ 1 first cell, fine near-wall stack); "
                 "pair with a low-Re-consistent wall treatment and validate",
         "cell_estimate": "not measured yet",
@@ -195,7 +195,7 @@ FIDELITY_PRESETS: dict[str, dict[str, Any]] = {
                 "No plain-preset full-car run recorded yet; wall-resolved wing benchmarks (26 layers, "
                 "y+ 1.5–2.0) validate the relaxed thin-prism layer gate."
             ),
-            "source": "benchmarks/README.md §9–§10",
+            "source": "benchmarks/README-history.md §9–§10",
         },
     },
 }

@@ -134,7 +134,7 @@ x = −2.339 m, 21.8 M cells), whole-car Cd (+8.8 %) sits within ±10 % (DrivAer
 and 5,628 self-intersections in the workshop STL.
 
 The shipped presets are being tested as they are, across these geometries (stage 1 of the
-[sensitivity studies](benchmarks/README.md#9-sensitivity-studies)). So far: `fast` passes Ahmed 25° drag
+[sensitivity studies](benchmarks/README-history.md#9-sensitivity-studies)). So far: `fast` passes Ahmed 25° drag
 (+7.7 %); `standard` has not yet been run as a plain preset on the Ahmed body. On DrivAer, `standard`
 brings drag inside ±10 % (+8.8 %) where `fast` misses it (+13.5 %), but neither run is usable (mesh
 checks). On the Tyrrell wing both presets fail: they lose 12–23 % of the lift, in free air and close
@@ -503,7 +503,7 @@ there only as commented-out blocks; all are still validated.
 \* L = longest STL extent (0.15 / 0.10 / 0.08 m for a ~3 m car). \*\* Ranges come from
 `FIDELITY_PRESETS` in [`src/rapidfoam/meshing/presets.py`](src/rapidfoam/meshing/presets.py);
 calibration evidence is in the preset comments and
-[`benchmarks/README.md` §9](benchmarks/README.md#9-sensitivity-studies): `fast` was rebuilt in
+[`benchmarks/README-history.md` §9](benchmarks/README-history.md#9-sensitivity-studies): `fast` was rebuilt in
 `search_fast_r2`, `standard` uses Stage 1 measured runs, and `fine` has no plain-preset measured
 run yet. Cell count grows with geometry size and detail, and wall time also with cores and
 convergence, so treat these as examples, not predictions. The earlier estimates in this table

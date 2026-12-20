@@ -57,7 +57,7 @@ TARGETS_FILE = "wall_cell_targets.json"
 PROVENANCE_FILE = "cfmesh_twin.json"
 
 # Stage overrides, merged on top of the benchmark config. Stage "mesh" stops after one
-# solver iteration (the Stage 2 mesh-screen convention, benchmarks/README.md section 9).
+# solver iteration (the Stage 2 mesh-screen convention, benchmarks/README-history.md section 9).
 STAGE_OVERRIDES: dict[str, dict[str, Any]] = {
     "mesh": {"solver": {"end_time": 1, "write_interval": 1}, "slurm": {"time": "03:00:00"}},
     "solve": {},

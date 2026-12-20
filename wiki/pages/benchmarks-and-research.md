@@ -1,6 +1,6 @@
 # Benchmarks and research
 
-_Updated: 2026-12-20 · Sources: benchmarks/README.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, AGENTS.md, CHANGELOG.md_
+_Updated: 2026-12-20 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
 
 ## Validation benchmark suite
 
@@ -20,6 +20,13 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
   SHA-256 and measured numbers are stored. Do not copy private geometry or datasets into the
   wiki. `.stl` and `datasets/` are gitignored; `ev_car.stl` / `EV_assem_openfoam*.STL` are
   explicitly private per AGENTS.md.
+- **DrivAer reference notes:** retired as the study's budget case on 2026-12-16 (replaced by
+  the team EV car and `motorBike`); reference `C_D = 0.255` ±10 % (Hupertz et al. 2021 via
+  arXiv 2408.11969v2 Table 1), `C_L = 0.087` reported not scored (`cl_sim = -0.087` because
+  downforce axis `-z` is opposite lift positive up); geometry lives only on the cluster at
+  `~/drivaer_geometry/converted/drivaer_{body,wheels,plinths}.stl` (~2 GB, ~8.4 M triangles,
+  symlinked, never committed); the workshop STL surface defect causes skewness > 6, so DrivAer
+  forces are reported, not gated, in preset searches. Full data: `benchmarks/drivaer_notchback/reference.json`.
 - **Current high-level findings** (details and caveats in `benchmarks/README.md`): car-body
   drag is generally good (Ahmed within about ±10 %, DrivAer `standard` Cd +8.8 % within ±10 %,
   but DrivAer's automated verdict is Fail/not usable because of mesh skewness 15.95 and 5,628
@@ -33,9 +40,10 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
 
 - **Study format:** sensitivity studies live as JSON specs under
   `benchmarks/sensitivity/`; active specs are directly in `sensitivity/`, finished studies in
-  `sensitivity/archive/` (still discoverable by `discover_studies()`). Each study states its
-  question, decision rule, and thresholds **before** any run, and they are not changed after
-  results are seen.
+  `sensitivity/archive/` (still discoverable by `discover_studies()`). A study's question,
+  decision rule, and thresholds are written into its JSON before its runs; the owner relaxed
+  the old research-method freeze rules on 2026-12-20, so current work follows the newest
+  handoff.
 - **Tools:** `benchmarks/sensitivity.py` (`plan` / `generate` / `evaluate <study>
   [--record]`), `benchmarks/preset_space.py` (search spaces, resolution-V/r-candidates/cap
   checks, dotted config keys), `benchmarks/phase1.py` (Phase 1 case generator/manifest/
@@ -43,16 +51,21 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
   `benchmarks/phase1_record.py` / `phase1_step2_record.py` (record builders),
   `benchmarks/check_plan.py` (plan vs artifact consistency). Search roles are `tuning`,
   `heldback`, `budget`, and `reference` (reported, never a gate).
-- **Rules (from AGENTS.md / benchmarks/README):** record every result pass or fail; never
-  change a reference value, threshold, or decision rule after seeing a result; benchmark
-  studies are pre-registered; do not edit reference values or pass rules. Plan revision 15
-  (2026-12-18) is pre-registered at annotated tag `mesh-setting-study-from-zero-v15`; earlier
-  revisions are archived at tags (`preset-from-zero-v10`, `mesh-setting-study-from-zero-v11`,
-  `-v12`, `-v14`).
-- **Active plan:** `benchmarks/sensitivity/notes/mesh_setting_from_zero.md` — the
+- **Integrity rules (from AGENTS.md / benchmarks/README):** validation benchmark reference
+  data and tolerances are fixed before runs; record every result pass or fail; never rewrite
+  recorded results; do not edit reference values or pass rules. The mesh-setting plan revision
+  15 (2026-12-18, pre-registered at annotated tag `mesh-setting-study-from-zero-v15`), its
+  results log, and finished studies in `archive/` are historical records; earlier revisions
+  are archived at tags (`preset-from-zero-v10`, `mesh-setting-study-from-zero-v11`, `-v12`,
+  `-v14`). On 2026-12-20 the owner relaxed the old research-method freeze rules and asked for
+  continued empirical research; the newest handoff records current product-tuning work and the
+  owner-approved method.
+- **Historical plan:** `benchmarks/sensitivity/notes/mesh_setting_from_zero.md` — the
   mesh-setting study from zero, Phase 1 design and rules, open decisions in §12. Companion
   results log: `benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md`. The plan's
   rules are unchanged from revision 14; revision 15 updated status/wording.
+  `benchmarks/README.md` has a 2026-12-20 current-status note at the top; historical §9–§10
+  moved to `benchmarks/README-history.md` (kept as the research record).
 
 ## Mesh-setting study status (as of 2026-12-20)
 
@@ -68,10 +81,17 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
     `snap.nFeatureSnapIter=30`, `snap.nRelaxIter=20`, `layers.nRelaxIter=120`,
     `layers.nLayerIter=75`.
   - Step 2(b) specs were regenerated with final budgets but **not submitted** in the results
-    log (submission awaits owner go-ahead). Owner decision (2026-12-18): keep `auto_gap` with
+    log (submission awaited owner go-ahead). Owner decision (2026-12-18): keep `auto_gap` with
     the extra gap-refinement level as an engineering preference; the 2(b) comparison would be
     run/recorded, and if the rule selects no-extra-level the owner decision takes precedence
     and is recorded as an engineering judgement.
+  - **Product-focused follow-up (2026-12-20, newest handoff):** the auto-gap batch (24 cases)
+    completed and was evaluated — `on` vs `noextra` metric-identical on all 12 geometries; the
+    layer-control screen (90 cases) completed and was evaluated (67 pass / 23 fail; individual
+    winners `featureAngle=60`, `feature_angle_pair 30/150`, `min_thickness_ratio=1.0`,
+    `detectExtrusionIsland=false`); the 110-case follow-up validation batch was submitted
+    (44 completed, 2 running, 64 pending at 11:34 +07; not yet evaluated at the handoff
+    snapshot).
 - **Current shipped budgets differ from rule-selected budgets:** `CHANGELOG.md [Unreleased]`
   records an owner decision updating `snap.nSolveIter=300`, `snap.nFeatureSnapIter=20`,
   `snap.nRelaxIter=20`, `layers.nRelaxIter=15`, `layers.nLayerIter=75` in `DEFAULT_CONFIG` and
@@ -97,4 +117,5 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
   Cost-only cases use `"cost_only": true`.
 - A sensitivity study: write the JSON with question/decision rule/thresholds before running,
   then `sensitivity.py plan|generate|evaluate <study> [--record]`; keep dated notes in
-  `benchmarks/sensitivity/notes/<study>.md`.
+  `benchmarks/sensitivity/notes/<study>.md`; current product-tuning procedure is in the newest
+  handoff.

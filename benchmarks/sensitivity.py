@@ -14,7 +14,7 @@ benchmark run is the baseline. The kinds:
 * ``grid`` (Stage 3): a mesh-refinement ladder (coarse / medium / fine at a fixed
   ratio). The report gives the observed order of accuracy and the Grid Convergence
   Index.
-* ``search`` (mesh-setting study, README section 10): many settings changed at once.
+* ``search`` (mesh-setting study, README-history section 10): many settings changed at once.
   A ``space`` of settings with discrete values is sampled (a seeded Latin
   hypercube) into combinations, each run on every ``cases`` benchmark; each
   combination is scored as the mean over geometry families of the error points
@@ -1204,7 +1204,7 @@ def print_report(report: dict[str, Any]) -> None:
 
 
 # --------------------------------------------------------------------------------------
-# Preset search (benchmarks/README.md section 10): many settings at once, many benchmarks
+# Preset search (benchmarks/README-history.md section 10): many settings at once, many benchmarks
 # --------------------------------------------------------------------------------------
 
 # "reference": generated, run and reported with every combination, never scored or gated
@@ -1683,7 +1683,7 @@ def _link_large_stls(case_dir: Path, shared_dir: Path, over_mb: float) -> None:
 
 
 def case_score(row: dict[str, Any], cl_weight: float) -> float | None:
-    """Error points of one case (section 10): wings weight |C_L| error, bodies use |C_D|.
+    """Error points of one case (README-history section 10): wings weight |C_L| error, bodies use |C_D|.
 
     A case the study marks ``"score": "lift"`` (copied to the row as ``score_on``) is
     scored on |C_L| error alone; its drag is still reported.
@@ -1700,7 +1700,7 @@ def case_score(row: dict[str, Any], cl_weight: float) -> float | None:
 
 
 def _search_gate(row: dict[str, Any]) -> str | None:
-    """Why a run fails the section 10 gates, or None when it passes."""
+    """Why a run fails the README-history section 10 gates, or None when it passes."""
     if not row.get("run"):
         return None
     fatal = [str(f) for f in row.get("mesh_fatal") or []]
@@ -1713,7 +1713,7 @@ def _search_gate(row: dict[str, Any]) -> str | None:
     if row.get("cd") is None and row.get("cl") is None:
         return "no forces"
     # A surface-check defect (``usable`` False with none of the above) is reported in
-    # the run's row but is not a section 10 gate: it belongs to the geometry, not the
+    # the run's row but is not a README-history section 10 gate: it belongs to the geometry, not the
     # settings, and would remove a whole family from every combination.
     return None
 

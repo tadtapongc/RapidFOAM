@@ -103,7 +103,7 @@ against snappy's own first-layer coverage of 94.5 % and 50.7 % of faces.
 ## Stage 1: mesh only
 
 `--stage mesh`: both cases stop after one solver iteration (the Stage 2 mesh-screen
-convention, `benchmarks/README.md` §9), 3 h walltime, 16 cores.
+convention, `benchmarks/README-history.md` §9), 3 h walltime, 16 cores.
 
 Recorded per case: cells, mesh verdict and RapidFOAM fatal issues (`evaluate_case`), maximum
 non-orthogonality and skewness, mesh wall time and core-hours, first-cell heights and the

@@ -1,4 +1,4 @@
-"""Tests for the preset-search study kind in benchmarks/sensitivity.py (README section 10)."""
+"""Tests for the preset-search study kind in benchmarks/sensitivity.py (README-history section 10)."""
 
 from __future__ import annotations
 
