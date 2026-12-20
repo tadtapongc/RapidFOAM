@@ -49,3 +49,10 @@ Recorded the 6-solve force validation in
 `benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json`: all runs completed or
 converged and usable; `fa60_mtr1` lowered Cd on all three geometries (Ahmed 25°, Tyrrell ground
 h0112, Zerihan datum h0395) with small Cl changes.
+
+## [2026-12-20] auto | Commit product-tuning batch tooling and dated results note
+
+Copied the product-tuning batch generators and submission helpers into
+`benchmarks/sensitivity/product/` and wrote `benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md`
+(summary of the five batches, adopted `fa60_mtr1` settings, force validation and remaining
+failures); updated CHANGELOG `[Unreleased]` and the benchmarks-and-research page.

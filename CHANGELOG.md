@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Product mesh-tuning batch tooling and record: `benchmarks/sensitivity/product/` (batch
+  generators and submission helpers for the 2026-12-20 auto-gap, layer-screen, follow-up,
+  held-back validation, force validation and round-2 tuning runs) and the dated note
+  `benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md`.
+
 ## [1.12.0] - 2026-12-20
 
 ### Added

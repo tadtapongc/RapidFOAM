@@ -1,6 +1,6 @@
 # Benchmarks and research
 
-_Updated: 2026-12-20 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
+_Updated: 2026-12-20 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md, benchmarks/sensitivity/product/README.md, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
 
 ## Validation benchmark suite
 
@@ -49,8 +49,10 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
   checks, dotted config keys), `benchmarks/phase1.py` (Phase 1 case generator/manifest/
   evaluator), `benchmarks/phase1_rules.py` (deterministic rule evaluators),
   `benchmarks/phase1_record.py` / `phase1_step2_record.py` (record builders),
-  `benchmarks/check_plan.py` (plan vs artifact consistency). Search roles are `tuning`,
-  `heldback`, `budget`, and `reference` (reported, never a gate).
+  `benchmarks/check_plan.py` (plan vs artifact consistency), and
+  `benchmarks/sensitivity/product/` (2026-12-20 product-tuning batch generators and submit
+  helpers; summary in `benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md`).
+  Search roles are `tuning`, `heldback`, `budget`, and `reference` (reported, never a gate).
 - **Integrity rules (from AGENTS.md / benchmarks/README):** validation benchmark reference
   data and tolerances are fixed before runs; record every result pass or fail; never rewrite
   recorded results; do not edit reference values or pass rules. The mesh-setting plan revision
