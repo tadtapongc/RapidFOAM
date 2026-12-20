@@ -62,6 +62,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   those budgets and not submitted. No rule, threshold or reference value changed.
 
 ### Changed
+- Product mesh follow-up evaluated and adopted (owner decision): the 110-case follow-up batch
+  (11 decision geometries at current product budgets) completed and was evaluated — 110 present,
+  110 gated, 92 pass / 18 fail; baseline 8/11. `fa60_mtr1` (`layers.featureAngle` 60 and
+  `layers.min_thickness_ratio` 1.0) selected: 10/11 pass, fixes `zerihan_double_datum_h0395`
+  skewness (13.77 → 0 faces per 10k) and `zerihan_double_low_h0395` illegal faces with no pass
+  losses (only `tyrrell026_freestream` still fails, 1 illegal face). `config.DEFAULT_CONFIG` and
+  the snappy writer fallback updated; golden files regenerated (`case_config.golden.json`,
+  `snappyHexMeshDict.golden`). Evaluation report stored at
+  `benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json`.
+- Product follow-up validated on held-back geometries (29 mesh-only cases): on the six held-back
+  geometries (tyrrell h0224/h0448, wheeled Windsor, NACA 0012, NACA 4412, DrivAer) the baseline
+  passed 1/6 vs 4/6 for `fa60_mtr1` (gains on tyrrell h0224/h0448 and NACA 4412, no losses;
+  wheeled Windsor and DrivAer still fail as at baseline). The untested combination
+  `fa60_mtr1` + `detectExtrusionIsland=false` scored 10/11 on the decision geometries (still 1
+  illegal face on `tyrrell026_freestream`; zerihan-low coverage 0.8004, borderline) so it was
+  not adopted. Report: `benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json`.
 - Mesh quality budgets updated from the study data (owner decision): `snap.nSolveIter` 300,
   `snap.nFeatureSnapIter` 20, `snap.nRelaxIter` 20, `layers.nRelaxIter` 15, `layers.nLayerIter` 75.
   `config.DEFAULT_CONFIG` and the `fast`/`standard` presets updated; `fine` already matched. Golden

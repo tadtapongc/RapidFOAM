@@ -281,10 +281,13 @@ DEFAULT_CONFIG: dict[str, Any] = {
     },
 
     # Boundary layers. The defaults below are tuned for robust boundary-layer
-    # coverage on real, complex geometry (multi-part cars): keep partial stacks
-    # (min_thickness_ratio < 1), bound the layer thickness (maxFaceThicknessRatio)
-    # so thick prisms cannot wreck skewness, and use a dedicated layer pass
-    # (two_pass) with a bounded quality gate.
+    # coverage on real, complex geometry (multi-part cars): keep the full
+    # first-layer gate (min_thickness_ratio 1.0), bound the layer thickness
+    # (maxFaceThicknessRatio) so thick prisms cannot wreck skewness, and use a
+    # dedicated layer pass (two_pass) with a bounded quality gate. The layer
+    # featureAngle 60 (snappy tutorial value) and min_thickness_ratio 1.0 are
+    # the product follow-up winner (benchmarks/sensitivity/spaces/
+    # product_followup_evaluation_2026-12-20.json).
     "layers": {
         "n_layers": 5,
         "expansion_ratio": 1.15,
@@ -293,12 +296,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "relativeSizes": True,
         "first_layer_thickness": 0.3,   # fraction of cell (or metres if relativeSizes=false)
         "min_thickness": 0.05,          # same units as first_layer_thickness
-        # Fraction of the derived first layer used as minThickness. <1 lets snappy
-        # keep partial layer stacks instead of dropping them entirely, which is
-        # the main coverage lever on hard geometry.
-        "min_thickness_ratio": 0.35,
+        # Fraction of the derived first layer used as minThickness. 1.0 keeps the
+        # all-or-nothing full-first-layer gate; <1 lets snappy keep partial layer
+        # stacks instead of dropping them entirely.
+        "min_thickness_ratio": 1.0,
         "y_plus_target": None,          # absolute near-wall target; overrides first_layer_thickness
-        "featureAngle": 170,
+        "featureAngle": 60,
         "slipFeatureAngle": 30,
         "nGrow": 0,
         # Layer thickness ceiling as a fraction of the local face. 0.5 bounds

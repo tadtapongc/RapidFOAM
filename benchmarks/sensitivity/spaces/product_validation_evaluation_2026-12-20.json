@@ -1,0 +1,1399 @@
+{
+  "summary": {
+    "total": 29,
+    "present": 29,
+    "gated": 29,
+    "gated_pass": 19,
+    "gated_fail": 10,
+    "missing": 0,
+    "reference": 0,
+    "reference_pass": 0,
+    "failed_cases": [
+      {
+        "name": "p1_prod_valid_base_tyrrell026_ground_h0224",
+        "failures": [
+          "rule2: first-layer coverage 0.76730 < 0.80"
+        ]
+      },
+      {
+        "name": "p1_prod_valid_base_tyrrell026_ground_h0448",
+        "failures": [
+          "rule1: illegal faces left after layering (1)",
+          "rule1: 1 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      },
+      {
+        "name": "p1_prod_valid_base_windsor_squareback_ww",
+        "failures": [
+          "rule1: illegal faces left after layering (4)",
+          "rule1: 4 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.58670 < 0.80",
+          "rule3: layer thickness built 0.43270 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_prod_valid_fa60_mtr1_windsor_squareback_ww",
+        "failures": [
+          "rule2: first-layer coverage 0.57770 < 0.80",
+          "rule3: layer thickness built 0.43290 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_prod_valid_fa60_mtr1_dei0_windsor_squareback_ww",
+        "failures": [
+          "rule2: first-layer coverage 0.58820 < 0.80",
+          "rule3: layer thickness built 0.43380 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_prod_valid_base_naca4412_ground_h015",
+        "failures": [
+          "rule1: illegal faces left after layering (2)"
+        ]
+      },
+      {
+        "name": "p1_prod_valid_base_drivaer_notchback",
+        "failures": [
+          "rule1: extreme skewness (7.61849 > 6)",
+          "rule2: first-layer coverage 0.74220 < 0.80",
+          "rule3: layer thickness built 0.47640 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_prod_valid_fa60_mtr1_drivaer_notchback",
+        "failures": [
+          "rule1: extreme skewness (7.61849 > 6)",
+          "rule1: illegal faces left after layering (2)",
+          "rule2: first-layer coverage 0.75530 < 0.80",
+          "rule3: layer thickness built 0.45500 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_prod_valid_fa60_mtr1_dei0_drivaer_notchback",
+        "failures": [
+          "rule1: extreme skewness (7.61849 > 6)",
+          "rule2: first-layer coverage 0.74170 < 0.80",
+          "rule3: layer thickness built 0.45340 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_prod_valid_fa60_mtr1_dei0_tyrrell026_freestream",
+        "failures": [
+          "rule1: illegal faces left after layering (1)",
+          "rule1: 1 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "p1_prod_valid_base_tyrrell026_ground_h0224",
+      "step": "prod_valid",
+      "benchmark": "tyrrell026_ground_h0224",
+      "stack": "A",
+      "purpose": "product validation base (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule2: first-layer coverage 0.76730 < 0.80"
+        ]
+      },
+      "coverage": 0.7673,
+      "thickness_built": 0.592,
+      "thickness_patches": {
+        "wing": 0.6,
+        "endplate": 0.57
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 31380.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 660865,
+      "max_skewness": 2.5887454,
+      "max_non_ortho": 64.92028,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 114.6,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1979,
+      "yplus_patches": {
+        "endplate": 0.2919,
+        "wing": 0.1799
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_tyrrell026_ground_h0224",
+      "step": "prod_valid",
+      "benchmark": "tyrrell026_ground_h0224",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1 (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9751,
+      "thickness_built": 0.7877,
+      "thickness_patches": {
+        "wing": 0.843,
+        "endplate": 0.636
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 31380.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 708597,
+      "max_skewness": 1.8920531,
+      "max_non_ortho": 64.853436,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 35.7,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0656,
+      "yplus_patches": {
+        "endplate": 0.1982,
+        "wing": 0.0401
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_tyrrell026_ground_h0224",
+      "step": "prod_valid",
+      "benchmark": "tyrrell026_ground_h0224",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9526,
+      "thickness_built": 0.7864,
+      "thickness_patches": {
+        "wing": 0.843,
+        "endplate": 0.631
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 31380.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 708060,
+      "max_skewness": 1.8920531,
+      "max_non_ortho": 64.853436,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 38.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0739,
+      "yplus_patches": {
+        "endplate": 0.2467,
+        "wing": 0.0408
+      }
+    },
+    {
+      "name": "p1_prod_valid_base_tyrrell026_ground_h0448",
+      "step": "prod_valid",
+      "benchmark": "tyrrell026_ground_h0448",
+      "stack": "A",
+      "purpose": "product validation base (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (1)",
+          "rule1: 1 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      },
+      "coverage": 0.8157,
+      "thickness_built": 0.6368,
+      "thickness_patches": {
+        "wing": 0.662,
+        "endplate": 0.57
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 29893.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 673542,
+      "max_skewness": 2.7261991,
+      "max_non_ortho": 64.923019,
+      "mesh_fatal": [
+        "illegal faces left after layering (1)",
+        "1 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 1,
+        "has_illegal": true,
+        "snappy_time_s": 129.6,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1997,
+      "yplus_patches": {
+        "endplate": 0.3425,
+        "wing": 0.1723
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_tyrrell026_ground_h0448",
+      "step": "prod_valid",
+      "benchmark": "tyrrell026_ground_h0448",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1 (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9238,
+      "thickness_built": 0.7475,
+      "thickness_patches": {
+        "wing": 0.784,
+        "endplate": 0.651
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 29893.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 705290,
+      "max_skewness": 1.9944027,
+      "max_non_ortho": 64.887075,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 44.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1002,
+      "yplus_patches": {
+        "endplate": 0.2307,
+        "wing": 0.0751
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_tyrrell026_ground_h0448",
+      "step": "prod_valid",
+      "benchmark": "tyrrell026_ground_h0448",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9128,
+      "thickness_built": 0.7462,
+      "thickness_patches": {
+        "wing": 0.784,
+        "endplate": 0.646
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 29893.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 704741,
+      "max_skewness": 2.6344055,
+      "max_non_ortho": 64.89051,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 42.6,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1085,
+      "yplus_patches": {
+        "endplate": 0.2794,
+        "wing": 0.0756
+      }
+    },
+    {
+      "name": "p1_prod_valid_base_windsor_squareback_ww",
+      "step": "prod_valid",
+      "benchmark": "windsor_squareback_ww",
+      "stack": "A",
+      "purpose": "product validation base (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (4)",
+          "rule1: 4 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.58670 < 0.80",
+          "rule3: layer thickness built 0.43270 < 0.50"
+        ]
+      },
+      "coverage": 0.5867,
+      "thickness_built": 0.4327,
+      "thickness_patches": {
+        "windsor_ww_body": 0.823,
+        "windsor_ww_wheel_front": 0.128,
+        "windsor_ww_wheel_rear": 0.121
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 174606.0,
+      "skew_faces_per_10k": 0.06,
+      "cells": 2546011,
+      "max_skewness": 4.010812,
+      "max_non_ortho": 64.951442,
+      "mesh_fatal": [
+        "illegal faces left after layering (4)",
+        "4 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 4,
+        "has_illegal": true,
+        "snappy_time_s": 598.5,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1013,
+      "yplus_patches": {
+        "windsor_ww_body": 0.0901,
+        "windsor_ww_wheel_front": 0.1484,
+        "windsor_ww_wheel_rear": 0.1571
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_windsor_squareback_ww",
+      "step": "prod_valid",
+      "benchmark": "windsor_squareback_ww",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1 (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule2: first-layer coverage 0.57770 < 0.80",
+          "rule3: layer thickness built 0.43290 < 0.50"
+        ]
+      },
+      "coverage": 0.5777,
+      "thickness_built": 0.4329,
+      "thickness_patches": {
+        "windsor_ww_body": 0.806,
+        "windsor_ww_wheel_front": 0.143,
+        "windsor_ww_wheel_rear": 0.134
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 174701.0,
+      "skew_faces_per_10k": 0.06,
+      "cells": 2519869,
+      "max_skewness": 4.010812,
+      "max_non_ortho": 64.951444,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 255.7,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1216,
+      "yplus_patches": {
+        "windsor_ww_body": 0.1184,
+        "windsor_ww_wheel_front": 0.1146,
+        "windsor_ww_wheel_rear": 0.1584
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_windsor_squareback_ww",
+      "step": "prod_valid",
+      "benchmark": "windsor_squareback_ww",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule2: first-layer coverage 0.58820 < 0.80",
+          "rule3: layer thickness built 0.43380 < 0.50"
+        ]
+      },
+      "coverage": 0.5882,
+      "thickness_built": 0.4338,
+      "thickness_patches": {
+        "windsor_ww_body": 0.806,
+        "windsor_ww_wheel_front": 0.145,
+        "windsor_ww_wheel_rear": 0.135
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 174701.0,
+      "skew_faces_per_10k": 0.06,
+      "cells": 2521601,
+      "max_skewness": 4.010812,
+      "max_non_ortho": 64.951444,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 149.2,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1223,
+      "yplus_patches": {
+        "windsor_ww_body": 0.1191,
+        "windsor_ww_wheel_front": 0.116,
+        "windsor_ww_wheel_rear": 0.1577
+      }
+    },
+    {
+      "name": "p1_prod_valid_base_naca0012_wing_a8",
+      "step": "prod_valid",
+      "benchmark": "naca0012_wing_a8",
+      "stack": "A",
+      "purpose": "product validation base (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.97,
+      "thickness_built": 0.912,
+      "thickness_patches": {
+        "wing": 0.912
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 20424.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 677454,
+      "max_skewness": 2.3527653,
+      "max_non_ortho": 62.352063,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 24.2,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1018,
+      "yplus_patches": {
+        "wing": 0.1018
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_naca0012_wing_a8",
+      "step": "prod_valid",
+      "benchmark": "naca0012_wing_a8",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1 (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9975,
+      "thickness_built": 0.934,
+      "thickness_patches": {
+        "wing": 0.934
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 20424.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 681504,
+      "max_skewness": 1.0098527,
+      "max_non_ortho": 51.27897,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 14.5,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0637,
+      "yplus_patches": {
+        "wing": 0.0637
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_naca0012_wing_a8",
+      "step": "prod_valid",
+      "benchmark": "naca0012_wing_a8",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9963,
+      "thickness_built": 0.933,
+      "thickness_patches": {
+        "wing": 0.933
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 20424.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 681112,
+      "max_skewness": 1.0098527,
+      "max_non_ortho": 51.27897,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 15.7,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0648,
+      "yplus_patches": {
+        "wing": 0.0648
+      }
+    },
+    {
+      "name": "p1_prod_valid_base_naca4412_ground_h015",
+      "step": "prod_valid",
+      "benchmark": "naca4412_ground_h015",
+      "stack": "A",
+      "purpose": "product validation base (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (2)"
+        ]
+      },
+      "coverage": 0.8929,
+      "thickness_built": 0.7005,
+      "thickness_patches": {
+        "wing": 0.718,
+        "endplate": 0.665
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 34356.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 823334,
+      "max_skewness": 2.4312007,
+      "max_non_ortho": 64.975216,
+      "mesh_fatal": [
+        "illegal faces left after layering (2)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 2,
+        "has_illegal": true,
+        "snappy_time_s": 177.5,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0982,
+      "yplus_patches": {
+        "endplate": 0.1662,
+        "wing": 0.0831
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_naca4412_ground_h015",
+      "step": "prod_valid",
+      "benchmark": "naca4412_ground_h015",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1 (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9369,
+      "thickness_built": 0.6966,
+      "thickness_patches": {
+        "wing": 0.719,
+        "endplate": 0.651
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 34357.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 812717,
+      "max_skewness": 2.1959088,
+      "max_non_ortho": 64.925723,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 26.7,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0974,
+      "yplus_patches": {
+        "endplate": 0.1812,
+        "wing": 0.0787
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_naca4412_ground_h015",
+      "step": "prod_valid",
+      "benchmark": "naca4412_ground_h015",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9121,
+      "thickness_built": 0.6949,
+      "thickness_patches": {
+        "wing": 0.719,
+        "endplate": 0.646
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 34357.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 811981,
+      "max_skewness": 2.1959088,
+      "max_non_ortho": 64.925723,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 20.5,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1087,
+      "yplus_patches": {
+        "endplate": 0.2399,
+        "wing": 0.0795
+      }
+    },
+    {
+      "name": "p1_prod_valid_base_drivaer_notchback",
+      "step": "prod_valid",
+      "benchmark": "drivaer_notchback",
+      "stack": "A",
+      "purpose": "product validation base (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (7.61849 > 6)",
+          "rule2: first-layer coverage 0.74220 < 0.80",
+          "rule3: layer thickness built 0.47640 < 0.50"
+        ]
+      },
+      "coverage": 0.7422,
+      "thickness_built": 0.4764,
+      "thickness_patches": {
+        "drivaer_body": 0.539,
+        "drivaer_wheels": 0.213,
+        "drivaer_plinths": 0.0
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 46,
+      "wetted_faces": 370883.0,
+      "skew_faces_per_10k": 1.24,
+      "cells": 4231293,
+      "max_skewness": 7.6184919,
+      "max_non_ortho": 64.999973,
+      "mesh_fatal": [
+        "extreme skewness (7.61849 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 758.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.3301,
+      "yplus_patches": {
+        "drivaer_body": 0.3068,
+        "drivaer_plinths": 0.0,
+        "drivaer_wheels": 0.4915
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_drivaer_notchback",
+      "step": "prod_valid",
+      "benchmark": "drivaer_notchback",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1 (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (7.61849 > 6)",
+          "rule1: illegal faces left after layering (2)",
+          "rule2: first-layer coverage 0.75530 < 0.80",
+          "rule3: layer thickness built 0.45500 < 0.50"
+        ]
+      },
+      "coverage": 0.7553,
+      "thickness_built": 0.455,
+      "thickness_patches": {
+        "drivaer_body": 0.507,
+        "drivaer_wheels": 0.237,
+        "drivaer_plinths": 0.0
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 41,
+      "wetted_faces": 374031.0,
+      "skew_faces_per_10k": 1.1,
+      "cells": 4189286,
+      "max_skewness": 7.6184919,
+      "max_non_ortho": 64.999973,
+      "mesh_fatal": [
+        "extreme skewness (7.61849 > 6)",
+        "illegal faces left after layering (2)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 2,
+        "has_illegal": true,
+        "snappy_time_s": 1036.5,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.3267,
+      "yplus_patches": {
+        "drivaer_body": 0.3093,
+        "drivaer_plinths": 0.0,
+        "drivaer_wheels": 0.4474
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_drivaer_notchback",
+      "step": "prod_valid",
+      "benchmark": "drivaer_notchback",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (held-back)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (7.61849 > 6)",
+          "rule2: first-layer coverage 0.74170 < 0.80",
+          "rule3: layer thickness built 0.45340 < 0.50"
+        ]
+      },
+      "coverage": 0.7417,
+      "thickness_built": 0.4534,
+      "thickness_patches": {
+        "drivaer_body": 0.507,
+        "drivaer_wheels": 0.229,
+        "drivaer_plinths": 0.0
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 41,
+      "wetted_faces": 374031.0,
+      "skew_faces_per_10k": 1.1,
+      "cells": 4185222,
+      "max_skewness": 7.6184919,
+      "max_non_ortho": 64.999973,
+      "mesh_fatal": [
+        "extreme skewness (7.61849 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1146.2,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.3313,
+      "yplus_patches": {
+        "drivaer_body": 0.3121,
+        "drivaer_plinths": 0.0,
+        "drivaer_wheels": 0.4636
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_ahmed_0deg",
+      "step": "prod_valid",
+      "benchmark": "ahmed_0deg",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (follow-up geometry)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9964,
+      "thickness_built": 0.8911,
+      "thickness_patches": {
+        "ahmed_body": 0.9,
+        "ahmed_stilts": 0.592
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 48012.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1391432,
+      "max_skewness": 1.6435519,
+      "max_non_ortho": 64.394676,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 35.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1144,
+      "yplus_patches": {
+        "ahmed_body": 0.1077,
+        "ahmed_stilts": 0.6736
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_ahmed_12_5deg",
+      "step": "prod_valid",
+      "benchmark": "ahmed_12_5deg",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (follow-up geometry)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9962,
+      "thickness_built": 0.888,
+      "thickness_patches": {
+        "ahmed_body": 0.897,
+        "ahmed_stilts": 0.592
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 47260.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1382299,
+      "max_skewness": 1.643552,
+      "max_non_ortho": 64.956737,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 36.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1237,
+      "yplus_patches": {
+        "ahmed_body": 0.117,
+        "ahmed_stilts": 0.6728
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_ahmed_25deg",
+      "step": "prod_valid",
+      "benchmark": "ahmed_25deg",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (follow-up geometry)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9451,
+      "thickness_built": 0.8329,
+      "thickness_patches": {
+        "ahmed_body": 0.847,
+        "ahmed_stilts": 0.376
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 46463.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1363354,
+      "max_skewness": 1.934361,
+      "max_non_ortho": 64.964881,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 55.4,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1507,
+      "yplus_patches": {
+        "ahmed_body": 0.1456,
+        "ahmed_stilts": 0.5627
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_ahmed_35deg",
+      "step": "prod_valid",
+      "benchmark": "ahmed_35deg",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (follow-up geometry)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9527,
+      "thickness_built": 0.8367,
+      "thickness_patches": {
+        "ahmed_body": 0.851,
+        "ahmed_stilts": 0.377
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 45914.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1360104,
+      "max_skewness": 1.9207045,
+      "max_non_ortho": 64.965276,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 52.6,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1488,
+      "yplus_patches": {
+        "ahmed_body": 0.1436,
+        "ahmed_stilts": 0.5624
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_tyrrell026_freestream",
+      "step": "prod_valid",
+      "benchmark": "tyrrell026_freestream",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (follow-up geometry)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (1)",
+          "rule1: 1 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      },
+      "coverage": 0.9556,
+      "thickness_built": 0.785,
+      "thickness_patches": {
+        "wing": 0.835,
+        "endplate": 0.641
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 31772.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1173189,
+      "max_skewness": 2.3367278,
+      "max_non_ortho": 67.574865,
+      "mesh_fatal": [
+        "illegal faces left after layering (1)",
+        "1 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 1,
+        "has_illegal": true,
+        "snappy_time_s": 233.6,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0761,
+      "yplus_patches": {
+        "endplate": 0.2418,
+        "wing": 0.0443
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_tyrrell026_ground_h0112",
+      "step": "prod_valid",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (follow-up geometry)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.961,
+      "thickness_built": 0.7454,
+      "thickness_patches": {
+        "wing": 0.779,
+        "endplate": 0.655
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 30225.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 677414,
+      "max_skewness": 2.9811365,
+      "max_non_ortho": 64.87544,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 12.4,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.071,
+      "yplus_patches": {
+        "endplate": 0.2707,
+        "wing": 0.0328
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_zerihan_double_datum_h0158",
+      "step": "prod_valid",
+      "benchmark": "zerihan_double_datum_h0158",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (follow-up geometry)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.943,
+      "thickness_built": 0.7,
+      "thickness_patches": {
+        "wing": 0.754,
+        "flap": 0.6,
+        "endplate": 0.757
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 71157.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1292764,
+      "max_skewness": 1.983052,
+      "max_non_ortho": 64.938092,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 54.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.11,
+      "yplus_patches": {
+        "endplate": 0.1775,
+        "flap": 0.122,
+        "wing": 0.0651
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_zerihan_double_datum_h0395",
+      "step": "prod_valid",
+      "benchmark": "zerihan_double_datum_h0395",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (follow-up geometry)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8644,
+      "thickness_built": 0.6212,
+      "thickness_patches": {
+        "wing": 0.581,
+        "flap": 0.529,
+        "endplate": 0.761
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 69713.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1308367,
+      "max_skewness": 2.9270519,
+      "max_non_ortho": 64.98812,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 85.8,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1857,
+      "yplus_patches": {
+        "endplate": 0.1822,
+        "flap": 0.1324,
+        "wing": 0.2266
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_zerihan_double_low_h0395",
+      "step": "prod_valid",
+      "benchmark": "zerihan_double_low_h0395",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (follow-up geometry)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8004,
+      "thickness_built": 0.6087,
+      "thickness_patches": {
+        "wing": 0.564,
+        "flap": 0.522,
+        "endplate": 0.761
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 32,
+      "wetted_faces": 73372.0,
+      "skew_faces_per_10k": 4.36,
+      "cells": 1310480,
+      "max_skewness": 4.7748968,
+      "max_non_ortho": 64.851965,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 88.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.2023,
+      "yplus_patches": {
+        "endplate": 0.1811,
+        "flap": 0.1832,
+        "wing": 0.2277
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_windsor_squareback_nw",
+      "step": "prod_valid",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (follow-up geometry)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8551,
+      "thickness_built": 0.5772,
+      "thickness_patches": {
+        "windsor_nw_body": 0.581,
+        "windsor_nw_pins": 0.0317
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 159928.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 2158881,
+      "max_skewness": 3.7774202,
+      "max_non_ortho": 64.996283,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 316.0,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1213,
+      "yplus_patches": {
+        "windsor_nw_body": 0.1205,
+        "windsor_nw_pins": 0.3275
+      }
+    },
+    {
+      "name": "p1_prod_valid_fa60_mtr1_dei0_ev_car",
+      "step": "prod_valid",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "product validation fa60_mtr1_dei0 (follow-up geometry)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8701,
+      "thickness_built": 0.534,
+      "thickness_patches": {
+        "ev_car": 0.534
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 124512.0,
+      "skew_faces_per_10k": 0.16,
+      "cells": 2220941,
+      "max_skewness": 5.8070365,
+      "max_non_ortho": 64.972813,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 270.0,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.3102,
+      "yplus_patches": {
+        "ev_car": 0.3102
+      }
+    }
+  ]
+}

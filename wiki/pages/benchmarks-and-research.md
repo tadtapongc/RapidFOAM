@@ -1,6 +1,6 @@
 # Benchmarks and research
 
-_Updated: 2026-12-20 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
+_Updated: 2026-12-20 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
 
 ## Validation benchmark suite
 
@@ -85,19 +85,30 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
     the extra gap-refinement level as an engineering preference; the 2(b) comparison would be
     run/recorded, and if the rule selects no-extra-level the owner decision takes precedence
     and is recorded as an engineering judgement.
-  - **Product-focused follow-up (2026-12-20, newest handoff):** the auto-gap batch (24 cases)
-    completed and was evaluated — `on` vs `noextra` metric-identical on all 12 geometries; the
-    layer-control screen (90 cases) completed and was evaluated (67 pass / 23 fail; individual
-    winners `featureAngle=60`, `feature_angle_pair 30/150`, `min_thickness_ratio=1.0`,
-    `detectExtrusionIsland=false`); the 110-case follow-up validation batch was submitted
-    (44 completed, 2 running, 64 pending at 11:34 +07; not yet evaluated at the handoff
-    snapshot).
+  - **Product-focused follow-up (2026-12-20):** the auto-gap batch (24 cases) completed and was
+    evaluated — `on` vs `noextra` metric-identical on all 12 geometries; the layer-control screen
+    (90 cases) completed and was evaluated (67 pass / 23 fail; individual winners
+    `featureAngle=60`, `feature_angle_pair 30/150`, `min_thickness_ratio=1.0`,
+    `detectExtrusionIsland=false`); the 110-case follow-up validation batch completed (110/110)
+    and was evaluated (`sensitivity/spaces/product_followup_evaluation_2026-12-20.json`):
+    110 gated, 92 pass / 18 fail, baseline 8/11. `fa60_mtr1` (`layers.featureAngle=60`,
+    `layers.min_thickness_ratio=1.0`) selected — 10/11 pass, fixes `zerihan_double_datum_h0395`
+    skewness (13.77 → 0) and `zerihan_double_low_h0395` illegal faces with no pass losses; only
+    `tyrrell026_freestream` still fails (1 illegal face). Shipped in `config.DEFAULT_CONFIG`
+    with goldens regenerated. Held-back validation (29 mesh-only cases,
+    `sensitivity/spaces/product_validation_evaluation_2026-12-20.json`): baseline 1/6 vs
+    `fa60_mtr1` 4/6 on six held-back geometries (tyrrell h0224/h0448, wheeled Windsor, NACA
+    0012, NACA 4412, DrivAer) — gains on tyrrell h0224/h0448 and NACA 4412, no losses; wheeled
+    Windsor and DrivAer still fail as at baseline. The untested `fa60_mtr1` +
+    `detectExtrusionIsland=false` combination scored 10/11 (still 1 illegal face on tyrrell
+    freestream) and was not adopted.
 - **Current shipped budgets differ from rule-selected budgets:** `CHANGELOG.md [Unreleased]`
   records an owner decision updating `snap.nSolveIter=300`, `snap.nFeatureSnapIter=20`,
   `snap.nRelaxIter=20`, `layers.nRelaxIter=15`, `layers.nLayerIter=75` in `DEFAULT_CONFIG` and
   presets, regenerating goldens, and stopping further study submissions so existing study
   artifacts remain the historical record. The code in `config.py` and `presets.py` reflects
-  those shipped values.
+  those shipped values. The product follow-up decision additionally ships
+  `layers.featureAngle=60` and `layers.min_thickness_ratio=1.0` in `config.DEFAULT_CONFIG`.
 
 > Contradiction: the plan header still says "no Phase 1 steps 2-10 or Phase 2 or later
 > production run has started" and only step 1 was submitted, while the results log and

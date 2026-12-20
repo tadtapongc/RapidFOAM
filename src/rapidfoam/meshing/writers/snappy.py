@@ -326,7 +326,7 @@ addLayersControls
     firstLayerThickness     {layers.get("first_layer_thickness", 0.3)};
     minThickness            {layers.get("min_thickness", 0.05)};
     nGrow                   {layers.get("nGrow", 0)};
-    featureAngle            {layers.get("featureAngle", 170)};
+    featureAngle            {layers.get("featureAngle", 60)};
     slipFeatureAngle        {layers.get("slipFeatureAngle", 30)};
     maxFaceThicknessRatio   {layers.get("maxFaceThicknessRatio", 0.5)};
     nSmoothSurfaceNormals   {layers.get("nSmoothSurfaceNormals", 3)};

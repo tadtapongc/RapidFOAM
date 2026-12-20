@@ -76,9 +76,9 @@ addLayersControls
     }
     expansionRatio          1.1;
     firstLayerThickness     0.0011805798182942158;
-    minThickness            0.0004132029364029755;
+    minThickness            0.0011805798182942158;
     nGrow                   0;
-    featureAngle            170;
+    featureAngle            60;
     slipFeatureAngle        30;
     maxFaceThicknessRatio   0.5;
     nSmoothSurfaceNormals   3;

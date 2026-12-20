@@ -478,7 +478,7 @@ mesh/domain/layer defaults are derived under `src/rapidfoam/meshing/` (see
 | `layers.relativeSizes` / `first_layer_thickness` / `min_thickness` | bool / float | thickness units (fraction of cell or metres) / first layer / minimum (used when no y+ target) | `true` / `0.3` / `0.05` |
 | `layers.ground_layers` / `ground_n_layers` | bool / int | prism layers on the moving ground / how many | `false` / `2` |
 | `layers.two_pass` | bool | snap first, then add layers with a separate gate | `true` |
-| `layers.min_thickness_ratio` | float | fraction of first layer kept as `minThickness` (allows partial stacks) | `0.35` |
+| `layers.min_thickness_ratio` | float | fraction of first layer kept as `minThickness` (1.0 = full first layer only; <1 allows partial stacks) | `1.0` |
 | `layers.maxFaceThicknessRatio` | float | max layer thickness relative to the local face | `0.5` |
 | `layers.y_plus_fit` | bool | raise `maxFaceThicknessRatio` (≤ 0.8) to reach the y+ target | `false` |
 | `layers.y_plus_correlation` | string | skin-friction law for the y+ estimate: `"auto"` (laminar Blasius below Re 5×10⁵ on the model's flow length, turbulent above) or `"turbulent"` (turbulent at every Re, for fully turbulent runs of small models) | `"auto"` |

@@ -26,3 +26,19 @@ pointers (`README.md`, `AGENTS.md`, brief/study skill, `presets.py` source label
 project `AGENTS.md` (Studio security/testing details point to wiki pages) and
 `.opencode/BRIEF_FOR_OTHER_AI.md` (DrivAer facts now in this wiki's benchmarks page; brief keeps
 status, integrity and privacy rules).
+
+## [2026-12-20] auto | Record product follow-up evaluation and adopted layer settings
+
+Evaluated the 110-case product follow-up batch (110 gated, 92 pass / 18 fail) and stored the
+report in `benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json`; adopted
+`layers.featureAngle=60` and `layers.min_thickness_ratio=1.0` (fa60_mtr1, 10/11 pass) in
+`config.DEFAULT_CONFIG` and the snappy writer fallback, regenerated goldens, and updated the
+benchmarks-and-research page.
+
+## [2026-12-20] auto | Record product validation batch on held-back geometries
+
+Recorded the 29-case validation batch in
+`benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json`: `fa60_mtr1`
+passed 4/6 held-back geometries vs baseline 1/6 with no losses (wheeled Windsor and DrivAer
+still fail); `fa60_mtr1` + `detectExtrusionIsland=false` scored 10/11 on the decision
+geometries and was not adopted.
