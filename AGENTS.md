@@ -17,13 +17,14 @@ Read as needed:
 4. [benchmarks/README.md](benchmarks/README.md) — validation suite and scoring (reference
    data/tolerances fixed before runs; results never rewritten). Plan rev 15, results log and
    §9–§10 history ([README-history.md](benchmarks/README-history.md)) are records; on 2026-12-20
-   the owner relaxed the old freeze rules — follow the newest handoff for current method.
+   the owner relaxed the old freeze rules — follow the most recently modified handoff for
+   current method.
    `benchmarks/check_plan.py` checks plan-code consistency.
 
 Live session state is outside git in dated handoffs: `.handoffs/YYYY-MM-DD-<topic>.md`. Before
-starting, read the newest `.md` in `.handoffs/` (if present) and
-`.opencode/BRIEF_FOR_OTHER_AI.md` (standing brief) if present, then check current branch, job and
-remote state before acting.
+starting, read the most recently modified `.md` in `.handoffs/` (if present; "newest" means by
+modification time, not filename) and `.opencode/BRIEF_FOR_OTHER_AI.md` (standing brief) if
+present, then check current branch, job and remote state before acting.
 
 ## Commands (Windows dev box; use the project venv)
 
@@ -70,7 +71,7 @@ npm ci && npm test                                              # JSDOM front-en
 - New config option checklist: default + `validate()` + consumer + test + README table + commented
   entry in `configs/config.json` + CHANGELOG `[Unreleased]`.
 - Benchmarks/research: record every result, never rewrite recorded results, keep archived studies
-  unchanged; current method is in the newest handoff.
+  unchanged; current method is in the most recently modified handoff.
 
 ## Conventions
 

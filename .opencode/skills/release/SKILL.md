@@ -31,7 +31,7 @@ the release; report the output.
   `pyproject.toml` edit). Updater, User-Agent and packaging all read this constant.
 - In `CHANGELOG.md`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` (Keep a Changelog,
   today's date) and add a fresh empty `## [Unreleased]` section above it.
-- Commit on `main` (follow `/commit`; e.g. `chore(release): vX.Y.Z`). If the repo policy says a
+- Commit on `main` (conventional style; e.g. `chore(release): vX.Y.Z`). If the repo policy says a
   requested commit also pushes `main` and fast-forwards the cluster checkout, follow it only
   when clean and fast-forward; otherwise stop and ask.
 
@@ -50,6 +50,6 @@ Velopack pack, GitHub Release with `RapidFOAMStudio-win-Setup.exe`, `RapidFOAMSt
 ## 5. Confirm and record
 - `gh release view vX.Y.Z` — check every asset is present, including the full + delta `.nupkg`
   packages and `SHA256SUMS.txt`; tag and reported version match.
-- Record the release result in the newest dated handoff under `.handoffs/`.
+- Record the release result in the most recently modified handoff under `.handoffs/`.
 - Report: tag, commit, workflow run URL, asset list, and anything not verified. Never push
   tags or releases without explicit approval.

@@ -1,13 +1,13 @@
 ---
 name: study
-description: Run or evaluate RapidFOAM benchmark and mesh-setting studies — plan, generate, submit with owner approval, evaluate with --record, keep dated notes, and follow the current owner-approved method in the newest handoff. Use when the user types /study or asks to run/evaluate a benchmark, plan or submit work in the mesh-setting study, record sensitivity results, or check a study.
+description: Run or evaluate RapidFOAM benchmark and mesh-setting studies — plan, generate, submit with owner approval, evaluate with --record, keep dated notes, and follow the current owner-approved method in the most recently modified handoff. Use when the user types /study or asks to run/evaluate a benchmark, plan or submit work in the mesh-setting study, record sensitivity results, or check a study.
 ---
 
 # Study: benchmarks and mesh-setting studies
 
 Scope: RapidFOAM research workflow (`benchmarks/`). Every cluster submission needs the owner's
 go-ahead. This skill follows the rules in `AGENTS.md` and `.opencode/BRIEF_FOR_OTHER_AI.md`; read
-them plus the newest handoff before acting.
+them plus the most recently modified handoff before acting.
 
 ## 0. Read first (always)
 - `AGENTS.md` (code and safety rules), `.opencode/BRIEF_FOR_OTHER_AI.md` (research integrity),
@@ -17,7 +17,7 @@ them plus the newest handoff before acting.
   plan) are historical records in `benchmarks/README-history.md`. The plan revision 15
   (`benchmarks/sensitivity/notes/mesh_setting_from_zero.md`) and its results log are historical
   records too; on 2026-12-20 the owner relaxed the old research-method freeze rules and the
-  newest handoff records current product-tuning work.
+  most recently modified handoff records current product-tuning work.
 - Before changing anything in a study spec, re-read its question, decision rule and thresholds.
 
 ## 1. Research integrity
@@ -28,7 +28,7 @@ them plus the newest handoff before acting.
 - Record every result, pass or fail (`--record`). Never call a failure a pass; say
   "unconverged" when a run hit its time/iteration limit, and "in band, run not usable" when
   `usable: false`.
-- Follow the current owner-approved method recorded in the newest handoff; do not apply old
+- Follow the current owner-approved method recorded in the most recently modified handoff; do not apply old
   freeze-rule gates as blockers. New study rules and thresholds are written into the study JSON
   before its runs; record owner decisions explicitly as engineering judgements with reasons.
 - Keep research-grade provenance: dated notes in `benchmarks/sensitivity/notes/<study>.md`
@@ -44,7 +44,7 @@ them plus the newest handoff before acting.
    (writes `cases/bench_<name>/`; `--dry-run`, `--fidelity fast|standard|fine`, `--n-procs`
    exist). OpenFOAM is not installed locally — a solve cannot be verified here.
 2. Submit on the cluster (`cd <case> && sbatch run.sh`) after checking the script header and the
-   newest handoff's cluster procedure; get owner approval for expensive runs and record job ID ↔ case.
+   most recently modified handoff's cluster procedure; get owner approval for expensive runs and record job ID ↔ case.
 3. Evaluate on the cluster with the loaded Python 3.10 module and `PYTHONPATH=src`:
    `python3 benchmarks/run_benchmark.py evaluate <name> cases/bench_<name> --record`
    (add `--json` for the full report). Pull back only small results/logs.
@@ -56,7 +56,7 @@ them plus the newest handoff before acting.
 2. `generate <study> [--combo cXX] [--role tuning|heldback|budget|reference] [--cases-root ...]`
    — small sets locally; large studies on the cluster login node with `--cases-root`.
 3. Submit on the cluster with owner approval and a capacity check in `squeue` (use the scripts
-   and procedure in the newest handoff).
+   and procedure in the most recently modified handoff).
 4. `evaluate <study> [--cases-root ...] --record`; append dated entries to
    `benchmarks/sensitivity/notes/<study>.md`.
 5. Finished studies move spec/results/notes to `benchmarks/sensitivity/archive/` (kept
