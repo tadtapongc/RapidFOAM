@@ -76,3 +76,65 @@ known baseline Zerihan case.
 - Repo copies of the evaluation reports: `benchmarks/sensitivity/spaces/product_*_evaluation_2026-12-20.json`.
 - Tuning round 2 (remaining failures + wing/team guard geometries, 36 mesh-only cases) was
   launched after this record; its manifest/report are separate from the results above.
+
+## Product tuning round 2 (recorded 2026-12-21)
+
+36 mesh-only jobs (6 arms × 6 geometries), SLURM jobs `340629`–`340664`, all 36/36
+COMPLETED exit 0:0. Cases root:
+`/work/project/escience/tadtapongc/RapidFOAM-cases/product_tuning_round2_2026-12-20/`;
+evaluation report:
+`/work/project/escience/tadtapongc/RapidFOAM-cases/product_tuning_round2_evaluation_2026-12-20.json`
+(repo copy `benchmarks/sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json`,
+md5 `d9537cc5274cd8699e7142065758f940`). Arms are on top of the shipped v1.12.0 defaults
+(`fa60_mtr1` + product budgets, called `base` here):
+
+- `base`: shipped defaults (`fa60_mtr1` + product budgets).
+- `dei0`: `layers.detectExtrusionIsland=false`.
+- `rule_budgets`: snap 500/30/20, layers `nRelaxIter=120`, `nLayerIter=75`.
+- `layer150`: layers `nRelaxIter=60`, `nLayerIter=150`.
+- `mftr04`: `layers.maxFaceThicknessRatio=0.4`.
+- `dei0_rule`: `detectExtrusionIsland=false` + snap 500/30/20.
+
+Gated result: **17 pass / 19 fail** across 36 cases (all present). Means are over the 6
+geometries; max y+>100 is the largest `yplus_above_100_sq`; snappy time is the sum over 6 jobs.
+
+| Arm | Pass | Mean coverage | Mean thickness | Max skewness | Mean cells | Max y+>100 | Illegal faces | Snappy time (s) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` | 3/6 | 0.8394 | 0.5964 | 7.6185 | 2,015,384 | 0.3267 | 3 | 2456.2 |
+| `dei0` | 3/6 | 0.8302 | 0.5955 | 7.6185 | 2,014,456 | 0.3313 | 1 | 2025.2 |
+| `rule_budgets` | 3/6 | 0.7646 | 0.5302 | 10.1544 | 2,001,612 | 0.4241 | 2 | 7206.4 |
+| `layer150` | 2/6 | 0.7766 | 0.5386 | 7.6185 | 1,989,180 | 0.3376 | 0 | 5041.4 |
+| `mftr04` | 3/6 | 0.8394 | 0.5964 | 7.6185 | 2,015,384 | 0.3267 | 3 | 2019.4 |
+| `dei0_rule` | 3/6 | 0.8087 | 0.5785 | 10.1544 | 2,009,054 | 0.3315 | 1 | 1905.8 |
+
+### Per-geometry highlights
+- `tyrrell026_freestream`: no arm passes. `base`, `dei0`, `mftr04` and `dei0_rule` keep 1
+  illegal face (coverage 0.9664, 0.9556, 0.9664, 0.9209). `layer150` clears the illegal face
+  but drops coverage to 0.7890 (<0.80) and thickness to 0.6173; `rule_budgets` also clears it
+  but coverage is 0.5736 and thickness 0.4245.
+- `windsor_squareback_ww`: no arm passes; failure is wheel-patch driven. Body patch thickness
+  is 0.798–0.816 while front/rear wheel patches are 0.143–0.148 / 0.134–0.147, giving overall
+  coverage 0.5726–0.5882 (best `dei0` 0.5882) and thickness 0.4303–0.4418 (best `layer150`
+  0.4418).
+- `drivaer_notchback`: no arm passes. Base max skewness is 7.6185 (>6) with coverage 0.7553
+  and thickness 0.4550 (body 0.507, wheels 0.237, plinths 0.0). Snap 500/30/20 (`rule_budgets`
+  and `dei0_rule`) worsens the snap-stage skew to 10.1544; `layer150` and `dei0` clear illegal
+  faces but skew stays 7.6185 and coverage/thickness still fail.
+- `zerihan_double_datum_h0395`: guard passes at `base` (coverage 0.8794, thickness 0.6221,
+  skew 2.9271). `layer150` regresses it (coverage 0.6975, thickness 0.4615); `rule_budgets`
+  improves it (coverage 0.9775, thickness 0.7192, skew 2.8226, max y+>100 0.0871 vs 0.1778).
+- `ev_car`: all 6 arms pass. `rule_budgets` / `dei0_rule` lower max skewness 5.8070 → 3.6614
+  and skew faces per 10k 0.16 → 0, but cost coverage/thickness (0.8541/0.506 and 0.8694/0.533
+  vs base 0.8827/0.535).
+- `tyrrell026_ground_h0112`: all 6 arms pass; `rule_budgets` / `dei0_rule` cost coverage
+  (0.8584 / 0.8753 vs base 0.9749) and thickness (0.6366 / 0.6647 vs 0.7467).
+
+### Mechanisms and decision
+- `layer150` was the only arm with zero illegal faces across the batch: it clears
+  `tyrrell026_freestream` at coverage 0.7890 (<0.80) and regresses the guard
+  `zerihan_double_datum_h0395`. `mftr04` is a pure no-op: every metric is identical to `base`
+  on all 6 geometries (only snappy time differs). `rule_budgets` costs about 3x snappy time
+  (7206.4 s vs 2456.2 s total) and worsens DrivAer skewness.
+- **Decision: keep shipped v1.12.0 defaults (`fa60_mtr1` + product budgets); adopt no round-2
+  arm.** No force validation was run because nothing was adopted; the three remaining
+  mesh-bar failures are unchanged.

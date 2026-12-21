@@ -1,6 +1,6 @@
 # Benchmarks and research
 
-_Updated: 2026-12-20 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md, benchmarks/sensitivity/product/README.md, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
+_Updated: 2026-12-21 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json, benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md, benchmarks/sensitivity/product/README.md, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
 
 ## Validation benchmark suite
 
@@ -69,7 +69,7 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
   `benchmarks/README.md` has a 2026-12-20 current-status note at the top; historical §9–§10
   moved to `benchmarks/README-history.md` (kept as the research record).
 
-## Mesh-setting study status (as of 2026-12-20)
+## Mesh-setting study status (as of 2026-12-21)
 
 - `benchmarks/check_plan.py` reports **OK: plan and study artifacts are consistent**.
 - Results log records:
@@ -92,9 +92,12 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
     (auto-gap 24, layer screen 90, follow-up 110, held-back validation 29, force validation 6;
     reports in `sensitivity/spaces/product_*_evaluation_2026-12-20.json`). `fa60_mtr1`
     (`layers.featureAngle=60`, `layers.min_thickness_ratio=1.0`) selected and shipped; released
-    as v1.12.0 (tag `v1.12.0`, commit `b434812`). Tuning round 2 (36 mesh-only cases on the
-    remaining failures and guard geometries) was submitted 2026-12-20 and was 35 pending /
-    1 running at 20:27; results are not yet evaluated (see newest handoff).
+    as v1.12.0 (tag `v1.12.0`, commit `b434812`). Tuning round 2 (36 mesh-only cases = 6 arms
+    × 6 remaining-failure and guard geometries, jobs `340629`–`340664`) completed 36/36
+    (17 pass / 19 fail); report in
+    `sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json`. No arm was adopted:
+    shipped v1.12.0 defaults (`fa60_mtr1` + product budgets) were kept (see the product note,
+    section "Product tuning round 2").
 - **Shipped budgets:** the owner stopped further formal-study submissions and set
   `snap.nSolveIter=300`, `snap.nFeatureSnapIter=20`, `snap.nRelaxIter=20`,
   `layers.nRelaxIter=15`, `layers.nLayerIter=75` in `DEFAULT_CONFIG` and presets (CHANGELOG

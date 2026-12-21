@@ -68,3 +68,12 @@ refreshed the stale current-status note at the top of `benchmarks/README.md`.
 
 Updated `wiki/AGENTS.md` (from the `llm-wiki` template): sources may be repo files (code, tests,
 configs, README, AGENTS.md), `raw/...` paths, or URLs; `raw/` is for ingested external material.
+
+## [2026-12-21] auto | Record product tuning round 2 evaluation
+
+Copied the 36-case round-2 report to
+`benchmarks/sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json` (all jobs
+`340629`–`340664` completed, 17 pass / 19 fail) and recorded the arm summary, per-geometry
+findings and decision (keep v1.12.0 defaults, adopt no arm) in
+`benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md`; updated the
+benchmarks-and-research page status.
