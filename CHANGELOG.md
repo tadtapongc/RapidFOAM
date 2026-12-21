@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   generators and submission helpers for the 2026-12-20 auto-gap, layer-screen, follow-up,
   held-back validation, force validation and round-2 tuning runs) and the dated note
   `benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md`.
+- Relaxed rev-15 empirical roadmap (`benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md`) and
+  Stage 1 batch tooling (`benchmarks/sensitivity/product/product_step7_batch.py`,
+  `submit_product_batch.py`, and `tests/test_product_step7_batch.py`) for Step 7 (schemes × wall
+  function, 20 solves) and Step 8 (broad robustness, 6 solves).
 
 ## [1.12.0] - 2026-12-20
 

@@ -1,6 +1,6 @@
 # Benchmarks and research
 
-_Updated: 2026-12-21 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json, benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md, benchmarks/sensitivity/product/README.md, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
+_Updated: 2026-12-21 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json, benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md, benchmarks/sensitivity/product/README.md, benchmarks/sensitivity/product/product_step7_batch.py, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
 
 ## Validation benchmark suite
 
@@ -98,6 +98,16 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
     `sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json`. No arm was adopted:
     shipped v1.12.0 defaults (`fa60_mtr1` + product budgets) were kept (see the product note,
     section "Product tuning round 2").
+  - **Relaxed rev-15 empirical roadmap (2026-12-21):** owner approved adapting rev 15's
+    structure without pre-registration freeze gates or full factorials
+    (`benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md`): Steps 1–5 closed by the shipped
+    v1.12.0 results; Stage 1 runs Step 7 (20 solves: 4 scheme/wall-function arms × 5 core
+    geometries) then Step 8 (6 solves on remaining decision geometries) via
+    `benchmarks/sensitivity/product/product_step7_batch.py` before shrunk Step 9, focused
+    Phase 2–3 preset sweep, and Phase 4–5 GCI/validation. Note: `ahmed_25deg` already showed
+    `inlet_turbulence.intensity_ratio = 0.448` (`< 0.5`) in the 2026-12-20 force batch while
+    compact tunnel wings stayed `> 0.94`; Stage 1 checks whether `ev_car` shows the same 5 L
+    decay.
 - **Shipped budgets:** the owner stopped further formal-study submissions and set
   `snap.nSolveIter=300`, `snap.nFeatureSnapIter=20`, `snap.nRelaxIter=20`,
   `layers.nRelaxIter=15`, `layers.nLayerIter=75` in `DEFAULT_CONFIG` and presets (CHANGELOG

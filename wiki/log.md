@@ -77,3 +77,11 @@ Copied the 36-case round-2 report to
 findings and decision (keep v1.12.0 defaults, adopt no arm) in
 `benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md`; updated the
 benchmarks-and-research page status.
+
+## [2026-12-21] auto | Add relaxed rev-15 roadmap and Stage 1 (Step 7/8) batch tooling
+
+Documented the owner-approved relaxed rev-15 empirical roadmap in
+`benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md`, updated the stale tuning-round-2 status
+line in `benchmarks/README.md`, added Stage 1 batch tooling
+(`benchmarks/sensitivity/product/product_step7_batch.py`, `submit_product_batch.py`) and tests
+(`tests/test_product_step7_batch.py`), and updated `benchmarks-and-research.md` and `CHANGELOG.md`.

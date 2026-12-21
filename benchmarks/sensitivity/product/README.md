@@ -12,7 +12,9 @@ separate from the pre-registered mesh-setting study plan in
 | `product_validation_batch.py` | 29-case held-back validation batch (`validation`): base / `fa60_mtr1` / `fa60_mtr1_dei0` on 6 held-back geometries + `fa60_mtr1_dei0` on the 11 decision geometries. |
 | `product_forces_batch.py` | 6-solve force validation (`forces`): base vs `fa60_mtr1`, fixed 1,600 iterations on 3 geometries. |
 | `product_tuning_batch.py` | Round-2 tuning screen on the remaining failures + wing/team guard geometries. |
-| `submit_product*.py`, `submit_product.sh` | Idempotent `sbatch` submission helpers (SLURM timeouts); account and date are fixed to the 2026-12-20 session. |
+| `product_step7_batch.py` | Relaxed rev-15 Stage 1 (`--part step7`: 20 solves, 4 scheme/wall-function arms × 5 core geoms; `--part step8 --arm ARM`: 6 solves on remaining decision geoms; plus `summarize`). |
+| `submit_product_batch.py` | Parameterized idempotent `sbatch` submitter (`--prefix`, `--user`, `--since`). |
+| `submit_product*.py`, `submit_product.sh` | Earlier 2026-12-20 idempotent `sbatch` submission helpers (date/account fixed to that session). |
 
 Typical usage on the cluster (from the directory holding these scripts):
 

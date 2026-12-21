@@ -1,6 +1,6 @@
 # RapidFOAM Validation Benchmarks
 
-**Current status (2026-12-20).** Part 1 is the historical overview as of 2026-12-06; validation
+**Current status (2026-12-21).** Part 1 is the historical overview as of 2026-12-06; validation
 results and reference data below are the recorded benchmark record and are not rewritten. The
 mesh-setting study plan revision 15 (tag `mesh-setting-study-from-zero-v15`), its results log
 (`sensitivity/notes/mesh_setting_from_zero_results.md`) and finished studies in
@@ -13,11 +13,12 @@ selected 500/30/20/120/75); the adopted product layer defaults `layers.featureAn
 `layers.min_thickness_ratio` 1.0 shipped in `f62debc` and were released as v1.12.0. Product
 research completed and recorded: auto-gap 24 cases, layer-control screen 90, follow-up
 validation 110 (92 pass / 18 fail), held-back validation 29 (baseline 1/6 vs `fa60_mtr1` 4/6),
-force validation 6 solves; summary in `sensitivity/notes/product_mesh_tuning_2026-12-20.md`.
-Tuning round 2 (36 mesh-only cases on the remaining failures and guard geometries) was submitted
-2026-12-20 and was 35 pending / 1 running at 20:27; see the newest handoff for active jobs and
-next steps. Historical §9 (sensitivity studies) and §10 (preset-rebuild plan) are in
-[README-history.md](README-history.md).
+force validation 6 solves, and tuning round 2 (36 mesh-only cases, 17 pass / 19 fail; no arm
+adopted, v1.12.0 defaults kept); summary in `sensitivity/notes/product_mesh_tuning_2026-12-20.md`.
+Next empirical work follows the relaxed rev-15 roadmap in
+`sensitivity/notes/relaxed_rev15_roadmap.md` (starting with Stage 1: schemes × wall function and
+robustness/inlet-decay checks). Historical §9 (sensitivity studies) and §10 (preset-rebuild
+plan) are in [README-history.md](README-history.md).
 
 This report checks RapidFOAM's simulations against real wind-tunnel measurements. It has two parts:
 
