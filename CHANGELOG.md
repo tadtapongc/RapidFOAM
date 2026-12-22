@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.2] - 2026-12-22
+
 ### Fixed
 - Studio telemetry on a slow connection: a cluster read that takes longer than 12 s goes on in the background
   instead of starting again from zero, so the case loads in the end. SSH traffic is compressed (about a
