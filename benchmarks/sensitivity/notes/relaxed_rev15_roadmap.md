@@ -204,7 +204,11 @@ most for the FSAE goal, and `nutk` is closer on all five. This is a study settin
 `STEP9_FACTORS` in `benchmarks/phase1.py`, on the 5 core geometries. Each arm changes one factor. Cap 2,000
 iterations, monitor 0.1%, 16 cores, 12 h limit (4 GB per core for `bulk_l0_eq_l1`, which refines the whole surface).
 The baseline differs from its Part A `nutk` twin only in `decayControl`, the monitor threshold and the time
-limit, so it is also the first test of `nutk` and `decayControl` together.
+limit, so it is also the first test of `nutk` and `decayControl` together. `shell_distance_x2`,
+`far_wake_length_x1.5` and `padding_floors_x1.5` can also shift the graded background mesh, because its fine
+core follows the refinement regions (seen on the EV car); their effect includes that shift.
+
+Submitted 2026-12-22 as jobs `340961`-`341000`, after `verify` passed on all 40 cases.
 
 Decision rule, against the baseline of the same geometry:
 1. A change counts as real above 2% in Cd (all) or Cl (wings), and above 3% for either on the EV car, whose

@@ -80,6 +80,22 @@ STEP8_MONITOR_SETTINGS: dict[str, Any] = {**MONITOR_SETTINGS, "threshold": 0.1}
 # Finer arms need more than the 4 h / 2 GB per core of Stage 1 (Windsor already took 2.6 h).
 STEP9_TIME = "12:00:00"
 STEP9_MEM = {"bulk_l0_eq_l1": "4G"}
+# case_config.json holds the derived boxes and metre distances, not these inputs, so verify reads the
+# snappyHexMeshDict lines each arm must change against its baseline.
+DERIVED_MESH_INPUTS = {
+    "cells_per_length", "near_wake_level", "near_wake_length_factor", "far_wake_length_factor",
+    "far_wake_level", "distance_shells", "wake_padding_scale", "near_wake_start_factor",
+}
+STEP9_SNAPPY_CHANGES = {
+    "baseline": set(),
+    "shell_distance_x2": {"distance"},
+    "bulk_l0_eq_l1": {"surface", "distance", "nearWakeBox level", "farWakeBox level", "groundGapBox level"},
+    "n_cells_between_levels_2": {"nCellsBetweenLevels"},
+    "far_wake_l0_minus_1": {"farWakeBox level"},
+    "far_wake_length_x1p5": {"farWakeBox box"},
+    "padding_floors_x1p5": {"nearWakeBox box", "farWakeBox box"},
+    "near_wake_start_0p3": {"nearWakeBox box"},
+}
 WALL_UPDATES: dict[str, dict[str, str]] = {
     "spalding": {"nut": "nutUSpaldingWallFunction"},
     "nutk": {"nut": "nutkWallFunction"},
@@ -327,6 +343,8 @@ def verify_case_dir(entry: dict[str, Any], case_dir: Path) -> list[str]:
         section, key = dotted.split(".", 1)
         if section == "mesh_params" and key == "auto_gap_extra_level":
             continue
+        if name.startswith(STEP9_PREFIX) and section == "mesh_params" and key in DERIVED_MESH_INPUTS:
+            continue
         node: Any = cfg
         for part in dotted.split("."):
             if not isinstance(node, dict) or part not in node:
@@ -352,6 +370,45 @@ def verify_case_dir(entry: dict[str, Any], case_dir: Path) -> list[str]:
             problems.append(f"{name}: turbulenceProperties lacks the decayControl block with the inlet k and omega")
     elif "decayControl" in turbulence:
         problems.append(f"{name}: unexpected decayControl in turbulenceProperties")
+    return problems
+
+
+def snappy_changes(baseline: str, other: str) -> set[str]:
+    """Kinds of snappyHexMeshDict lines that differ between two texts."""
+    old, new = baseline.splitlines(), other.splitlines()
+    if len(old) != len(new):
+        return {"line count"}
+    kinds = set()
+    for before, after in zip(old, new):
+        if before == after:
+            continue
+        name = before.split()[0] if before.split() else ""
+        if "searchableBox" in before:
+            kinds.add(f"{name} box")
+        elif "mode inside" in before:
+            kinds.add(f"{name} level")
+        elif "mode distance" in before:
+            kinds.add("distance")
+        elif "gapLevel" in before:
+            kinds.add("surface")
+        else:
+            kinds.add(name)
+    return kinds
+
+
+def verify_step9_changes(specs: list[dict[str, Any]], cases_root: Path) -> list[str]:
+    """Check that every step-9 arm changes its own mesh lines against the baseline, and no others."""
+    problems = []
+    for entry in specs:
+        bench = entry["benchmark"]
+        arm = _arm_from_name(entry["name"], bench)
+        texts = [
+            (cases_root / f"{STEP9_PREFIX}{name}_{bench}" / "system" / "snappyHexMeshDict").read_text(encoding="utf-8")
+            for name in ("baseline", arm)
+        ]
+        changes = snappy_changes(*texts)
+        if changes != STEP9_SNAPPY_CHANGES[arm]:
+            problems.append(f"{entry['name']}: changed {sorted(changes)}, expected {sorted(STEP9_SNAPPY_CHANGES[arm])}")
     return problems
 
 
@@ -421,6 +478,8 @@ def cmd_verify(args: argparse.Namespace) -> int:
         )
     for entry in specs:
         problems.extend(verify_case_dir(entry, cases_root / entry["name"]))
+    if args.part == "step9" and not problems:
+        problems.extend(verify_step9_changes(specs, cases_root))
     print(f"checked {len(names)} manifest cases against {len(dirs)} directories")
     if problems:
         print(f"FAILED: {len(problems)} problem(s)")

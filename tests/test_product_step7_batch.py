@@ -100,6 +100,18 @@ class TestProductStep7Batch(unittest.TestCase):
         with self.assertRaises(ValueError):
             ps7.manifest_document(REPO_ROOT, part="step9", arm="current_nutk,current_spalding")
 
+    def test_snappy_changes_names_the_changed_lines(self):
+        old = "a { type searchableBox; max 1; }\n  a { mode inside; levels 1; }\nnCellsBetweenLevels 3;\nsame;\n"
+        self.assertEqual(ps7.snappy_changes(old, old), set())
+        self.assertEqual(ps7.snappy_changes(old, old.replace("max 1", "max 2")), {"a box"})
+        self.assertEqual(ps7.snappy_changes(old, old.replace("levels 1", "levels 2")), {"a level"})
+        self.assertEqual(ps7.snappy_changes(old, old.replace("3;", "2;")), {"nCellsBetweenLevels"})
+        self.assertEqual(ps7.snappy_changes(old, old + "extra;\n"), {"line count"})
+        self.assertEqual(
+            set(ps7.STEP9_SNAPPY_CHANGES),
+            {"baseline", *(f.replace(".", "p") for f in phase1.STEP9_FACTORS)},
+        )
+
     def test_add_decay_control_uses_the_inlet_values(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             case = Path(tmpdir)
