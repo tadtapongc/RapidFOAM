@@ -1,6 +1,6 @@
 # Benchmarks and research
 
-_Updated: 2026-12-22 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json, benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md, benchmarks/sensitivity/product/README.md, benchmarks/sensitivity/product/product_step7_batch.py, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
+_Updated: 2026-12-22 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json, benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md, benchmarks/sensitivity/product/README.md, benchmarks/sensitivity/product/product_step7_batch.py, benchmarks/sensitivity/spaces/relaxed_rev15_step8_evaluation_2026-12-22.json, benchmarks/sensitivity/spaces/relaxed_rev15_decay_evaluation_2026-12-22.json, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
 
 ## Validation benchmark suite
 
@@ -116,6 +116,15 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
     `decayControl` test (jobs `340928`-`340941`). `monitor.threshold` is in
     percent, so the batch's `0.005` was 100x stricter than intended. Details and evaluation JSON:
     `benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md`.
+  - **Stage 1 Part B and decay result (2026-12-22):** 14/14 runs completed; both `tyrrell026_freestream`
+    runs fail the mesh bar (1 illegal face). Steadiness ties. `nutk` is closer on all five wings and on Ahmed
+    0°/12.5°, further off on Ahmed 25°/35° and Windsor, so Stage 2 uses `nutk`
+    with `decayControl` as a study setting (wings matter most; shipped defaults unchanged).
+    `decayControl` restores the inlet intensity ratio to 1.000 with small force changes.
+  - **Ahmed 35° needs about 1,800 iterations:** until about 1,000 its Cd is some 50% too high. The `fast` limit
+    (1,600) leaves it 2-4% high; the other Stage 1 runs are within about 2% under the shipped stop rule.
+  - **Stage 2 (2026-12-22):** 40 one-factor-at-a-time refinement-geometry solves; specification and decision
+    rule in the roadmap note.
 - **Shipped budgets:** the owner stopped further formal-study submissions and set
   `snap.nSolveIter=300`, `snap.nFeatureSnapIter=20`, `snap.nRelaxIter=20`,
   `layers.nRelaxIter=15`, `layers.nLayerIter=75` in `DEFAULT_CONFIG` and presets (CHANGELOG

@@ -66,6 +66,40 @@ class TestProductStep7Batch(unittest.TestCase):
             for key in ("overrides", "monitor", "end_time", "n_procs"):
                 self.assertEqual(entry[key], twin[key])
 
+    def test_step9_arms_change_only_their_own_setting(self):
+        doc = ps7.manifest_document(REPO_ROOT, part="step9", arm="current_nutk")
+        self.assertEqual(len({c["name"] for c in doc["cases"]}), 40)
+        self.assertTrue(doc["decay_control"])
+        self.assertEqual({c["monitor"]["threshold"] for c in doc["cases"]}, {0.1})
+        expected = {
+            "shell_distance_x2": {"distance_shells"},
+            "bulk_l0_eq_l1": {"surface_level", "near_wake_level", "far_wake_level", "distance_shells",
+                              "ground_gap.level"},
+            "n_cells_between_levels_2": {"nCellsBetweenLevels"},
+            "far_wake_l0_minus_1": {"far_wake_level"},
+            "far_wake_length_x1p5": {"far_wake_length_factor"},
+            "padding_floors_x1p5": {"wake_padding_scale"},
+            "near_wake_start_0p3": {"near_wake_start_factor"},
+        }
+        step7 = {c["name"]: c for c in ps7.manifest_document(REPO_ROOT, part="step7")["cases"]}
+        for bench in ps7.STEP7_GEOMETRIES:
+            settings = {
+                c["name"][len(ps7.STEP9_PREFIX):-len(bench) - 1]:
+                    prb._flatten(prb._effective_expected(c["overrides"]))
+                for c in doc["cases"] if c["benchmark"] == bench
+            }
+            base = settings.pop("baseline")
+            twin = prb._flatten(prb._effective_expected(step7[f"{ps7.STEP7_PREFIX}current_nutk_{bench}"]["overrides"]))
+            self.assertEqual({k: base[k] for k in twin}, twin)
+            self.assertEqual(set(settings), set(expected))
+            for name, values in settings.items():
+                changed = {k for k in set(base) | set(values) if base.get(k) != values.get(k)}
+                self.assertEqual(changed, {f"mesh_params.{key}" for key in expected[name]}, name)
+
+    def test_step9_takes_one_numerics_arm(self):
+        with self.assertRaises(ValueError):
+            ps7.manifest_document(REPO_ROOT, part="step9", arm="current_nutk,current_spalding")
+
     def test_add_decay_control_uses_the_inlet_values(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             case = Path(tmpdir)

@@ -127,3 +127,9 @@ plinth layers, y+ and layer verdicts, and Studio previews and readouts.
 
 A remote read that outlasts the 12 s request limit goes on in the background (60 s limit); failed reads are
 marked `transient`, so the page keeps the last good data and the trust card gives no verdict. SSH is compressed.
+
+## [2026-12-22] auto | Stage 1 Part B and decay results
+
+Recorded 14 runs in the roadmap note and research page: wall functions tie on steadiness and split on accuracy,
+`decayControl` removes inlet decay, and Ahmed 35° needs about 1,800 iterations. Specified Stage 2 (`nutk` with
+`decayControl`, 40 solves) before running it.

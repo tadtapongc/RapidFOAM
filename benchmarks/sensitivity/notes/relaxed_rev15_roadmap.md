@@ -146,3 +146,72 @@ Jobs `340862`–`340881`: 20/20 completed (exit 0), none diverged, 20/20 pass th
 - **Decay test** changes one thing against its Part A twin: `kOmegaSSTCoeffs` with `decayControl yes`
   and `kInf`/`omegaInf` equal to the inlet values. Monitor settings stay as in Part A.
 - `summarize` now uses the official scored coefficients, so Ahmed is compared on the body alone.
+
+## Stage 1 Part B and decay results (evaluated 2026-12-22)
+
+Jobs `340928`-`340941`: 14/14 completed, none diverged. Sources:
+`../spaces/relaxed_rev15_step8_evaluation_2026-12-22.json`,
+`../spaces/relaxed_rev15_decay_evaluation_2026-12-22.json` and the force histories on the cluster.
+Errors use the official force basis, as in Part A.
+
+| Geometry | `current_spalding` Cd / Cl | `current_nutk` Cd / Cl | `y+ > 100` area share (spalding / nutk) |
+| :--- | ---: | ---: | ---: |
+| Ahmed 0° | +4.3% / - | +3.4% / - | 4.2% / 2.5% |
+| Ahmed 12.5° | +6.8% / - | +5.4% / - | 5.5% / 3.3% |
+| Ahmed 35° | -2.2% / - | -2.4% / - | 7.4% / 2.9% |
+| Tyrrell freestream (mesh bar failed) | **+81.2%** / -3.1% | **+76.5%** / -0.8% | 3.0% / 0.2% |
+| Zerihan datum h/c 0.395 | +12.8% / **-16.1%** | +11.2% / **-14.2%** | 15.0% / 0.8% |
+| Zerihan low flap h/c 0.395 | **+24.5%** / **-13.3%** | **+20.1%** / **-11.5%** | 15.5% / 0.6% |
+
+Bold is outside tolerance (Cd: Ahmed 0° 12%, Ahmed 35° 10%, wings 20%; wing Cl 10%).
+
+- **Mesh bar: 10/12 pass.** Both Tyrrell freestream runs share one mesh with 1 illegal face left after
+  layering, so they count as unusable. That is 2/12 (17%), below the 20% stop limit. The large Cd
+  error there is on a small reference (0.0285) and its cause was not investigated.
+- **Steadiness is a tie.** Half-range over the last 200 iterations differs between the two arms by at most
+  0.09 points in Cd and 0.5 points in Cl over all 11 geometries, with no consistent winner.
+- **Accuracy is split over the 11 geometries.** `nutk` is closer on Cd and Cl for all five wing cases and on
+  Cd for Ahmed 0° and 12.5°. It is further off on Cd for Ahmed 25° (1.2 points), Ahmed 35° (0.2) and
+  Windsor (1.7), and Windsor is the only case where the choice changes a pass to a fail (-10.4%, limit 10%).
+  No arm brings a ground-effect wing's Cl inside 10%.
+- These are single-mesh comparisons, so mesh and model errors may be cancelling each other.
+
+**Decay test** (`decayControl yes`, `current_spalding`, against the Part A twin):
+
+| Geometry | Inlet intensity ratio | Cd | Cl |
+| :--- | ---: | ---: | ---: |
+| Ahmed 25° | 0.448 -> 1.000 | -5.3% -> -6.6% error | -0.390 (not scored) |
+| EV car | 0.410 -> 1.000 | 1.253 -> 1.277 (+1.9%) | 3.613 -> 3.705 (+2.6%) |
+
+It removes the inlet decay completely. The EV car force change is about the size of that case's own slow
+wander (the last-200 mean moved up to 2.3% between iterations 1,000 and 2,000), so treat it as "small", not
+as a measured effect.
+
+**Iteration limits of the shipped presets.** Ahmed 35° stays in a high-drag state (Cd about 50% too high) until
+about iteration 1,000 and settles near 1,800 (still drifting under 1% per 200 iterations at 2,000). Replaying
+the shipped 0.5% stop rule on the 24 `current` histories, against each run's own final 200-iteration mean:
+- `fast` limit (1,600): Ahmed 35° Cd +2.4-3.8%; every other run within 2.1% in Cd and 1.9% in Cl.
+- Limit 2,000 (the histories end there, so `standard`/`fine` at 2,500 are not covered): all within 2.1%.
+- The 800 in `DEFAULT_CONFIG` never reaches a case, because every fidelity preset replaces it. The shipped
+  limits need no change; runs shorter than about 1,800 iterations are risky for Ahmed 35° type flow.
+
+**Decision (2026-12-22, delegated by the owner):** Stage 2 uses `current_nutk` with `decayControl`. Wings matter
+most for the FSAE goal, and `nutk` is closer on all five. This is a study setting; shipped defaults are unchanged.
+
+## Stage 2 specification (written before the runs, 2026-12-22)
+
+`product_step7_batch.py --part step9 --arm current_nutk`: 40 solves, a baseline plus one arm per factor of
+`STEP9_FACTORS` in `benchmarks/phase1.py`, on the 5 core geometries. Each arm changes one factor. Cap 2,000
+iterations, monitor 0.1%, 16 cores, 12 h limit (4 GB per core for `bulk_l0_eq_l1`, which refines the whole surface).
+The baseline differs from its Part A `nutk` twin only in `decayControl`, the monitor threshold and the time
+limit, so it is also the first test of `nutk` and `decayControl` together.
+
+Decision rule, against the baseline of the same geometry:
+1. A change counts as real above 2% in Cd (all) or Cl (wings), and above 3% for either on the EV car, whose
+   forces wander by about 2%. Bluff-body Cl is reported only. These limits come from the variation seen in
+   Stage 1, not from repeat runs.
+2. A factor with a real effect on any geometry, and a passing mesh bar, joins the Stage 3 sweep.
+3. A factor with no real effect takes the cheaper level if that saves at least 5% of cells summed over the
+   five geometries and passes the mesh bar; otherwise it stays at its current value.
+4. A smaller error against experiment alone is not a reason to pick a level: it can be error cancellation.
+5. One-at-a-time runs cannot show interactions between factors; Stage 3 covers those.

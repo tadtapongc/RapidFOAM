@@ -1,0 +1,147 @@
+{
+  "summary": {
+    "total": 2,
+    "present": 2,
+    "gated": 2,
+    "gated_pass": 2,
+    "gated_fail": 0,
+    "missing": 0,
+    "reference": 0,
+    "reference_pass": 0,
+    "failed_cases": []
+  },
+  "rows": [
+    {
+      "name": "p1_rel_dc_current_spalding_ahmed_25deg",
+      "step": "rel_dc",
+      "benchmark": "ahmed_25deg",
+      "stack": "A",
+      "purpose": "relaxed rev-15 decayControl test current_spalding",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9484,
+      "thickness_built": 0.8349,
+      "thickness_patches": {
+        "ahmed_body": 0.849,
+        "ahmed_stilts": 0.379
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 46463.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1364029,
+      "max_skewness": 1.9353193,
+      "max_non_ortho": 64.964881,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 48.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0853,
+      "yplus_patches": {
+        "ahmed_body": 0.0839,
+        "ahmed_stilts": 0.191
+      },
+      "run": {
+        "status": "completed",
+        "usable": true,
+        "cd": 0.30451855861,
+        "cl": -0.38876964849
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.060033381,
+        "omega": 395.81552,
+        "velocity": 40.0,
+        "inlet_intensity": 0.005,
+        "intensity": 0.005001390681600468,
+        "intensity_ratio": 1.0002781363200937,
+        "below_half_inlet": false
+      },
+      "score": {
+        "force_basis": "parts: ahmed_body",
+        "cd_sim": 0.27926,
+        "cl_sim": -0.39001,
+        "cd_ok": true,
+        "cl_ok": null
+      }
+    },
+    {
+      "name": "p1_rel_dc_current_spalding_ev_car",
+      "step": "rel_dc",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 decayControl test current_spalding",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8827,
+      "thickness_built": 0.535,
+      "thickness_patches": {
+        "ev_car": 0.535
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 124512.0,
+      "skew_faces_per_10k": 0.16,
+      "cells": 2222228,
+      "max_skewness": 5.8070365,
+      "max_non_ortho": 64.984905,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 306.3,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1467,
+      "yplus_patches": {
+        "ev_car": 0.1467
+      },
+      "run": {
+        "status": "completed",
+        "usable": false,
+        "cd": 1.27712766115,
+        "cl": 3.7052769438
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.010426389,
+        "omega": 68.751957,
+        "velocity": 16.67,
+        "inlet_intensity": 0.005,
+        "intensity": 0.005001332549287188,
+        "intensity_ratio": 1.0002665098574375,
+        "below_half_inlet": false
+      },
+      "score": {
+        "force_basis": "total",
+        "cd_sim": 1.27713,
+        "cl_sim": 3.70528,
+        "cd_ok": null,
+        "cl_ok": null
+      }
+    }
+  ]
+}
