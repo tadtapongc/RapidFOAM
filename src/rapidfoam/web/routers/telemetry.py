@@ -85,6 +85,7 @@ from rapidfoam.web.services.telemetry import (
     _time_dir_key,
     _yplus_target_from_config,
     cached_first_layer_coverage,
+    disconnected_status,
     parse_residuals_from_log,
     parse_solver_diagnostics_from_log,
     parse_solver_equations,
@@ -248,6 +249,8 @@ async def api_telemetry_forces(
     if should_read_remote(case_name, local_case):
         remote_bundle = await _read_remote_telemetry(case_name)
         remote_status = remote_telemetry_status(case_name)
+    else:
+        remote_status = disconnected_status(local_case)
 
     bundled_cfg = _bundled_case_config(remote_bundle)
 
@@ -400,7 +403,9 @@ async def api_telemetry_forces(
                 case_stage = "Meshing (Pass 1)" if two_pass_cfg else "Meshing"
 
         message = f"No force.dat found yet for case '{case_name}'. Current stage: {case_stage}."
-        if ssh_client.is_connected and not remote_bundle and remote_status.get("reason"):
+        if remote_status.get("transient") and not remote_bundle:
+            message = remote_status["message"]
+        elif ssh_client.is_connected and not remote_bundle and remote_status.get("reason"):
             message = (
                 f"No telemetry fetched for case '{case_name}' from the cluster "
                 f"({remote_status['reason']}). Check the remote repo path and case name."
@@ -950,7 +955,7 @@ async def api_telemetry_mesh(case_name: str) -> dict[str, Any]:
                 layer_summary = summary_from_json(json.loads(summary_text))
             except ValueError:
                 layer_summary = None
-        if layer_summary is None:
+        if layer_summary is None and bundle:
             # No summary (meshed before it existed): fetch the fields, size-checked first.
             layer_field_bytes, layer_status = await read_remote_layer_fields(case_name)
         cfg_text = next(
@@ -1116,6 +1121,12 @@ async def api_telemetry_trust(case_name: str) -> dict[str, Any]:
         api_telemetry_mesh(case_name),
         api_telemetry_surface(case_name),
     )
+
+    # Nothing was read: that is no verdict on the case.
+    remote_status = forces.get("remote_status") or {}
+    if remote_status.get("transient") and not remote_status.get("held"):
+        return {"case_name": case_name, "verdict": "unavailable", "usable": None, "checks": [],
+                "message": remote_status["message"]}
 
     local_case = PROJECT_ROOT / "cases" / case_name
     bundle: dict[str, str] = {}

@@ -879,7 +879,7 @@ class TestWebAPI(unittest.TestCase):
 
         captured: dict = {}
 
-        def fake_bundle(specs, report=None):
+        def fake_bundle(specs, report=None, timeout=None):
             captured["specs"] = list(specs)
             return {}
 
@@ -900,7 +900,7 @@ class TestWebAPI(unittest.TestCase):
 
         captured: dict = {}
 
-        def fake_bundle(specs, report=None):
+        def fake_bundle(specs, report=None, timeout=None):
             captured["specs"] = list(specs)
             return {}
 

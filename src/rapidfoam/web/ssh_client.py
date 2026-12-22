@@ -773,6 +773,7 @@ class ClusterSSHClient:
             "username": username,
             "timeout": timeout,
             "banner_timeout": timeout,
+            "compress": True,  # telemetry is text: about a quarter of the bytes on a slow link
         }
         used_key = False
         if pkey is not None:

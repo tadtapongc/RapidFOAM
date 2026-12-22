@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, PropertyMock, patch
@@ -451,6 +452,98 @@ class IncrementalTelemetryTest(unittest.TestCase):
         self.assertEqual(entry.files, held)
         self.remote.files[FORCE] += _rows(400, 401)
         self.assert_whole(self.poll())
+
+
+class SlowConnectionTest(unittest.TestCase):
+    """Regression: a slow or lost connection was shown as a case without data, or a "not usable" one."""
+
+    def setUp(self):
+        from rapidfoam.web.routers import telemetry as router
+
+        self.router = router
+        svc.clear_remote_telemetry_cache()
+        self.addCleanup(svc.clear_remote_telemetry_cache)
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.connected = True
+        self.delay = 0.0
+        self.failure = ""
+        self.remote = FakeRemoteFiles({FORCE: b"# Time\ttotal\tpressure\tviscous\n" + _rows(1, 400)})
+        for p in (patch.object(ClusterSSHClient, "is_connected", new_callable=PropertyMock,
+                               side_effect=lambda: self.connected),
+                  patch.object(svc.ssh_client, "read_remote_bundle", side_effect=self.read),
+                  patch.object(svc, "_REMOTE_BUNDLE_TIMEOUT", 0.2),
+                  patch.object(router, "PROJECT_ROOT", self.root)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def read(self, specs, report=None, timeout=None):
+        time.sleep(self.delay)
+        if self.failure:
+            report.update({"ok": False, "reason": self.failure})
+            return {}
+        return self.remote(specs, report=report)
+
+    def expire(self):
+        svc._remote_entry(svc._remote_telemetry_key("rc")).fetched_at = 0.0
+
+    def test_slow_first_read_finishes_in_the_background(self):
+        self.delay = 0.6
+
+        async def go():
+            first = await self.router.api_telemetry_forces("rc")
+            trust = await self.router.api_telemetry_trust("rc")
+            await asyncio.sleep(0.8)
+            return first, trust, await self.router.api_telemetry_forces("rc")
+
+        first, trust, later = asyncio.run(go())
+        self.assertFalse(first["has_data"])
+        self.assertTrue(first["remote_status"]["transient"])
+        self.assertIn("slow", first["message"])
+        self.assertNotIn("path", first["message"])
+        self.assertEqual((trust["verdict"], trust["usable"]), ("unavailable", None))
+        self.assertTrue(later["has_data"])
+        self.assertTrue(later["remote_status"]["ok"])
+        self.assertEqual(len(self.remote.calls), 1, "the slow read must not be started again")
+
+    def test_failed_read_serves_the_last_good_data(self):
+        before = asyncio.run(self.router.api_telemetry_forces("rc"))
+        self.assertTrue(before["has_data"])
+        good_trust = asyncio.run(self.router.api_telemetry_trust("rc"))
+        self.failure = "timed out after 60s"
+        self.expire()
+        after = asyncio.run(self.router.api_telemetry_forces("rc"))
+        self.assertEqual(after["drag_avg"], before["drag_avg"])
+        self.assertTrue(after["remote_status"]["transient"] and after["remote_status"]["held"])
+        self.assertEqual(asyncio.run(self.router.api_telemetry_trust("rc"))["verdict"], good_trust["verdict"])
+        self.failure = ""
+        self.expire()
+        self.assertTrue(asyncio.run(self.router.api_telemetry_forces("rc"))["remote_status"]["ok"])
+
+    def test_a_case_missing_on_the_cluster_is_still_reported_as_that(self):
+        self.failure = "no matching files"
+        res = asyncio.run(self.router.api_telemetry_forces("rc"))
+        self.assertNotIn("transient", res["remote_status"])
+        self.assertIn("no matching files", res["message"])
+
+    def test_submitted_case_while_disconnected_gets_no_verdict(self):
+        case = self.root / "cases" / "rc"
+        case.mkdir(parents=True)
+        self.connected = False
+        self.assertEqual(asyncio.run(self.router.api_telemetry_forces("rc"))["remote_status"], {})
+        svc.record_cluster_submission(case, {"success": True, "job_id": "1"})
+        res = asyncio.run(self.router.api_telemetry_forces("rc"))
+        self.assertIn("Not connected", res["message"])
+        self.assertEqual(asyncio.run(self.router.api_telemetry_trust("rc"))["verdict"], "unavailable")
+
+    def test_cluster_only_case_opened_after_the_connection_dropped_gets_no_verdict(self):
+        self.connected = False
+        with patch.object(svc.ssh_client, "host", ""):  # never connected: a plain local case
+            self.assertEqual(asyncio.run(self.router.api_telemetry_forces("rc"))["remote_status"], {})
+        with patch.object(svc.ssh_client, "host", "cluster"):
+            self.assertIn("Not connected", asyncio.run(self.router.api_telemetry_forces("rc"))["message"])
+            self.assertEqual(asyncio.run(self.router.api_telemetry_trust("rc"))["verdict"], "unavailable")
 
 
 class TailLinesTest(unittest.TestCase):

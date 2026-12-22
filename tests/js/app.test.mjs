@@ -167,6 +167,65 @@ test('pollTelemetry surfaces a non-ok forces response instead of rendering empty
   assert.ok(pill.className.includes('error'));
 });
 
+test('a slow cluster read keeps the screen and never shows a verdict', async () => {
+  const app = await makeApp(`
+    <select id="telemetry-case-select"><option value="case_a" selected>case_a</option></select>
+    <div id="telemetry-error-banner" style="display:none"></div>
+    <div id="telemetry-convergence-pill"><span class="pill-text"></span></div>
+    <span id="kpi-iter"></span><span id="trust-verdict"></span><ul id="trust-checks"></ul>
+  `);
+  const doc = app._window.document;
+  const text = (id) => doc.getElementById(id).textContent;
+  const calls = [];
+  const slow = { ok: false, transient: true, held: false, reason: 'still reading', message: 'Cluster connection is slow: still loading this case.' };
+  let forces = { has_data: false, remote_status: slow };
+  let trust = { verdict: 'unavailable', usable: null, checks: [], message: slow.message };
+  app._window.fetch = async (url) => {
+    const name = String(url).replace(/^.*\/api\/telemetry\/(\w+).*$/, '$1');
+    calls.push(name);
+    const body = { forces, trust }[name] || { has_data: false };
+    return { ok: true, json: async () => body };
+  };
+  app.fetchLogTail = async () => {};
+
+  await app.pollTelemetry(); // nothing loaded yet
+  assert.equal(text('telemetry-error-banner'), slow.message);
+  assert.ok(doc.getElementById('telemetry-error-banner').className.includes('alert-warning'));
+  assert.equal(doc.querySelector('.pill-text').textContent, 'Waiting for the cluster');
+  assert.equal(text('trust-verdict'), '--');
+  assert.deepEqual([...calls].sort(), ['forces', 'trust']); // the other panels would wait for the same read
+
+  forces = { has_data: true, latest_iteration: 1319, remote_status: { ok: true } };
+  trust = { verdict: 'usable', checks: [] };
+  await app.pollTelemetry(); // loaded: the verdict is asked again at once, not three polls later
+  assert.equal(text('trust-verdict'), 'Usable');
+  assert.equal(text('kpi-iter'), '1319');
+  assert.equal(doc.getElementById('telemetry-error-banner').style.display, 'none');
+
+  forces = { has_data: false, remote_status: { ...slow, reason: 'not connected', message: 'Not connected.' } };
+  trust = { verdict: 'unavailable', checks: [], message: 'Not connected.' };
+  app._trustPollCount = 0;
+  await app.pollTelemetry(); // lost: everything stays
+  assert.equal(text('kpi-iter'), '1319');
+  assert.equal(text('trust-verdict'), 'Usable');
+  assert.equal(text('telemetry-error-banner'), 'Not connected. Showing the last data received.');
+});
+
+test('switching cases clears the surface, per-part and run summary of the previous case', async () => {
+  const app = await makeApp(`
+    <span id="surface-triangles">144</span><span id="surface-quality-badge">Bad</span>
+    <table><tbody id="per-part-tbody"><tr><td>wing 12 N</td></tr></tbody></table>
+    <div id="telemetry-run-strip" style="display: flex"><span id="run-summary-recipe">Cores 32</span>
+    <span id="run-summary-timing">Mesh 13m</span></div>
+  `);
+  const doc = app._window.document;
+  app.clearTelemetryView('case_b');
+  assert.equal(doc.getElementById('surface-triangles').textContent, '--');
+  assert.equal(doc.getElementById('surface-quality-badge').textContent, '--');
+  assert.equal(doc.getElementById('per-part-tbody').textContent, 'Loading…');
+  assert.equal(doc.getElementById('telemetry-run-strip').style.display, 'none');
+});
+
 test('clearTelemetryError hides the banner', async () => {
   const app = await makeApp('<div id="telemetry-error-banner" style="display:block">Telemetry unavailable: x</div>');
   app.clearTelemetryError();

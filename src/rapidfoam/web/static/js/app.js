@@ -5193,12 +5193,21 @@ class CFDApp {
       compTbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted">${caseName ? 'Loading…' : 'No component data'}</td></tr>`;
     }
 
+    const perPartTbody = document.getElementById('per-part-tbody');
+    if (perPartTbody) {
+      perPartTbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">${caseName ? 'Loading…' : 'No per-part data'}</td></tr>`;
+    }
+    this.renderRunSummary(null);
+
     this.setValText('kpi-drag-trend', '');
     this.setValText('kpi-downforce-trend', '');
     this._trustPollCount = 0;
+    this._telemetryShownFor = null;
+    this._trustShownFor = null;
     this.resetTrust(caseName ? 'Loading…' : 'No run selected');
     this.resetSolverHealth();
     this.resetMeshQuality();
+    this.resetSurfaceQuality();
     this.resetGridStudy();
 
     // Hide overlays while loading so a stale "no data" state is not shown.
@@ -5224,6 +5233,7 @@ class CFDApp {
   showTelemetryError(message) {
     const banner = document.getElementById('telemetry-error-banner');
     if (banner) {
+      banner.className = 'alert alert-danger';
       banner.textContent = `Telemetry unavailable: ${message}`;
       banner.style.display = 'block';
     }
@@ -5233,6 +5243,22 @@ class CFDApp {
       const text = pill.querySelector('.pill-text');
       if (text) text.textContent = 'Telemetry error';
     }
+  }
+
+  // The cluster could not be read (slow or lost connection), which says nothing about the case:
+  // whatever is on screen stays, and the next poll tries again.
+  showClusterNotice(remote, caseName) {
+    const shown = remote.held || this._telemetryShownFor === caseName;
+    const banner = document.getElementById('telemetry-error-banner');
+    if (banner) {
+      banner.className = 'alert alert-warning';
+      banner.textContent = `${remote.message}${shown ? ' Showing the last data received.' : ''}`;
+      banner.style.display = 'block';
+    }
+    if (shown) return;
+    this.setValText('kpi-status-sub', 'Status: Waiting for the cluster');
+    const text = document.querySelector('#telemetry-convergence-pill .pill-text');
+    if (text) text.textContent = 'Waiting for the cluster';
   }
 
   clearTelemetryError() {
@@ -5698,6 +5724,12 @@ class CFDApp {
           if (!res.ok) throw new Error(`Trust check request failed (HTTP ${res.status})`);
           const trustData = await res.json();
           if (isStale()) return;
+          if (trustData.verdict === 'unavailable') { // nothing was read: no verdict, ask again next poll
+            this._trustPollCount = 0;
+            if (this._trustShownFor !== caseName) this.resetTrust(trustData.message);
+            return;
+          }
+          this._trustShownFor = caseName;
           this.renderTrust(trustData);
         } catch (err) {
           console.error('Trust telemetry poll failed:', err);
@@ -5714,6 +5746,13 @@ class CFDApp {
         if (!res.ok) throw new Error(`Forces request failed (HTTP ${res.status})`);
         const data = await res.json();
         if (isStale()) return;
+        const remote = data.remote_status || {};
+        if (remote.transient && !remote.held && !data.has_data) {
+          this.showClusterNotice(remote, caseName);
+          if (trustRequest) await trustRequest;
+          return; // the other panels need the same read
+        }
+        this._telemetryShownFor = caseName;
         this.clearTelemetryError();
         this.renderRunSummary(data.run_summary);
 
@@ -5815,9 +5854,8 @@ class CFDApp {
           }
 
           // A remote read that matched nothing is not a normal empty run: show why.
-          const remoteStatus = data.remote_status || {};
-          if (remoteStatus.ok === false && remoteStatus.reason) {
-            this.showTelemetryError(`Cluster fetch failed: ${remoteStatus.reason}`);
+          if (remote.ok === false && remote.reason && !remote.transient) {
+            this.showTelemetryError(`Cluster fetch failed: ${remote.reason}`);
           } else {
             this.clearTelemetryError();
           }
@@ -5836,6 +5874,7 @@ class CFDApp {
 
         this.updateTelemetry3D(data);
         this.updateTelemetry2D(data);
+        if (remote.transient) this.showClusterNotice(remote, caseName);
       } catch (err) {
         console.error('Forces telemetry poll failed:', err);
         if (!isStale()) this.showTelemetryError(err.message);

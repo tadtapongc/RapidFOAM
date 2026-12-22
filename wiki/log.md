@@ -122,3 +122,8 @@ node-fit for several or exclusive nodes, auto-size layer preview, ground plane a
 Fixed audit items 22-38, each covered by a regression test (see `CHANGELOG.md`): `--grid-refine` validation,
 monitor settings in the CLI reports, legacy and renamed config names, positive-side ground, inlet probe,
 plinth layers, y+ and layer verdicts, and Studio previews and readouts.
+
+## [2026-12-22] auto | Studio telemetry on a slow connection
+
+A remote read that outlasts the 12 s request limit goes on in the background (60 s limit); failed reads are
+marked `transient`, so the page keeps the last good data and the trust card gives no verdict. SSH is compressed.

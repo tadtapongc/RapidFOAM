@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Studio telemetry on a slow connection: a cluster read that takes longer than 12 s goes on in the background
+  instead of starting again from zero, so the case loads in the end. SSH traffic is compressed (about a
+  quarter of the bytes).
+- Studio: when the cluster cannot be read, the telemetry page says so and keeps the last data on screen. It
+  showed "no data" with a hint to check the path, and the trust card could call a good case "Not usable".
+- Studio: switching cases clears the surface report, per-part forces and run summary of the previous case.
+
 ## [1.12.1] - 2026-12-22
 
 ### Added

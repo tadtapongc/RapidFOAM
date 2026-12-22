@@ -325,8 +325,15 @@ def _read_text_files(paths: list[Path]) -> list[str]:
     return segments
 
 
-async def _read_remote_bundle(specs: list[tuple[str, Optional[int]]], report: Optional[dict] = None) -> dict[str, str]:
-    """Read many remote files with a single SSH command (see read_remote_bundle)."""
+async def _read_remote_bundle(
+    specs: list[tuple[str, Optional[int]]], report: Optional[dict] = None, timeout: Optional[float] = None,
+) -> dict[str, str]:
+    """Read many remote files with a single SSH command (see read_remote_bundle).
+
+    ``timeout`` replaces the default limits for a read that may take long on a slow link.
+    """
+    limit = timeout or _REMOTE_BUNDLE_TIMEOUT
+    ssh_limit = {"timeout": timeout} if timeout else {}
     if not ssh_client.is_connected:
         if report is not None:
             report.clear()
@@ -336,14 +343,14 @@ async def _read_remote_bundle(specs: list[tuple[str, Optional[int]]], report: Op
         return {}
     try:
         return await asyncio.wait_for(
-            asyncio.to_thread(ssh_client.read_remote_bundle, specs, report=report),
-            timeout=_REMOTE_BUNDLE_TIMEOUT,
+            asyncio.to_thread(ssh_client.read_remote_bundle, specs, report=report, **ssh_limit),
+            timeout=limit,
         )
     except asyncio.TimeoutError:
-        log.warning("Remote bundle read timed out after %ss", _REMOTE_BUNDLE_TIMEOUT)
+        log.warning("Remote bundle read timed out after %ss", limit)
         if report is not None:
             report.clear()
-            report.update({"ok": False, "reason": f"timed out after {_REMOTE_BUNDLE_TIMEOUT:.0f}s"})
+            report.update({"ok": False, "reason": f"timed out after {limit:.0f}s"})
         return {}
     except Exception as exc:
         log.warning("Remote bundle read failed: %s", exc)
@@ -558,15 +565,20 @@ def _time_dir_key(path: str) -> float:
 
 # Short-lived cache so the forces/residuals/solver/mesh/surface endpoints share
 # one remote read per poll instead of issuing separate SSH command batches. Reads
-# are single-flighted per case (one asyncio.Lock per key) so concurrent callers
+# are single-flighted per case (one task per key) so concurrent callers
 # await the same read rather than each firing an SSH command on the shared,
 # serialised session. Empty/failed reads are cached briefly so a poll does not
 # repeat a slow/failing command on every endpoint.
 _REMOTE_TELEMETRY_TTL = 2.5
 _REMOTE_TELEMETRY_EMPTY_TTL = 1.0
-# Hard cap on a single remote bundle read so a stalled SSH command cannot hang a
-# telemetry request indefinitely (the SSH call itself also has a deadline).
+# How long a telemetry request waits for a remote bundle read, so a stalled SSH
+# command cannot hang it (the page gives up after 15 s).
 _REMOTE_BUNDLE_TIMEOUT = 12.0
+# How long the read itself may take. It goes on after the request stopped waiting, and a
+# later poll picks up its result: on a slow link a read restarted every 12 s never finishes.
+_REMOTE_READ_TIMEOUT = 60.0
+# Failed reads that are answers about the case or the setup, not a connection problem.
+_REMOTE_DEFINITE_REASONS = ("no matching files", "remote repo not found")
 
 
 def _remote_telemetry_key(case_name: str) -> str:
@@ -574,15 +586,16 @@ def _remote_telemetry_key(case_name: str) -> str:
 
 
 class _RemoteEntry:
-    """Per-case cache slot: last bundle + freshness + a single-flight lock + incremental file state."""
+    """Per-case cache slot: last bundle + freshness + the running read + incremental file state."""
 
-    __slots__ = ("bundle", "fetched_at", "ttl", "lock", "status", "files")
+    __slots__ = ("bundle", "fetched_at", "ttl", "task", "started_at", "status", "files")
 
     def __init__(self) -> None:
         self.bundle: dict[str, str] = {}
         self.fetched_at = 0.0
         self.ttl = 0.0
-        self.lock = asyncio.Lock()
+        self.task: Optional[asyncio.Task] = None
+        self.started_at = 0.0
         self.status: dict[str, Any] = {}
         self.files: dict[str, _GrowingFile] = {}
 
@@ -780,9 +793,10 @@ def should_read_remote(case_name: str, local_dir: "Path | str | None") -> bool:
 async def _read_remote_telemetry(case_name: str) -> dict[str, str]:
     """Read every telemetry file for a case in one SSH command (cached ~2.5s).
 
-    Single-flight per case: concurrent callers await one shared read. Bounded by
-    ``_REMOTE_BUNDLE_TIMEOUT``; a timed-out read is not cached, so the next poll
-    retries rather than reusing a hung result.
+    Single-flight per case: concurrent callers await one shared read, for at most
+    ``_REMOTE_BUNDLE_TIMEOUT`` after it started. A slower read goes on in the background.
+    Until it finishes, and after a connection failure, callers get the last good bundle
+    (empty if there is none) and ``remote_telemetry_status`` says ``transient``.
     """
     if not ssh_client.is_connected:
         return {}
@@ -791,32 +805,79 @@ async def _read_remote_telemetry(case_name: str) -> dict[str, str]:
     if entry.bundle is not None and entry.ttl and now - entry.fetched_at < entry.ttl:
         return entry.bundle
 
+    if entry.task is None or entry.task.done():
+        entry.started_at = now
+        entry.task = asyncio.create_task(_refresh_remote_entry(entry, case_name))
+    await asyncio.wait({entry.task}, timeout=max(0.0, entry.started_at + _REMOTE_BUNDLE_TIMEOUT - now))
+    if not entry.task.done():
+        entry.status = _transient_status(
+            "still reading", bool(entry.bundle), "Cluster connection is slow: still loading this case.")
+    return entry.bundle
+
+
+async def _refresh_remote_entry(entry: _RemoteEntry, case_name: str) -> None:
+    """One remote read of a case into its cache slot; a connection failure keeps the last good bundle."""
     try:
-        async with entry.lock:
-            # Re-check after acquiring: another caller may have just refreshed it.
-            now = time.monotonic()
-            if entry.ttl and now - entry.fetched_at < entry.ttl:
-                return entry.bundle
-            report: dict[str, Any] = {}
-            raw = await _read_remote_bundle(_remote_bundle_specs(case_name, entry.files), report=report)
+        report: dict[str, Any] = {}
+        raw = await _read_remote_bundle(
+            _remote_bundle_specs(case_name, entry.files), report=report, timeout=_REMOTE_READ_TIMEOUT)
+        if not _connection_failed(report):
             bundle, refetch = _merge_since(entry.files, raw, bool(report.get("ok")))
             if refetch:
                 # A partial read that did not continue what we held: read those files whole.
+                again_report: dict[str, Any] = {}
                 again = await _read_remote_bundle(
                     [(shlex.quote(path), lines or None, "since", {}) for path, lines in refetch],
+                    report=again_report, timeout=_REMOTE_READ_TIMEOUT,
                 )
                 more, _ = _merge_since(entry.files, again, False)
                 bundle.update(more)
                 for path, _lines in refetch:
                     if path not in more:
                         entry.files.pop(path, None)
-            entry.status = report
-            entry.bundle = bundle
-            entry.ttl = _REMOTE_TELEMETRY_TTL if report.get("ok") else _REMOTE_TELEMETRY_EMPTY_TTL
-            entry.fetched_at = time.monotonic()
-            return bundle
-    except Exception:
+                if _connection_failed(again_report):
+                    report = again_report
+    except Exception as exc:
+        log.warning("Remote telemetry read of %s failed: %s", case_name, exc)
+        report = {"ok": False, "reason": str(exc)[:200] or type(exc).__name__}
+    if _connection_failed(report):
+        reason = str(report["reason"])
+        entry.status = _transient_status(
+            reason, bool(entry.bundle), f"Could not read this case from the cluster ({reason}). Retrying.")
+    else:
+        entry.status = report
+        entry.bundle = bundle
+    entry.ttl = _REMOTE_TELEMETRY_TTL if report.get("ok") else _REMOTE_TELEMETRY_EMPTY_TTL
+    entry.fetched_at = time.monotonic()
+
+
+def _connection_failed(report: dict[str, Any]) -> bool:
+    """Whether a read failed without telling anything about the case itself."""
+    reason = report.get("reason")
+    return not report.get("ok") and bool(reason) and reason not in _REMOTE_DEFINITE_REASONS
+
+
+def _transient_status(reason: str, held: bool, message: str) -> dict[str, Any]:
+    """Status of a read that says nothing about the case; ``held``: the last good data is served."""
+    return {"ok": False, "transient": True, "held": held, "reason": reason, "message": message}
+
+
+def disconnected_status(local_dir: "Path | str") -> dict[str, Any]:
+    """The transient status of a case that would be read from the cluster if it were connected.
+
+    Empty when connected, and for a case that is served from local files (see should_read_remote).
+    A case without a local folder counts as a cluster case once this session had a connection.
+    """
+    case_dir = Path(local_dir)
+    if ssh_client.is_connected or _has_local_solver_output(case_dir):
         return {}
+    if case_dir.is_dir():
+        on_cluster = (case_dir / CLUSTER_RUN_MARKER).is_file()
+    else:
+        on_cluster = bool(ssh_client.host)
+    if not on_cluster:
+        return {}
+    return _transient_status("not connected", False, "Not connected to the cluster, so this case cannot be read.")
 
 
 # Local first-layer coverage: snappy's layer fields hold a value per cell (150-330
