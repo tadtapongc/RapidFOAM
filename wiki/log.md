@@ -109,3 +109,10 @@ decomposition coefficients, stale layering dictionary/STLs on regeneration and u
 lookup, `grid_study` settings and SLURM line breaks, each with a regression test (see `CHANGELOG.md`).
 The belt and decomposition fixes were checked in OpenFOAM v2606 on a background mesh. Submitted Stage 1
 Part B (`340928`-`340939`) and the decay test (`340940`-`340941`); see the roadmap note.
+
+## [2026-12-22] auto | Fix the 13 medium audit bugs
+
+Fixed audit items 9-21, each with a regression test (see `CHANGELOG.md`): null and `auto` settings, stale
+and uniform layer fields, restart and `blocks`-rule handling in the cluster case list, residual restarts,
+node-fit for several or exclusive nodes, auto-size layer preview, ground plane and clearance, cut-off
+`surfaceCheck` logs and remote-path quoting. Corrected the `GROUND_EMBED` text in `domain-conventions.md`.

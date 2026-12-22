@@ -90,7 +90,10 @@ def parse_solver_info_text(content: str) -> dict[float, dict[str, float]]:
             continue
         if line.startswith("#"):
             if "Time" in line:
+                # Each file of a restarted run starts with its own header: its first row
+                # supersedes whatever an earlier segment wrote from that time on.
                 headers = line.strip("# \t\r\n").split()
+                segment_started = False
             continue
         if not headers:
             continue

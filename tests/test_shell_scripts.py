@@ -301,11 +301,20 @@ esac
         field = self.case/"processor0/constant/nSurfaceLayers"
         field.parent.mkdir(parents=True)
         field.write_text("dummy layer field\n", encoding="utf-8")
+        boundary = self.case/"processor0/constant/polyMesh/boundary"
+        boundary.parent.mkdir(parents=True)
+        boundary.write_text("dummy boundary\n", encoding="utf-8")
+        # Left over from an earlier mesh on more processors: it must not be summarised again.
+        old = self.case/"meshDiagnostics/processor9_constant/nSurfaceLayers"
+        old.parent.mkdir(parents=True)
+        old.write_text("old layer field\n", encoding="utf-8")
         result = self.run_script("Allrun.parallel")
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
         preserved = self.case/"meshDiagnostics/processor0_constant/nSurfaceLayers"
         self.assertTrue(preserved.is_file())
         self.assertEqual(preserved.read_text(encoding="utf-8"), "dummy layer field\n")
+        self.assertEqual(preserved.with_name("boundary").read_text(encoding="utf-8"), "dummy boundary\n")
+        self.assertFalse(old.exists())
         self.assertFalse((self.case/"processor0").exists())
 
     def test_layer_summary_runs_on_preserved_fields_and_never_fails_the_job(self):

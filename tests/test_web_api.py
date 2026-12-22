@@ -800,7 +800,8 @@ class TestWebAPI(unittest.TestCase):
             "Number of unconnected parts : 1\n"
             "Number of zones (connected area with consistent normal) : 1\n"
             "Checking self-intersection.\n"
-            "Surface is not self-intersecting\n",
+            "Surface is not self-intersecting\n"
+            "End\n",
             encoding="utf-8",
         )
         (case_dir / "case_config.json").write_text(
@@ -1038,6 +1039,38 @@ class TestWebAPI(unittest.TestCase):
         self.assertEqual(len(captured["specs"]), 1)
         self.assertIn((f"cases/{case_name}/log.snappyHexMesh*", None, "refinement_cap"), captured["specs"][0])
         self.assertFalse(any(len(s) > 2 and s[2] in ("size", "base64") for s in captured["specs"][0]))
+
+    def test_read_remote_bundle_quotes_a_repo_path_with_an_apostrophe(self):
+        # Regression: the "no such repo" message put the raw path inside single quotes, so an
+        # apostrophe in it broke the whole command.
+        import shlex
+
+        c = ClusterSSHClient()
+        c.remote_repo_path = "/home/me/it's here"
+        captured = []
+
+        def mock_run(cmd, timeout=30.0):
+            captured.append(cmd)
+            return (0, f"{FILE_BEGIN}cases/x/a\n1\n{FILE_END}\n", "")
+
+        with patch.object(ClusterSSHClient, "is_connected", new_callable=PropertyMock, return_value=True):
+            with patch.object(c, "run_command", side_effect=mock_run):
+                c.read_remote_bundle([("cases/x/a", None)])
+        prelude = captured[0].split("for f in")[0]
+        self.assertEqual(shlex.split(prelude).count("/home/me/it's here"), 2)
+
+    def test_restarted_solver_info_replaces_the_rows_it_reran(self):
+        # Regression: only the first file of a restarted run trimmed earlier rows, so the
+        # abandoned iterations 51-100 stayed after a restart at 50 that reached 70.
+        from rapidfoam.web.services.telemetry import parse_solver_info_text
+
+        def segment(first, last, value):
+            return "# Solver information\n# Time Ux_initial\n" + "".join(
+                f"{t} {value}\n" for t in range(first, last + 1))
+
+        rows = parse_solver_info_text(segment(1, 100, 0.1) + segment(51, 70, 0.2))
+        self.assertEqual(sorted(rows), [float(t) for t in range(1, 71)])
+        self.assertEqual((rows[50.0]["Ux_initial"], rows[51.0]["Ux_initial"]), (0.1, 0.2))
 
     def test_read_remote_bundle_refinement_cap_mode_greps_the_whole_log(self):
         c = ClusterSSHClient()
@@ -1307,6 +1340,34 @@ class TestWebAPI(unittest.TestCase):
         self.assertEqual(first, second)  # shared cached statistics are not accumulated into
         for got, want in zip(first["bounds"]["max"], [2.0, 0.5, 2.0]):
             self.assertAlmostEqual(got, want, places=6)
+
+    def test_domain_box_layers_follow_per_surface_auto_size(self):
+        """Regression: the previewed layers ignored auto_size's per-surface levels; generation clamps by them."""
+        from rapidfoam.casegen.builder import build_case_from_dict
+        from rapidfoam.geometry.stl import write_stl
+        from rapidfoam.web.routers import case as case_router
+
+        _, lib = self._library()
+        def strip(length, n, y):
+            step = length / n
+            return [((0, 1, 0), (0, y, i * step), (step, y, i * step), (0, y + step, (i + 1) * step))
+                    for i in range(n)]
+        write_stl(lib / "body.stl", "body", strip(3.0, 40, 0.1))
+        write_stl(lib / "bracket.stl", "bracket", strip(0.3, 60, 0.5))
+        p = patch.object(case_router, "PROJECT_ROOT", lib.parent)
+        p.start()
+        self.addCleanup(p.stop)
+        cfg = {"case_name": "auto_size_preview", "stl_files": ["body.stl", "bracket.stl"],
+               "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
+               "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+               "mesh_params": {"auto_size": True, "surface_level": [2, 3], "edge_level": 3},
+               "mesh_regions": {"bracket": {"n_layers": 0}}}  # only the body's cells limit the layers
+        preview = asyncio.run(api_geometry_domain_box(DomainBoxRequest(config=cfg)))["layer_preview"]
+        case = build_case_from_dict(cfg, lib.parent, reporter=lambda _: None)
+        built = json.loads((case / "case_config.json").read_text(encoding="utf-8"))["layers"]["_resolved"]
+        self.assertLess(built["clamp_level"], preview["surface_level"][1], "the bracket is finer than the body")
+        self.assertEqual(preview["clamp_level"], built["clamp_level"])
+        self.assertAlmostEqual(preview["first_layer_thickness"], built["first_layer_thickness"], places=9)
 
     def test_ground_clearance_styles(self):
         """Test 2 + 1 ground clearance styles: None (touching CAD bottom), Relative, and Absolute."""

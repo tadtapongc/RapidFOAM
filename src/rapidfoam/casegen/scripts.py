@@ -39,21 +39,27 @@ fi"""
 # Preserve snappyHexMesh's layer fields (nSurfaceLayers + thickness) before the
 # processor directories are removed, so the first-layer coverage metric
 # (postproc/layerfields.py) can read them. Plain copies, no OpenFOAM utility;
-# a case without the fields is simply skipped.
+# a case without the fields is simply skipped. Each field's polyMesh/boundary goes
+# with it: a patch written as "uniform N" carries no face count of its own.
 PRESERVE_LAYER_FIELDS = """\
-# Preserve snappy layer fields for the first-layer coverage metric
+# Preserve snappy layer fields for the first-layer coverage metric. Fields and
+# summary of an earlier mesh are removed first so they can never describe this one.
+rm -rf meshDiagnostics
 mkdir -p meshDiagnostics
 for d in constant 0 processor*/constant processor*/0 processor*; do
     if [ -f "$d/nSurfaceLayers" ]; then
         name=$(echo "$d" | sed 's|/|_|g')
         mkdir -p "meshDiagnostics/$name"
         cp "$d/nSurfaceLayers" "$d/thickness" "$d/thicknessFraction" "meshDiagnostics/$name/" 2>/dev/null || true
+        case "$d" in
+            processor*) mesh="${d%%/*}/constant/polyMesh" ;;
+            *) mesh="constant/polyMesh" ;;
+        esac
+        cp "$mesh/boundary" "meshDiagnostics/$name/" 2>/dev/null || true
     fi
 done
 # Summarise them into meshDiagnostics/first_layer.json (a few kB) for the Studio and
-# evaluation; the fields themselves reach 100-330 MB. Never fails the job, and a
-# summary of an earlier mesh is removed first so it can never describe this one.
-rm -f meshDiagnostics/first_layer.json
+# evaluation; the fields themselves reach 100-330 MB. Never fails the job.
 python3 ./layer_summary.py meshDiagnostics > log.layerSummary 2>&1 || true"""
 
 
@@ -148,11 +154,14 @@ def write_scripts(cfg: dict[str, Any], case_dir: Path) -> None:
     end_time = cfg["solver"]["end_time"]
 
     # ----- SLURM settings with good defaults for CU e-Science -----
-    qos = slurm.get("qos", "cu_hpc")
-    partition = slurm.get("partition", "cpu")
+    # ``or``: an explicit null means "use the default", never the text "None".
+    qos = slurm.get("qos") or "cu_hpc"
+    partition = slurm.get("partition") or "cpu"
     nodes = slurm.get("nodes", 1)
-    time_limit = slurm.get("time", "04:00:00")
-    mem_per_cpu = slurm.get("mem_per_cpu", "2G")
+    time_limit = slurm.get("time") or "auto"
+    if time_limit.strip().lower() == "auto":  # normally already resolved by the fidelity preset
+        time_limit = "04:00:00"
+    mem_per_cpu = slurm.get("mem_per_cpu") or "2G"
     cpus_per_task = slurm.get("cpus_per_task", 1)
     openfoam_module = slurm.get("openfoam_module", None)
     openfoam_source = slurm.get(

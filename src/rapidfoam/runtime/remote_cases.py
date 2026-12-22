@@ -52,6 +52,122 @@ def read_tail(fpath, max_bytes=8192):
         return ""
 
 
+# The force reading and stop rules below mirror runtime/convergence_monitor.py, which
+# this file cannot import: it is sent to the cluster on its own.
+# tests/test_remote_cases.py checks that the two agree.
+
+def dir_time(path):
+    try:
+        return float(path.name)
+    except ValueError:
+        return 0.0
+
+
+def find_force_files(case_dir):
+    """force.dat of every run segment in time order; from a processor directory if need be."""
+    bases = [case_dir] + sorted(case_dir.glob("processor*"))
+    for base in bases:
+        dirs = sorted((base / "postProcessing" / "forces").glob("*/"), key=dir_time)
+        files = [p / "force.dat" for p in dirs if (p / "force.dat").is_file()]
+        if files:
+            return files
+    return []
+
+
+def read_forces(files, drag_idx, drag_scale, df_idx, df_scale):
+    """``(times, drags, downforces)``; a restarted segment replaces the rows it re-ran."""
+    samples = {}
+    for path in files:
+        segment_started = False
+        columnar_total = True
+        try:
+            with open(str(path), encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    if line.startswith("#"):
+                        low = line.lower()
+                        if "total_x" in low or "total_y" in low or "total_z" in low:
+                            columnar_total = True
+                        elif "pressure" in low and "viscous" in low:
+                            columnar_total = False
+                        continue
+                    parts = line.replace("(", " ").replace(")", " ").split()
+                    if len(parts) < 10:
+                        continue
+                    try:
+                        values = [float(v) for v in parts[:10]]
+                    except ValueError:
+                        continue
+                    # A blown-up run can write nan/inf; skip such rows (json.dumps would
+                    # emit NaN, which the Studio API cannot return, failing the whole list).
+                    if not all(math.isfinite(v) for v in values):
+                        continue
+                    t = round(values[0], 8)
+                    if not segment_started:
+                        samples = {k: s for k, s in samples.items() if k < t}
+                        segment_started = True
+                    drag = values[1 + drag_idx]
+                    downforce = values[1 + df_idx]
+                    if not columnar_total:
+                        drag += values[4 + drag_idx]
+                        downforce += values[4 + df_idx]
+                    samples[t] = (values[0], drag * drag_scale, downforce * df_scale)
+        except OSError:
+            pass
+    rows = sorted(samples.values())
+    return [r[0] for r in rows], [r[1] for r in rows], [r[2] for r in rows]
+
+
+def monitor_settings(mon):
+    """The case's convergence-monitor rule and limits (threshold in percent)."""
+    out = {"rule": "window", "window": 200, "threshold": 0.5, "block_iters": 100, "n_blocks": 5}
+    if mon.get("rule") in ("window", "blocks"):
+        out["rule"] = mon["rule"]
+    for key, kind in (("window", int), ("threshold", float), ("block_iters", int), ("n_blocks", int)):
+        try:
+            out[key] = kind(mon.get(key, out[key]))
+        except (TypeError, ValueError):
+            pass
+    return out
+
+
+def force_summary(drags, downforces, monitor):
+    """``(converged, mean drag, mean downforce)`` by the rule the case's monitor used."""
+    blocks = monitor["rule"] == "blocks" and monitor["block_iters"] >= 1 and monitor["n_blocks"] >= 2
+    if blocks:
+        window = monitor["block_iters"] * monitor["n_blocks"]
+        too_short = len(drags) < window
+    else:
+        window = min(max(monitor["window"], 2), len(drags))
+        too_short = window < 20
+    if too_short:
+        return False, statistics.mean(drags), statistics.mean(downforces)
+
+    d_win = drags[-window:]
+    f_win = downforces[-window:]
+    d_avg = statistics.mean(d_win)
+    f_avg = statistics.mean(f_win)
+    d_ref = abs(d_avg)
+    f_ref = max(abs(f_avg), 0.25 * d_ref)
+
+    def spread_pct(values, ref):
+        if ref <= 0:
+            return 100.0
+        if blocks:
+            size = monitor["block_iters"]
+            means = [statistics.mean(values[i:i + size]) for i in range(0, window, size)]
+            return (max(means) - min(means)) / 2.0 / ref * 100.0
+        half = window // 2
+        drift = abs(statistics.mean(values[half:]) - statistics.mean(values[:half]))
+        return max(statistics.stdev(values), drift) / ref * 100.0
+
+    worst = max(spread_pct(d_win, d_ref), spread_pct(f_win, f_ref))
+    limit = monitor["threshold"]
+    return (worst <= limit if blocks else worst < limit), d_avg, f_avg
+
+
 def main(argv):
     """Summarise every case under ``<argv[1]>/cases`` and print the JSON payload."""
     repo = Path(argv[1] if len(argv) > 1 else ".")
@@ -80,8 +196,7 @@ def main(argv):
             drag_idx, drag_sign = 2, -1.0
             df_idx, df_sign = 1, -1.0
             is_sym = False
-            # Convergence monitor window / threshold (%), as the case was run.
-            mon_window, mon_threshold = 200, 0.5
+            monitor = monitor_settings({})
 
             if cfg_file.is_file():
                 try:
@@ -104,11 +219,7 @@ def main(argv):
                         overrides = cd.get("overrides") or {}
                         if isinstance(overrides, dict) and isinstance(overrides.get("monitor"), dict):
                             mon.update(overrides["monitor"])
-                        try:
-                            mon_window = int(mon.get("window", mon_window))
-                            mon_threshold = float(mon.get("threshold", mon_threshold))
-                        except (TypeError, ValueError):
-                            mon_window, mon_threshold = 200, 0.5
+                        monitor = monitor_settings(mon)
                         faces = cd.get("domain_faces")
                         if not faces:
                             # No explicit faces: the generator defaults the lateral-min
@@ -132,8 +243,7 @@ def main(argv):
             sym_scale = 2.0 if is_sym else 1.0
 
             # Read forces
-            force_files = sorted(d.glob("postProcessing/forces/*/force.dat"))
-
+            force_files = find_force_files(d)
             has_forces = len(force_files) > 0
             latest_iter = None
             converged = False
@@ -141,86 +251,14 @@ def main(argv):
             drag_val = None
             ld_val = None
 
-            if force_files:
-                samples = {}
-                for ff in force_files:
-                    columnar_total = True
-                    try:
-                        with open(str(ff), encoding="utf-8", errors="replace") as f:
-                            for line in f:
-                                line = line.strip()
-                                if not line:
-                                    continue
-                                if line.startswith("#"):
-                                    low = line.lower()
-                                    if "total_x" in low or "total_y" in low or "total_z" in low:
-                                        columnar_total = True
-                                    elif "pressure" in low and "viscous" in low:
-                                        columnar_total = False
-                                    continue
-                                parts = line.replace("(", " ").replace(")", " ").split()
-                                if len(parts) >= 10:
-                                    try:
-                                        t = float(parts[0])
-                                        if columnar_total:
-                                            drg = float(parts[1 + drag_idx]) * drag_sign * sym_scale
-                                            df = float(parts[1 + df_idx]) * df_sign * sym_scale
-                                        else:
-                                            drg = (float(parts[1 + drag_idx])
-                                                   + float(parts[4 + drag_idx])) * drag_sign * sym_scale
-                                            df = (float(parts[1 + df_idx])
-                                                  + float(parts[4 + df_idx])) * df_sign * sym_scale
-                                        # A blown-up run can write nan/inf; skip such rows
-                                        # (json.dumps would emit NaN, which the Studio
-                                        # API cannot return, failing the whole list).
-                                        if not all(math.isfinite(v) for v in (t, drg, df)):
-                                            continue
-                                        samples[t] = (t, drg, df)
-                                    except ValueError:
-                                        continue
-                    except Exception:
-                        pass
-
-                if samples:
-                    sorted_samples = sorted(samples.values(), key=lambda s: s[0])
-                    times = [s[0] for s in sorted_samples]
-                    drags = [s[1] for s in sorted_samples]
-                    downforces = [s[2] for s in sorted_samples]
-                    latest_iter = int(times[-1])
-
-                    window = max(mon_window, 2)
-                    if len(drags) < window:
-                        window = len(drags)
-
-                    if window >= 20:
-                        d_win = drags[-window:]
-                        f_win = downforces[-window:]
-                        d_avg = statistics.mean(d_win)
-                        f_avg = statistics.mean(f_win)
-                        d_std = statistics.stdev(d_win)
-                        f_std = statistics.stdev(f_win)
-                        d_ref = abs(d_avg)
-                        f_ref = max(abs(f_avg), 0.25 * d_ref)
-                        half = window // 2
-                        if d_ref > 0:
-                            d_drift = abs(statistics.mean(d_win[half:]) - statistics.mean(d_win[:half])) / d_ref * 100.0
-                            d_pct = max(d_std / d_ref * 100.0, d_drift)
-                        else:
-                            d_pct = 100.0
-                        if f_ref > 0:
-                            f_drift = abs(statistics.mean(f_win[half:]) - statistics.mean(f_win[:half])) / f_ref * 100.0
-                            f_pct = max(f_std / f_ref * 100.0, f_drift)
-                        else:
-                            f_pct = 100.0
-                        converged = (d_pct < mon_threshold and f_pct < mon_threshold)
-                    else:
-                        d_avg = statistics.mean(drags) if drags else 0.0
-                        f_avg = statistics.mean(downforces) if downforces else 0.0
-                        converged = False
-
-                    downforce_val = round(f_avg, 2)
-                    drag_val = round(d_avg, 2)
-                    ld_val = round(f_avg / d_avg, 2) if abs(d_avg) > 1e-3 else None
+            times, drags, downforces = read_forces(force_files, drag_idx, drag_sign * sym_scale,
+                                                   df_idx, df_sign * sym_scale)
+            if times:
+                latest_iter = int(times[-1])
+                converged, d_avg, f_avg = force_summary(drags, downforces, monitor)
+                downforce_val = round(f_avg, 2)
+                drag_val = round(d_avg, 2)
+                ld_val = round(f_avg / d_avg, 2) if abs(d_avg) > 1e-3 else None
 
             # Check logs and status
             status = "Generated"

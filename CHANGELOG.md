@@ -30,6 +30,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `setup_case.py --grid-refine` uses the config's `grid_study` levels, co-refinement and SLURM settings.
 - SLURM fields and case names with a line break before or after the value are rejected; they could add
   lines to `run.sh`.
+- `slurm` `qos`, `partition`, `time` and `mem_per_cpu` set to `null`, and `time` set to `"auto"`, use the
+  preset or default. They were written to `run.sh` as `None` and `auto`.
+- `mesh_params` keys set to `null` mean "not set", as validation already said. Some stopped generation and
+  others changed the mesh.
+- `ground_plane` no longer sets the domain floor when the bottom face is not a ground.
+- The ground-layer clearance check measures to the domain floor. It was 10 mm too large, so ground layers
+  (off by default) could stay on under a body touching the road.
+- Meshing a case again removes the layer fields of the earlier mesh, which were mixed into the first-layer
+  coverage. Coverage also counts body patches written as one uniform value (`run.sh`, `Allrun*` and
+  `layer_summary.py` change in newly generated cases).
+- A `log.surfaceCheck` that stops before its `End` line is reported as incomplete (verdict "Unknown", not
+  usable) instead of "Good".
+- Studio cluster case list: restarted runs drop the rows they re-ran, forces still in `processor*/` are
+  found, and `monitor.rule: "blocks"` is followed.
+- Studio residual plot: restarted cluster runs no longer keep the abandoned iterations.
+- Studio "fits now": takes `slurm.nodes` and `slurm.exclusive` into account.
+- Studio layer preview: uses the per-surface levels of `mesh_params.auto_size`, as generation does.
+- Studio: an apostrophe in the remote repository path no longer breaks reading cluster results.
 
 ## [1.12.0] - 2026-12-20
 

@@ -204,7 +204,8 @@ async def api_geometry_domain_box(req: DomainBoxRequest) -> dict[str, Any]:
 
         gg_parts, gg_missing = await run_in_threadpool(preview_ground_gap_parts, merged, stl_by_stem)
         planned = preview_plan(merged, cfg, bounds_tuple, stats_for_sizing, stats_for_angle,
-                               domain_box=domain, ground_gap_parts=gg_parts)
+                               domain_box=domain, ground_gap_parts=gg_parts,
+                               per_surface_stats=stats_by_stem, per_surface_extents=extents_by_stem)
         center_lateral = (bounds_tuple[0][lateral_idx] + bounds_tuple[1][lateral_idx]) / 2.0
         return {
             "domain_blockage": blockage_info,

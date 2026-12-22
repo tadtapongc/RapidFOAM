@@ -1523,7 +1523,7 @@ class ClusterSSHClient:
         quoted_repo = shlex.quote(self.remote_repo_path)
         prelude = (
             f"if [ ! -d {quoted_repo} ]; then "
-            f"echo '__RAPIDFOAM_ERR__no such remote repo: {self.remote_repo_path}'; "
+            "echo '__RAPIDFOAM_ERR__no such remote repo'; "
             f"exit 3; fi; cd {quoted_repo} || exit 3; "
         )
         cmd = prelude + " ; ".join(segments)

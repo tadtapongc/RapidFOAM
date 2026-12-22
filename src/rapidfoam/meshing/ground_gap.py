@@ -51,7 +51,7 @@ def ground_gap_settings(user_mesh: Mapping[str, Any]) -> dict[str, Any]:
     raw = user_mesh.get("ground_gap")
     out = dict(GROUND_GAP_DEFAULTS)
     if isinstance(raw, Mapping):
-        out.update({k: raw[k] for k in raw if k in GROUND_GAP_DEFAULTS})
+        out.update({k: raw[k] for k in raw if k in GROUND_GAP_DEFAULTS and raw[k] is not None})
     return out
 
 

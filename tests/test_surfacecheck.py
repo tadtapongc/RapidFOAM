@@ -131,6 +131,8 @@ Surface is closed. All edges connected to two faces.
 Number of unconnected parts : 1
 
 Number of zones (connected area with consistent normal) : 1
+
+End
 """
 
 MULTIPART_SURFACE = """\
@@ -259,6 +261,26 @@ class TestCheckSurface(unittest.TestCase):
         result = check_surface(parse_surfacecheck(ILLEGAL_SURFACE))
         self.assertFalse(result["ok"])
         self.assertTrue(any("illegal" in issue for issue in result["issues"]))
+
+    def test_cut_off_log_is_not_good(self):
+        # Regression: a surfaceCheck killed before its closed/self-intersection results was "good".
+        cut = GOOD_SURFACE[:GOOD_SURFACE.index("Surface is closed")]
+        result = check_surface(parse_surfacecheck(cut))
+        self.assertFalse(result["ok"])
+        self.assertEqual((result["verdict"], result["verdict_label"]), ("unknown", "Unknown"))
+        self.assertIn("did not finish", result["note"])
+
+        header = "surfaceCheck: constant/triSurface/{}.stl\n"
+        full = header.format("body") + GOOD_SURFACE + header.format("wing") + GOOD_SURFACE
+        self.assertEqual(check_surface(parse_surfacecheck(full))["verdict"], "good")
+        for tail in ("", cut):  # the second surface stopped at once, or half-way
+            log = header.format("body") + GOOD_SURFACE + header.format("wing") + tail
+            with self.subTest(tail=bool(tail)):
+                self.assertEqual(check_surface(parse_surfacecheck(log))["verdict"], "unknown")
+
+        # A defect the log already shows still stands.
+        cut_illegal = ILLEGAL_SURFACE[:ILLEGAL_SURFACE.index("Surface is closed")]
+        self.assertEqual(check_surface(parse_surfacecheck(cut_illegal))["verdict"], "bad")
 
     def test_illegal_threshold_tolerates(self):
         result = check_surface(

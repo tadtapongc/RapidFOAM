@@ -31,11 +31,15 @@ def preview_plan(
     *,
     domain_box: dict[str, list[float]] | None = None,
     ground_gap_parts: Any = None,
+    per_surface_stats: dict[str, Any] | None = None,
+    per_surface_extents: dict[str, list[float]] | None = None,
 ) -> tuple[dict[str, Any], Any]:
     """The mesh plan case generation would build, for the Studio preview: ``(preview_cfg, plan)``.
 
     ``domain_box`` is the previewed domain (so the wake boxes are clipped as in the real case);
-    ``ground_gap_parts`` the triangles the ground-gap box is built from, when it is enabled.
+    ``ground_gap_parts`` the triangles the ground-gap box is built from, when it is enabled;
+    ``per_surface_stats``/``per_surface_extents`` the per-STL edge statistics and sizes that
+    ``mesh_params.auto_size`` sizes each surface (and so its layers) from.
     """
     preview_cfg = copy.deepcopy(merged)
     apply_fidelity_preset(preview_cfg, lambda section, key: user_set(raw_cfg, section, key))
@@ -50,6 +54,8 @@ def preview_plan(
         explicit_first_layer=user_set(raw_cfg, "layers", "first_layer_thickness"),
         explicit_min_thickness=user_set(raw_cfg, "layers", "min_thickness"),
         ground_gap_parts=ground_gap_parts,
+        per_surface_stats=per_surface_stats,
+        per_surface_extents=per_surface_extents,
     )
     return preview_cfg, plan
 

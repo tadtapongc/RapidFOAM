@@ -13,7 +13,6 @@ from typing import Any
 from rapidfoam.core.axes import flow_axis_index_sign, up_axis_index
 from rapidfoam.core.faces import effective_ground_mode
 from rapidfoam.geometry.stl import BBox
-from rapidfoam.meshing.domain import GROUND_EMBED
 
 # Upper bound on the value ``layers.y_plus_fit`` will auto-set for
 # ``maxFaceThicknessRatio``. snappyHexMesh will not extrude a layer thicker than
@@ -162,15 +161,13 @@ def _apply_ground_layer_policy(
     at least max(2mm, 2 x first layer) of clearance. The stack is capped by
     layers.ground_n_layers (default 2) regardless of the body layer count.
 
-    Clearance is measured against the *actual* road surface used by the mesh
-    (the configured plane less the small embed offset), so the guard agrees
-    with where snappy puts the ground patch.
+    Clearance is measured against the ground patch itself, which is the domain floor
+    at ``ground_plane`` (GROUND_EMBED only lowers the refinement boxes below it).
     """
     up_idx = up_axis_index(cfg)
     smin_up = float(combined_bounds[0][up_idx])
     if cfg.get("ground_plane") is not None:
-        ground_surface = float(cfg["ground_plane"]) - GROUND_EMBED
-        clearance = smin_up - ground_surface
+        clearance = smin_up - float(cfg["ground_plane"])
     elif cfg.get("ground_clearance") is not None:
         clearance = float(cfg["ground_clearance"])
     else:

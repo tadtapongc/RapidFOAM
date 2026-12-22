@@ -24,11 +24,11 @@ _Updated: 2026-12-21 · Sources: AGENTS.md, README.md, src/rapidfoam/meshing/pre
 - Default auto-domain padding is uniform across all presets:
   **4 L upstream, 8 L downstream, 4 W lateral, 4 H top** (`DOMAIN_PADDING_FACTORS`), with a
   minimum extent floor of 0.1 m. `domain.*_factor` overrides individual factors.
-- Ground handling: `ground_plane` wins; otherwise `ground_clearance` sits below the lowest
+- Ground handling (bottom face is a ground): `ground_plane` wins; otherwise `ground_clearance` sits below the lowest
   STL point; otherwise the ground plane touches the lowest STL point. Free-air (`farField` on
-  the bottom face) uses `domain.bottom_factor` (defaults to top factor).
-- `GROUND_EMBED = 0.01` m embeds the ground patch below the configured plane so the
-  moving-ground wall reliably cuts the background mesh.
+  the bottom face) ignores `ground_plane` and uses `domain.bottom_factor` (defaults to top factor).
+- The ground patch is the domain floor, exactly at the configured plane. `GROUND_EMBED = 0.01` m
+  only lowers the refinement boxes below it, so the cells at the floor are refined too.
 - **Blockage sizing is opt-in** (`domain.blockage`, default off): side and top walls move
   outward (never inward) to the same clearance until the body frontal area / domain
   cross-section ≤ target. Frontal area is computed from STLs (rasterised) and cached per STL

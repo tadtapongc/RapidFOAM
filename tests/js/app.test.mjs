@@ -2544,6 +2544,23 @@ test('a case pinned to one node says so, and other nodes show as not pinned', as
   assert.match(rows[1], /not pinned/);
 });
 
+test('a case over several whole nodes is compared with its share of each node', async () => {
+  const app = await makeApp(CLUSTER_DOM);
+  app.clusterConnected = true;
+  const request = {
+    ...RESOURCES.request, cores: 40, mem_mb: 81920, nodes: 2, exclusive: true,
+    cores_per_node: 20, mem_mb_per_node: 40960, fits_on: [],
+  };
+  app._window.fetch = async () => ({ ok: true, json: async () => ({ ...RESOURCES, request }) });
+  await app.refreshResources(true);
+  const doc = app._window.document;
+  const fit = doc.getElementById('node-fit').textContent;
+  assert.match(fit, /40 cores · 80 GB \(2G per core\) over 2 nodes, no other jobs on the node/);
+  assert.match(fit, /fewer than 2 allowed nodes have 20 cores and 40 GB free with no other jobs on it/);
+  const rows = [...doc.querySelectorAll('#node-capacity-tbody tr')].map((tr) => tr.textContent);
+  assert.match(rows[0], /not enough cores and memory/, '16 free cores is short of the 20 per node');
+});
+
 test('the resource picture is fetched at most every 30 s unless forced, and says when the QoS limit blocks', async () => {
   const app = await makeApp(CLUSTER_DOM);
   app.clusterConnected = true;

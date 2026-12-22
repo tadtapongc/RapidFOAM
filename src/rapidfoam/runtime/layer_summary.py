@@ -256,14 +256,29 @@ def parse_layer_field(data, bounds=_LAYER_BOUNDS):
     return patches
 
 
+_BOUNDARY_PATCH_RE = re.compile(r"([^\s{}();]+)\s*\{[^{}]*?\bnFaces\s+(\d+)\s*;")
+
+
+def read_face_counts(path):
+    """``{patch: nFaces}`` from a ``polyMesh/boundary`` file (``{}`` when it is absent)."""
+    try:
+        text = Path(path).read_bytes().decode("latin-1")
+    except OSError:
+        return {}
+    return {name: int(count) for name, count in _BOUNDARY_PATCH_RE.findall(text)}
+
+
 def read_layer_fields(sources):
     """Merge layer fields from every processor into one per-patch view.
 
     ``sources`` may be file paths (a downloaded case) or raw bytes (a remote
-    bundle entry), so the same aggregation serves both.
+    bundle entry), so the same aggregation serves both. A ``uniform`` patch value
+    carries no face count: it is taken from the ``boundary`` file preserved next to
+    the field, and a patch without one is marked ``uncounted``.
     """
     merged = {}
     for source in sources:
+        counts = {} if isinstance(source, bytes) else read_face_counts(Path(source).with_name("boundary"))
         try:
             data = source if isinstance(source, bytes) else Path(source).read_bytes()
         except OSError:
@@ -278,6 +293,11 @@ def read_layer_fields(sources):
                 slot["values"].extend(entry["values"])
             elif "uniform" in entry:
                 slot["uniform"] = entry["uniform"]
+                if name in counts:
+                    if not name.startswith("procBoundary"):  # not a real surface
+                        slot["values"].extend([entry["uniform"]] * counts[name])
+                else:
+                    slot["uncounted"] = True
     return merged
 
 
@@ -296,6 +316,8 @@ def first_layer_coverage(sources):
     body_faces = 0
     body_layered = 0
     body_histogram = {}
+    uncounted = sorted(name for name, entry in merged.items() if entry.get("uncounted")
+                       and not is_domain_patch(name) and not name.startswith("procBoundary"))
     for name, entry in merged.items():
         values = entry.get("values") or []
         stats = {}
@@ -324,9 +346,11 @@ def first_layer_coverage(sources):
                     body_histogram[key] = body_histogram.get(key, 0) + count
         patches[name] = stats
 
+    uncounted_note = "" if not uncounted else (
+        "; part of {} is not counted (uniform value, face count not preserved)".format(", ".join(uncounted)))
     if body_faces == 0:
         return {"available": False, "patches": patches,
-                "note": "layer field found but no wetted patch values"}
+                "note": "layer field found but no wetted patch values" + uncounted_note}
 
     body = {
         "faces": body_faces,
@@ -336,7 +360,7 @@ def first_layer_coverage(sources):
     }
     missing = body_faces - body_layered
     note = "first-layer coverage {:.0f}% of {:,} wetted faces ({:.0f}% carry no prism layer)".format(
-        body["coverage"] * 100, body_faces, missing * 100.0 / body_faces)
+        body["coverage"] * 100, body_faces, missing * 100.0 / body_faces) + uncounted_note
     return {"available": True, "patches": patches, "body": body, "note": note}
 
 

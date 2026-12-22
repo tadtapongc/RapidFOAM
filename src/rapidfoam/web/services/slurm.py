@@ -100,14 +100,23 @@ def case_request(raw_cfg: Optional[dict[str, Any]]) -> dict[str, Any]:
         cores = 1
     mem_per_cpu = str(slurm.get("mem_per_cpu") or "2G")
     per_cpu_mb = parse_mem_mb(mem_per_cpu)
+    try:
+        nodes = max(int(slurm.get("nodes") or 1), 1)
+    except (TypeError, ValueError):
+        nodes = 1
+    cores_per_node = -(-cores // nodes)  # the fullest node when the cores do not divide evenly
     return {
         "partition": str(slurm.get("partition") or "cpu"),
-        "qos": str(slurm.get("qos") or ""),
+        "qos": str(slurm.get("qos") or "cu_hpc"),
         "exclude": expand_hostlist(slurm.get("exclude")),
         "nodelist": expand_hostlist(slurm.get("nodelist")),
         "cores": cores,
         "mem_per_cpu": mem_per_cpu,
         "mem_mb": per_cpu_mb * cores if per_cpu_mb is not None else None,
+        "nodes": nodes,
+        "exclusive": slurm.get("exclusive") is True,
+        "cores_per_node": cores_per_node,
+        "mem_mb_per_node": per_cpu_mb * cores_per_node if per_cpu_mb is not None else None,
     }
 
 
@@ -216,6 +225,11 @@ def parse_overview(text: str, request: dict[str, Any]) -> dict[str, Any]:
             "mem_total_mb": real, "mem_free_mb": max((real or 0) - (alloc or 0), 0.0) if real else None,
         })
 
+    # A job over several nodes needs its share on each of them, and ``--exclusive`` needs them idle.
+    n_nodes = request.get("nodes") or 1
+    exclusive = bool(request.get("exclusive"))
+    need_cpus = request.get("cores_per_node", request.get("cores", 0))
+    need_mem = request.get("mem_mb_per_node", request.get("mem_mb"))
     excluded = set(request.get("exclude") or [])
     pinned = set(request.get("nodelist") or [])
     for node in nodes:
@@ -223,8 +237,9 @@ def parse_overview(text: str, request: dict[str, Any]) -> dict[str, Any]:
         node["pinned"] = node["name"] in pinned
         node["fits"] = bool(node["usable"] and node["in_partition"] and not node["excluded"]
                             and (not pinned or node["pinned"])
-                            and node["cpus_free"] >= request.get("cores", 0)
-                            and (request.get("mem_mb") is None or (node["mem_free_mb"] or 0) >= request["mem_mb"]))
+                            and node["cpus_free"] >= need_cpus
+                            and (not exclusive or node["cpus_free"] == node["cpus_total"])
+                            and (need_mem is None or (node["mem_free_mb"] or 0) >= need_mem))
     shown = [n for n in nodes if n["in_partition"] and n["usable"] and not n["excluded"]]
 
     # Why each pending job waits, with the numbers behind "Resources".
@@ -242,8 +257,16 @@ def parse_overview(text: str, request: dict[str, Any]) -> dict[str, Any]:
         jobs[job["job_id"]]["reason"] = job["reason"]
 
     fits_on = [n["name"] for n in shown if n["fits"]]
+    if len(fits_on) < n_nodes:
+        fits_on = []
+    # An exclusive job is charged every core of its nodes: count the smallest nodes it could get.
+    cores_charged = request.get("cores", 0)
+    if exclusive:
+        sizes = sorted(n["cpus_total"] for n in shown
+                       if n["cpus_total"] >= need_cpus and (not pinned or n["pinned"]))
+        cores_charged = max(cores_charged, sum(sizes[:n_nodes]))
     headroom_ok = True
-    if usage.get("max_cpus") is not None and used_cpus + request.get("cores", 0) > usage["max_cpus"]:
+    if usage.get("max_cpus") is not None and used_cpus + cores_charged > usage["max_cpus"]:
         headroom_ok = False
     if (usage.get("max_mem_mb") is not None and request.get("mem_mb") is not None
             and used_mem + request["mem_mb"] > usage["max_mem_mb"]):
@@ -252,7 +275,8 @@ def parse_overview(text: str, request: dict[str, Any]) -> dict[str, Any]:
         "jobs": jobs,
         "usage": usage,
         "nodes": shown,
-        "request": {**request, "fits_on": fits_on, "within_qos": headroom_ok},
+        "request": {**request, "fits_on": fits_on, "within_qos": headroom_ok,
+                    "cores_charged": cores_charged},
     }
 
 

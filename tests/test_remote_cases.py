@@ -163,6 +163,56 @@ class RemoteCasesParityTest(unittest.TestCase):
         self.assertEqual(nan_case["latest_iter"], 40)
         self.assertAlmostEqual(nan_case["drag"], 50.0)
 
+    def _assert_matches_canonical(self, case):
+        """The inventory's numbers for ``case`` are the ones the local readers give."""
+        from rapidfoam.core import caseconfig
+        from rapidfoam.runtime.convergence_monitor import find_force_files
+
+        cfg = json.loads((case / "case_config.json").read_text(encoding="utf-8"))
+        times, drags, downforces = read_forces(find_force_files(case), 2, -1, 1, -1)
+        window, threshold = caseconfig.monitor_settings(cfg)
+        converged, _, _, drag, downforce = check_convergence(
+            drags, downforces, window=window, threshold=threshold, **caseconfig.monitor_rule(cfg))
+        got = {c["name"]: c for c in run_inventory(self.repo)}[case.name]
+        self.assertEqual((got["latest_iter"], got["converged"]), (int(times[-1]), converged))
+        self.assertAlmostEqual(got["drag"], drag, places=2)
+        self.assertAlmostEqual(got["downforce"], downforce, places=2)
+        return got
+
+    def test_restarted_runs_replace_the_rows_they_reran(self):
+        # Regression: the abandoned rows after a restart stayed, and segment "1000" sorted before "500".
+        def rows(first, last, drag):
+            return FORCE_HEADER + "".join(
+                f"{i} (0.0 -200.0 {-drag}) (0 0 0) (0 0 0)\n" for i in range(first, last + 1))
+
+        case = self._solver_case("restarted", [], config={"monitor": {"window": 30}})
+        for start, text in (("0", rows(1, 1200, 10.0)), ("500", rows(501, 1100, 20.0)),
+                            ("1000", rows(1001, 1050, 30.0))):
+            path = case / "postProcessing" / "forces" / start / "force.dat"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        got = self._assert_matches_canonical(case)
+        self.assertEqual((got["latest_iter"], got["drag"]), (1050, 30.0))
+
+    def test_forces_in_a_processor_directory_are_found(self):
+        case = self._solver_case("decomposed", [f"{i} (0.0 -200.0 -50.0) (0 0 0) (0 0 0)\n" for i in range(1, 41)])
+        (case / "processor0").mkdir()
+        (case / "postProcessing").rename(case / "processor0" / "postProcessing")
+        self.assertTrue(self._assert_matches_canonical(case)["has_forces"])
+
+    def test_blocks_rule_is_used_when_the_case_uses_it(self):
+        # Regression: monitor.rule "blocks" was judged by the window rule.
+        # +-2 % noise: too much spread for the window rule, but equal block averages.
+        rows = [f"{i} (0.0 -200.0 {-(50.0 + (1 if i % 2 else -1))}) (0 0 0) (0 0 0)\n" for i in range(1, 101)]
+        blocks = {"rule": "blocks", "block_iters": 10, "n_blocks": 5, "threshold": 0.5, "window": 50}
+        self.assertTrue(self._assert_matches_canonical(
+            self._solver_case("blocks", rows, config={"monitor": blocks}))["converged"])
+        self.assertFalse(self._assert_matches_canonical(
+            self._solver_case("window", rows, config={"monitor": dict(blocks, rule="window")}))["converged"])
+        # Never before block_iters * n_blocks samples exist.
+        self.assertFalse(self._assert_matches_canonical(
+            self._solver_case("short", rows[:40], config={"monitor": blocks}))["converged"])
+
     def test_convergence_uses_the_case_monitor_settings(self):
         # Regression: the inventory judged convergence with a fixed 200-iteration
         # window and 0.5 % threshold, ignoring the case's monitor settings.

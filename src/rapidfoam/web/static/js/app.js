@@ -4558,22 +4558,30 @@ class CFDApp {
     const pinText = pinned.map(esc).join(', ');
     const fitEl = document.getElementById('node-fit');
     if (fitEl) {
+      const multi = req.nodes > 1;
       const ask = `${esc(req.cores)} cores · ${gb(req.mem_mb)} (${esc(req.mem_per_cpu)} per core)`
+        + (multi ? ` over ${esc(req.nodes)} nodes` : '')
+        + (req.exclusive ? ', no other jobs on the node' : '')
         + (pinned.length ? `, pinned to ${pinText}` : '');
+      const share = `${esc(req.cores_per_node ?? req.cores)} cores and ${gb(req.mem_mb_per_node ?? req.mem_mb)} free`
+        + (req.exclusive ? ' with no other jobs on it' : '');
       let verdict;
       let level;
       if (req.within_qos === false) {
-        verdict = `would wait: it would take you over the QoS limit (${esc(u.cpus)} + ${esc(req.cores)} of `
+        verdict = `would wait: it would take you over the QoS limit (${esc(u.cpus)} + ${esc(req.cores_charged ?? req.cores)} of `
           + `${esc(u.max_cpus)} cores, ${gb(u.mem_mb)} + ${gb(req.mem_mb)} of ${gb(u.max_mem_mb)})`;
         level = 'warn';
       } else if ((req.fits_on || []).length) {
-        verdict = `fits now on ${req.fits_on.map(esc).join(', ')}`;
+        verdict = `fits now on ${multi ? `${esc(req.nodes)} of ` : ''}${req.fits_on.map(esc).join(', ')}`;
         level = 'ok';
+      } else if (multi) {
+        verdict = `would wait: fewer than ${esc(req.nodes)} allowed nodes have ${share} right now`;
+        level = 'warn';
       } else if (pinned.length) {
-        verdict = `would wait: ${pinText} does not have ${esc(req.cores)} cores and ${gb(req.mem_mb)} free right now`;
+        verdict = `would wait: ${pinText} does not have ${share} right now`;
         level = 'warn';
       } else {
-        verdict = `would wait: no allowed node has ${esc(req.cores)} cores and ${gb(req.mem_mb)} free right now`;
+        verdict = `would wait: no allowed node has ${share} right now`;
         level = 'warn';
       }
       fitEl.className = `node-fit ${level}`;
@@ -4597,8 +4605,9 @@ class CFDApp {
           ? `fastest <span class="text-muted">(${esc(sp.runs)} runs)</span>`
           : `${Number(sp.relative).toFixed(1)}× slower per iteration <span class="text-muted">(${esc(sp.runs)} runs)</span>`;
       }
-      const memShort = req.mem_mb != null && (n.mem_free_mb ?? 0) < req.mem_mb;
-      const coresShort = n.cpus_free < req.cores;
+      const needMem = req.mem_mb_per_node ?? req.mem_mb;
+      const memShort = needMem != null && (n.mem_free_mb ?? 0) < needMem;
+      const coresShort = n.cpus_free < (req.cores_per_node ?? req.cores);
       const short = [coresShort && 'cores', memShort && 'memory'].filter(Boolean).join(' and ');
       let fit;
       if (n.fits) fit = '<span class="tag-running">fits</span>';

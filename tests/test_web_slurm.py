@@ -82,6 +82,13 @@ class CaseRequestTest(unittest.TestCase):
         pinned = slurm.case_request({"slurm": {"nodelist": "cpu-sr850-01"}})
         self.assertEqual(pinned["nodelist"], ["cpu-sr850-01"])
 
+    def test_nodes_and_exclusive_are_part_of_the_request(self):
+        req = slurm.case_request({"parallel": {"n_procs": 33},
+                                  "slurm": {"nodes": 2, "exclusive": True, "mem_per_cpu": "2G", "qos": None}})
+        self.assertEqual((req["nodes"], req["exclusive"], req["cores"], req["cores_per_node"]), (2, True, 33, 17))
+        self.assertEqual(req["mem_mb_per_node"], 17 * 2048.0)
+        self.assertEqual(req["qos"], "cu_hpc")
+
     def test_defaults(self):
         req = slurm.case_request(None)
         self.assertEqual((req["partition"], req["qos"]), ("cpu", "cu_hpc"))
@@ -147,6 +154,24 @@ class OverviewTest(unittest.TestCase):
         self.assertFalse(x3850["fits"], "room on another node does not help a pinned job")
         ov = slurm.parse_overview(OVERVIEW, dict(REQUEST, nodelist=["cpu-sr850-01"]))
         self.assertEqual(ov["request"]["fits_on"], [], "sr850 lacks the 32 GB")
+
+    def test_fits_considers_nodes_and_exclusive(self):
+        # Regression: "fits now" ignored slurm.nodes and slurm.exclusive.
+        def fits(**extra):
+            return slurm.parse_overview(OVERVIEW, dict(REQUEST, exclude=[], mem_mb=16 * 1024.0, **extra))["request"]
+
+        # 16 cores on one node fits x3850 (58 of 80 cores used), but not when it must be empty.
+        self.assertIn("cpu-x3850x6-01", fits()["fits_on"])
+        alone = fits(exclusive=True)
+        self.assertEqual(alone["fits_on"], ["cpu-dx360m4-01", "cpu-dx360m4-02"])
+        # The job is charged whole nodes: only the 88- and 80-core nodes take 40 cores, and 80 + 80 fits 192.
+        big = fits(exclusive=True, cores_per_node=40)
+        self.assertEqual((big["fits_on"], big["cores_charged"], big["within_qos"]), ([], 80, True))
+
+        # 32 cores over two nodes is 16 on each; over five there are not enough nodes.
+        two = dict(cores_per_node=16, mem_mb_per_node=16 * 1024.0)
+        self.assertEqual(len(fits(nodes=2, **two)["fits_on"]), 4)
+        self.assertEqual(fits(nodes=5, **two)["fits_on"], [])
 
     def test_pending_pinned_job_is_compared_with_its_node(self):
         text = OVERVIEW.replace("ExcNodeList=cpu-dx360m4-[01-02]",

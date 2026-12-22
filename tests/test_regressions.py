@@ -148,7 +148,8 @@ class ProjectTest(unittest.TestCase):
                 summary = text.index("python3 ./layer_summary.py meshDiagnostics")
                 # After the fields are copied out of processor*, before processor* is removed.
                 self.assertLess(text.index('cp "$d/nSurfaceLayers"'), summary)
-                self.assertLess(text.index("rm -f meshDiagnostics/first_layer.json"), summary)
+                # The fields and summary of an earlier mesh go first.
+                self.assertLess(text.index("rm -rf meshDiagnostics\n"), text.index('cp "$d/nSurfaceLayers"'))
                 self.assertLess(summary, text.index("reconstructParMesh -constant"))
                 self.assertIn("> log.layerSummary 2>&1 || true", text)
 
@@ -283,6 +284,49 @@ class ProjectTest(unittest.TestCase):
     def test_explicit_ground_zero_is_absolute(self):
         cfg = load_config(self.config(ground_plane=0))
         self.assertEqual(compute_domain_box(cfg, ((0, 2, 0), (1, 3, 3)))["min"][1], 0)
+
+    def test_ground_plane_without_a_ground_face_does_not_set_the_floor(self):
+        # Regression: a ground_plane left in a free-air config still became the domain floor.
+        faces = {"-x": "farField", "+x": "farField", "-y": "farField", "+y": "farField",
+                 "+z": "inlet", "-z": "outlet"}
+        bounds = ((0, 2, 0), (1, 3, 3))
+        with_plane = compute_domain_box(load_config(self.config(ground_plane=0, domain_faces=faces)), bounds)
+        without = compute_domain_box(load_config(self.config(domain_faces=faces)), bounds)
+        self.assertEqual(with_plane, without)
+
+    def test_null_and_auto_slurm_settings_use_the_preset(self):
+        # Regression: null was written to run.sh as "None", and an explicit "auto" as --time=auto.
+        nulls = dict.fromkeys(("qos", "partition", "time", "mem_per_cpu"))
+        for slurm in (nulls, {"time": "auto"}):
+            for where in ({"slurm": slurm}, {"overrides": {"slurm": slurm}}):
+                with self.subTest(where=where):
+                    default = (self.generate(fidelity="fine") / "run.sh").read_text(encoding="utf-8")
+                    text = (self.generate(fidelity="fine", **where) / "run.sh").read_text(encoding="utf-8")
+                    self.assertEqual(text, default)
+                    self.assertIn("#SBATCH --time=14:00:00", text)
+
+    def test_null_mesh_params_mean_unset(self):
+        # Regression: validate() accepts null, but generation then crashed on it, or
+        # (auto_gap, wake levels) wrote a different mesh.
+        keys = ("base_cell_size", "cells_per_length", "surface_level", "edge_level", "distance_levels",
+                "distance_shells", "resolveFeatureAngle", "refinement_regions", "extra_refinement_regions",
+                "near_wake_level", "far_wake_level", "wake_level", "near_wake_start_factor",
+                "wake_padding_scale", "auto_gap", "max_surface_level", "nCellsBetweenLevels",
+                "maxGlobalCells", "maxLocalCells", "minRefinementCells", "location_in_mesh", "grading")
+        nulls = dict.fromkeys(keys)
+        names = ("system/snappyHexMeshDict", "system/blockMeshDict")
+        case = self.generate()
+        default = [(case / n).read_text(encoding="utf-8") for n in names]
+        for where in ({"mesh_params": nulls}, {"overrides": {"mesh_params": nulls}}):
+            with self.subTest(where=list(where)):
+                case = self.generate(**where)
+                self.assertEqual([(case / n).read_text(encoding="utf-8") for n in names], default)
+
+    def test_null_ground_gap_settings_mean_default(self):
+        from rapidfoam.meshing.ground_gap import GROUND_GAP_DEFAULTS, ground_gap_settings
+
+        nulls = dict.fromkeys(GROUND_GAP_DEFAULTS)
+        self.assertEqual(ground_gap_settings({"ground_gap": nulls}), GROUND_GAP_DEFAULTS)
 
     def test_restart_rows_and_malformed_rows(self):
         old = self.root / "old.dat"
@@ -1539,6 +1583,7 @@ class AuditFixRegressionTest(unittest.TestCase):
                 "Surface is closed. All edges connected to two faces.",
                 f"Number of unconnected parts : {parts}",
                 f"Number of zones (connected area with consistent normal) : {zones}",
+                "End",
             ]) + "\n"
 
         log = block("body", 1000, 2, 1) + block("wing", 500, 5, 3) + block("wheel", 200, 0, 1)

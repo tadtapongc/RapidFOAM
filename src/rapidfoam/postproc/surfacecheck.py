@@ -68,6 +68,10 @@ _SELF_NONE_RE = re.compile(r"Surface is not self-intersecting")
 _SELF_SOME_RE = re.compile(r"Surface is self-intersecting at (\d+) locations")
 
 
+# surfaceCheck prints "End" last, so a surface without it was cut off (killed, crashed).
+_END_RE = re.compile(r"^\s*End\s*$", re.MULTILINE)
+
+
 def _num(token: str) -> float | None:
     try:
         value = float(token)
@@ -119,7 +123,8 @@ def parse_surfacecheck(text: str) -> dict[str, Any]:
     surface is closed / non-self-intersecting only if every surface is, quality
     and edge extremes take the worst value, and ``unconnected_parts`` /
     ``normal_zones`` take the worst single surface (every STL is normally one
-    part, so a sum would flag any multi-part case).
+    part, so a sum would flag any multi-part case). ``complete`` is False when any
+    surface's output stops before its "End" line.
 
     Returns an empty dict when the text carries no recognisable surfaceCheck
     output, so it is safe to call on an arbitrary file.
@@ -127,7 +132,7 @@ def parse_surfacecheck(text: str) -> dict[str, Any]:
     if not text:
         return {}
     headers = list(_SURFACE_HEADER_RE.finditer(text))
-    if len(headers) < 2:
+    if not headers:
         return _parse_surface_block(text)
     blocks = [text[:headers[0].start()]] + [
         text[header.start():(headers[i + 1].start() if i + 1 < len(headers) else len(text))]
@@ -140,7 +145,7 @@ def _combine_surfaces(parts: list[dict[str, Any]]) -> dict[str, Any]:
     """Combine per-surface stats (see :func:`parse_surfacecheck`)."""
     if len(parts) <= 1:
         return parts[0] if parts else {}
-    stats: dict[str, Any] = {}
+    stats: dict[str, Any] = {"complete": all(part["complete"] for part in parts)}
 
     def _values(key: str) -> list[Any]:
         return [part[key] for part in parts if key in part]
@@ -257,6 +262,9 @@ def _parse_surface_block(text: str) -> dict[str, Any]:
             stats["self_intersecting"] = False
             stats["self_intersection_locations"] = 0
 
+    # Judged only for a log that is surfaceCheck's: it has results, or the run scripts' header.
+    if stats or _SURFACE_HEADER_RE.search(text):
+        stats["complete"] = bool(_END_RE.search(text))
     return stats
 
 
@@ -287,6 +295,8 @@ def read_surfacecheck(files: Iterable[Path]) -> dict[str, Any]:
             )
         except OSError:
             continue
+        if merged.get("complete") is False and stats:
+            stats["complete"] = False
         merged.update(stats)
     return merged
 
@@ -335,6 +345,14 @@ def check_surface(
     open_allowed = bool(has_symmetry or allow_open)
     closed = stats.get("closed")
 
+    # The checks a cut-off log never reached cannot be read as passed (as in checkmesh).
+    incomplete = stats.get("complete") is False
+    if incomplete:
+        issues.append(
+            "surfaceCheck did not finish (no 'End' line for every surface in log.surfaceCheck), "
+            "so the surface checks are incomplete"
+        )
+
     illegal = stats.get("illegal_triangles")
     if isinstance(illegal, int) and not isinstance(illegal, bool) and illegal > max_illegal_triangles:
         issues.append(f"{illegal} illegal (degenerate/duplicate) triangle(s)")
@@ -371,13 +389,15 @@ def check_surface(
     if isinstance(nearby, int) and nearby > 0:
         warnings.append(f"{nearby} pair(s) of near-coincident unconnected points")
 
-    if issues:
+    if len(issues) > int(incomplete):
         verdict = "bad"
+    elif incomplete:
+        verdict = "unknown"
     elif warnings:
         verdict = "concern"
     else:
         verdict = "good"
-    verdict_label = {"good": "Good", "concern": "Concern", "bad": "Bad"}[verdict]
+    verdict_label = {"good": "Good", "concern": "Concern", "bad": "Bad", "unknown": "Unknown"}[verdict]
     ok = not issues
 
     if ok and not warnings:
@@ -386,6 +406,8 @@ def check_surface(
         )
     elif ok:
         note = f"surface usable — {len(warnings)} concern(s): " + "; ".join(warnings)
+    elif verdict == "unknown":
+        note = issues[0]
     else:
         note = f"{len(issues)} surface defect(s): " + "; ".join(issues)
     if verdict != "good":

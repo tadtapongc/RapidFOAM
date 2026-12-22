@@ -446,7 +446,7 @@ mesh/domain/layer defaults are derived under `src/rapidfoam/meshing/` (see
 | `wheels.contact.plinth` | bool | generate a contact plinth under each tyre footprint (the tyre is sliced at the plinth height, the section's convex hull is extruded to the floor) plus a refinement box around it; removes the tyre/ground wedge that gives extreme skewness. Plinth walls move with the ground under them | `false` |
 | `wheels.contact.height` / `refinement_level` | float / int | plinth height (m) / refinement level at the contact | 2 % of the tyre radius / coarsest level with ≥ 3 cells across the height |
 | `ground_clearance` | float | gap below the lowest STL point, m | lowest vertex |
-| `ground_plane` | float | absolute ground coordinate (wins over clearance) | `null` |
+| `ground_plane` | float | absolute ground coordinate (wins over clearance; used only when a face is the ground) | `null` |
 | `parallel.n_procs` | int | MPI ranks | `10` |
 | `parallel.method` | string | decomposition method | `"scotch"` |
 | `slurm.*` | — | `qos`, `partition`, `nodes`, `time`, `mem_per_cpu`, `exclude`, `nodelist` (pin the job to one node; SLURM must use every listed node, so it may name at most `nodes` nodes), `exclusive` (whole node, no other jobs, for timed runs; off), OpenFOAM env | see example |

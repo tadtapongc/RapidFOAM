@@ -493,6 +493,10 @@ def effective_config(raw_user: dict[str, Any]) -> dict[str, Any]:
     cfg = deep_merge(DEFAULT_CONFIG, clean_cfg)
     if overrides:
         cfg = deep_merge(cfg, overrides)
+    # An explicit null in mesh_params means "unset" (validate() accepts it as such), so drop
+    # the key: readers then fall back to the fidelity preset instead of using None.
+    if isinstance(cfg.get("mesh_params"), dict):
+        cfg["mesh_params"] = {k: v for k, v in cfg["mesh_params"].items() if v is not None}
     # Read-only compatibility for legacy on-disk case_config.json files that used flow.ground.
     flow = cfg.get("flow")
     if isinstance(flow, dict) and "ground" in flow:

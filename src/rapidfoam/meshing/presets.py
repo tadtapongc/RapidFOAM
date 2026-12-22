@@ -253,9 +253,10 @@ def apply_fidelity_preset(
         snap["nSolveIter"] = preset.get("nSolveIter", 300)
     if not is_set("snap", "nFeatureSnapIter"):
         snap["nFeatureSnapIter"] = preset.get("nFeatureSnapIter", 20)
-    if not is_set("slurm", "time"):
+    # A present but unset value (null, or "auto" for the time) means "use the preset's".
+    if not is_set("slurm", "time") or str(slurm.get("time") or "auto").strip().lower() == "auto":
         slurm["time"] = preset.get("slurm_time", "04:00:00")
-    if not is_set("slurm", "mem_per_cpu"):
+    if not is_set("slurm", "mem_per_cpu") or slurm.get("mem_per_cpu") is None:
         slurm["mem_per_cpu"] = preset.get("slurm_mem_per_cpu", slurm.get("mem_per_cpu"))
 
     layering_quality = preset.get("layering_quality")

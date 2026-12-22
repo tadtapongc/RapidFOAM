@@ -83,7 +83,7 @@ def compute_domain_box(
     is_ground = "ground" in domain_faces.get(up_min_key, "").lower()
 
     ground_coord = cfg.get("ground_plane")
-    if ground_coord is not None:
+    if ground_coord is not None and is_ground:  # without a ground face it is not the domain floor
         dmin[up_idx] = float(ground_coord)
     elif "ground_clearance" in cfg and cfg["ground_clearance"] is not None and is_ground:
         dmin[up_idx] = smin[up_idx] - float(cfg["ground_clearance"])

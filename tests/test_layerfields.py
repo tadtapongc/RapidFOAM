@@ -197,6 +197,31 @@ class CoverageTest(unittest.TestCase):
             self.assertEqual(summary["body"]["faces"], 8)
             self.assertEqual(summary["body"]["layered"], 6)
 
+    def test_uniform_body_patches_count_with_their_boundary_file(self):
+        # Regression: a patch with one value on all its faces of a processor is written "uniform N"
+        # with no face count, and was left out of the coverage.
+        def uniform(value):
+            return (b"FoamFile { format ascii; }\ninternalField   uniform 0;\nboundaryField\n{\n"
+                    b"    wing\n    {\n        type calculated;\n        value uniform " + value + b";\n    }\n"
+                    b"    procBoundary0to1\n    {\n        type processor;\n        value uniform 0;\n    }\n}\n")
+
+        boundary = ("2\n(\n    wing\n    {\n        type wall;\n        inGroups 1(wall);\n"
+                    "        nFaces %d;\n        startFace 7;\n    }\n"
+                    "    procBoundary0to1\n    {\n        type processor;\n        nFaces 50;\n    }\n)\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = [self._write(root, "processor0", uniform(b"5")), self._write(root, "processor1", uniform(b"0"))]
+            unknown = first_layer_coverage(files)
+            self.assertFalse(unknown["available"])
+            self.assertIn("wing is not counted", unknown["note"])
+
+            files[0].with_name("boundary").write_text(boundary % 30, encoding="utf-8")
+            files[1].with_name("boundary").write_text(boundary % 10, encoding="utf-8")
+            summary = first_layer_coverage(files)
+            self.assertEqual(summary["body"], {"faces": 40, "layered": 30, "coverage": 0.75,
+                                               "histogram": {0: 10, 5: 30}})
+            self.assertNotIn("not counted", summary["note"])
+
     def test_find_prefers_mesh_diagnostics(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
