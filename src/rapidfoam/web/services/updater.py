@@ -366,7 +366,11 @@ def check_for_updates(force: bool = False) -> dict[str, Any]:
     now = time.monotonic()
     with _lock:
         if not force and _cached_result is not None and (now - _cached_at) < _UPDATE_CACHE_TTL_S:
-            return _decorate_status(_cached_result)
+            cached = dict(_cached_result)
+        else:
+            cached = None
+    if cached is not None:  # outside the lock: _decorate_status takes it again
+        return _decorate_status(cached)
 
     result = _check_via_velopack(auto_download=True)
     if result is None:

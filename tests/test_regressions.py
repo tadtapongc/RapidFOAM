@@ -65,6 +65,30 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual(stl_bounds(case / "constant/triSurface/wing.stl")[0][0], 10)
         self.assertEqual(stl_bounds(case / "constant/triSurface/body.stl")[0][0], 0)
 
+    def test_geometric_decomposition_methods_get_their_divisions(self):
+        for method in ("hierarchical", "simple"):
+            for n_procs in (1, 7, 16, 32, 48):
+                with self.subTest(method=method, n_procs=n_procs):
+                    case = self.generate(parallel={"method": method, "n_procs": n_procs}, flow={"direction": "-z"})
+                    text = (case / "system" / "decomposeParDict").read_text(encoding="utf-8")
+                    block = text.split(f"{method}Coeffs")[1].split("}")[0]
+                    n = [int(v) for v in block.split("(")[1].split(")")[0].split()]
+                    self.assertEqual(n[0] * n[1] * n[2], n_procs)
+                    self.assertEqual(max(n), n[2])  # most divisions along the flow
+                    self.assertEqual(min(n), n[1])  # fewest vertically
+        case = self.generate(parallel={"method": "scotch", "n_procs": 8})
+        self.assertNotIn("Coeffs", (case / "system" / "decomposeParDict").read_text(encoding="utf-8"))
+
+    def test_regenerating_drops_the_layering_dict_and_removed_stls(self):
+        write_stl(self.root / "stl" / "extra.stl", "extra", [((0, 0, 1), (0, 0, 0), (1, 0, 0), (0, 1, 3))])
+        case = self.generate(stl_files=["body.stl", "extra.stl"], layers={"two_pass": True})
+        layering = case / "system" / "snappyHexMeshDict_layering"
+        self.assertTrue(layering.is_file())
+        case = self.generate(layers={"two_pass": False})
+        self.assertFalse(layering.exists())
+        self.assertEqual([p.name for p in (case / "constant" / "triSurface").glob("*.stl")], ["body.stl"])
+        self.assertTrue((self.root / "stl" / "extra.stl").is_file())
+
     def test_minimal_config_aligns_ground_and_symmetry(self):
         case = self.generate()
         cfg = json.loads((case / "case_config.json").read_text())

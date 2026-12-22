@@ -1269,8 +1269,14 @@ class ClusterSSHClient:
                 q_dst = shlex.quote(f"{target_dir}/constant/triSurface/{name}")
                 link_cmds.append(f"(ln -f {q_src} {q_dst} 2>/dev/null || cp -f {q_src} {q_dst})")
         tail = (" && " + " && ".join(link_cmds)) if link_cmds else ""
+        # Files a regenerated case no longer has must not survive from the previous upload: the run
+        # scripts act on the layering dictionary and on every STL they find.
+        q_stale = " ".join((
+            shlex.quote(f"{target_dir}/system/snappyHexMeshDict_layering"),
+            shlex.quote(f"{target_dir}/constant/triSurface") + "/*.stl",
+        ))
         code, _out, err = self.run_command(
-            f"tar -xzf {q_tmp} -C {q_dir} && rm -f {q_tmp}{tail}",
+            f"rm -f {q_stale} && tar -xzf {q_tmp} -C {q_dir} && rm -f {q_tmp}{tail}",
             timeout=120,
         )
         if code != 0:

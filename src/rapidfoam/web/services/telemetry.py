@@ -1140,16 +1140,7 @@ def _average_vector(
     return averages
 
 
-def _load_stl_files(cfg_path: Optional[str], case_dir: Optional[Path] = None) -> list[str]:
-    """Return the STL basenames referenced by a case config (for 3D telemetry)."""
-    return caseconfig.stl_files(
-        caseconfig.read_case_config(config_path=cfg_path, case_dir=case_dir)
-    )
-
-
-def _load_reference_quantities(
-    cfg_path: Optional[str], case_dir: Optional[Path] = None
-) -> dict[str, Any]:
+def _load_reference_quantities(cfg_obj: Optional[dict[str, Any]]) -> dict[str, Any]:
     # Fallbacks mirror the universal defaults (DEFAULT_CONFIG), not magic numbers.
     default_fluid = DEFAULT_CONFIG.get("fluid", {})
     default_refs = DEFAULT_CONFIG.get("force_refs", {})
@@ -1160,7 +1151,6 @@ def _load_reference_quantities(
     cofr: list[float] = list(default_refs.get("CofR", [0.0, 0.0, 0.0]))
     ground_plane: Optional[float] = None
     ground_clearance: Optional[float] = None
-    cfg_obj = caseconfig.read_case_config(config_path=cfg_path, case_dir=case_dir)
     if cfg_obj:
         try:
             rho = float(cfg_obj.get("fluid", {}).get("rho", rho) or rho)
@@ -1186,15 +1176,6 @@ def _load_reference_quantities(
         "ground_clearance": ground_clearance,
         "dynamic_pressure": round(0.5 * rho * velocity * velocity, 4),
     }
-
-
-def _load_vehicle_geometry(
-    cfg_path: Optional[str], case_dir: Optional[Path] = None
-) -> dict[str, Optional[float]]:
-    """Vehicle geometry used for aero-balance (wheelbase + static front weight %)."""
-    return caseconfig.vehicle_geometry(
-        caseconfig.read_case_config(config_path=cfg_path, case_dir=case_dir)
-    )
 
 
 def _compute_aero_balance(

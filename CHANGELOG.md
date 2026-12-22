@@ -15,7 +15,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Relaxed rev-15 empirical roadmap (`benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md`) and
   Stage 1 batch tooling (`benchmarks/sensitivity/product/product_step7_batch.py`,
   `submit_product_batch.py`, and `tests/test_product_step7_batch.py`) for Step 7 (schemes × wall
-  function, 20 solves) and Step 8 (broad robustness, 6 solves).
+  function, 20 solves) and Step 8 (broad robustness, 6 solves per arm), plus a `decayControl` test.
+
+### Fixed
+- Studio: a second update check within 10 minutes no longer hangs (and with it later update calls).
+- Studio: cases that exist only on the cluster use their own reference values, STL list and vehicle
+  data in the forces panel instead of the defaults.
+- `flow.belt`: the belt patch is a `wall`; as a plain `patch` the solver stopped on its wall functions.
+- `parallel.method` `hierarchical` and `simple` write the divisions per axis that `decomposePar` requires.
+- Regenerating a case, or uploading it again to the cluster, removes the layering dictionary and STLs it
+  no longer uses. Before, two-pass meshing kept running after `layers.two_pass` was turned off.
+- `read_forces.py <case> --grid` finds the study written by `setup_case.py --grid-refine`, by study name,
+  variant name or newest case.
+- `setup_case.py --grid-refine` uses the config's `grid_study` levels, co-refinement and SLURM settings.
+- SLURM fields and case names with a line break before or after the value are rejected; they could add
+  lines to `run.sh`.
 
 ## [1.12.0] - 2026-12-20
 

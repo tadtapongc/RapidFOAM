@@ -30,6 +30,11 @@ _SAFE_SOURCE_PATH_RE = re.compile(
 )
 
 
+def _is_safe(pattern: re.Pattern[str], value: str) -> bool:
+    """Whole-string match, ignoring spaces around the value but not line breaks: it is written as given."""
+    return pattern.fullmatch(value.strip(" \t")) is not None
+
+
 def validate_slurm_fields(slurm_cfg: Mapping[str, Any]) -> list[str]:
     """Validate SLURM string fields interpolated into ``run.sh`` (prevents shell injection)."""
     errors: list[str] = []
@@ -38,15 +43,15 @@ def validate_slurm_fields(slurm_cfg: Mapping[str, Any]) -> list[str]:
 
     for key in ("qos", "partition"):
         val = slurm_cfg.get(key)
-        if val is not None and (not isinstance(val, str) or not _SAFE_SLURM_TOKEN_RE.match(val.strip())):
+        if val is not None and (not isinstance(val, str) or not _is_safe(_SAFE_SLURM_TOKEN_RE, val)):
             errors.append(f"slurm.{key} must contain only letters, digits, '.', '_', or '-' (got {val!r})")
 
     time_val = slurm_cfg.get("time")
-    if time_val is not None and (not isinstance(time_val, str) or not _SAFE_SLURM_TIME_RE.match(time_val.strip())):
+    if time_val is not None and (not isinstance(time_val, str) or not _is_safe(_SAFE_SLURM_TIME_RE, time_val)):
         errors.append(f"slurm.time must be 'auto' or a SLURM time string like '04:00:00' (got {time_val!r})")
 
     mem_val = slurm_cfg.get("mem_per_cpu")
-    if mem_val is not None and (not isinstance(mem_val, str) or not _SAFE_SLURM_MEM_RE.match(mem_val.strip())):
+    if mem_val is not None and (not isinstance(mem_val, str) or not _is_safe(_SAFE_SLURM_MEM_RE, mem_val)):
         errors.append(f"slurm.mem_per_cpu must be a memory size like '2G' or '4096M' (got {mem_val!r})")
 
     for key in ("exclude", "nodelist"):
@@ -56,20 +61,20 @@ def validate_slurm_fields(slurm_cfg: Mapping[str, Any]) -> list[str]:
         items = val if isinstance(val, list) else [val]
         if isinstance(val, (str, list)) and items:
             for item in items:
-                if isinstance(item, str) and item.strip() and not _SAFE_SLURM_HOSTLIST_RE.match(item.strip()):
+                if isinstance(item, str) and item.strip() and not _is_safe(_SAFE_SLURM_HOSTLIST_RE, item):
                     errors.append(f"slurm.{key} contains invalid characters: {item!r}")
 
     mod_val = slurm_cfg.get("openfoam_module")
     if mod_val is not None:
         mods = mod_val if isinstance(mod_val, list) else [mod_val]
         if not isinstance(mod_val, (str, list)) or any(
-            not isinstance(m, str) or not _SAFE_MODULE_NAME_RE.match(m.strip()) for m in mods
+            not isinstance(m, str) or not _is_safe(_SAFE_MODULE_NAME_RE, m) for m in mods
         ):
             errors.append("slurm.openfoam_module entries must be safe module names (e.g. 'GCC/11.3.0')")
 
     src_val = slurm_cfg.get("openfoam_source")
     if src_val is not None and src_val != "":
-        if not isinstance(src_val, str) or not _SAFE_SOURCE_PATH_RE.match(src_val.strip()):
+        if not isinstance(src_val, str) or not _is_safe(_SAFE_SOURCE_PATH_RE, src_val):
             errors.append(
                 "slurm.openfoam_source must be a clean bashrc path (e.g. '$HOME/OpenFOAM/OpenFOAM-v2606/etc/bashrc')"
             )
@@ -573,7 +578,7 @@ def validate(
         stl_files = []
 
     name = cfg.get("case_name")
-    if not isinstance(name, str) or not name or name in (".", "..") or not _SAFE_CASE_NAME_RE.match(name):
+    if not isinstance(name, str) or not name or name in (".", "..") or not _SAFE_CASE_NAME_RE.fullmatch(name):
         errors.append("'case_name' must be a nonempty folder name using only letters, digits, '.', '_', or '-'")
     if not isinstance(cfg.get("fidelity", "standard"), str) or cfg.get("fidelity", "standard") not in FIDELITY_PRESETS:
         errors.append("fidelity must be fast, standard, or fine")

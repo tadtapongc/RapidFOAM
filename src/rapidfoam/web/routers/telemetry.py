@@ -70,8 +70,6 @@ from rapidfoam.web.services.telemetry import (
     _lateral_axis_index,
     _latest_vector,
     _load_reference_quantities,
-    _load_stl_files,
-    _load_vehicle_geometry,
     _per_part_forces,
     _project_coefficient_columns_for_symmetry,
     _project_force_columns_for_symmetry,
@@ -256,8 +254,7 @@ async def api_telemetry_forces(
     if bundled_cfg is not None:
         drag_idx, drag_sign, df_idx, df_sign, drag_axis_name, df_axis_name = axis_config_from_dict(bundled_cfg)
         is_sym = caseconfig.has_symmetry(bundled_cfg)
-        cfg_path = None
-        case_dir = None
+        ref_cfg = bundled_cfg
     else:
         cfg_path = str(local_cfg) if local_cfg.is_file() else None
         case_dir = local_case if local_case.is_dir() else None
@@ -265,20 +262,18 @@ async def api_telemetry_forces(
             config_path=cfg_path, case_dir=case_dir
         )
         is_sym = is_symmetry_case(config_path=cfg_path, case_dir=case_dir)
+        ref_cfg = caseconfig.read_case_config(config_path=cfg_path, case_dir=case_dir)
     sym_scale = 2.0 if is_sym else 1.0
     lateral_idx = _lateral_axis_index(drag_idx, df_idx)
     symmetry = None
     if is_sym:
-        sym_cfg = bundled_cfg if bundled_cfg is not None else caseconfig.read_case_config(
-            config_path=cfg_path, case_dir=case_dir
-        )
         # A half model found only from polyMesh/boundary has no config to say more: assume the default.
-        symmetry = caseconfig.symmetry_cut(sym_cfg, lateral_idx) or {
+        symmetry = caseconfig.symmetry_cut(ref_cfg, lateral_idx) or {
             "axis": "xyz"[lateral_idx], "coord": None, "keep": 1,
         }
-    reference = _load_reference_quantities(cfg_path, case_dir)
-    stl_files = _load_stl_files(cfg_path, case_dir)
-    vehicle = _load_vehicle_geometry(cfg_path, case_dir)
+    reference = _load_reference_quantities(ref_cfg)
+    stl_files = caseconfig.stl_files(ref_cfg)
+    vehicle = caseconfig.vehicle_geometry(ref_cfg)
     cofr_run = list(reference.get("CofR", [0.0, 0.0, 0.0]))
 
     # Post-run reference overrides from the inline telemetry editor. Blank

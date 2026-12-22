@@ -566,6 +566,13 @@ def build_case(
         for plinth in plinths:
             report(f"    ✓ {plinth['patch']} (generated contact plinth, {len(plinth['triangles']):,} triangles)")
 
+    # Surfaces of an earlier generation would still be checked by surfaceCheck.
+    current = {f"{stem}.stl" for stem, _path in stl_pairs} | {f"{plinth['patch']}.stl" for plinth in plinths or []}
+    sources = {path.resolve() for _stem, path in stl_pairs}
+    for old in tri_dir.glob("*.stl"):
+        if old.name not in current and old.resolve() not in sources:
+            old.unlink()
+
     # Write all OpenFOAM files
     from rapidfoam.casegen.constants import write_constant
     from rapidfoam.casegen.fields import write_fields

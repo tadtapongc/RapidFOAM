@@ -839,6 +839,39 @@ class TestWebAPI(unittest.TestCase):
         res = asyncio.run(api_telemetry_surface("test_case_surface_absent"))
         self.assertFalse(res["has_data"])
 
+    def test_remote_forces_use_the_cluster_case_config(self):
+        """Reference values, STLs and vehicle data come from the bundled case_config.json, not the defaults."""
+        from rapidfoam.web.routers import telemetry as router
+
+        name = "remote_case_reference"
+        header = "# Time total_x total_y total_z pressure_x pressure_y pressure_z viscous_x viscous_y viscous_z\n"
+        bundle = {
+            f"cases/{name}/case_config.json": json.dumps({
+                "case_name": name, "stl_files": ["wing.stl"], "fluid": {"rho": 1.2},
+                "flow": {"velocity": 20.0, "direction": "-z"},
+                "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+                "force_refs": {"Aref": 0.5, "lRef": 1.5, "CofR": [0.0, 0.1, 0.2]},
+                "vehicle": {"wheelbase": 1.55, "front_weight_pct": 47.0},
+            }),
+            f"cases/{name}/postProcessing/forces/0/force.dat":
+                header + "".join(f"{i} 0 -30 -10 0 -30 -10 0 0 0\n" for i in range(1, 31)),
+        }
+
+        async def fake_bundle(_name):
+            return bundle
+
+        with patch.object(router, "should_read_remote", return_value=True), \
+                patch.object(router, "_read_remote_telemetry", side_effect=fake_bundle):
+            # Every argument is given: the Query defaults only exist when FastAPI calls the route.
+            res = asyncio.run(router.api_telemetry_forces(
+                name, max_points=0, aref=None, lref=None, rho=None, velocity=None, cofr=None))
+        self.assertTrue(res["has_data"])
+        ref = res["reference"]
+        self.assertEqual((ref["rho"], ref["velocity"], ref["Aref"], ref["lRef"]), (1.2, 20.0, 0.5, 1.5))
+        self.assertEqual(ref["CofR"], [0.0, 0.1, 0.2])
+        self.assertEqual(res["stl_files"], ["wing.stl"])
+        self.assertEqual(res["vehicle"], {"wheelbase": 1.55, "front_weight_pct": 47.0})
+
     def test_remote_telemetry_bundle_includes_surfacecheck(self):
         """The shared remote bundle must fetch log.surfaceCheck (surface panel)."""
         from rapidfoam.web.services import telemetry as svc
@@ -3268,6 +3301,10 @@ class TestSavedClusterPassword(unittest.TestCase):
             {"openfoam_source": "$(whoami)/bashrc"},
             {"openfoam_module": ["GCC/11.3.0 && rm -rf ~"]},
             {"qos": "cu_hpc\nrm -rf /"},
+            {"qos": "\ncu_hpc"},
+            {"partition": "cpu\n"},
+            {"openfoam_module": ["\n/tmp/x.sh"]},
+            {"openfoam_source": "\n/tmp/x.sh"},
             {"exclude": "node01;id"},
         ):
             self.assertTrue(validate_slurm_fields(bad), f"Expected rejection for {bad}")
@@ -3453,6 +3490,23 @@ class DesktopAndUpdaterTests(unittest.TestCase):
                 patch.object(ws, "is_frozen", return_value=True):
             frozen_dir = ws.default_data_dir()
             self.assertEqual(frozen_dir.name, "RapidFOAM")
+
+    def test_cached_update_check_returns_instead_of_hanging(self):
+        """The cache hit decorated the result while holding the lock _decorate_status needs."""
+        import threading
+        import time
+
+        from rapidfoam.web.services import updater
+
+        with patch.object(updater, "_lock", threading.Lock()), \
+                patch.object(updater, "_cached_result", {"checked": True, "available": False}), \
+                patch.object(updater, "_cached_at", time.monotonic()):
+            results: list = []
+            worker = threading.Thread(target=lambda: results.append(updater.check_for_updates()), daemon=True)
+            worker.start()
+            worker.join(5)
+            self.assertFalse(worker.is_alive(), "check_for_updates() hung on a cached result")
+        self.assertEqual(results[0]["state"], "up_to_date")
 
     def test_app_info_and_update_check_endpoints(self):
         import io
@@ -3707,6 +3761,11 @@ class DesktopAndUpdaterTests(unittest.TestCase):
             self.assertEqual(len(put_calls), 1)
             self.assertTrue(put_calls[0][1].startswith("/work/club/somchai/cases/wing_case/.rapidfoam_upload_"))
             self.assertTrue(any("tar -xzf" in c and "ln -f" in c for c in cmds))
+            # A layering dictionary or STL the regenerated case no longer has must go first.
+            extract = next(c for c in cmds if "tar -xzf" in c)
+            stale = extract[:extract.index("tar -xzf")]
+            self.assertIn("rm -f /work/club/somchai/cases/wing_case/system/snappyHexMeshDict_layering", stale)
+            self.assertIn("/work/club/somchai/cases/wing_case/constant/triSurface/*.stl", stale)
 
     def test_ssh_workspace_resolution_key_validation_and_friendly_errors(self):
         import socket

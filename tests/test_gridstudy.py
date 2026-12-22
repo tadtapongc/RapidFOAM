@@ -1,5 +1,6 @@
 """Tests for postproc.gridstudy (Richardson convergence / verdicts)."""
 
+import os
 import sys
 import tempfile
 import unittest
@@ -362,6 +363,46 @@ class RefinementStudyConfigTest(unittest.TestCase):
         # +0/+1/+2 across the ladder => constant 2x near-wall refinement per rung.
         self.assertEqual([m["surface_level"] for m in params], [[4, 5], [4, 6], [4, 7]])
         self.assertEqual([m["edge_level"] for m in params], [6, 7, 8])
+
+    def test_config_grid_study_block_is_used(self):
+        import json
+        base = self._base()
+        raw = json.loads(base.read_text())
+        raw["grid_study"] = {"levels": [10, 15, 22], "co_refine_surface": True,
+                             "slurm": {"time": ["01:00:00", "02:00:00", "03:00:00"]}}
+        base.write_text(json.dumps(raw))
+        variants = configure_refinement_study(base, out_dir=self.root)
+        self.assertEqual([v["cells_per_length"] for v in variants], [10, 15, 22])
+        cfgs = [json.loads(Path(v["config_path"]).read_text())["overrides"] for v in variants]
+        self.assertEqual([c["slurm"]["time"] for c in cfgs], ["01:00:00", "02:00:00", "03:00:00"])
+        edges = [c["mesh_params"]["edge_level"] for c in cfgs]
+        self.assertEqual(edges, [edges[0], edges[0] + 1, edges[0] + 2])
+
+    def test_read_forces_grid_finds_the_study_by_name_variant_or_newest(self):
+        import contextlib
+        import io
+        from unittest import mock
+
+        from rapidfoam import cli
+        for n in (20, 30, 45):
+            (self.root / "cases" / f"wing_cpl{n}").mkdir(parents=True)
+        cwd = os.getcwd()
+        self.addCleanup(os.chdir, cwd)
+        os.chdir(self.root)
+        for args in (["wing"], ["wing_cpl30"], ["cases/wing"], []):
+            with self.subTest(args=args), \
+                    mock.patch.object(sys, "argv", ["read_forces.py", *args, "--grid"]), \
+                    mock.patch("rapidfoam.postproc.gridstudy.grid_study",
+                               return_value={"available": True, "converged": True}) as study, \
+                    mock.patch("rapidfoam.postproc.gridstudy.print_grid_study"), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(SystemExit) as ctx:
+                    cli.forces_main()
+                self.assertEqual(ctx.exception.code, 0)
+                self.assertEqual(study.call_args.args, ("wing",))
+                self.assertEqual(Path(study.call_args.kwargs["cases_root"]).resolve(),
+                                 (self.root / "cases").resolve())
+        os.chdir(cwd)
 
     def test_grid_study_discovers_cpl_variants(self):
         import json

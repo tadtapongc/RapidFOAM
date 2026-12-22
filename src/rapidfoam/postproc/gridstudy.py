@@ -580,7 +580,7 @@ def configure_refinement_study(
     and end time are identical. That is what makes a Richardson study valid
     (unlike switching ``fidelity``, which also changes y+/layers/end_time).
 
-    Defaults come from ``DEFAULT_CONFIG["grid_study"]``. SLURM walltime and
+    Defaults come from the config's ``grid_study`` block. SLURM walltime and
     memory are scaled per level so the fine mesh is not starved by the base's
     config. With ``co_refine_surface`` the surface/edge level is stepped by the
     rung index (``+0/+1/+2`` for three levels), giving a *constant* near-wall
@@ -599,15 +599,7 @@ def configure_refinement_study(
     """
     import json
 
-    from rapidfoam.config import DEFAULT_CONFIG, effective_config, user_set
-
-    gs = DEFAULT_CONFIG.get("grid_study", {})
-    if levels is None:
-        levels = tuple(gs.get("levels", DEFAULT_REFINEMENT_LEVELS))
-    if co_refine_surface is None:
-        co_refine_surface = bool(gs.get("co_refine_surface", False))
-    if slurm_scaling is None:
-        slurm_scaling = gs.get("slurm", {})
+    from rapidfoam.config import effective_config, user_set
 
     base_path = Path(base_config_path)
     raw = json.loads(base_path.read_text(encoding="utf-8"))
@@ -619,6 +611,13 @@ def configure_refinement_study(
     # or the local fallback) pin the near-wall layers and end time so a later
     # edit to a preset cannot drift the study.
     eff = effective_config(raw)
+    gs = eff.get("grid_study") or {}
+    if levels is None:
+        levels = tuple(gs.get("levels") or DEFAULT_REFINEMENT_LEVELS)
+    if co_refine_surface is None:
+        co_refine_surface = bool(gs.get("co_refine_surface", False))
+    if slurm_scaling is None:
+        slurm_scaling = gs.get("slurm") or {}
     fidelity = eff.get("fidelity", "standard")
     if preset is None:
         preset = _PRESET_FALLBACK.get(fidelity, _PRESET_FALLBACK["standard"])

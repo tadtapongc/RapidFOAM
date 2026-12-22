@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from rapidfoam.core.axes import parse_axis
+from rapidfoam.core.axes import flow_axis_index_sign, parse_axis, up_axis_index
 from rapidfoam.core.foam import FOOTER, bool_str, foam_header
 from rapidfoam.core.wheels import force_patches as wheel_force_patches
 
@@ -342,6 +342,16 @@ relaxationFactors
 # DECOMPOSEPARDICT
 # ============================================================
 
+def _domain_divisions(n_procs: int) -> tuple[int, int, int]:
+    """Three factors of *n_procs* as close to each other as possible, largest first."""
+    options = [
+        (n_procs // (b * c), b, c)
+        for c in range(1, n_procs + 1) if n_procs % c == 0
+        for b in range(c, n_procs // c + 1) if (n_procs // c) % b == 0 and n_procs // (b * c) >= b
+    ]
+    return min(options, key=lambda f: (f[0] - f[2], f[0]))
+
+
 def write_decompose_par_dict(cfg: dict[str, Any], case_dir: Path) -> None:
     """Generate decomposeParDict."""
     parallel = cfg["parallel"]
@@ -349,6 +359,14 @@ def write_decompose_par_dict(cfg: dict[str, Any], case_dir: Path) -> None:
         f"numberOfSubdomains  {parallel['n_procs']};\n\n"
         f"method          {parallel['method']};\n\n"
     )
+    if parallel["method"] in ("hierarchical", "simple"):
+        # Geometric methods need the divisions per axis: most along the flow, fewest vertically.
+        flow_idx, up_idx = flow_axis_index_sign(cfg)[0], up_axis_index(cfg)
+        divisions = [0, 0, 0]
+        for axis, count in zip((flow_idx, 3 - flow_idx - up_idx, up_idx), _domain_divisions(parallel["n_procs"])):
+            divisions[axis] = count
+        n_text = " ".join(str(count) for count in divisions)
+        content += f"{parallel['method']}Coeffs\n{{\n    n           ({n_text});\n}}\n\n"
     (case_dir / "system" / "decomposeParDict").write_text(
         foam_header("decomposeParDict") + content + FOOTER
     )

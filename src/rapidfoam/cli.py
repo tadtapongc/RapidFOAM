@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import re
 import sys
 from pathlib import Path
 
@@ -146,6 +147,27 @@ def _yplus_target_from_case(config_path: str | None, case_dir: Path) -> float | 
     return yplus_target_from_case(config_path=config_path, case_dir=case_dir)
 
 
+def _report_grid_study(case: str | None) -> None:
+    """Print the grid study of *case* (``wing``, ``wing_cpl30`` or a path; default: newest case) and exit."""
+    from rapidfoam.postproc.gridstudy import grid_study, print_grid_study
+
+    if case:
+        target = Path(case)
+        if target.parent == Path(".") and not target.is_dir() and Path("cases").is_dir():
+            target = Path("cases") / case
+    elif (Path.cwd() / "case_config.json").exists():
+        target = Path.cwd()
+    else:
+        dirs = [d for d in Path("cases").glob("*") if d.is_dir() and not d.name.startswith(".")]
+        if not dirs:
+            sys.exit("ERROR: no cases found in cases/. Give the study name, e.g. read_forces.py wing --grid")
+        target = max(dirs, key=lambda d: d.stat().st_mtime)
+    target = target.resolve()
+    report = grid_study(re.sub(r"_cpl\d+$", "", target.name), cases_root=target.parent)
+    print_grid_study(report)
+    sys.exit(0 if report.get("converged") else (3 if not report.get("available") else 2))
+
+
 def forces_main() -> None:
     """Entry point for cfd-forces command."""
     if hasattr(sys.stdout, "reconfigure"):
@@ -197,6 +219,10 @@ def forces_main() -> None:
     if args.compare:
         compare_cases()
         return
+
+    # Grid study: the argument (or the newest case) names a study, not one case directory.
+    if args.grid:
+        _report_grid_study(args.case)
 
     # Resolve target case directory
     case_dir: Path
@@ -371,14 +397,6 @@ def forces_main() -> None:
             print(f"    ⚠  {warning}")
         print(f"    {summary['note']}")
         sys.exit(0 if summary.get("ok") else 2)
-
-    # Grid-independence study across <case>_fast/_standard/_fine
-    if args.grid:
-        from rapidfoam.postproc.gridstudy import grid_study, print_grid_study
-        base = case_dir.name if case_dir != Path(".") else (args.case or "")
-        report = grid_study(base, cases_root=case_dir.parent)
-        print_grid_study(report)
-        sys.exit(0 if report.get("converged") else (3 if not report.get("available") else 2))
 
     files = find_force_files(case_dir)
     if not files:

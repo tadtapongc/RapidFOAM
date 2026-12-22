@@ -45,13 +45,13 @@ def _select_actions(face_set: str, ground_patch: str, sel_min: list[float], sel_
 """
 
 
-def _patch_entry(patch: str, face_set: str) -> str:
+def _patch_entry(patch: str, face_set: str, patch_type: str = "patch") -> str:
     return f"""\
     {{
         name {patch};
         patchInfo
         {{
-            type patch;
+            type {patch_type};
         }}
         constructFrom set;
         set {face_set};
@@ -98,7 +98,8 @@ def write_split_ground_dicts(plan: MeshPlan, ctx: MeshContext, case_dir: Path) -
         sel_max[ui] = bmax[ui] + pad[ui]
         face_set = f"{belt_patch}_faces"
         actions.append(_select_actions(face_set, ground_patch, sel_min, sel_max))
-        entries.append(_patch_entry(belt_patch, face_set))
+        # A wall like the rest of the floor: the solver rejects wall functions on any other type.
+        entries.append(_patch_entry(belt_patch, face_set, "wall"))
 
     if not actions:
         return

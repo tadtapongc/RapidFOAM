@@ -352,9 +352,13 @@ mergeTolerance 1e-6;
     (case_dir / "system" / "snappyHexMeshDict").write_text(
         foam_header("snappyHexMeshDict") + _render(True, True, not layers.get("two_pass", False), quality_text) + FOOTER
     )
+    layering_dict = case_dir / "system" / "snappyHexMeshDict_layering"
     if layers.get("two_pass", False):
-        (case_dir / "system" / "snappyHexMeshDict_layering").write_text(
+        layering_dict.write_text(
             foam_header("snappyHexMeshDict_layering")
             + _render(False, False, True, layering_quality_text)
             + FOOTER
         )
+    elif layering_dict.is_file():
+        # Left by an earlier two-pass generation: the run scripts start a second pass when it exists.
+        layering_dict.unlink()
