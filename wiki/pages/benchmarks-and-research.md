@@ -1,6 +1,6 @@
 # Benchmarks and research
 
-_Updated: 2026-12-22 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json, benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md, benchmarks/sensitivity/product/README.md, benchmarks/sensitivity/product/product_step7_batch.py, benchmarks/sensitivity/spaces/relaxed_rev15_step8_evaluation_2026-12-22.json, benchmarks/sensitivity/spaces/relaxed_rev15_decay_evaluation_2026-12-22.json, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
+_Updated: 2026-12-22 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json, benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md, benchmarks/sensitivity/product/README.md, benchmarks/sensitivity/product/product_step7_batch.py, benchmarks/sensitivity/spaces/relaxed_rev15_step7_evaluation_2026-12-21.json, benchmarks/sensitivity/spaces/relaxed_rev15_step8_evaluation_2026-12-22.json, benchmarks/sensitivity/spaces/relaxed_rev15_decay_evaluation_2026-12-22.json, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
 
 ## Validation benchmark suite
 
@@ -69,7 +69,7 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
   `benchmarks/README.md` has a 2026-12-20 current-status note at the top; historical §9–§10
   moved to `benchmarks/README-history.md` (kept as the research record).
 
-## Mesh-setting study status (as of 2026-12-21)
+## Mesh-setting study status (as of 2026-12-22)
 
 - `benchmarks/check_plan.py` reports **OK: plan and study artifacts are consistent**.
 - Results log records:
@@ -101,13 +101,12 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
   - **Relaxed rev-15 empirical roadmap (2026-12-21):** owner approved adapting rev 15's
     structure without pre-registration freeze gates or full factorials
     (`benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md`): Steps 1–5 closed by the shipped
-    v1.12.0 results; Stage 1 runs Step 7 (20 solves: 4 scheme/wall-function arms × 5 core
-    geometries) then Step 8 (6 solves on remaining decision geometries) via
-    `benchmarks/sensitivity/product/product_step7_batch.py` before shrunk Step 9, focused
+    v1.12.0 results; Stage 1 (finished) ran Step 7 (20 solves: 4 scheme/wall-function arms × 5 core
+    geometries) and Step 8 (12 solves: 2 arms × 6 remaining decision geometries) via
+    `benchmarks/sensitivity/product/product_step7_batch.py` before shrunk Step 9 (Stage 2), a focused
     Phase 2–3 preset sweep, and Phase 4–5 GCI/validation. Note: `ahmed_25deg` already showed
     `inlet_turbulence.intensity_ratio = 0.448` (`< 0.5`) in the 2026-12-20 force batch while
-    compact tunnel wings stayed `> 0.94`; Stage 1 checks whether `ev_car` shows the same 5 L
-    decay.
+    compact tunnel wings stayed `> 0.94`; Stage 1 confirmed the same 5 L decay on `ev_car`.
   - **Stage 1 Part A result (2026-12-22):** 20/20 runs completed without divergence. `nutk` wall
     functions lower the wing Cl error (Tyrrell h/c 0.112: -18.8% to -13.7%) but take Windsor Cd just
     outside its 10% tolerance (-10.4%); no arm meets the 10% Cl tolerance on either wing. The
@@ -152,3 +151,6 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
   then `sensitivity.py plan|generate|evaluate <study> [--record]`; keep dated notes in
   `benchmarks/sensitivity/notes/<study>.md`; current product-tuning procedure is in the newest
   handoff.
+
+See [Domain conventions](domain-conventions.md) for presets and mesh rules, and
+[Testing and release](testing-and-release.md) for the benchmark tooling tests.

@@ -1,6 +1,6 @@
 # Domain conventions and gotchas
 
-_Updated: 2026-12-21 · Sources: AGENTS.md, README.md, src/rapidfoam/meshing/presets.py, src/rapidfoam/meshing/quality.py, src/rapidfoam/meshing/domain.py, src/rapidfoam/meshing/params.py, src/rapidfoam/meshing/layers.py, src/rapidfoam/core/axes.py, src/rapidfoam/core/faces.py, src/rapidfoam/core/caseconfig.py, src/rapidfoam/casegen/builder.py, src/rapidfoam/casegen/scripts.py, src/rapidfoam/geometry/stl.py, src/rapidfoam/postproc/checkmesh.py_
+_Updated: 2026-12-22 · Sources: AGENTS.md, README.md, src/rapidfoam/meshing/presets.py, src/rapidfoam/meshing/quality.py, src/rapidfoam/meshing/domain.py, src/rapidfoam/meshing/params.py, src/rapidfoam/meshing/layers.py, src/rapidfoam/core/axes.py, src/rapidfoam/core/faces.py, src/rapidfoam/core/caseconfig.py, src/rapidfoam/casegen/builder.py, src/rapidfoam/casegen/scripts.py, src/rapidfoam/geometry/stl.py, src/rapidfoam/postproc/checkmesh.py, src/rapidfoam/runtime/convergence_monitor.py_
 
 ## Axes and boundary faces
 
@@ -54,7 +54,8 @@ Shared current snap/layer budgets in `DEFAULT_CONFIG` and all presets: `snap.nSo
 `standard` and 30° for `fine` (shared layer-angle/thickness defaults are listed under
 [Layers and y+](#layers-and-y)). `standard` is the default when `fidelity` is unset.
 
-- `fine` is a wall-resolved **y+ ≈ 1** tier with Spalding wall functions. It relaxes the
+- `fine` is a low-y+ (**y+ ≈ 1**) tier that still uses Spalding wall functions, so it is not a classical
+  wall-resolved setup. It relaxes the
   layering-pass gate only: `layering_relaxed` adds `minDeterminant 1e-6`, `minVol 1e-20`,
   `minTetQuality -1e30`; it also widens the aspect-ratio verdict band to good 500 / caution
   1000. User-set `mesh_quality` keys win.
@@ -124,8 +125,8 @@ Shared current snap/layer budgets in `DEFAULT_CONFIG` and all presets: `snap.nSo
 - `p` is kinematic (m²/s²): multiply by density for Pa. Coefficients use `force_refs`
   (`Aref`, `lRef`, `CofR`).
 - Convergence monitor defaults: polling every 10 s, threshold 0.5 %, window 200 iterations,
-  minimum 300 iterations; divergence guard triggers above 50× a 50-iteration rolling median
-  (`blowup_window`) and `fail_on_divergence: true` exits the run with code 2. `monitor.rule`
+  minimum 300 iterations; divergence guard triggers above 50× the 50-iteration rolling median
+  (`blowup_window`) or the full-run median, and `fail_on_divergence: true` exits the run with code 2. `monitor.rule`
   is `"window"` (default) or `"blocks"` (`block_iters` 100, `n_blocks` 5).
 - **STL handling**: geometry is in metres. ASCII and binary are read; binary files have no
   solid name, so one binary file is one part named by its file stem. `copy_stl` keeps binary
@@ -159,7 +160,7 @@ Shared current snap/layer budgets in `DEFAULT_CONFIG` and all presets: `snap.nSo
 | `case_config.json` | derived effective config snapshot saved in each case |
 | `overrides` | config block merged last; same as setting keys at top level |
 | auto-stop | monitor writes `stopAt writeNow` once forces stabilise |
-| divergence guard | monitor stops the solve when a force exceeds 50× its rolling median |
+| divergence guard | monitor stops the solve when a force exceeds 50× its rolling or full-run median |
 | grid study | refinement study varying `cells_per_length` (`--grid-refine`, `--grid`) |
 | in-band | first wall cell within 1.5× its target height either way (`benchmarks/cfmesh/wall_cells.py`) |
 | built y+ | actual generator-requested y+ after any clamp (`layers._resolved.y_plus_effective`) |

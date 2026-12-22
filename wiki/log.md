@@ -133,3 +133,10 @@ marked `transient`, so the page keeps the last good data and the trust card give
 Recorded 14 runs in the roadmap note and research page: wall functions tie on steadiness and split on accuracy,
 `decayControl` removes inlet decay, and Ahmed 35° needs about 1,800 iterations. Specified Stage 2 (`nutk` with
 `decayControl`, 40 solves) before running it.
+
+## [2026-12-22] lint | Correct the fine tier, SSH facts and Stage 1 status
+
+Approved lint fixes: `fine` is low-y+ with wall functions, not wall-resolved; `setup_passwordless_key`,
+`CREATE_NO_WINDOW` as a rule and background telemetry reads in `studio-security.md`; the full-run median in the
+divergence guard; finished Stage 1 status, the Part A source and cross-links in `benchmarks-and-research.md`; Stage 2
+tooling in `testing-and-release.md`.

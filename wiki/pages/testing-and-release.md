@@ -1,6 +1,6 @@
 # Testing, CI, and release workflow
 
-_Updated: 2026-12-21 · Sources: AGENTS.md, pyproject.toml, package.json, .github/workflows/ci.yml, .github/workflows/release.yml, tests/, SECURITY.md, CHANGELOG.md_
+_Updated: 2026-12-22 · Sources: AGENTS.md, pyproject.toml, package.json, .github/workflows/ci.yml, .github/workflows/release.yml, tests/, SECURITY.md, CHANGELOG.md_
 
 ## Local checks
 
@@ -43,7 +43,7 @@ npm ci && npm test                                              # JSDOM front-en
   `tests/js/harness.mjs` (`app.test.mjs`, `viewer.test.mjs`).
 - **Benchmarks and research:** `test_benchmarks.py` (dry checks, reference schema, scoring),
   `test_study_plan.py` (`check_plan.py` logic), `test_phase1*.py` (Phase 1 tooling, rules, and
-  records), and `test_product_step7_batch.py` (relaxed rev-15 Stage 1 batch tooling). Real
+  records), and `test_product_step7_batch.py` (relaxed rev-15 Stage 1 and 2 batch tooling). Real
   solves are recorded separately on HPC.
 
 New config options need default + `validate()` + consumer + test + README table + commented

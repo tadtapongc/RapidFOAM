@@ -1,6 +1,6 @@
 # Studio security and runtime
 
-_Updated: 2026-12-20 · Sources: SECURITY.md, AGENTS.md, src/rapidfoam/web/app.py, src/rapidfoam/web/state.py, src/rapidfoam/web/ssh_client.py, src/rapidfoam/web/desktop.py, src/rapidfoam/web/services/updater.py, src/rapidfoam/web/services/slurm.py, tests/test_web_stall_guardrails.py, tests/test_web_http.py, tests/test_web_api.py_
+_Updated: 2026-12-22 · Sources: SECURITY.md, AGENTS.md, src/rapidfoam/web/app.py, src/rapidfoam/web/state.py, src/rapidfoam/web/ssh_client.py, src/rapidfoam/web/desktop.py, src/rapidfoam/web/services/updater.py, src/rapidfoam/web/services/slurm.py, src/rapidfoam/web/services/telemetry.py, tests/test_web_stall_guardrails.py, tests/test_web_http.py, tests/test_web_api.py_
 
 ## Web Studio structure
 
@@ -48,14 +48,15 @@ _Updated: 2026-12-20 · Sources: SECURITY.md, AGENTS.md, src/rapidfoam/web/app.p
 ## SSH and credentials
 
 - `web/ssh_client.py` is a Paramiko wrapper serialized by a lock (Paramiko is not thread-safe);
-  keep SSH calls short.
+  keep SSH calls short. A telemetry read that outlasts the 12 s request limit goes on in the background
+  for up to 60 s, and other cluster actions may wait for it. SSH traffic is compressed.
 - **Host-key pinning (TOFU):** `_load_known_hosts` + `_make_tofu_policy` use
   `~/.ssh/known_hosts`. Unknown hosts are pinned on first connect; a changed key raises
   `BadHostKeyException` and blocks before credentials are sent. Never use `AutoAddPolicy`.
 - **Saved credentials:** `~/.rapidfoam_cluster.json` is owner-only. On Windows passwords are
   stored only as `password_dpapi` (DPAPI-encrypted); plaintext passwords are never written on
   any OS. Linux/macOS keep passwords in memory only and support 1-click Ed25519 key setup
-  (`setup_device_key`) for auto-connect. Legacy plain `password` keys are read and
+  (`setup_passwordless_key`) for auto-connect. Legacy plain `password` keys are read and
   re-encrypted on the next save where applicable.
 - **Cluster operations:** direct case upload with SHA-256 STL caching (no RapidFOAM install
   needed on the cluster); SLURM submission, graceful cancel (`stopAt writeNow`), atomic
@@ -86,7 +87,7 @@ _Updated: 2026-12-20 · Sources: SECURITY.md, AGENTS.md, src/rapidfoam/web/app.p
   Background update downloads must not call `wait_exit_then_apply_updates(..., restart=False)`;
   staged updates are applied only from `desktop.py`'s normal-exit `finally` block through
   `apply_staged_update_on_exit()`, avoiding races with `apply_updates_and_restart`.
-- Windows background builds can use `CREATE_NO_WINDOW` on `subprocess` calls in `web/` to avoid
+- Windows `subprocess` calls in `web/` must use `CREATE_NO_WINDOW` (AGENTS.md rule) to avoid
   console flashes in windowed PyInstaller builds.
 
 ## Security/verification notes
@@ -97,3 +98,6 @@ _Updated: 2026-12-20 · Sources: SECURITY.md, AGENTS.md, src/rapidfoam/web/app.p
 - Tests with security coverage include `tests/test_web_api.py` (middleware, token, DPAPI,
   TOFU, validation), `tests/test_web_http.py` (compression/caching), and
   `tests/test_web_stall_guardrails.py` (event-loop blocking).
+
+See [Architecture](architecture.md) for the module map and [Testing and release](testing-and-release.md)
+for the release pipeline.
