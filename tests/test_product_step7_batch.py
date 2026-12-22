@@ -32,6 +32,7 @@ class TestProductStep7Batch(unittest.TestCase):
             self.assertFalse(entry["mesh_only"])
             self.assertEqual(entry["end_time"], ps7.END_TIME)
             self.assertEqual(entry["monitor"], ps7.MONITOR_SETTINGS)
+            self.assertEqual(entry["monitor"]["threshold"], 0.005)  # percent; the record of what Part A ran
             self.assertEqual(entry["n_procs"], 16)
             self.assertTrue(entry["name"].startswith(ps7.STEP7_PREFIX))
 
@@ -46,8 +47,40 @@ class TestProductStep7Batch(unittest.TestCase):
         self.assertFalse(set(ps7.STEP7_GEOMETRIES) & set(ps7.STEP8_GEOMETRIES))
 
     def test_step8_rejects_unknown_arm(self):
-        with self.assertRaises(ValueError):
-            ps7.manifest_document(REPO_ROOT, part="step8", arm="bogus_arm")
+        for arm in ("bogus_arm", "current_nutk,bogus_arm"):
+            with self.assertRaises(ValueError):
+                ps7.manifest_document(REPO_ROOT, part="step8", arm=arm)
+
+    def test_step8_accepts_two_arms_and_stops_at_a_tenth_of_a_percent(self):
+        doc = ps7.manifest_document(REPO_ROOT, part="step8", arm="current_spalding,current_nutk")
+        self.assertEqual(len({c["name"] for c in doc["cases"]}), 12)
+        self.assertEqual(list(doc["alternatives"]), ["current_spalding", "current_nutk"])
+        self.assertEqual({c["monitor"]["threshold"] for c in doc["cases"]}, {0.1})
+
+    def test_decay_part_only_adds_decay_control_to_the_part_a_case(self):
+        doc = ps7.manifest_document(REPO_ROOT, part="decay", arm="current_spalding")
+        self.assertEqual([c["benchmark"] for c in doc["cases"]], ["ahmed_25deg", "ev_car"])
+        part_a = {c["name"]: c for c in ps7.manifest_document(REPO_ROOT, part="step7")["cases"]}
+        for entry in doc["cases"]:
+            twin = part_a[f"p1_rel_s7_current_spalding_{entry['benchmark']}"]
+            for key in ("overrides", "monitor", "end_time", "n_procs"):
+                self.assertEqual(entry[key], twin[key])
+
+    def test_add_decay_control_uses_the_inlet_values(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            case = Path(tmpdir)
+            (case / "0").mkdir()
+            (case / "constant").mkdir()
+            (case / "0" / "k").write_text("internalField   uniform 0.06;\n", encoding="utf-8")
+            (case / "0" / "omega").write_text("internalField   uniform 395.778;\n", encoding="utf-8")
+            path = case / "constant" / "turbulenceProperties"
+            path.write_text("RAS\n{\n    RASModel        kOmegaSST;\n    turbulence      on;\n}\n", encoding="utf-8")
+            ps7.add_decay_control(case)
+            text = path.read_text(encoding="utf-8")
+            block = text.split("kOmegaSSTCoeffs")[1].split("}")[0].split()
+            self.assertEqual(block, ["{", "decayControl", "yes;", "kInf", "0.06;", "omegaInf", "395.778;"])
+            with self.assertRaises(ValueError):
+                ps7.add_decay_control(case)
 
     def test_generate_and_verify_real_cases_for_schemes_and_wall_functions(self):
         """Generate ahmed_25deg for current_spalding and tutorial_nutk and verify dicts."""
@@ -117,6 +150,7 @@ class TestProductStep7Batch(unittest.TestCase):
                     "present": True,
                     "bar": {"pass": True, "failures": []},
                     "run": {"status": "converged", "usable": True, "cd": 0.309, "cl": -0.38},
+                    "score": {"cd_sim": 0.2832, "cl_sim": -0.3855},
                     "yplus_above_100_sq": 0.0846,
                     "inlet_turbulence": {"intensity_ratio": 0.448, "below_half_inlet": True},
                 },
@@ -135,8 +169,10 @@ class TestProductStep7Batch(unittest.TestCase):
         self.assertIn("`ahmed_25deg`", table)
         self.assertIn("`current_spalding`", table)
         self.assertIn("0.448 (<0.5)", table)
-        self.assertIn("+3.3%", table)  # (0.309 - 0.299) / 0.299
+        self.assertIn("0.2832 (-5.3%)", table)  # body only, as the reference: (0.2832 - 0.299) / 0.299
         self.assertIn("-10.0%", table)  # (1.251 - 1.39) / 1.39
+        del fake_report["rows"][0]["score"]  # a report without scores must not compare the total with the body
+        self.assertNotIn("+3.3%", ps7.format_summary_table(REPO_ROOT, fake_report))
 
 
 if __name__ == "__main__":

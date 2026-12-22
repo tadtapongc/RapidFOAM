@@ -3,14 +3,17 @@
 
 Builds on shipped v1.12.0 defaults (fa60_mtr1 + product budgets 300/20/20, 15/75) at point-A
 resolution with ``field_outputs.inlet_probe = True``, 16 cores per job, ``end_time = 2000`` and
-convergence monitor active (min_iters 500, window 200, threshold 0.005).
+convergence monitor active (min_iters 500, window 200). ``monitor.threshold`` is in percent: Part A
+ran with 0.005 (%), so nearly every run went to end_time; Part B uses 0.1 (%).
 
 Parts:
   step7 - 20 solves: 4 arms (current/tutorial schemes x nutUSpalding/nutk) x 5 core geometries.
-  step8 -  6 solves: 1 chosen arm x remaining 6 decision geometries.
+  step8 -  6 solves per arm: the chosen arm(s), comma-separated, x remaining 6 decision geometries.
+  decay -  2 solves: the chosen arm x the two open-road geometries whose inlet turbulence decayed below
+           half, with kOmegaSST decayControl holding the inlet k and omega. Part A settings otherwise.
 
 Usage:
-  product_step7_batch.py specs     --repo REPO [--part step7|step8] [--arm ARM] --out FILE
+  product_step7_batch.py specs     --repo REPO [--part step7|step8|decay] [--arm ARM] --out FILE
   product_step7_batch.py generate  --repo REPO --profile PROFILE [--part ...] [--arm ...] --cases-root DIR
   product_step7_batch.py verify    --repo REPO [--part ...] [--arm ...] --cases-root DIR
   product_step7_batch.py evaluate  --repo REPO [--part ...] [--arm ...] --cases-root DIR --out FILE
@@ -22,6 +25,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -42,6 +46,7 @@ import product_research_batch as prb  # noqa: E402
 
 STEP7_PREFIX = "p1_rel_s7_"
 STEP8_PREFIX = "p1_rel_s8_"
+DECAY_PREFIX = "p1_rel_dc_"
 
 STEP7_GEOMETRIES = (
     "ahmed_25deg",
@@ -58,13 +63,16 @@ STEP8_GEOMETRIES = (
     "zerihan_double_datum_h0395",
     "zerihan_double_low_h0395",
 )
+DECAY_GEOMETRIES = ("ahmed_25deg", "ev_car")
 SHIPPED_LAYERS = {"featureAngle": 60, "min_thickness_ratio": 1.0}
 END_TIME = 2000
 MONITOR_SETTINGS: dict[str, Any] = {
     "min_iters": 500,
     "window": 200,
-    "threshold": 0.005,
+    "threshold": 0.005,  # percent, not a fraction; kept because it is what Part A ran with
 }
+# Replayed on the Part A histories, 0.1 % stops within 0.3 % of the final forces; 0.5 % is up to 1.9 % off.
+STEP8_MONITOR_SETTINGS: dict[str, Any] = {**MONITOR_SETTINGS, "threshold": 0.1}
 WALL_UPDATES: dict[str, dict[str, str]] = {
     "spalding": {"nut": "nutUSpaldingWallFunction"},
     "nutk": {"nut": "nutkWallFunction"},
@@ -90,6 +98,18 @@ def _base_overrides(phase1: Any) -> list[dict[str, Any]]:
     ]
 
 
+def _selected_arms(arms: dict[str, Any], arm: str) -> list[str]:
+    selected = [name.strip() for name in arm.split(",")]
+    unknown = [name for name in selected if name not in arms]
+    if unknown:
+        raise ValueError(f"unknown arm {unknown[0]!r}; expected one of {sorted(arms)}")
+    return selected
+
+
+def _monitor_settings(part: str) -> dict[str, Any]:
+    return STEP8_MONITOR_SETTINGS if part == "step8" else MONITOR_SETTINGS
+
+
 def _specs(repo: Path, part: str = "step7", arm: str = "current_spalding") -> list[dict[str, Any]]:
     phase1 = prb._load_phase1(repo)
     arms = _arms(phase1)
@@ -100,15 +120,19 @@ def _specs(repo: Path, part: str = "step7", arm: str = "current_spalding") -> li
         step_label = "rel_s7"
         purpose_prefix = "relaxed rev-15 step 7"
     elif part == "step8":
-        if arm not in arms:
-            raise ValueError(f"unknown arm {arm!r}; expected one of {sorted(arms)}")
-        selected_arms = [arm]
+        selected_arms = _selected_arms(arms, arm)
         geometries = STEP8_GEOMETRIES
         prefix = STEP8_PREFIX
         step_label = "rel_s8"
         purpose_prefix = "relaxed rev-15 step 8"
+    elif part == "decay":
+        selected_arms = _selected_arms(arms, arm)
+        geometries = DECAY_GEOMETRIES
+        prefix = DECAY_PREFIX
+        step_label = "rel_dc"
+        purpose_prefix = "relaxed rev-15 decayControl test"
     else:
-        raise ValueError(f"unknown part {part!r}; expected 'step7' or 'step8'")
+        raise ValueError(f"unknown part {part!r}; expected 'step7', 'step8' or 'decay'")
 
     base = _base_overrides(phase1)
     specs: list[dict[str, Any]] = []
@@ -125,7 +149,7 @@ def _specs(repo: Path, part: str = "step7", arm: str = "current_spalding") -> li
             )
             entry["mesh_only"] = False
             entry["end_time"] = END_TIME
-            entry["monitor"] = dict(MONITOR_SETTINGS)
+            entry["monitor"] = dict(_monitor_settings(part))
             specs.append(entry)
     return specs
 
@@ -134,8 +158,8 @@ def manifest_document(repo: Path, part: str = "step7", arm: str = "current_spald
     phase1 = prb._load_phase1(repo)
     arms = _arms(phase1)
     specs = _specs(repo, part=part, arm=arm)
-    geometries = STEP7_GEOMETRIES if part == "step7" else STEP8_GEOMETRIES
-    used_arms = arms if part == "step7" else {arm: arms[arm]}
+    geometries = {"step7": STEP7_GEOMETRIES, "step8": STEP8_GEOMETRIES, "decay": DECAY_GEOMETRIES}[part]
+    used_arms = arms if part == "step7" else {name: arms[name] for name in _selected_arms(arms, arm)}
     return {
         "name": f"relaxed_rev15_{part}_2026-12-21",
         "date": "2026-12-21",
@@ -143,7 +167,8 @@ def manifest_document(repo: Path, part: str = "step7", arm: str = "current_spald
         "budgets": prb.PRODUCT_BUDGETS,
         "shipped_layers": dict(SHIPPED_LAYERS),
         "end_time": END_TIME,
-        "monitor": dict(MONITOR_SETTINGS),
+        "monitor": dict(_monitor_settings(part)),
+        "decay_control": part == "decay",
         "note": (
             f"Relaxed rev-15 Stage 1 ({part}) on shipped v1.12.0 defaults (fa60_mtr1 + "
             f"product budgets), point-A stack, end_time={END_TIME}, inlet_probe=True."
@@ -152,6 +177,33 @@ def manifest_document(repo: Path, part: str = "step7", arm: str = "current_spald
         "alternatives": used_arms,
         "cases": specs,
     }
+
+
+def _inlet_value(case_dir: Path, field: str) -> str:
+    match = re.search(r"internalField\s+uniform\s+(\S+);", (case_dir / "0" / field).read_text(encoding="utf-8"))
+    if not match:
+        raise ValueError(f"{case_dir.name}: 0/{field} has no uniform internalField")
+    return match.group(1)
+
+
+def _decay_block(case_dir: Path) -> str:
+    return (
+        "    kOmegaSSTCoeffs\n    {\n"
+        "        decayControl    yes;\n"
+        f"        kInf            {_inlet_value(case_dir, 'k')};\n"
+        f"        omegaInf        {_inlet_value(case_dir, 'omega')};\n"
+        "    }\n"
+    )
+
+
+def add_decay_control(case_dir: Path) -> None:
+    """Hold the free-stream k and omega at their inlet values (Spalart & Rumsey 2007 sustaining terms)."""
+    path = case_dir / "constant" / "turbulenceProperties"
+    text = path.read_text(encoding="utf-8")
+    anchor = "    RASModel        kOmegaSST;\n"
+    if text.count(anchor) != 1 or "decayControl" in text:
+        raise ValueError(f"{case_dir.name}: unexpected constant/turbulenceProperties")
+    _write_lf(path, text.replace(anchor, anchor + _decay_block(case_dir)))
 
 
 def _check_dict_files(case_dir: Path, name: str, expected: dict[str, Any]) -> list[str]:
@@ -207,7 +259,7 @@ def verify_case_dir(entry: dict[str, Any], case_dir: Path) -> list[str]:
         problems.append(f"{name}: solver.reconstruct != 'latest'")
     if cfg.get("field_outputs", {}).get("inlet_probe") is not True:
         problems.append(f"{name}: field_outputs.inlet_probe not true")
-    for key, val in MONITOR_SETTINGS.items():
+    for key, val in entry["monitor"].items():
         if cfg.get("monitor", {}).get(key) != val:
             problems.append(f"{name}: monitor.{key}={cfg.get('monitor', {}).get(key)!r} expected {val!r}")
     if cfg.get("parallel", {}).get("n_procs") != 16:
@@ -245,6 +297,12 @@ def verify_case_dir(entry: dict[str, Any], case_dir: Path) -> list[str]:
             problems.append(f"{name}: {dotted}={node!r} expected {value!r}")
 
     problems.extend(_check_dict_files(case_dir, name, expected))
+    turbulence = (case_dir / "constant" / "turbulenceProperties").read_text(encoding="utf-8")
+    if name.startswith(DECAY_PREFIX):
+        if _decay_block(case_dir) not in turbulence:
+            problems.append(f"{name}: turbulenceProperties lacks the decayControl block with the inlet k and omega")
+    elif "decayControl" in turbulence:
+        problems.append(f"{name}: unexpected decayControl in turbulenceProperties")
     return problems
 
 
@@ -289,6 +347,8 @@ def cmd_generate(args: argparse.Namespace) -> int:
                 n_procs=int(entry["n_procs"]),
                 config_overrides=phase1.case_config_layers(entry, inputs),
             )
+            if args.part == "decay":
+                add_decay_control(case_dir)
         print(f"done: generated {len(specs)} cases in {cases_root}; manifest {manifest_path}", flush=True)
     finally:
         shutil.rmtree(tmp_project, ignore_errors=True)
@@ -327,6 +387,13 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     phase1 = prb._load_phase1(repo)
     doc = manifest_document(repo, part=args.part, arm=args.arm)
     report = phase1.evaluate_step(doc["cases"], args.cases_root)
+    from benchmarks.run_benchmark import evaluate_benchmark
+
+    # The scored coefficients: some references cover only part of the model (Ahmed: body without stilts).
+    for row in report["rows"]:
+        if (row.get("run") or {}).get("cd") is not None:
+            score = evaluate_benchmark(row["benchmark"], args.cases_root / row["name"])
+            row["score"] = {key: score[key] for key in ("force_basis", "cd_sim", "cl_sim", "cd_ok", "cl_ok")}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     _write_lf(args.out, json.dumps(report, indent=2) + "\n")
     summary = dict(report["summary"])
@@ -336,7 +403,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
 
 
 def _arm_from_name(name: str, bench: str) -> str:
-    for prefix in (STEP7_PREFIX, STEP8_PREFIX):
+    for prefix in (STEP7_PREFIX, STEP8_PREFIX, DECAY_PREFIX):
         if name.startswith(prefix) and name.endswith(f"_{bench}"):
             return name[len(prefix) : -(len(bench) + 1)]
     return name
@@ -364,8 +431,11 @@ def format_summary_table(repo: Path, report: dict[str, Any]) -> str:
         usable = str(run.get("usable")) if "usable" in run else "n/a"
         bar = "pass" if (row.get("bar") or {}).get("pass") else "fail"
 
-        cd = run.get("cd")
+        score = row.get("score") or {}
+        cd = score.get("cd_sim", run.get("cd"))
         ref_cd = ref.get("cd")
+        if ref.get("force_parts") and not score:
+            ref_cd = None  # the total is not comparable with a part-only reference
         if cd is not None and ref_cd:
             cd_str = f"{cd:.4f} ({100.0 * (cd - ref_cd) / ref_cd:+.1f}%)"
         elif cd is not None:
@@ -373,7 +443,7 @@ def format_summary_table(repo: Path, report: dict[str, Any]) -> str:
         else:
             cd_str = "n/a"
 
-        cl = run.get("cl")
+        cl = score.get("cl_sim", run.get("cl"))
         ref_cl = ref.get("cl")
         if cl is not None and ref_cl:
             cl_str = f"{cl:.4f} ({100.0 * (cl - ref_cl) / ref_cl:+.1f}%)"
@@ -411,7 +481,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("specs", "generate", "verify", "evaluate"):
         p = sub.add_parser(name)
         p.add_argument("--repo", type=Path, required=True)
-        p.add_argument("--part", choices=("step7", "step8"), default="step7")
+        p.add_argument("--part", choices=("step7", "step8", "decay"), default="step7")
         p.add_argument("--arm", default="current_spalding")
         if name == "generate":
             p.add_argument("--profile", type=Path, required=True)

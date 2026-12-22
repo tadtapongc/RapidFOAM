@@ -91,3 +91,58 @@ implement and test `kOmegaSST` `decayControl` before Stage 2.
 3. Select the winning arm on robustness first, then accuracy/consistency across families; verify on
    Part B (6 solves); record results here and in `wiki/pages/benchmarks-and-research.md` before
    starting Stage 2.
+
+---
+
+## Stage 1 Part A results (evaluated 2026-12-22)
+
+Jobs `340862`–`340881`: 20/20 completed (exit 0), none diverged, 20/20 pass the mesh bar. Source:
+`../spaces/relaxed_rev15_step7_evaluation_2026-12-21.json`; the errors below come from
+`run_benchmark.evaluate_benchmark` (the official force basis). Cells: signed error vs reference.
+
+| Arm | Ahmed 25° Cd (body only) | Tyrrell h/c 0.112 Cd / Cl | Zerihan h/c 0.158 Cd / Cl | Windsor Cd | EV car Cd / Cl (no reference) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `current_spalding` (shipped) | -5.3% | +14.3% / -18.8% | +11.9% / -13.7% | -8.7% | 1.253 / 3.613 |
+| `current_nutk` | -6.5% | +11.1% / -13.7% | +11.4% / -12.0% | **-10.4%** | 1.255 / 3.800 |
+| `tutorial_spalding` | -6.6% | +16.2% / -18.2% | +13.0% / -13.1% | -9.7% | 1.305 / 3.964 |
+| `tutorial_nutk` | -9.3% | +14.8% / -13.7% | +12.7% / -11.5% | **-11.6%** | 1.304 / 4.032 |
+| Tolerance | 15% | 20% / 10% | 20% / 10% | 10% | - |
+
+- **No arm brings either wing's Cl inside its 10% tolerance.** `nutk` cuts the Cl error on both
+  wings (by about 4.5-5 points on Tyrrell, 1.7 on Zerihan) but lowers Cd on both bluff bodies, which
+  takes Windsor just outside its 10% tolerance.
+- **Steadiness** (drag / lift variation over the last 200 iterations): the `current` schemes are
+  steadier on Ahmed (lift 1.3-1.5% vs 4.7-5.4%), the EV car (lift 0.09-0.16% vs 1.1%) and Tyrrell;
+  the `tutorial` schemes settle further on Zerihan and Windsor.
+- **Inlet decay:** the EV car's inlet intensity ratio is 0.410-0.422 and Ahmed's 0.448-0.471, all
+  below 0.5. Both open-road cases therefore meet this note's trigger for deciding on `decayControl`
+  before Stage 2.
+- **`usable: false` on 8 runs** (all EV car and Windsor runs) comes from `surfaceCheck` on the input
+  STLs (EV car: 31 illegal triangles, 27,243 self-intersections; Windsor: 1,374 and 45,286), the same
+  in every arm. It is not a solver failure, but it means Windsor cannot score `passed`.
+
+**Problems found in the batch tooling (results above are not affected except as stated):**
+- `monitor.threshold` is in percent, so the batch's `0.005` meant 0.005%, not 0.5%. Only 3 of 20 runs
+  stopped early and the other 17 ran to the 2,000-iteration cap. The forces have more iterations than
+  intended, not fewer; the cost comparison between arms is not meaningful.
+- `product_step7_batch.py summarize` compares Ahmed's total Cd, stilts included, with the body-only
+  reference (it prints +3.4% for `current_spalding`; the official figure is -5.3%).
+
+**Decision (owner, 2026-12-22):** the `tutorial` arms are dropped on steadiness. `current_spalding` vs
+`current_nutk` is a trade-off (wing downforce vs bluff-body drag), so Part B runs both arms, and a
+2-run `decayControl` test is added.
+
+## Stage 1 Part B and decay test (submitted 2026-12-22)
+
+| Batch | Jobs | Cases |
+| :--- | :--- | :--- |
+| Part B (`--part step8 --arm current_spalding,current_nutk`) | `340928`-`340939` | 2 arms x 6 remaining decision geometries |
+| Decay test (`--part decay --arm current_spalding`) | `340940`-`340941` | `ahmed_25deg`, `ev_car` |
+
+- **Part B monitor threshold is 0.1%.** Replayed on the Part A histories (window rule, from iteration
+  500), 0.1% would have stopped within 0.3% of the final forces. The shipped 0.5% would have stopped up
+  to 1.9% away (EV car: -1.4% drag / -1.9% downforce with `spalding`, +1.4% / +1.7% with `nutk`;
+  Zerihan drag +1.3-1.5%). Worth reviewing the shipped default in a later stage.
+- **Decay test** changes one thing against its Part A twin: `kOmegaSSTCoeffs` with `decayControl yes`
+  and `kInf`/`omegaInf` equal to the inlet values. Monitor settings stay as in Part A.
+- `summarize` now uses the official scored coefficients, so Ahmed is compared on the body alone.

@@ -1,6 +1,6 @@
 # Testing, CI, and release workflow
 
-_Updated: 2026-12-20 · Sources: AGENTS.md, pyproject.toml, package.json, .github/workflows/ci.yml, .github/workflows/release.yml, tests/, SECURITY.md, CHANGELOG.md_
+_Updated: 2026-12-21 · Sources: AGENTS.md, pyproject.toml, package.json, .github/workflows/ci.yml, .github/workflows/release.yml, tests/, SECURITY.md, CHANGELOG.md_
 
 ## Local checks
 
@@ -42,8 +42,9 @@ npm ci && npm test                                              # JSDOM front-en
   `test_web_stall_guardrails.py`; JSDOM tests load the real `web/static/js` via
   `tests/js/harness.mjs` (`app.test.mjs`, `viewer.test.mjs`).
 - **Benchmarks and research:** `test_benchmarks.py` (dry checks, reference schema, scoring),
-  `test_study_plan.py` (`check_plan.py` logic), `test_phase1*.py` (Phase 1 tooling/rules),
-  `test_phase1_records` etc. Real solves are recorded separately on HPC.
+  `test_study_plan.py` (`check_plan.py` logic), `test_phase1*.py` (Phase 1 tooling, rules, and
+  records), and `test_product_step7_batch.py` (relaxed rev-15 Stage 1 batch tooling). Real
+  solves are recorded separately on HPC.
 
 New config options need default + `validate()` + consumer + test + README table + commented
 entry in `configs/config.json` + CHANGELOG `[Unreleased]` (AGENTS.md).
@@ -86,16 +87,13 @@ Coverage uses branch coverage over `rapidfoam`; mypy baseline is informational a
 
 ## Working agreements
 
-- **Commit only when the owner asks.** A requested commit also pushes `main` and
-  fast-forwards the cluster checkout — only when each is a clean fast-forward; otherwise stop
-  and ask.
-- Never commit `.handoffs/`, `.opencode/BRIEF_FOR_OTHER_AI.md`, `.opencode/worktrees/`,
-  `datasets/`, `docs/poster/`, `*.rapidfoam-cluster.json`, thesis PDFs, DrivAer geometry, or
-  secrets. Committed OpenCode config/skills live in `.opencode/opencode.jsonc`,
-  `.opencode/skills/`, and `.opencode/commands/`.
-- The team EV car geometry (`ev_car.stl`, `EV_assem_openfoam*.STL`) is private: never commit,
-  upload, or publish it; papers/archives carry only its SHA-256 and numbers.
-- Ask before cancelling cluster jobs, deleting cases or folders, expensive submissions,
-  downloads, and pushing tags or releases. Never ask for, type, or store a password.
-- Report honestly: say what was verified (tests, dry run, Studio check) and what was not;
-  give a clear recommendation for each decision put to the owner.
+Authoritative operational, privacy, and git rules live in [AGENTS.md](../../AGENTS.md):
+
+- Commit/push (and cluster fast-forward) only when the owner asks and only on clean
+  fast-forwards; ask before cancelling cluster jobs, deleting cases/folders, expensive
+  submissions, downloads, or pushing tags/releases.
+- Keep private/local-only paths out of git (handoffs, standing brief, `datasets/`,
+  `docs/poster/`, `*.rapidfoam-cluster.json`, thesis PDFs, DrivAer/EV car STLs, and secrets;
+  see [Benchmarks and research](benchmarks-and-research.md) for geometry privacy details).
+- Report honestly what was verified locally vs unverified (OpenFOAM runs on the cluster) and
+  include a clear recommendation with every owner decision.

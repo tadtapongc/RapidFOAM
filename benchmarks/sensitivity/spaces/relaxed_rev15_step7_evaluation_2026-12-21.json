@@ -1,0 +1,1215 @@
+{
+  "summary": {
+    "total": 20,
+    "present": 20,
+    "gated": 20,
+    "gated_pass": 20,
+    "gated_fail": 0,
+    "missing": 0,
+    "reference": 0,
+    "reference_pass": 0,
+    "failed_cases": []
+  },
+  "rows": [
+    {
+      "name": "p1_rel_s7_current_spalding_ahmed_25deg",
+      "step": "rel_s7",
+      "benchmark": "ahmed_25deg",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 current_spalding",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9484,
+      "thickness_built": 0.8349,
+      "thickness_patches": {
+        "ahmed_body": 0.849,
+        "ahmed_stilts": 0.379
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 46463.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1364029,
+      "max_skewness": 1.9353193,
+      "max_non_ortho": 64.964881,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 44.5,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0849,
+      "yplus_patches": {
+        "ahmed_body": 0.0836,
+        "ahmed_stilts": 0.1925
+      },
+      "run": {
+        "status": "completed",
+        "usable": true,
+        "cd": 0.30918928971,
+        "cl": -0.38426403097
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.012065716,
+        "omega": 90.570167,
+        "velocity": 40.0,
+        "inlet_intensity": 0.005,
+        "intensity": 0.0022421823446514486,
+        "intensity_ratio": 0.4484364689302897,
+        "below_half_inlet": true
+      }
+    },
+    {
+      "name": "p1_rel_s7_current_nutk_ahmed_25deg",
+      "step": "rel_s7",
+      "benchmark": "ahmed_25deg",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 current_nutk",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9484,
+      "thickness_built": 0.8349,
+      "thickness_patches": {
+        "ahmed_body": 0.849,
+        "ahmed_stilts": 0.379
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 46463.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1364029,
+      "max_skewness": 1.9353193,
+      "max_non_ortho": 64.964881,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 44.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0349,
+      "yplus_patches": {
+        "ahmed_body": 0.0336,
+        "ahmed_stilts": 0.1427
+      },
+      "run": {
+        "status": "completed",
+        "usable": true,
+        "cd": 0.30646451322,
+        "cl": -0.38425883505
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.012085639,
+        "omega": 90.375858,
+        "velocity": 40.0,
+        "inlet_intensity": 0.005,
+        "intensity": 0.0022440327352038934,
+        "intensity_ratio": 0.44880654704077866,
+        "below_half_inlet": true
+      }
+    },
+    {
+      "name": "p1_rel_s7_tutorial_spalding_ahmed_25deg",
+      "step": "rel_s7",
+      "benchmark": "ahmed_25deg",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 tutorial_spalding",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9484,
+      "thickness_built": 0.8349,
+      "thickness_patches": {
+        "ahmed_body": 0.849,
+        "ahmed_stilts": 0.379
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 46463.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1364029,
+      "max_skewness": 1.9353193,
+      "max_non_ortho": 64.964881,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 42.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0845,
+      "yplus_patches": {
+        "ahmed_body": 0.0829,
+        "ahmed_stilts": 0.2179
+      },
+      "run": {
+        "status": "completed",
+        "usable": true,
+        "cd": 0.30361806788,
+        "cl": -0.39619282497
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.013288508,
+        "omega": 94.746727,
+        "velocity": 40.0,
+        "inlet_intensity": 0.005,
+        "intensity": 0.0023530572312065283,
+        "intensity_ratio": 0.47061144624130563,
+        "below_half_inlet": true
+      }
+    },
+    {
+      "name": "p1_rel_s7_tutorial_nutk_ahmed_25deg",
+      "step": "rel_s7",
+      "benchmark": "ahmed_25deg",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 tutorial_nutk",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9484,
+      "thickness_built": 0.8349,
+      "thickness_patches": {
+        "ahmed_body": 0.849,
+        "ahmed_stilts": 0.379
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 46463.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1364029,
+      "max_skewness": 1.9353193,
+      "max_non_ortho": 64.964881,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 42.3,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0297,
+      "yplus_patches": {
+        "ahmed_body": 0.0281,
+        "ahmed_stilts": 0.1587
+      },
+      "run": {
+        "status": "completed",
+        "usable": true,
+        "cd": 0.29515751291,
+        "cl": -0.39280619982
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.012783433,
+        "omega": 94.524327,
+        "velocity": 40.0,
+        "inlet_intensity": 0.005,
+        "intensity": 0.0023079060675570548,
+        "intensity_ratio": 0.46158121351141096,
+        "below_half_inlet": true
+      }
+    },
+    {
+      "name": "p1_rel_s7_current_spalding_tyrrell026_ground_h0112",
+      "step": "rel_s7",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 current_spalding",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9749,
+      "thickness_built": 0.7467,
+      "thickness_patches": {
+        "wing": 0.779,
+        "endplate": 0.66
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 30225.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 677925,
+      "max_skewness": 2.9811365,
+      "max_non_ortho": 64.875519,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 15.4,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0367,
+      "yplus_patches": {
+        "endplate": 0.138,
+        "wing": 0.0173
+      },
+      "run": {
+        "status": "completed",
+        "usable": true,
+        "cd": 0.075431653357,
+        "cl": 1.12915338554
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.0048021646,
+        "omega": 31.871498,
+        "velocity": 30.0,
+        "inlet_intensity": 0.002,
+        "intensity": 0.0018860432028357577,
+        "intensity_ratio": 0.9430216014178788,
+        "below_half_inlet": false
+      }
+    },
+    {
+      "name": "p1_rel_s7_current_nutk_tyrrell026_ground_h0112",
+      "step": "rel_s7",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 current_nutk",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9749,
+      "thickness_built": 0.7467,
+      "thickness_patches": {
+        "wing": 0.779,
+        "endplate": 0.66
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 30225.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 677925,
+      "max_skewness": 2.9811365,
+      "max_non_ortho": 64.875519,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 15.4,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0081,
+      "yplus_patches": {
+        "endplate": 0.0008,
+        "wing": 0.0095
+      },
+      "run": {
+        "status": "completed",
+        "usable": true,
+        "cd": 0.073342032512,
+        "cl": 1.19982963325
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.0048019269,
+        "omega": 31.879366,
+        "velocity": 30.0,
+        "inlet_intensity": 0.002,
+        "intensity": 0.0018859965240924726,
+        "intensity_ratio": 0.9429982620462363,
+        "below_half_inlet": false
+      }
+    },
+    {
+      "name": "p1_rel_s7_tutorial_spalding_tyrrell026_ground_h0112",
+      "step": "rel_s7",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 tutorial_spalding",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9749,
+      "thickness_built": 0.7467,
+      "thickness_patches": {
+        "wing": 0.779,
+        "endplate": 0.66
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 30225.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 677925,
+      "max_skewness": 2.9811365,
+      "max_non_ortho": 64.875519,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 15.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0377,
+      "yplus_patches": {
+        "endplate": 0.1349,
+        "wing": 0.019
+      },
+      "run": {
+        "status": "completed",
+        "usable": true,
+        "cd": 0.076674338476,
+        "cl": 1.13768949824
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.0048235598,
+        "omega": 31.877882,
+        "velocity": 30.0,
+        "inlet_intensity": 0.002,
+        "intensity": 0.0018902400004389016,
+        "intensity_ratio": 0.9451200002194508,
+        "below_half_inlet": false
+      }
+    },
+    {
+      "name": "p1_rel_s7_tutorial_nutk_tyrrell026_ground_h0112",
+      "step": "rel_s7",
+      "benchmark": "tyrrell026_ground_h0112",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 tutorial_nutk",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9749,
+      "thickness_built": 0.7467,
+      "thickness_patches": {
+        "wing": 0.779,
+        "endplate": 0.66
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 30225.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 677925,
+      "max_skewness": 2.9811365,
+      "max_non_ortho": 64.875519,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 15.6,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0078,
+      "yplus_patches": {
+        "endplate": 0.001,
+        "wing": 0.0091
+      },
+      "run": {
+        "status": "completed",
+        "usable": true,
+        "cd": 0.075798726022,
+        "cl": 1.19932923756
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.0048228703,
+        "omega": 31.887149,
+        "velocity": 30.0,
+        "inlet_intensity": 0.002,
+        "intensity": 0.001890104896168072,
+        "intensity_ratio": 0.945052448084036,
+        "below_half_inlet": false
+      }
+    },
+    {
+      "name": "p1_rel_s7_current_spalding_zerihan_double_datum_h0158",
+      "step": "rel_s7",
+      "benchmark": "zerihan_double_datum_h0158",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 current_spalding",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9363,
+      "thickness_built": 0.6767,
+      "thickness_patches": {
+        "wing": 0.754,
+        "flap": 0.531,
+        "endplate": 0.761
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 71157.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1278683,
+      "max_skewness": 1.983052,
+      "max_non_ortho": 64.938092,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 184.6,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0702,
+      "yplus_patches": {
+        "endplate": 0.1098,
+        "flap": 0.0572,
+        "wing": 0.0588
+      },
+      "run": {
+        "status": "completed",
+        "usable": true,
+        "cd": 0.28312496352,
+        "cl": 2.4168272106
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.004940759,
+        "omega": 32.804731,
+        "velocity": 30.0,
+        "inlet_intensity": 0.002,
+        "intensity": 0.001913065989839734,
+        "intensity_ratio": 0.956532994919867,
+        "below_half_inlet": false
+      }
+    },
+    {
+      "name": "p1_rel_s7_current_nutk_zerihan_double_datum_h0158",
+      "step": "rel_s7",
+      "benchmark": "zerihan_double_datum_h0158",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 current_nutk",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9363,
+      "thickness_built": 0.6767,
+      "thickness_patches": {
+        "wing": 0.754,
+        "flap": 0.531,
+        "endplate": 0.761
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 71157.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1278683,
+      "max_skewness": 1.983052,
+      "max_non_ortho": 64.938092,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 186.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0096,
+      "yplus_patches": {
+        "endplate": 0.0215,
+        "flap": 0.0035,
+        "wing": 0.0077
+      },
+      "run": {
+        "status": "completed",
+        "usable": true,
+        "cd": 0.28187170257,
+        "cl": 2.4628048816
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.0049415144,
+        "omega": 32.814786,
+        "velocity": 30.0,
+        "inlet_intensity": 0.002,
+        "intensity": 0.0019132122300040415,
+        "intensity_ratio": 0.9566061150020208,
+        "below_half_inlet": false
+      }
+    },
+    {
+      "name": "p1_rel_s7_tutorial_spalding_zerihan_double_datum_h0158",
+      "step": "rel_s7",
+      "benchmark": "zerihan_double_datum_h0158",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 tutorial_spalding",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9363,
+      "thickness_built": 0.6767,
+      "thickness_patches": {
+        "wing": 0.754,
+        "flap": 0.531,
+        "endplate": 0.761
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 71157.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1278683,
+      "max_skewness": 1.983052,
+      "max_non_ortho": 64.938092,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 180.3,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0688,
+      "yplus_patches": {
+        "endplate": 0.1083,
+        "flap": 0.0603,
+        "wing": 0.0541
+      },
+      "run": {
+        "status": "converged",
+        "usable": true,
+        "cd": 0.28587852888,
+        "cl": 2.4320177653
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 1188.0,
+        "k": 0.0049308546,
+        "omega": 32.749748,
+        "velocity": 30.0,
+        "inlet_intensity": 0.002,
+        "intensity": 0.0019111475319526982,
+        "intensity_ratio": 0.9555737659763491,
+        "below_half_inlet": false
+      }
+    },
+    {
+      "name": "p1_rel_s7_tutorial_nutk_zerihan_double_datum_h0158",
+      "step": "rel_s7",
+      "benchmark": "zerihan_double_datum_h0158",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 tutorial_nutk",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9363,
+      "thickness_built": 0.6767,
+      "thickness_patches": {
+        "wing": 0.754,
+        "flap": 0.531,
+        "endplate": 0.761
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 71157.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1278683,
+      "max_skewness": 1.983052,
+      "max_non_ortho": 64.938092,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 182.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0084,
+      "yplus_patches": {
+        "endplate": 0.013,
+        "flap": 0.0069,
+        "wing": 0.0071
+      },
+      "run": {
+        "status": "converged",
+        "usable": true,
+        "cd": 0.28525139741,
+        "cl": 2.4785877335
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 1158.0,
+        "k": 0.004931228,
+        "omega": 32.751014,
+        "velocity": 30.0,
+        "inlet_intensity": 0.002,
+        "intensity": 0.0019112198935448224,
+        "intensity_ratio": 0.9556099467724112,
+        "below_half_inlet": false
+      }
+    },
+    {
+      "name": "p1_rel_s7_current_spalding_windsor_squareback_nw",
+      "step": "rel_s7",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 current_spalding",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8653,
+      "thickness_built": 0.5783,
+      "thickness_patches": {
+        "windsor_nw_body": 0.582,
+        "windsor_nw_pins": 0.0392
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 159928.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 2159705,
+      "max_skewness": 3.7774202,
+      "max_non_ortho": 64.996283,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 443.7,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0825,
+      "yplus_patches": {
+        "windsor_nw_body": 0.0824,
+        "windsor_nw_pins": 0.1111
+      },
+      "run": {
+        "status": "completed",
+        "usable": false,
+        "cd": 0.28015098855,
+        "cl": 0.10872878609
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.0068421942,
+        "omega": 50.87488,
+        "velocity": 39.67,
+        "inlet_intensity": 0.002,
+        "intensity": 0.0017025107712447692,
+        "intensity_ratio": 0.8512553856223846,
+        "below_half_inlet": false
+      }
+    },
+    {
+      "name": "p1_rel_s7_current_nutk_windsor_squareback_nw",
+      "step": "rel_s7",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 current_nutk",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8653,
+      "thickness_built": 0.5783,
+      "thickness_patches": {
+        "windsor_nw_body": 0.582,
+        "windsor_nw_pins": 0.0392
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 159928.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 2159705,
+      "max_skewness": 3.7774202,
+      "max_non_ortho": 64.996283,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 401.8,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0642,
+      "yplus_patches": {
+        "windsor_nw_body": 0.0643,
+        "windsor_nw_pins": 0.0155
+      },
+      "run": {
+        "status": "completed",
+        "usable": false,
+        "cd": 0.2751488092,
+        "cl": 0.118209426113
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.0068424102,
+        "omega": 50.875126,
+        "velocity": 39.67,
+        "inlet_intensity": 0.002,
+        "intensity": 0.0017025376441610872,
+        "intensity_ratio": 0.8512688220805436,
+        "below_half_inlet": false
+      }
+    },
+    {
+      "name": "p1_rel_s7_tutorial_spalding_windsor_squareback_nw",
+      "step": "rel_s7",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 tutorial_spalding",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8653,
+      "thickness_built": 0.5783,
+      "thickness_patches": {
+        "windsor_nw_body": 0.582,
+        "windsor_nw_pins": 0.0392
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 159928.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 2159705,
+      "max_skewness": 3.7774202,
+      "max_non_ortho": 64.996283,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 402.6,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0827,
+      "yplus_patches": {
+        "windsor_nw_body": 0.0826,
+        "windsor_nw_pins": 0.1169
+      },
+      "run": {
+        "status": "converged",
+        "usable": false,
+        "cd": 0.27718374485,
+        "cl": 0.075258566886
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 1848.0,
+        "k": 0.0068414085,
+        "omega": 50.864279,
+        "velocity": 39.67,
+        "inlet_intensity": 0.002,
+        "intensity": 0.0017024130174338166,
+        "intensity_ratio": 0.8512065087169083,
+        "below_half_inlet": false
+      }
+    },
+    {
+      "name": "p1_rel_s7_tutorial_nutk_windsor_squareback_nw",
+      "step": "rel_s7",
+      "benchmark": "windsor_squareback_nw",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 tutorial_nutk",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8653,
+      "thickness_built": 0.5783,
+      "thickness_patches": {
+        "windsor_nw_body": 0.582,
+        "windsor_nw_pins": 0.0392
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 159928.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 2159705,
+      "max_skewness": 3.7774202,
+      "max_non_ortho": 64.996283,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 444.7,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0537,
+      "yplus_patches": {
+        "windsor_nw_body": 0.0539,
+        "windsor_nw_pins": 0.0115
+      },
+      "run": {
+        "status": "completed",
+        "usable": false,
+        "cd": 0.27140004965,
+        "cl": 0.08167725921
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.0068414579,
+        "omega": 50.8641,
+        "velocity": 39.67,
+        "inlet_intensity": 0.002,
+        "intensity": 0.001702419163759624,
+        "intensity_ratio": 0.851209581879812,
+        "below_half_inlet": false
+      }
+    },
+    {
+      "name": "p1_rel_s7_current_spalding_ev_car",
+      "step": "rel_s7",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 current_spalding",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8827,
+      "thickness_built": 0.535,
+      "thickness_patches": {
+        "ev_car": 0.535
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 124512.0,
+      "skew_faces_per_10k": 0.16,
+      "cells": 2222228,
+      "max_skewness": 5.8070365,
+      "max_non_ortho": 64.984905,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 306.6,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1463,
+      "yplus_patches": {
+        "ev_car": 0.1463
+      },
+      "run": {
+        "status": "completed",
+        "usable": false,
+        "cd": 1.25315427117,
+        "cl": 3.6132306082
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.0017501287,
+        "omega": 13.265376,
+        "velocity": 16.67,
+        "inlet_intensity": 0.005,
+        "intensity": 0.00204905569967014,
+        "intensity_ratio": 0.409811139934028,
+        "below_half_inlet": true
+      }
+    },
+    {
+      "name": "p1_rel_s7_current_nutk_ev_car",
+      "step": "rel_s7",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 current_nutk",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8827,
+      "thickness_built": 0.535,
+      "thickness_patches": {
+        "ev_car": 0.535
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 124512.0,
+      "skew_faces_per_10k": 0.16,
+      "cells": 2222228,
+      "max_skewness": 5.8070365,
+      "max_non_ortho": 64.984905,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 306.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.082,
+      "yplus_patches": {
+        "ev_car": 0.082
+      },
+      "run": {
+        "status": "completed",
+        "usable": false,
+        "cd": 1.25466643386,
+        "cl": 3.7996375509
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.0017538971,
+        "omega": 13.28219,
+        "velocity": 16.67,
+        "inlet_intensity": 0.005,
+        "intensity": 0.0020512605401975872,
+        "intensity_ratio": 0.41025210803951745,
+        "below_half_inlet": true
+      }
+    },
+    {
+      "name": "p1_rel_s7_tutorial_spalding_ev_car",
+      "step": "rel_s7",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 tutorial_spalding",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8827,
+      "thickness_built": 0.535,
+      "thickness_patches": {
+        "ev_car": 0.535
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 124512.0,
+      "skew_faces_per_10k": 0.16,
+      "cells": 2222228,
+      "max_skewness": 5.8070365,
+      "max_non_ortho": 64.984905,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 332.2,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.1473,
+      "yplus_patches": {
+        "ev_car": 0.1473
+      },
+      "run": {
+        "status": "completed",
+        "usable": false,
+        "cd": 1.30515036042,
+        "cl": 3.9639077078
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.0018529713,
+        "omega": 13.935905,
+        "velocity": 16.67,
+        "inlet_intensity": 0.005,
+        "intensity": 0.002108400531461103,
+        "intensity_ratio": 0.4216801062922206,
+        "below_half_inlet": true
+      }
+    },
+    {
+      "name": "p1_rel_s7_tutorial_nutk_ev_car",
+      "step": "rel_s7",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 step 7 tutorial_nutk",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8827,
+      "thickness_built": 0.535,
+      "thickness_patches": {
+        "ev_car": 0.535
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 124512.0,
+      "skew_faces_per_10k": 0.16,
+      "cells": 2222228,
+      "max_skewness": 5.8070365,
+      "max_non_ortho": 64.984905,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 310.2,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0841,
+      "yplus_patches": {
+        "ev_car": 0.0841
+      },
+      "run": {
+        "status": "completed",
+        "usable": false,
+        "cd": 1.30399015044,
+        "cl": 4.0320008556
+      },
+      "inlet_turbulence": {
+        "available": true,
+        "time": 2000.0,
+        "k": 0.0018529761,
+        "omega": 13.935942,
+        "velocity": 16.67,
+        "inlet_intensity": 0.005,
+        "intensity": 0.002108403262295627,
+        "intensity_ratio": 0.4216806524591254,
+        "below_half_inlet": true
+      }
+    }
+  ]
+}

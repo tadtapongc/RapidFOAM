@@ -1,6 +1,6 @@
 # Benchmarks and research
 
-_Updated: 2026-12-21 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json, benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md, benchmarks/sensitivity/product/README.md, benchmarks/sensitivity/product/product_step7_batch.py, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
+_Updated: 2026-12-22 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json, benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md, benchmarks/sensitivity/product/README.md, benchmarks/sensitivity/product/product_step7_batch.py, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
 
 ## Validation benchmark suite
 
@@ -88,16 +88,16 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
     run/recorded, and if the rule selects no-extra-level the owner decision takes precedence
     and is recorded as an engineering judgement.
   - **Product-focused follow-up (2026-12-20):** see
-    `sensitivity/notes/product_mesh_tuning_2026-12-20.md` for the batch summary and decisions
-    (auto-gap 24, layer screen 90, follow-up 110, held-back validation 29, force validation 6;
-    reports in `sensitivity/spaces/product_*_evaluation_2026-12-20.json`). `fa60_mtr1`
-    (`layers.featureAngle=60`, `layers.min_thickness_ratio=1.0`) selected and shipped; released
-    as v1.12.0 (tag `v1.12.0`, commit `b434812`). Tuning round 2 (36 mesh-only cases = 6 arms
-    × 6 remaining-failure and guard geometries, jobs `340629`–`340664`) completed 36/36
-    (17 pass / 19 fail); report in
-    `sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json`. No arm was adopted:
-    shipped v1.12.0 defaults (`fa60_mtr1` + product budgets) were kept (see the product note,
-    section "Product tuning round 2").
+    `benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md` for the batch summary and
+    decisions (auto-gap 24, layer screen 90, follow-up 110, held-back validation 29, force
+    validation 6; reports in `benchmarks/sensitivity/spaces/product_*_evaluation_2026-12-20.json`).
+    `fa60_mtr1` (`layers.featureAngle=60`, `layers.min_thickness_ratio=1.0`) selected and
+    shipped; released as v1.12.0 (tag `v1.12.0`, commit `b434812`). Tuning round 2 (36
+    mesh-only cases = 6 arms × 6 remaining-failure and guard geometries, jobs `340629`–`340664`)
+    completed 36/36 (17 pass / 19 fail); report in
+    `benchmarks/sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json`. No arm was
+    adopted: shipped v1.12.0 defaults (`fa60_mtr1` + product budgets) were kept (see the product
+    note, section "Product tuning round 2").
   - **Relaxed rev-15 empirical roadmap (2026-12-21):** owner approved adapting rev 15's
     structure without pre-registration freeze gates or full factorials
     (`benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md`): Steps 1–5 closed by the shipped
@@ -108,6 +108,14 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
     `inlet_turbulence.intensity_ratio = 0.448` (`< 0.5`) in the 2026-12-20 force batch while
     compact tunnel wings stayed `> 0.94`; Stage 1 checks whether `ev_car` shows the same 5 L
     decay.
+  - **Stage 1 Part A result (2026-12-22):** 20/20 runs completed without divergence. `nutk` wall
+    functions lower the wing Cl error (Tyrrell h/c 0.112: -18.8% to -13.7%) but take Windsor Cd just
+    outside its 10% tolerance (-10.4%); no arm meets the 10% Cl tolerance on either wing. The
+    `tutorial` schemes are less steady on Ahmed and the EV car. `ev_car` shows the same inlet decay
+    (ratio 0.41-0.42). The owner chose to run Part B with both `current` arms, plus a
+    `decayControl` test (jobs `340928`-`340941`). `monitor.threshold` is in
+    percent, so the batch's `0.005` was 100x stricter than intended. Details and evaluation JSON:
+    `benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md`.
 - **Shipped budgets:** the owner stopped further formal-study submissions and set
   `snap.nSolveIter=300`, `snap.nFeatureSnapIter=20`, `snap.nRelaxIter=20`,
   `layers.nRelaxIter=15`, `layers.nLayerIter=75` in `DEFAULT_CONFIG` and presets (CHANGELOG

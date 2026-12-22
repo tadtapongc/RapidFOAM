@@ -85,3 +85,27 @@ Documented the owner-approved relaxed rev-15 empirical roadmap in
 line in `benchmarks/README.md`, added Stage 1 batch tooling
 (`benchmarks/sensitivity/product/product_step7_batch.py`, `submit_product_batch.py`) and tests
 (`tests/test_product_step7_batch.py`), and updated `benchmarks-and-research.md` and `CHANGELOG.md`.
+
+## [2026-12-21] lint | Fix bogus test name, deduplicate layer/agreement text, normalize paths
+
+Approved lint fixes: replaced nonexistent `test_phase1_records` in `testing-and-release.md`
+(added `test_product_step7_batch.py`) and trimmed its duplicated `AGENTS.md` working-agreements
+copy to a link summary; deduplicated the repeated `featureAngle`/`min_thickness_ratio` note in
+`domain-conventions.md`; normalized `benchmarks/sensitivity/...` prefixes in
+`benchmarks-and-research.md`.
+
+## [2026-12-22] auto | Record relaxed rev-15 Stage 1 Part A results
+
+Copied the 20-case evaluation to
+`benchmarks/sensitivity/spaces/relaxed_rev15_step7_evaluation_2026-12-21.json`, recorded official
+scores, steadiness, inlet decay and two batch-tooling problems (monitor threshold units, Ahmed force
+basis in `summarize`) in `benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md`, and updated
+`benchmarks-and-research.md`. The arm decision is open.
+
+## [2026-12-22] auto | Fix eight bugs from the read-only audit
+
+Fixed the update-check deadlock, cluster-only reference values, belt patch type, geometric
+decomposition coefficients, stale layering dictionary/STLs on regeneration and upload, `--grid`
+lookup, `grid_study` settings and SLURM line breaks, each with a regression test (see `CHANGELOG.md`).
+The belt and decomposition fixes were checked in OpenFOAM v2606 on a background mesh. Submitted Stage 1
+Part B (`340928`-`340939`) and the decay test (`340940`-`340941`); see the roadmap note.
