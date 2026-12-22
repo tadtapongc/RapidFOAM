@@ -90,6 +90,10 @@ class RefinementPreviewTest(unittest.TestCase):
         self.assertEqual(res["refinement"]["ground_gap_missing_parts"], ["stilts"])
         self.assertIn("groundGapBox", {r["name"] for r in res["refinement"]["regions"]})
 
+    def test_domain_box_under_overrides_is_previewed(self):
+        box = {"min": [0.0, 0.0, -9.0], "max": [2.0, 2.0, 9.0]}
+        self.assertEqual(self.preview(overrides={"domain_box": box})["domain_box"], box)
+
     def test_blockage_sizes_the_previewed_domain_like_generation(self):
         # Regression: the Studio drew the factor-sized domain even with domain.blockage set.
         plain = self.settled()

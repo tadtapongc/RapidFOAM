@@ -654,7 +654,11 @@ class TelemetryCharts {
     if (!this.residualsChart || !residualsMap) return;
     this.residualsChart.data.labels = iterations || [];
 
+    // The last line is the turbulence model's own variable; name it after what the run solved.
+    const scale = ['omega', 'epsilon', 'nuTilda'];
+    const solved = scale.find((name) => residualsMap[name]) || 'omega';
     this.residualsChart.data.datasets.forEach((ds) => {
+      if (scale.includes(ds.label)) ds.label = solved;
       if (residualsMap[ds.label]) {
         ds.data = residualsMap[ds.label];
       } else {

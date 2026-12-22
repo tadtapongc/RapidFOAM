@@ -1823,6 +1823,21 @@ test('renderSurfaceQuality shows the quantitative stats line', async () => {
 
 // ---------------------------------------------- Component history chart
 
+test('the residual chart names the turbulence line after the variable solved', async () => {
+  const dom = createDom('<canvas id="chart-residuals"></canvas>');
+  const window = await loadAppScripts(dom);
+  window.Chart = function Chart(ctx, config) {
+    return { data: config.data, update() {}, resize() {}, destroy() {} };
+  };
+  const charts = new window.TelemetryCharts();
+  const lines = () => Object.fromEntries(charts.residualsChart.data.datasets.map((d) => [d.label, d.data]));
+  charts.updateResiduals([1, 2], { k: [1, 2], epsilon: [3, 4] });
+  assert.deepEqual(lines().epsilon, [3, 4]);
+  assert.ok(!('omega' in lines()));
+  charts.updateResiduals([1], { k: [1], omega: [5] });
+  assert.deepEqual(lines().omega, [5], 'the next case is named by its own variable');
+});
+
 test('updateComponentHistory maps force and moment series onto datasets', async () => {
   const dom = createDom('<canvas id="chart-component-history"></canvas>');
   const window = await loadAppScripts(dom);

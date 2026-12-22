@@ -328,6 +328,104 @@ class ProjectTest(unittest.TestCase):
         nulls = dict.fromkeys(GROUND_GAP_DEFAULTS)
         self.assertEqual(ground_gap_settings({"ground_gap": nulls}), GROUND_GAP_DEFAULTS)
 
+    def _setup_case(self, *argv):
+        """Run setup_case.py in the project folder; returns (exit code or message, stdout)."""
+        import os
+
+        from rapidfoam import cli
+
+        out, code, cwd = io.StringIO(), None, os.getcwd()
+        os.chdir(self.root)
+        try:
+            with patch.object(sys, "argv", ["setup_case.py", *map(str, argv)]), contextlib.redirect_stdout(out):
+                try:
+                    cli.setup_main()
+                except SystemExit as exc:
+                    code = exc.code
+        finally:
+            os.chdir(cwd)
+        return code, out.getvalue()
+
+    def test_grid_refine_validates_before_writing(self):
+        # Regression: --grid-refine skipped validation, so case_name "../x" wrote outside configs/.
+        code, _ = self._setup_case(self.config(case_name="../escaped"), "--grid-refine")
+        self.assertIn("case_name", str(code))
+        self.assertEqual(list(self.root.glob("**/*escaped*")), [])
+        code, _ = self._setup_case(self.config(), "--grid-refine")
+        self.assertIsNone(code)
+        self.assertEqual(len(list((self.root / "configs").glob("test_case_cpl*.json"))), 3)
+
+    def test_legacy_front_pct_is_read(self):
+        # Regression: the default front_weight_pct (None) hid the legacy key.
+        from rapidfoam.core.caseconfig import vehicle_geometry
+
+        cfg = load_config(self.config(vehicle={"wheelbase": 1.5, "front_pct": 47}))
+        self.assertEqual(vehicle_geometry(cfg), {"wheelbase": 1.5, "front_weight_pct": 47.0})
+        self.assertFalse([w for w in validate(cfg, self.root)[1] if "wheelbase" in w])
+        bad = load_config(self.config(vehicle={"wheelbase": 1.5, "front_pct": 470}))
+        self.assertTrue([e for e in validate(bad, self.root)[0] if "front_weight_pct" in e])
+
+    def test_stack_cap_is_named_as_the_clamp(self):
+        # Regression: a first layer thinned by max_stack_m was blamed on maxFaceThicknessRatio.
+        def report(**layers):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                _do_generate(self.config(layers={"y_plus_target": 30, **layers}), self.root)
+            return out.getvalue()
+
+        capped = report(max_stack_m=1e-4, maxFaceThicknessRatio=1.0)
+        self.assertIn("(clamped by layers.max_stack_m)", capped)
+        self.assertIn("Raise max_stack_m", capped)
+        self.assertNotIn("raise maxFaceThicknessRatio", capped)
+        self.assertIn("(clamped by maxFaceThicknessRatio)", report(maxFaceThicknessRatio=0.001))
+
+    def test_bottom_factor_with_the_ground_on_top(self):
+        # Regression: domain.bottom_factor was ignored when the ground is the + side.
+        cfg = load_config(self.config(domain={"bottom_factor": 2}, domain_faces={
+            "+x": "farField", "-x": "farField", "+y": "ground", "-y": "farField", "+z": "inlet", "-z": "outlet"}))
+        self.assertEqual(compute_domain_box(cfg, ((0, 0, 0), (1, 1, 3)))["min"][1], -2)
+
+    def test_comparison_and_summary_use_the_case_monitor_settings(self):
+        # Regression: both judged every case by the default 200 iterations and 0.5 %.
+        from rapidfoam.postproc.compare import compare_cases
+        from rapidfoam.postproc.forces import print_summary
+
+        def output(function, *args, **kwargs):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                function(*args, **kwargs)
+            return out.getvalue()
+
+        drags = [50.0 + (0.5 if i % 2 else -0.5) for i in range(60)]  # 1 % scatter
+        for name, threshold in (("loose", 5.0), ("strict", 0.1)):
+            case = self.root / "cases" / name
+            (case / "postProcessing/forces/0").mkdir(parents=True)
+            (case / "postProcessing/forces/0/force.dat").write_text(
+                "".join(force_row(i + 1, d) for i, d in enumerate(drags)))
+            (case / "case_config.json").write_text(json.dumps(
+                {"case_name": name, "monitor": {"window": 30, "threshold": threshold}}))
+        table = output(compare_cases, self.root / "cases").splitlines()
+        rows = {line.split()[0]: line for line in table if "(x2)" in line}
+        self.assertIn("converged", rows["loose"])
+        self.assertNotIn("converged", rows["strict"])
+
+        times = list(range(1, 61))
+        text = output(print_summary, times, drags, drags, "-z", "-y", window=30, threshold=5.0)
+        self.assertIn("last 30 iterations", text)
+        self.assertNotIn("NOT CONVERGED", text)
+        self.assertIn("last 60 iterations", output(print_summary, times, drags, drags, "-z", "-y"))
+        for args in (("loose", True), ("strict", False)):
+            self.assertIs("✓ CONVERGED" in self._read_forces(args[0]), args[1])
+
+    def _read_forces(self, name):
+        from rapidfoam import cli
+
+        out = io.StringIO()
+        with patch.object(sys, "argv", ["read_forces.py", str(self.root / "cases" / name)]), \
+                contextlib.redirect_stdout(out):
+            cli.forces_main()
+        return out.getvalue()
+
     def test_restart_rows_and_malformed_rows(self):
         old = self.root / "old.dat"
         new = self.root / "new.dat"
@@ -974,6 +1072,13 @@ class SymmetryCutTest(unittest.TestCase):
 
         cfg = {"centerline": -0.1, "domain_faces": {"-y": "farField", "+y": "symmetry"}}
         self.assertEqual(symmetry_cut(cfg, 1), {"axis": "y", "coord": -0.1, "keep": -1})
+
+    def test_renamed_symmetry_patch_on_the_positive_face(self):
+        # Regression: only a patch named "symmetry..." was recognised, so the wrong half was shown.
+        from rapidfoam.core.caseconfig import symmetry_cut
+
+        cfg = {"patches": {"symmetry": "midplane"}, "domain_faces": {"-x": "farField", "+x": "midplane"}}
+        self.assertEqual(symmetry_cut(cfg, 0)["keep"], -1)
 
     def test_full_model_has_no_cut(self):
         from rapidfoam.core.caseconfig import symmetry_cut

@@ -294,6 +294,16 @@ class HalfModelWheelsCaseTest(_CaseMixin, unittest.TestCase):
         self.assertEqual(snapshot["stl_names"], ["body", "wheel_f", "wheel_r"])
         self.assertTrue(any("Contact plinth ground_plinth_wheel_f" in line for line in logs))
 
+    def test_plinth_layers_are_capped_like_the_ground(self):
+        # Regression: the plinths got ground_n_layers even when n_layers is smaller.
+        cfg = self._config(contact={"plinth": True})
+        cfg["ground_plane"] = -0.01  # clearance, so ground layers stay on
+        cfg["layers"] = {"n_layers": 1, "ground_layers": True, "ground_n_layers": 3}
+        cfg["wheels"]["contact"]["height"] = 0.02
+        snappy = self._read(build_case_from_dict(cfg, self.root, **QUIET), "system/snappyHexMeshDict")
+        self.assertIn('"ground" { nSurfaceLayers 1; }', snappy)
+        self.assertIn('"ground_plinth_wheel_f" { nSurfaceLayers 1; }', snappy)
+
     def test_no_wheels_section_changes_nothing(self):
         cfg = self._config()
         del cfg["wheels"]

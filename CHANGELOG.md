@@ -48,6 +48,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Studio "fits now": takes `slurm.nodes` and `slurm.exclusive` into account.
 - Studio layer preview: uses the per-surface levels of `mesh_params.auto_size`, as generation does.
 - Studio: an apostrophe in the remote repository path no longer breaks reading cluster results.
+- `setup_case.py --grid-refine` validates the config first (so the STLs must be present), as normal
+  generation does. A `case_name` with a path could write files outside `configs/`.
+- `read_forces.py` and its case comparison judge convergence by each case's `monitor` settings, and name the
+  averaging window used.
+- The older `vehicle.front_pct` key is read again.
+- `domain.bottom_factor` also applies when the ground is on the positive side.
+- `field_outputs.inlet_probe`: without `symmetry_plane`, a half model's probe is on the symmetry face instead
+  of the middle of the half body.
+- Contact-plinth layers are capped at `layers.n_layers`, like the ground's.
+- The generation report names `layers.max_stack_m` when that is what limits the first layer.
+- A patch configured with 0 layers is not reported as boundary-layer dropout, and a `nan` average y+ is not
+  reported as target met.
+- Studio: the run recipe shows the base cell and the measured blockage; epsilon and nuTilda residuals keep
+  their names; a renamed symmetry patch on the positive side shows the right half; the domain preview follows
+  `overrides.domain_box`; per-surface levels are previewed from the size of all STLs together.
+- Studio: pending jobs show their core count on older SLURM, and downloaded run scripts stay executable on
+  Linux and macOS.
 
 ## [1.12.0] - 2026-12-20
 

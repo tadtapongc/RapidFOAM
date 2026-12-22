@@ -116,3 +116,9 @@ Fixed audit items 9-21, each with a regression test (see `CHANGELOG.md`): null a
 and uniform layer fields, restart and `blocks`-rule handling in the cluster case list, residual restarts,
 node-fit for several or exclusive nodes, auto-size layer preview, ground plane and clearance, cut-off
 `surfaceCheck` logs and remote-path quoting. Corrected the `GROUND_EMBED` text in `domain-conventions.md`.
+
+## [2026-12-22] auto | Fix the 17 low audit bugs
+
+Fixed audit items 22-38, each covered by a regression test (see `CHANGELOG.md`): `--grid-refine` validation,
+monitor settings in the CLI reports, legacy and renamed config names, positive-side ground, inlet probe,
+plinth layers, y+ and layer verdicts, and Studio previews and readouts.

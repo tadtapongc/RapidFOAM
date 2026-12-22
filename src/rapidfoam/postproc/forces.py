@@ -6,7 +6,7 @@ import math
 import re
 import statistics
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from rapidfoam.core import caseconfig
 from rapidfoam.core.axes import AXIS_MAP as AXIS_MAP
@@ -504,13 +504,21 @@ def print_summary(
     drag_axis: str,
     df_axis: str,
     is_symmetry: bool = False,
+    window: int = 200,
+    threshold: float = 0.5,
+    **rule: Any,
 ) -> bool:
-    """Print force summary with convergence info. Returns True if converged."""
+    """Print force summary with convergence info. Returns True if converged.
+
+    ``window``, ``threshold`` and ``rule`` are the case's monitor settings
+    (``caseconfig.monitor_settings`` / ``monitor_rule``), as in :func:`check_convergence`.
+    """
     if not times:
         print("  No force data found.")
         return False
 
-    converged, d_pct, f_pct, d_avg, f_avg = check_convergence(drags, downforces)
+    converged, d_pct, f_pct, d_avg, f_avg = check_convergence(
+        drags, downforces, window=window, threshold=threshold, **rule)
     ld = abs(f_avg / d_avg) if d_avg != 0 else 0
 
     print(f"\n{'='*65}")
@@ -531,7 +539,7 @@ def print_summary(
         if drags[-1] != 0:
             print(f"    L/D:                {abs(downforces[-1]/drags[-1]):>10.3f}")
         print(f"{'-'*65}")
-        print("  Averaged (last 200 iterations):")
+        print(f"  Averaged (last {min(window, len(drags))} iterations):")
         print(f"    Half-Model:  Drag = {d_avg:>9.3f} N (±{d_pct:.2f}%) | DF = {f_avg:>9.3f} N (±{f_pct:.2f}%)")
         print(f"    Full-Car:    Drag = {d_avg * 2:>9.3f} N (±{d_pct:.2f}%) | DF = {f_avg * 2:>9.3f} N (±{f_pct:.2f}%)")
         print(f"    L/D:         {ld:>9.3f}")
@@ -541,7 +549,7 @@ def print_summary(
         if drags[-1] != 0:
             print(f"  L/D:                {abs(downforces[-1]/drags[-1]):>10.3f}")
         print(f"{'-'*65}")
-        print("  Averaged (last 200 iterations):")
+        print(f"  Averaged (last {min(window, len(drags))} iterations):")
         print(f"    Drag:         {d_avg:>10.3f} N  (±{d_pct:.3f}%)")
         print(f"    Downforce:    {f_avg:>10.3f} N  (±{f_pct:.3f}%)")
         print(f"    L/D:          {ld:>10.3f}")

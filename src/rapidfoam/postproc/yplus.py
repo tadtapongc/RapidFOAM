@@ -307,6 +307,7 @@ def check_yplus_target(
     band_lo = target * (1.0 - tolerance)
     band_hi = target * (1.0 + tolerance)
     off_target = [p for p, s in per_patch.items() if s["status"] == "off_target"]
+    unknown = [p for p, s in per_patch.items() if s["status"] == "unknown"]
     if off_target:
         note = (
             f"y+ target {target:g} missed on {len(off_target)} patch(es): "
@@ -315,8 +316,14 @@ def check_yplus_target(
             )
             + f" (target band {band_lo:.1f}-{band_hi:.1f})"
         )
+    elif len(unknown) == len(per_patch):
+        note = f"y+ target {target:g} not checked"
+    elif unknown:
+        note = f"y+ target {target:g} met on {len(per_patch) - len(unknown)} of {len(per_patch)} patch(es)"
     else:
         note = f"y+ target {target:g} met on all {len(per_patch)} patch(es)"
+    if unknown:
+        note += f"; no valid average y+ on {', '.join(unknown)}"
 
     return {
         "available": True,

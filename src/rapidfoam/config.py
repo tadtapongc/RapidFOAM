@@ -849,7 +849,9 @@ def validate(
 
     vehicle = cfg.get("vehicle", {})
     wheelbase = vehicle.get("wheelbase")
-    front_pct = vehicle.get("front_weight_pct", vehicle.get("front_pct"))
+    front_pct = vehicle.get("front_weight_pct")
+    if front_pct is None:
+        front_pct = vehicle.get("front_pct")  # legacy name
     if wheelbase is not None and (not finite(wheelbase) or wheelbase <= 0):
         errors.append("vehicle.wheelbase must be a finite number > 0 (or null)")
     if front_pct is not None and (not finite(front_pct) or not (0.0 <= front_pct <= 100.0)):

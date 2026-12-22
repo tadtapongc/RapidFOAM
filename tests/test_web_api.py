@@ -1272,6 +1272,19 @@ class TestWebAPI(unittest.TestCase):
         self.assertAlmostEqual(res["residuals"]["Ux"][0], 0.01)
         self.assertAlmostEqual(res["residuals"]["omega"][0], 0.001)
 
+    def test_telemetry_residuals_keep_the_name_of_the_solved_variable(self):
+        """Regression: epsilon and nuTilda residuals were returned as omega."""
+        case_name = "test_case_epsilon_residuals"
+        case_dir = Path(f"cases/{case_name}")
+        case_dir.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(lambda: shutil.rmtree(case_dir, ignore_errors=True))
+        (case_dir / "log.simpleFoam").write_text("".join(
+            f"Time = {it}\nSolving for epsilon, Initial residual = 0.05, Final residual = 0.001, No Iterations 5\n"
+            for it in range(1, 4)))
+        residuals = asyncio.run(api_telemetry_residuals(case_name))["residuals"]
+        self.assertEqual(residuals["epsilon"], [0.05] * 3)
+        self.assertNotIn("omega", residuals)
+
     def test_ssh_client_parse_squeue(self):
         """Test SLURM squeue parsing logic."""
         c = ClusterSSHClient()
@@ -1340,6 +1353,31 @@ class TestWebAPI(unittest.TestCase):
         self.assertEqual(first, second)  # shared cached statistics are not accumulated into
         for got, want in zip(first["bounds"]["max"], [2.0, 0.5, 2.0]):
             self.assertAlmostEqual(got, want, places=6)
+
+    def test_per_surface_preview_uses_the_combined_length(self):
+        """Regression: the base cell came from the longest single STL, not from all STLs together."""
+        from rapidfoam.casegen.builder import build_case_from_dict
+        from rapidfoam.geometry.stl import write_stl
+        from rapidfoam.web.routers import case as case_router
+
+        _, lib = self._library()
+        for name, z in (("front", 0.0), ("rear", 9.0)):  # 1 m parts, 10 m together
+            step = 0.05
+            write_stl(lib / f"{name}.stl", name, [
+                ((0, 1, 0), (0, 0.1, z + i * step), (step, 0.1, z + i * step), (0, 0.1 + step, z + (i + 1) * step))
+                for i in range(20)])
+        p = patch.object(case_router, "PROJECT_ROOT", lib.parent)
+        p.start()
+        self.addCleanup(p.stop)
+        cfg = {"case_name": "combined_length", "stl_files": ["front.stl", "rear.stl"], "fidelity": "fast",
+               "flow": {"velocity": 20.0, "direction": "-z", "ground_mode": "moving"},
+               "outputs": {"drag_axis": "-z", "downforce_axis": "-y"},
+               "mesh_params": {"auto_size": True, "surface_level": [1, 1], "edge_level": 1, "max_surface_level": 12}}
+        preview = asyncio.run(api_geometry_domain_box(DomainBoxRequest(config=cfg)))["per_surface"]
+        case = build_case_from_dict(cfg, lib.parent, reporter=lambda _: None)
+        built = json.loads((case / "case_config.json").read_text(encoding="utf-8"))["mesh_params"]["surface_levels"]
+        for stem in ("front", "rear"):
+            self.assertEqual(preview[stem]["surface_level"], built[stem]["surface_level"])
 
     def test_domain_box_layers_follow_per_surface_auto_size(self):
         """Regression: the previewed layers ignored auto_size's per-surface levels; generation clamps by them."""
@@ -2926,6 +2964,8 @@ class TestWebAPI(unittest.TestCase):
                 for name, data in (("log.simpleFoam", b"hello"), ("system/controlDict", b"abc")):
                     info = tarfile.TarInfo(name)
                     info.size = len(data)
+                    if name == "log.simpleFoam":
+                        info.mode = 0o755
                     t.addfile(info, io.BytesIO(data))
             return buf.getvalue()
 
@@ -2955,8 +2995,14 @@ class TestWebAPI(unittest.TestCase):
         c._client = client
         snapshots = []
         with tempfile.TemporaryDirectory() as tmp:
-            with patch.object(ClusterSSHClient, "is_connected", new_callable=PropertyMock, return_value=True):
+            with patch.object(ClusterSSHClient, "is_connected", new_callable=PropertyMock, return_value=True), \
+                    patch("rapidfoam.web.ssh_client.os.chmod") as chmod:
                 stats = c.download_directory("/repo/cases/c1", tmp, lambda s: snapshots.append(dict(s)))
+            # Regression: run.sh and Allrun lost their executable bit. Only such files are touched.
+            touched = [(Path(call.args[0]).name, call.args[1] & 0o100) for call in chmod.call_args_list
+                       if Path(call.args[0]).is_relative_to(Path(tmp).resolve().parent)
+                       and Path(call.args[0]).name in ("log.simpleFoam", "controlDict")]
+            self.assertEqual(touched, [("log.simpleFoam", 0o100)])
             self.assertTrue(any("tar -C" in cmd for cmd in client.commands))
             tar_cmds = [cmd for cmd in client.commands if " tar -C " in f" {cmd}"]
             self.assertEqual(len(tar_cmds), 1)
@@ -3443,8 +3489,10 @@ class TelemetryEnrichmentTests(unittest.TestCase):
                 "parallel": {"n_procs": 16},
                 "turbulence": {"model": "kOmegaSST"},
                 "flow": {"ground_mode": "moving"},
-                "domain_blockage": {"percent": 0.5},
-                "mesh_params": {"base_cell": 0.102, "grading_info": {"mode": "core", "ratio": 8.0}},
+                # The keys the case builder writes: the measured blockage, not its target.
+                "domain": {"blockage": 0.01},
+                "domain_blockage": {"target": 0.01, "blockage": 0.005},
+                "mesh_params": {"base_cell_size": 0.102, "grading_info": {"mode": "core", "ratio": 8.0}},
                 "layers": {"y_plus_target": 40, "two_pass": True},
                 "schemes": {"div_U": "bounded Gauss limitedLinearV 1"},
             },
@@ -3454,6 +3502,7 @@ class TelemetryEnrichmentTests(unittest.TestCase):
         self.assertEqual(recipe["fidelity"], "standard")
         self.assertEqual(recipe["grading"], "core R=8")
         self.assertEqual(recipe["blockage_pct"], 0.5)
+        self.assertEqual(recipe["base_cell_m"], 0.102)
         self.assertEqual(recipe["div_u"], "limitedLinearV 1")
         self.assertEqual(recipe["timing"]["mesh_seconds"], 660.0)
 

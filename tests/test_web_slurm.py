@@ -142,7 +142,8 @@ class OverviewTest(unittest.TestCase):
 
     def test_older_slurm_without_tres_on_pending_jobs(self):
         text = OVERVIEW.replace(" TRES=cpu=16,mem=32G,node=1,billing=16", "")
-        self.assertEqual(slurm.parse_overview(text, REQUEST)["jobs"]["337098"]["mem_mb"], 32768.0)
+        job = slurm.parse_overview(text, REQUEST)["jobs"]["337098"]
+        self.assertEqual((job["cpus"], job["mem_mb"]), (16, 32768.0))
 
     def test_pinned_case_fits_only_on_its_node(self):
         to_sr850 = dict(REQUEST, cores=8, mem_mb=8 * 2048.0, nodelist=["cpu-sr850-01"])

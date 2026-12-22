@@ -123,7 +123,7 @@ def compute_domain_box(
 
     # The positive-face variants retain the half-model on the opposite side.
     if domain_faces.get(f"+{'xyz'[up_idx]}") == "ground":
-        dmin[up_idx] = smin[up_idx] - up_extent * top
+        dmin[up_idx] = smin[up_idx] - up_extent * cfg.get("domain", {}).get("bottom_factor", top)
         dmax[up_idx] = (float(ground_coord) if ground_coord is not None else
                         smax[up_idx] + float(cfg.get("ground_clearance") or 0))
     if domain_faces.get(f"+{'xyz'[lateral_idx]}") == "symmetry":

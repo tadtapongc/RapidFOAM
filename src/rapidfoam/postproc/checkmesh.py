@@ -934,11 +934,12 @@ def check_mesh_quality(
         achieved = _finite(info.get("layers"))
         entry: dict[str, Any] = dict(info)
         # A per-patch target from snappy's final table wins over the case-wide
-        # config value; otherwise fall back to the configured layer count.
+        # config value; otherwise fall back to the configured layer count. A target
+        # of 0 is a patch configured without layers: nothing to judge.
         patch_target = info.get("target_layers")
         effective_target = (
             int(patch_target)
-            if isinstance(patch_target, int) and not isinstance(patch_target, bool) and patch_target > 0
+            if isinstance(patch_target, int) and not isinstance(patch_target, bool) and patch_target >= 0
             else target_layers
         )
         # Prefer the coverage the parser already derived (a fractional average

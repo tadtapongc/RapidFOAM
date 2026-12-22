@@ -96,12 +96,14 @@ def per_surface_preview(
     stats_by_stem: dict[str, Any],
     extents_by_stem: dict[str, list[float]],
     stl_names: list[str],
+    base_cell_size: float | None = None,
 ) -> dict[str, Any]:
     """Effective per-surface refinement for each STL (for the Studio readout).
 
     Mirrors the builder: geometry-derived levels when ``auto_size`` is on, then
     manual ``mesh_regions`` overrides on top. Returns
-    ``{stem: {surface_level, edge_level, n_layers, source}}``.
+    ``{stem: {surface_level, edge_level, n_layers, source}}``. ``base_cell_size`` is the
+    previewed plan's, sized from all STLs together; without it the longest single STL is used.
     """
     preview_cfg = copy.deepcopy(merged)
     apply_fidelity_preset(preview_cfg, lambda section, key: user_set(raw_cfg, section, key))
@@ -117,7 +119,7 @@ def per_surface_preview(
 
     auto: dict[str, Any] = {}
     if mesh.get("auto_size"):
-        base_cell = mesh.get("base_cell_size")
+        base_cell = base_cell_size or mesh.get("base_cell_size")
         # The Studio preview runs before generation, so base_cell_size is usually
         # unset: derive it the same way the builder does (longest STL extent /
         # cells_per_length) so per-surface levels can be computed here too.

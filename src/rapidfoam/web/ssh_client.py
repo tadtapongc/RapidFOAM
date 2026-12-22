@@ -1388,6 +1388,8 @@ class ClusterSSHClient:
                                 if progress is not None and stats["bytes"] - checkpoint >= 8 * 1024 * 1024:
                                     checkpoint = stats["bytes"]
                                     progress(dict(stats))
+                        if member.mode & 0o100:  # run.sh, Allrun...: keep them runnable (no effect on Windows)
+                            os.chmod(target, os.stat(target).st_mode | 0o100)
                         stats["files"] += 1
                         if progress is not None:
                             progress(dict(stats))

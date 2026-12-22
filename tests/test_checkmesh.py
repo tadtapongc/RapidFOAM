@@ -453,6 +453,17 @@ class TestCheckMeshQuality(unittest.TestCase):
         self.assertAlmostEqual(result["layers"]["geometry"]["coverage"], 1 / 3)
         self.assertTrue(any("dropout" in i for i in result["issues"]))
 
+    def test_patch_configured_without_layers_is_not_dropout(self):
+        log = ("patch  faces        layers        overall thickness\n"
+               "                 target   mesh     [m]       [%]\n"
+               "-----  -----    -----    ----     ---       ---\n"
+               "body   1000     3        3        0.002     99\n"
+               "strut  50       0        0        0         0\n")
+        layers = parse_layer_coverage(log)
+        self.assertEqual(layers["strut"]["target_layers"], 0)
+        result = check_mesh_quality(parse_checkmesh(GOOD_CHECKMESH), layers, target_layers=3)
+        self.assertTrue(result["ok"], result["issues"])
+
     def test_layer_coverage_ok(self):
         layers = {"geometry": {"faces": 100, "layers": 3,
                                "near_wall_thickness": 1e-4, "overall_thickness": 2e-4}}

@@ -448,7 +448,9 @@ def build_case(
         else:
             report(f"    first layer:    {layer_resolution['first_layer_thickness'] * 1e6:.1f} um (absolute)")
         if layer_resolution.get("y_plus_effective") is not None:
-            suffix = " (clamped by maxFaceThicknessRatio)" if layer_resolution.get("clamped") else ""
+            limits = [name for name, hit in (("maxFaceThicknessRatio", layer_resolution.get("y_plus_infeasible")),
+                                             ("layers.max_stack_m", layer_resolution.get("gap_clamped"))) if hit]
+            suffix = f" (clamped by {' and '.join(limits)})" if limits else ""
             report(f"    effective y+:   {layer_resolution['y_plus_effective']:.1f}{suffix}")
         if layer_resolution.get("fit_applied"):
             report(f"    y+ fit:         maxFaceThicknessRatio -> "
@@ -459,6 +461,11 @@ def build_case(
         requested = layer_resolution.get("y_plus_target")
         effective = layer_resolution.get("y_plus_effective")
         if (layer_resolution.get("clamped") and requested is not None and effective is not None
+                and effective < 0.75 * float(requested) and layer_resolution.get("gap_clamped")):
+            report(f"    ⚠  y+ target {requested:g} not achievable: layers.max_stack_m "
+                   f"({layer_resolution['max_stack_m'] * 1000:.2f} mm) limits the stack, giving "
+                   f"y+ {effective:.1f}. Raise max_stack_m or use fewer layers.")
+        elif (layer_resolution.get("clamped") and requested is not None and effective is not None
                 and effective < 0.75 * float(requested)):
             level = layer_resolution.get("clamp_level")
             cell_mm = float(layer_resolution.get("clamp_cell_m") or 0.0) * 1000.0

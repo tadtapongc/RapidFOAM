@@ -54,7 +54,9 @@ def compare_cases(cases_dir: Path | None = None) -> None:
             })
             continue
 
-        conv, dp, fp, da, fa = check_convergence(drags, dfs)
+        window, threshold = caseconfig.monitor_settings(cfg)
+        conv, dp, fp, da, fa = check_convergence(drags, dfs, window=window, threshold=threshold,
+                                                 **caseconfig.monitor_rule(cfg))
         ld = abs(fa / da) if da != 0 else 0
 
         is_sym = is_symmetry_case(case_dir=d)

@@ -59,12 +59,19 @@ Examples:
 
     if args.grid_refine:
         from rapidfoam.casegen.builder import CaseGenerationError, build_case
-        from rapidfoam.config import effective_config
+        from rapidfoam.config import load_config, validate
         from rapidfoam.meshing.presets import FIDELITY_PRESETS
         from rapidfoam.postproc.gridstudy import configure_refinement_study
 
-        base_cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
-        fidelity = effective_config(base_cfg).get("fidelity", "standard")
+        # Checked before anything is written: case_name becomes part of the file names.
+        try:
+            base_cfg = load_config(args.config)
+        except (OSError, ValueError) as exc:
+            sys.exit(f"ERROR: {exc}")
+        errors, _warnings = validate(base_cfg, project_dir)
+        if errors:
+            sys.exit("\n".join(["ERRORS:"] + [f"  ✗ {e}" for e in errors]))
+        fidelity = base_cfg.get("fidelity", "standard")
         variants = configure_refinement_study(
             Path(args.config), out_dir=Path("configs"),
             preset=FIDELITY_PRESETS.get(fidelity, FIDELITY_PRESETS["standard"]),
@@ -421,7 +428,12 @@ def forces_main() -> None:
 
     # Summary
     is_sym = is_symmetry_case(args.config, case_dir=case_dir)
-    print_summary(times, drags, downforces, drag_axis, df_axis, is_symmetry=is_sym)
+    from rapidfoam.core.caseconfig import monitor_rule, monitor_settings, read_case_config
+
+    case_cfg = read_case_config(config_path=args.config, case_dir=case_dir)
+    window, threshold = monitor_settings(case_cfg)
+    print_summary(times, drags, downforces, drag_axis, df_axis, is_symmetry=is_sym,
+                  window=window, threshold=threshold, **monitor_rule(case_cfg))
 
     # Near-wall y+ note (silent unless there is output to report)
     from rapidfoam.postproc.yplus import check_yplus_target, find_yplus_files, read_yplus

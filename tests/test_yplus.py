@@ -193,6 +193,14 @@ class TestCheckYplusTarget(unittest.TestCase):
         self.assertEqual(res["patches"]["body"]["status"], "on_target")
         self.assertEqual(res["off_target"], [])
 
+    def test_nan_average_is_not_reported_as_met(self):
+        nan = float("nan")
+        res = check_yplus_target(self._data(nan), target=40.0)
+        self.assertNotIn("met", res["note"])
+        self.assertIn("no valid average y+ on body", res["note"])
+        res = check_yplus_target({**self._data(40.0), **self._data(nan, "wing")}, target=40.0)
+        self.assertIn("met on 1 of 2 patch(es); no valid average y+ on wing", res["note"])
+
     def test_acceptable_wall_function_tier(self):
         res = check_yplus_target(self._data(120.0), target=40.0)
         self.assertEqual(res["patches"]["body"]["status"], "acceptable")

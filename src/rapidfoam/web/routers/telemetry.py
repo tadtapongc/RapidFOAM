@@ -748,16 +748,19 @@ async def api_telemetry_residuals(case_name: str) -> dict[str, Any]:
     if not sorted_iters:
         return {"has_data": False, "message": "No iterations found in residual data."}
 
+    # Each model's own scale variable, under its own name.
+    turb = next((v for v in ("omega", "epsilon", "nuTilda")
+                 if any(v in row or f"{v}_initial" in row for row in rows.values())), "omega")
     var_candidates = {
         "p": ["p_initial", "p"],
         "Ux": ["Ux_initial", "Ux"],
         "Uy": ["Uy_initial", "Uy"],
         "Uz": ["Uz_initial", "Uz"],
         "k": ["k_initial", "k"],
-        "omega": ["omega_initial", "omega", "epsilon_initial", "epsilon", "nuTilda_initial", "nuTilda"],
+        turb: [f"{turb}_initial", turb],
     }
 
-    all_vars = ["p", "Ux", "Uy", "Uz", "k", "omega"]
+    all_vars = ["p", "Ux", "Uy", "Uz", "k", turb]
     residuals_aligned: dict[str, list[Optional[float]]] = {v: [] for v in all_vars}
 
     for it in sorted_iters:

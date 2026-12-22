@@ -501,10 +501,8 @@ def summarize_run_recipe(
         n_procs_int = None
 
     blockage_pct: Optional[float] = None
-    if isinstance(blockage.get("percent"), (int, float)):
-        blockage_pct = round(float(blockage["percent"]), 2)
-    elif isinstance(blockage.get("ratio"), (int, float)):
-        blockage_pct = round(float(blockage["ratio"]) * 100.0, 2)
+    if isinstance(blockage.get("blockage"), (int, float)):  # measured by the case builder
+        blockage_pct = round(float(blockage["blockage"]) * 100.0, 2)
     elif isinstance(domain.get("blockage"), (int, float)):
         blockage_pct = round(float(domain["blockage"]) * 100.0, 2)
 
@@ -522,9 +520,7 @@ def summarize_run_recipe(
     elif isinstance(mesh_params.get("grading"), str):
         grading_label = mesh_params["grading"]
 
-    base_cell = mesh_params.get("base_cell")
-    if base_cell is None:
-        base_cell = mesh_params.get("cell_size")
+    base_cell = mesh_params.get("base_cell_size")
     base_cell_m = round(float(base_cell), 4) if isinstance(base_cell, (int, float)) and base_cell > 0 else None
 
     y_plus_target = layers.get("y_plus_target")

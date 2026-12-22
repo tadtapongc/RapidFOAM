@@ -165,8 +165,9 @@ async def api_geometry_domain_box(req: DomainBoxRequest) -> dict[str, Any]:
         lateral_idx = next(i for i in range(3) if i != flow_idx and i != up_idx)
         stl_by_stem = _stl_paths(list(cfg.get("stl_files", [])))
         blockage_info = None
-        if isinstance(cfg.get("domain_box"), dict) and "min" in cfg["domain_box"] and "max" in cfg["domain_box"]:
-            domain = cfg["domain_box"]
+        explicit_box = merged.get("domain_box")  # top level or under overrides
+        if isinstance(explicit_box, dict) and "min" in explicit_box and "max" in explicit_box:
+            domain = explicit_box
         else:
             domain = compute_domain_box(merged, bounds_tuple)
             blockage = merged.get("domain", {}).get("blockage")
@@ -222,6 +223,7 @@ async def api_geometry_domain_box(req: DomainBoxRequest) -> dict[str, Any]:
                     cfg.get("stl_names")
                     or [n.rsplit(".", 1)[0] if "." in n else n for n in cfg.get("stl_files", [])]
                 ),
+                base_cell_size=float(planned[1].mesh_params["base_cell_size"]),
             ),
         }
     except Exception as exc:

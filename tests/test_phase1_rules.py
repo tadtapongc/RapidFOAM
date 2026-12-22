@@ -118,6 +118,18 @@ class InletProbeTest(unittest.TestCase):
         self.assertEqual(probe["location"][0], 0.25)
         self.assertAlmostEqual(probe["location"][1], 0.2)
 
+    def test_stagnation_probe_is_on_the_symmetry_face_when_no_plane_is_set(self):
+        # Regression: without symmetry_plane the probe sat at the half body's middle.
+        bounds = ((0.0, 0.0, 0.0), (0.7, 0.4, 1.0))
+        cfg = {"flow": {"direction": "-z"}, "outputs": {"downforce_axis": "-y"},
+               "domain_box": {"min": [0, -0.1, -6], "max": [3, 2, 4]}}
+        for faces, patches in (({"-x": "symmetry", "+x": "farField"}, {}),
+                               ({"-x": "mid", "+x": "farField"}, {"symmetry": "mid"})):
+            probe = stagnation_probe({**cfg, "domain_faces": faces, "patches": patches}, bounds)
+            self.assertAlmostEqual(probe["location"][0], 0.0, places=4)
+        full = stagnation_probe({**cfg, "domain_faces": {"-x": "farField", "+x": "farField"}}, bounds)
+        self.assertAlmostEqual(full["location"][0], 0.35)
+
     def test_probe_dat_and_intensity(self):
         text = "# Probe 0 (0 0 1)\n# Time k omega\n0 0.1 10\n200 0.15 20\n"
         parsed = parse_probe_dat(text)

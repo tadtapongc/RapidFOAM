@@ -149,8 +149,12 @@ def symmetry_cut(cfg: dict[str, Any] | None, lateral_idx: int) -> dict[str, Any]
     axis = "xyz"[lateral_idx]
     faces = cfg.get("domain_faces") if isinstance(cfg.get("domain_faces"), dict) else {}
 
+    patches = cfg.get("patches")
+    sym_name = patches.get("symmetry") if isinstance(patches, dict) else None
+
     def is_sym(face: str) -> bool:
-        return "symmetry" in str(faces.get(face, "")).lower()
+        name = str(faces.get(face, ""))
+        return "symmetry" in name.lower() or (bool(sym_name) and name == sym_name)
 
     keep = -1 if is_sym(f"+{axis}") and not is_sym(f"-{axis}") else 1
     coord = None
@@ -317,7 +321,10 @@ def vehicle_geometry(cfg: dict[str, Any] | None) -> dict[str, Optional[float]]:
             try:
                 if vehicle.get("wheelbase") is not None:
                     wheelbase = float(vehicle["wheelbase"])
-                fp = vehicle.get("front_weight_pct", vehicle.get("front_pct"))
+                # The merged defaults carry front_weight_pct: None, so the legacy key needs a None test.
+                fp = vehicle.get("front_weight_pct")
+                if fp is None:
+                    fp = vehicle.get("front_pct")
                 if fp is not None:
                     front_pct = float(fp)
             except (TypeError, ValueError):

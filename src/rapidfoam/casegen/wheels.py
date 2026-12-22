@@ -169,6 +169,7 @@ def add_plinths_to_mesh(cfg: dict[str, Any], plinths: list[dict[str, Any]]) -> N
     layer_overrides = dict(mesh.get("layer_overrides") or {})
     layers = cfg.get("layers", {})
     ground_layers = int(layers.get("ground_n_layers", 0) or 0) if layers.get("ground_layers") else 0
+    ground_layers = min(ground_layers, int(layers.get("n_layers", 0) or 0))  # as the ground patch itself
     for plinth in plinths:
         h = float(plinth["height"])
         level = int(plinth["level"])

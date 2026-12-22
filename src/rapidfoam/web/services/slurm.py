@@ -183,6 +183,8 @@ def parse_overview(text: str, request: dict[str, Any]) -> dict[str, Any]:
         if "mem_mb" not in tres:  # older SLURM: rebuild from the per-CPU or per-node minimum
             per_cpu, per_node = parse_mem_mb(kv.get("MinMemoryCPU")), parse_mem_mb(kv.get("MinMemoryNode"))
             cpus = tres.get("cpus") or int(kv.get("NumCPUs", "0") or 0)
+            if cpus:
+                tres["cpus"] = cpus
             if per_cpu is not None and cpus:
                 tres["mem_mb"] = per_cpu * cpus
             elif per_node is not None:
