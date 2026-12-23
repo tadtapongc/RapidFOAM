@@ -13,6 +13,7 @@ separate from the pre-registered mesh-setting study plan in
 | `product_forces_batch.py` | 6-solve force validation (`forces`): base vs `fa60_mtr1`, fixed 1,600 iterations on 3 geometries. |
 | `product_tuning_batch.py` | Round-2 tuning screen on the remaining failures + wing/team guard geometries. |
 | `product_step7_batch.py` | Relaxed rev-15 Stage 1 (`--part step7`: 20 solves, 4 scheme/wall-function arms × 5 core geoms; `--part step8 --arm ARM`: 6 solves on remaining decision geoms; plus `summarize`). |
+| `product_stage3_batch.py` | Relaxed rev-15 Stage 3: `design`, then `--part screen` (48 EV car meshes), `select`, `--part solve` (24 points × 5 core geoms). |
 | `submit_product_batch.py` | Parameterized idempotent `sbatch` submitter (`--prefix`, `--user`, `--since`). |
 | `submit_product*.py`, `submit_product.sh` | Earlier 2026-12-20 idempotent `sbatch` submission helpers (date/account fixed to that session). |
 

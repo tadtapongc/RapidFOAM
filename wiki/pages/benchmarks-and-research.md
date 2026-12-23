@@ -1,6 +1,6 @@
 # Benchmarks and research
 
-_Updated: 2026-12-22 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json, benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md, benchmarks/sensitivity/product/README.md, benchmarks/sensitivity/product/product_step7_batch.py, benchmarks/sensitivity/spaces/relaxed_rev15_step7_evaluation_2026-12-21.json, benchmarks/sensitivity/spaces/relaxed_rev15_step8_evaluation_2026-12-22.json, benchmarks/sensitivity/spaces/relaxed_rev15_decay_evaluation_2026-12-22.json, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
+_Updated: 2026-12-23 · Sources: benchmarks/README.md, benchmarks/README-history.md, benchmarks/sensitivity/notes/mesh_setting_from_zero.md, benchmarks/sensitivity/notes/mesh_setting_from_zero_results.md, benchmarks/sensitivity/notes/relaxed_rev15_roadmap.md, benchmarks/check_plan.py, benchmarks/sensitivity.py, benchmarks/phase1.py, benchmarks/phase1_rules.py, benchmarks/preset_space.py, benchmarks/sensitivity/spaces/product_followup_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_validation_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_forces_evaluation_2026-12-20.json, benchmarks/sensitivity/spaces/product_tuning_round2_evaluation_2026-12-20.json, benchmarks/sensitivity/notes/product_mesh_tuning_2026-12-20.md, benchmarks/sensitivity/product/README.md, benchmarks/sensitivity/product/product_step7_batch.py, benchmarks/sensitivity/spaces/relaxed_rev15_step7_evaluation_2026-12-21.json, benchmarks/sensitivity/spaces/relaxed_rev15_step8_evaluation_2026-12-22.json, benchmarks/sensitivity/spaces/relaxed_rev15_decay_evaluation_2026-12-22.json, benchmarks/sensitivity/spaces/relaxed_rev15_step9_evaluation_2026-12-22.json, AGENTS.md, CHANGELOG.md, .opencode/BRIEF_FOR_OTHER_AI.md, .opencode/skills/study/SKILL.md_
 
 ## Validation benchmark suite
 
@@ -124,6 +124,15 @@ results; [benchmarks/README.md](../../benchmarks/README.md) is the authoritative
     (1,600) leaves it 2-4% high; the other Stage 1 runs are within about 2% under the shipped stop rule.
   - **Stage 2 (2026-12-22):** 40 one-factor-at-a-time refinement-geometry solves; specification and decision
     rule in the roadmap note.
+  - **Stage 2 result (2026-12-23):** 40/40 runs completed, 35/40 pass the mesh bar. Refining the whole surface
+    (`bulk_l0_eq_l1`, 3.4x the cells) changes Cd by 3-6% on Ahmed, Tyrrell and Windsor and joins Stage 3, as does
+    `shell_distance_x2` (EV car Cl only, a case whose forces still drift). `far_wake_l0_minus_1`,
+    `padding_floors_x1p5` and `near_wake_start_0p3` stay at their current values.
+    `n_cells_between_levels_2` (-14% cells, bar fails on 3 of 5) and `far_wake_length_x1p5` (fails on the EV car)
+    also stay, because the owner decided (2026-12-23) that the bar must pass on all five geometries. `nutk` with
+    `decayControl` works on all five core geometries.
+  - **Stage 3 (started 2026-12-23):** 48 space-filling points are meshed on the EV car first, then 24 that pass the
+    mesh bar with 2-15 M cells are solved on the 5 core geometries (`product_stage3_batch.py`; rules in the roadmap note).
 - **Shipped budgets:** the owner stopped further formal-study submissions and set
   `snap.nSolveIter=300`, `snap.nFeatureSnapIter=20`, `snap.nRelaxIter=20`,
   `layers.nRelaxIter=15`, `layers.nLayerIter=75` in `DEFAULT_CONFIG` and presets (CHANGELOG

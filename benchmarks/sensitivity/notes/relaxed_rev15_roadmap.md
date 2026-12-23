@@ -219,3 +219,77 @@ Decision rule, against the baseline of the same geometry:
    five geometries and passes the mesh bar; otherwise it stays at its current value.
 4. A smaller error against experiment alone is not a reason to pick a level: it can be error cancellation.
 5. One-at-a-time runs cannot show interactions between factors; Stage 3 covers those.
+
+## Stage 2 results (evaluated 2026-12-23)
+
+Jobs `340961`-`341000`: 40/40 completed, none diverged, 35/40 pass the mesh bar (5 failures, 12.5%). Source:
+`../spaces/relaxed_rev15_step9_evaluation_2026-12-22.json` and the force histories on the cluster. Changes are
+against the baseline of the same geometry, Cd / Cl in %. Bold is a real effect under rule 1; `F` marks a failed bar.
+
+| Factor | Ahmed 25° Cd | Tyrrell h/c 0.112 | Zerihan h/c 0.158 | Windsor Cd | EV car | Cells, five cases |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `shell_distance_x2` | +0.2 | +0.1 / +0.0 | +0.1 / +0.6 | -0.2 | -2.1 / **+3.3** | -0.1% |
+| `bulk_l0_eq_l1` | **-3.4** | **-5.8** / **-5.4** | -1.4 / +0.6 | **-4.7** | -2.8 / -0.3 | +239% |
+| `n_cells_between_levels_2` | +0.3 | **+4.0** / **+2.4** | +1.4 / +0.9 F | +1.5 F | -0.4 / **+4.6** F | -13.9% |
+| `far_wake_l0_minus_1` | -0.3 | +0.0 / -0.1 | -0.1 / +0.6 | +0.0 | -2.2 / +2.6 | +42.4% |
+| `far_wake_length_x1p5` | -0.4 | +0.7 / **+2.3** | -0.1 / +0.1 | -0.1 | **-4.0** / +1.7 F | +4.9% |
+| `padding_floors_x1p5` | -1.4 | -0.3 / -0.2 | -0.1 / -0.1 | -0.0 | -0.9 / +1.9 F | +9.0% |
+| `near_wake_start_0p3` | +0.0 | +0.1 / +0.9 | -0.3 / +0.2 | -0.1 | -2.7 / -1.1 | +1.7% |
+
+- **Bar failures:** `n_cells_between_levels_2` on Zerihan (coverage 0.548, thickness 0.365), Windsor (coverage
+  0.798, limit 0.80) and the EV car (thickness 0.476, limit 0.50); `far_wake_length_x1p5` on the EV car (skewness
+  7.49, limit 6); `padding_floors_x1p5` on the EV car (thickness 0.491).
+- **Ahmed Cl** (reported only): -16.2% with `n_cells_between_levels_2`, -11.8% with `padding_floors_x1p5`.
+- **Steadiness:** every wing run stopped on the monitor, all others ran to 2,000. Outside the EV car, Cd half-range
+  over the last 200 iterations is at most 0.83%. The EV car still drifts: its baseline mean rose 1.4% (Cd) and
+  2.5% (Cl) over the last 200 iterations, and `bulk_l0_eq_l1` was still falling about 1.6% per 200.
+- **The EV car verdicts depend on the averaging window.** Averaged over the last 600 iterations instead of 200, the
+  Cl change is about +4.3% for `shell_distance_x2`, but also about +3.9% for `far_wake_l0_minus_1` and +3.6% for
+  `padding_floors_x1p5`, which would cross the 3% limit. The rule was applied with the scored 200-iteration mean.
+- **Baseline vs its Part A `nutk` twin** (same cell counts): Ahmed total Cd -0.7%, Tyrrell +0.0 / -0.2%, Zerihan
+  +0.2 / +0.3%, Windsor Cd -0.0%, EV car +2.7 / -1.0% (within its wander). The inlet intensity ratio is 1.000-1.001 on all
+  five. `nutk` and `decayControl` work together.
+
+**Rule applied:**
+- Joins Stage 3: `bulk_l0_eq_l1` and `shell_distance_x2` (the latter on one EV car value only).
+- Stays at the current value: `far_wake_l0_minus_1`, `padding_floors_x1p5`, `near_wake_start_0p3` (no real effect, no
+  cell saving).
+- **Undecided:** `n_cells_between_levels_2` and `far_wake_length_x1p5`. Both have a real effect on Tyrrell, where the bar
+  passes, and fail the bar elsewhere. Rule 2 asks for "a passing mesh bar" without saying whether that means that
+  geometry or all five. It was not reinterpreted after seeing the results; the autopilot is paused for the owner.
+
+**Decision (owner, 2026-12-23):** the mesh bar must pass on all five geometries. `n_cells_between_levels_2` and
+`far_wake_length_x1p5` therefore stay at their current values.
+
+## Stage 3 specification (written before the runs, 2026-12-23)
+
+Tooling: `../product/product_stage3_batch.py`; the points are in `../spaces/relaxed_rev15_stage3_design_2026-12-23.json`.
+Numerics as Stage 2 (`current_nutk` with `decayControl`, monitor 0.1%, cap 2,000 iterations).
+
+**Searched settings (10):** finest surface cell / L 0.0014-0.0030; bulk level l0 = l1 - 1 or l1 (from Stage 2); edge level
+l1 + 0..2; near-wake level l0 - 2..0; near-wake length 0.5-3; ground-gap level l0 - 1..0; shell distances x1 or x2
+(from Stage 2); y+ 30-60; 5-10 layers; expansion 1.10-1.25. The level depth is fixed at 4. All else keeps its current value.
+
+1. **Screen:** 48 space-filling points, meshed on the EV car only (the geometry closest to the mesh-bar limits and the
+   one that sets cost). Points were drawn with a rough cell estimate of 1.5-20 M.
+2. **Select:** a point is usable if it passes the mesh bar with 2-15 M cells. Take up to 8 points in each of 2-5, 5-10
+   and 10-15 M, topped up to 24 from the other usable points. Fewer than 16 usable points: stop and ask the owner.
+3. **Solve:** the 24 points on the 5 core geometries (120 solves). 16 cores below 5 M EV cells, otherwise 32.
+
+Screen submitted 2026-12-23 as jobs `341240`-`341287`, after `verify` passed on all 48 cases.
+
+Decision rule:
+1. A point is eligible if all five geometries pass the mesh bar, none diverges, and the half-range over the last 200
+   iterations is at most 2% in Cd (all) and Cl (wings), 3% on the EV car.
+2. Error score, as in the revision-15 plan section 5: wings 2/3 |Cl error| + 1/3 |Cd error|, bodies |Cd error|, in % of the
+   reference, averaged over the four scored geometries. The worst geometry is reported beside it. Cost is EV car cells;
+   core-hours are reported.
+3. The front is every eligible point that no other beats on both score and cost. The Stage 2 baseline,
+   `bulk_l0_eq_l1` and `shell_distance_x2` runs are on the same basis and compete too.
+4. Candidates for Stage 4: the best two scores with 2-5 M EV cells (`fast`) and with 10-15 M (`standard`). Scores within
+   1 point count as equal, and the cheaper point wins. The 1 point is a judgement from the 2% limit of Stage 2, not a
+   measured noise level.
+5. If the best `standard` candidate is not at least 1 point better than the best `fast` one, or a range has no eligible
+   point, stop and ask the owner.
+6. A low score on one mesh can be error cancellation. Report how far each candidate's forces are from those of the
+   finest eligible points; Stage 5 checks mesh convergence.

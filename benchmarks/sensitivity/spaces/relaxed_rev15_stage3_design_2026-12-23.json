@@ -1,0 +1,1550 @@
+{
+ "name": "relaxed_rev15_stage3_design",
+ "seed": 20261223,
+ "pool": 4096,
+ "feasible": 1907,
+ "rejected": {
+  "estimated cells out of range": 1027,
+  "y+ not buildable: ahmed_25deg": 957,
+  "y+ not buildable: ev_car": 305,
+  "y+ not buildable: tyrrell026_ground_h0112": 1476,
+  "y+ not buildable: windsor_squareback_nw": 656,
+  "y+ not buildable: zerihan_double_datum_h0158": 1619
+ },
+ "dims": [
+  {
+   "name": "surface_size",
+   "type": "log",
+   "low": 0.0014,
+   "high": 0.003
+  },
+  {
+   "name": "bulk_offset",
+   "type": "int",
+   "low": -1,
+   "high": 0
+  },
+  {
+   "name": "edge_offset",
+   "type": "int",
+   "low": 0,
+   "high": 2
+  },
+  {
+   "name": "wake_offset",
+   "type": "int",
+   "low": -2,
+   "high": 0
+  },
+  {
+   "name": "wake_length",
+   "type": "float",
+   "low": 0.5,
+   "high": 3.0
+  },
+  {
+   "name": "ground_gap",
+   "type": "int",
+   "low": -1,
+   "high": 0
+  },
+  {
+   "name": "shell_scale",
+   "type": "int",
+   "low": 1,
+   "high": 2
+  },
+  {
+   "name": "y_plus",
+   "type": "float",
+   "low": 30.0,
+   "high": 60.0
+  },
+  {
+   "name": "n_layers",
+   "type": "int",
+   "low": 5,
+   "high": 10
+  },
+  {
+   "name": "expansion",
+   "type": "float",
+   "low": 1.1,
+   "high": 1.25
+  }
+ ],
+ "facts": {
+  "ahmed_25deg": {
+   "longest_extent": 1.044,
+   "flow_length": 1.044,
+   "velocity": 40.0,
+   "nu": 1.516e-05
+  },
+  "tyrrell026_ground_h0112": {
+   "longest_extent": 1.106,
+   "flow_length": 0.25,
+   "velocity": 30.0,
+   "nu": 1.516e-05
+  },
+  "zerihan_double_datum_h0158": {
+   "longest_extent": 1.106,
+   "flow_length": 0.4,
+   "velocity": 30.0,
+   "nu": 1.516e-05
+  },
+  "windsor_squareback_nw": {
+   "longest_extent": 1.044043,
+   "flow_length": 1.044043,
+   "velocity": 39.67,
+   "nu": 1.38e-05
+  },
+  "ev_car": {
+   "longest_extent": 3.117345,
+   "flow_length": 3.117345,
+   "velocity": 16.67,
+   "nu": 1.516e-05
+  }
+ },
+ "points": [
+  {
+   "id": "d01",
+   "unit": [
+    0.5902097076425779,
+    0.4757692846339939,
+    0.99614910519883,
+    0.7227217820906296,
+    0.8505054973997661,
+    0.30969600191854607,
+    0.9503908787551244,
+    0.6234588529037747,
+    0.6326352203673198,
+    0.8817245837431489
+   ],
+   "point": {
+    "surface_size": 0.002195,
+    "bulk_offset": -1,
+    "edge_offset": 2,
+    "wake_offset": 0,
+    "wake_length": 2.63,
+    "ground_gap": -1,
+    "shell_scale": 2,
+    "y_plus": 48.7,
+    "n_layers": 8,
+    "expansion": 1.232,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 7.01
+  },
+  {
+   "id": "d02",
+   "unit": [
+    0.06255383592522057,
+    0.6638892222475885,
+    0.06768116224957088,
+    0.010798766931662263,
+    0.3701543732204956,
+    0.739427686692438,
+    0.01738575841612444,
+    0.01529534865806259,
+    0.9428098445203169,
+    0.05222986868920587
+   ],
+   "point": {
+    "surface_size": 0.001468,
+    "bulk_offset": 0,
+    "edge_offset": 0,
+    "wake_offset": -2,
+    "wake_length": 1.43,
+    "ground_gap": 0,
+    "shell_scale": 1,
+    "y_plus": 30.46,
+    "n_layers": 10,
+    "expansion": 1.108,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 12.51
+  },
+  {
+   "id": "d03",
+   "unit": [
+    0.9366409702128806,
+    0.563346932760214,
+    0.09573015938895835,
+    0.3445433746865234,
+    0.06980382834943755,
+    0.17931702069639288,
+    0.16269260556719234,
+    0.8464653672958903,
+    0.12997214066869267,
+    0.4568370937231454
+   ],
+   "point": {
+    "surface_size": 0.002859,
+    "bulk_offset": 0,
+    "edge_offset": 0,
+    "wake_offset": -1,
+    "wake_length": 0.67,
+    "ground_gap": -1,
+    "shell_scale": 1,
+    "y_plus": 55.39,
+    "n_layers": 5,
+    "expansion": 1.169,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 4.0
+  },
+  {
+   "id": "d04",
+   "unit": [
+    0.4041197973707491,
+    0.850009623390004,
+    0.5819482461221398,
+    0.1479668009294065,
+    0.9288048906541301,
+    0.8624935492967362,
+    0.8074732922543777,
+    0.2831484121508654,
+    0.1557264735146211,
+    0.2346087555090357
+   ],
+   "point": {
+    "surface_size": 0.001905,
+    "bulk_offset": 0,
+    "edge_offset": 1,
+    "wake_offset": -2,
+    "wake_length": 2.82,
+    "ground_gap": 0,
+    "shell_scale": 2,
+    "y_plus": 38.49,
+    "n_layers": 5,
+    "expansion": 1.135,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 7.83
+  },
+  {
+   "id": "d05",
+   "unit": [
+    0.8258246766530098,
+    0.4531201091951199,
+    0.3724646600491811,
+    0.7594181082633228,
+    0.21310611607982954,
+    0.7619271433049706,
+    0.7783486027224128,
+    0.1297936747300258,
+    0.8437719956549532,
+    0.7293955617528125
+   ],
+   "point": {
+    "surface_size": 0.002627,
+    "bulk_offset": -1,
+    "edge_offset": 1,
+    "wake_offset": 0,
+    "wake_length": 1.03,
+    "ground_gap": 0,
+    "shell_scale": 2,
+    "y_plus": 33.89,
+    "n_layers": 10,
+    "expansion": 1.209,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 4.85
+  },
+  {
+   "id": "d06",
+   "unit": [
+    0.3292976414615474,
+    0.2961452508445862,
+    0.2555473655279533,
+    0.8069002686092315,
+    0.41758272726343126,
+    0.29880114560105897,
+    0.0718121245641572,
+    0.3684870865490202,
+    0.058467480816411954,
+    0.9766024711428205
+   ],
+   "point": {
+    "surface_size": 0.001799,
+    "bulk_offset": -1,
+    "edge_offset": 0,
+    "wake_offset": 0,
+    "wake_length": 1.54,
+    "ground_gap": -1,
+    "shell_scale": 1,
+    "y_plus": 41.05,
+    "n_layers": 5,
+    "expansion": 1.246,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 8.0
+  },
+  {
+   "id": "d07",
+   "unit": [
+    0.727152757551519,
+    0.9309386661005837,
+    0.9730150135870178,
+    0.015623446176064704,
+    0.5372093456464268,
+    0.04682370697760241,
+    0.23886273465131658,
+    0.6886977477756825,
+    0.2326074078379622,
+    0.02371438533092529
+   ],
+   "point": {
+    "surface_size": 0.002437,
+    "bulk_offset": 0,
+    "edge_offset": 2,
+    "wake_offset": -2,
+    "wake_length": 1.84,
+    "ground_gap": -1,
+    "shell_scale": 1,
+    "y_plus": 50.66,
+    "n_layers": 6,
+    "expansion": 1.104,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 3.9
+  },
+  {
+   "id": "d08",
+   "unit": [
+    0.2237535973012591,
+    0.053861478264336515,
+    0.8286091631798677,
+    0.3610666867153225,
+    0.017982505571874308,
+    0.3281833309831076,
+    0.902812046604021,
+    0.15326886760898883,
+    0.4765804105992246,
+    0.3335662430391274
+   ],
+   "point": {
+    "surface_size": 0.00166,
+    "bulk_offset": -1,
+    "edge_offset": 2,
+    "wake_offset": -1,
+    "wake_length": 0.54,
+    "ground_gap": -1,
+    "shell_scale": 2,
+    "y_plus": 34.6,
+    "n_layers": 7,
+    "expansion": 1.15,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 6.41
+  },
+  {
+   "id": "d09",
+   "unit": [
+    0.9697394553230991,
+    3.627879896872521e-05,
+    0.7115252180230924,
+    0.6918132708111906,
+    0.4391609343738192,
+    0.6435287836476227,
+    0.06655782493545848,
+    0.9321658304693801,
+    0.9934636937618218,
+    0.27130731922592954
+   ],
+   "point": {
+    "surface_size": 0.002932,
+    "bulk_offset": -1,
+    "edge_offset": 2,
+    "wake_offset": 0,
+    "wake_length": 1.6,
+    "ground_gap": 0,
+    "shell_scale": 1,
+    "y_plus": 57.96,
+    "n_layers": 10,
+    "expansion": 1.141,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 4.42
+  },
+  {
+   "id": "d10",
+   "unit": [
+    0.9955835959084174,
+    0.9853385971268348,
+    0.2449853210506442,
+    0.1410283247286812,
+    0.6579504422088588,
+    0.08982771344655327,
+    0.6811031422267585,
+    0.9819813947080926,
+    0.5102625982675989,
+    0.9335860070437847
+   ],
+   "point": {
+    "surface_size": 0.00299,
+    "bulk_offset": 0,
+    "edge_offset": 0,
+    "wake_offset": -2,
+    "wake_length": 2.14,
+    "ground_gap": -1,
+    "shell_scale": 2,
+    "y_plus": 59.46,
+    "n_layers": 8,
+    "expansion": 1.24,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 1.63
+  },
+  {
+   "id": "d11",
+   "unit": [
+    0.7790132859209745,
+    0.42726580987064267,
+    0.23511349692811312,
+    0.5417000996640671,
+    0.7993845014559875,
+    0.4612578379718514,
+    0.5852045785122229,
+    0.4394818008676865,
+    0.8885592347484665,
+    0.14899691477254218
+   ],
+   "point": {
+    "surface_size": 0.002535,
+    "bulk_offset": -1,
+    "edge_offset": 0,
+    "wake_offset": -1,
+    "wake_length": 2.5,
+    "ground_gap": -1,
+    "shell_scale": 2,
+    "y_plus": 43.18,
+    "n_layers": 10,
+    "expansion": 1.122,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 1.54
+  },
+  {
+   "id": "d12",
+   "unit": [
+    0.15244929489283177,
+    0.4184116831734237,
+    0.6495856065213068,
+    0.3039951091671582,
+    0.6803216002813885,
+    0.4523614166759138,
+    0.0795405423413793,
+    0.05261030542890788,
+    0.3120112970502049,
+    0.6249333992608812
+   ],
+   "point": {
+    "surface_size": 0.001572,
+    "bulk_offset": -1,
+    "edge_offset": 1,
+    "wake_offset": -2,
+    "wake_length": 2.2,
+    "ground_gap": -1,
+    "shell_scale": 1,
+    "y_plus": 31.58,
+    "n_layers": 6,
+    "expansion": 1.194,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 2.78
+  },
+  {
+   "id": "d13",
+   "unit": [
+    0.9466444594893569,
+    0.8407550233507152,
+    0.6999345262127762,
+    0.7026120717689971,
+    0.9784970231214679,
+    0.5166707748624455,
+    0.9598386645229817,
+    0.07858932797170148,
+    0.41028827392694467,
+    0.40137253716647037
+   ],
+   "point": {
+    "surface_size": 0.00288,
+    "bulk_offset": 0,
+    "edge_offset": 2,
+    "wake_offset": 0,
+    "wake_length": 2.95,
+    "ground_gap": 0,
+    "shell_scale": 2,
+    "y_plus": 32.36,
+    "n_layers": 7,
+    "expansion": 1.16,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 16.17
+  },
+  {
+   "id": "d14",
+   "unit": [
+    0.4400022160625997,
+    0.8355116903904748,
+    0.6137516501543998,
+    0.5209919431173948,
+    0.25755298552855843,
+    0.22353155309621497,
+    0.4063932588828003,
+    0.4298491199612733,
+    0.5756216245683891,
+    0.5849720209676631
+   ],
+   "point": {
+    "surface_size": 0.001958,
+    "bulk_offset": 0,
+    "edge_offset": 1,
+    "wake_offset": -1,
+    "wake_length": 1.14,
+    "ground_gap": -1,
+    "shell_scale": 1,
+    "y_plus": 42.9,
+    "n_layers": 8,
+    "expansion": 1.188,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 12.37
+  },
+  {
+   "id": "d15",
+   "unit": [
+    0.5167929364595296,
+    0.3839690173421323,
+    0.07373027179245606,
+    0.10248057885594097,
+    0.1380352961470337,
+    0.5833053185330132,
+    0.8809209104685224,
+    0.06898114681441281,
+    0.44097492406644034,
+    0.9512962174318524
+   ],
+   "point": {
+    "surface_size": 0.002076,
+    "bulk_offset": -1,
+    "edge_offset": 0,
+    "wake_offset": -2,
+    "wake_length": 0.85,
+    "ground_gap": 0,
+    "shell_scale": 2,
+    "y_plus": 32.07,
+    "n_layers": 7,
+    "expansion": 1.243,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 1.5
+  },
+  {
+   "id": "d16",
+   "unit": [
+    0.6139883792087818,
+    0.6164043968699402,
+    0.5276164383880788,
+    0.1262142440195707,
+    0.7318457273918901,
+    0.6868158863824597,
+    0.7438719518051271,
+    0.7625430424560141,
+    0.7564095965737139,
+    0.3531938665065244
+   ],
+   "point": {
+    "surface_size": 0.002235,
+    "bulk_offset": 0,
+    "edge_offset": 1,
+    "wake_offset": -2,
+    "wake_length": 2.33,
+    "ground_gap": 0,
+    "shell_scale": 2,
+    "y_plus": 52.88,
+    "n_layers": 9,
+    "expansion": 1.153,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 5.25
+  },
+  {
+   "id": "d17",
+   "unit": [
+    0.8206653817221161,
+    0.16815134020076794,
+    0.49952884958706545,
+    0.40696323233056153,
+    0.861746949705261,
+    0.6278199114280525,
+    0.21457744532568324,
+    0.970435124018609,
+    0.25795268590318376,
+    0.5594200695003421
+   ],
+   "point": {
+    "surface_size": 0.002617,
+    "bulk_offset": -1,
+    "edge_offset": 1,
+    "wake_offset": -1,
+    "wake_length": 2.65,
+    "ground_gap": 0,
+    "shell_scale": 1,
+    "y_plus": 59.11,
+    "n_layers": 6,
+    "expansion": 1.184,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 2.22
+  },
+  {
+   "id": "d18",
+   "unit": [
+    0.8894290877456293,
+    0.5872805966993909,
+    0.37623780514961735,
+    0.11396168471643953,
+    0.3842372514691442,
+    0.9640156004058461,
+    0.4969405681625386,
+    0.6525029459884275,
+    0.8427075123144673,
+    0.987248904317194
+   ],
+   "point": {
+    "surface_size": 0.002758,
+    "bulk_offset": 0,
+    "edge_offset": 1,
+    "wake_offset": -2,
+    "wake_length": 1.46,
+    "ground_gap": 0,
+    "shell_scale": 1,
+    "y_plus": 49.58,
+    "n_layers": 10,
+    "expansion": 1.248,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 3.1
+  },
+  {
+   "id": "d19",
+   "unit": [
+    0.8720806734442746,
+    0.508839085630592,
+    0.600562761946928,
+    0.7980696927626456,
+    0.5902248207519001,
+    0.1024015220938439,
+    0.4581275722758916,
+    0.0018250957652891087,
+    0.38698799710100895,
+    0.8375648073346238
+   ],
+   "point": {
+    "surface_size": 0.002721,
+    "bulk_offset": 0,
+    "edge_offset": 1,
+    "wake_offset": 0,
+    "wake_length": 1.98,
+    "ground_gap": -1,
+    "shell_scale": 1,
+    "y_plus": 30.05,
+    "n_layers": 7,
+    "expansion": 1.226,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 11.95
+  },
+  {
+   "id": "d20",
+   "unit": [
+    0.7985552488109342,
+    0.8796025603071418,
+    0.399604776387114,
+    0.7159330603604354,
+    0.1586418761861308,
+    0.8095085767985333,
+    0.9373722759992178,
+    0.621633066508729,
+    0.05263450454093188,
+    0.10871079399520678
+   ],
+   "point": {
+    "surface_size": 0.002573,
+    "bulk_offset": 0,
+    "edge_offset": 1,
+    "wake_offset": 0,
+    "wake_length": 0.9,
+    "ground_gap": 0,
+    "shell_scale": 2,
+    "y_plus": 48.65,
+    "n_layers": 5,
+    "expansion": 1.116,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 17.86
+  },
+  {
+   "id": "d21",
+   "unit": [
+    0.30627062035190467,
+    0.3595354629256097,
+    0.03435077978560308,
+    0.2779558944592301,
+    0.8880528941274543,
+    0.012415034183591689,
+    0.06441104254727592,
+    0.18181921413640334,
+    0.5268707370425957,
+    0.07811918723895694
+   ],
+   "point": {
+    "surface_size": 0.001768,
+    "bulk_offset": -1,
+    "edge_offset": 0,
+    "wake_offset": -2,
+    "wake_length": 2.72,
+    "ground_gap": -1,
+    "shell_scale": 1,
+    "y_plus": 35.45,
+    "n_layers": 8,
+    "expansion": 1.112,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 1.73
+  },
+  {
+   "id": "d22",
+   "unit": [
+    0.9786015628229202,
+    0.6103051990518115,
+    0.9220104537564361,
+    0.7185628636757091,
+    0.7235454774578833,
+    0.5121704690557417,
+    0.4041144442604867,
+    0.5792188398789099,
+    0.13321132535470925,
+    0.723574358954288
+   ],
+   "point": {
+    "surface_size": 0.002951,
+    "bulk_offset": 0,
+    "edge_offset": 2,
+    "wake_offset": 0,
+    "wake_length": 2.31,
+    "ground_gap": 0,
+    "shell_scale": 1,
+    "y_plus": 47.38,
+    "n_layers": 5,
+    "expansion": 1.209,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 15.22
+  },
+  {
+   "id": "d23",
+   "unit": [
+    0.35171087762713993,
+    0.7182536490863233,
+    0.7617686992672278,
+    0.25676551911937684,
+    0.5125141338222876,
+    0.6113054353387699,
+    0.9977574056399287,
+    0.12468482783661883,
+    0.7289945073111446,
+    0.4899137572652382
+   ],
+   "point": {
+    "surface_size": 0.00183,
+    "bulk_offset": 0,
+    "edge_offset": 2,
+    "wake_offset": -2,
+    "wake_length": 1.78,
+    "ground_gap": 0,
+    "shell_scale": 2,
+    "y_plus": 33.74,
+    "n_layers": 9,
+    "expansion": 1.173,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 10.38
+  },
+  {
+   "id": "d24",
+   "unit": [
+    0.7560599359810043,
+    0.4092020683310261,
+    0.6713766140407764,
+    0.6015545747693438,
+    0.2993299401679195,
+    0.3786850463558078,
+    0.18709123913472836,
+    0.05964944933928318,
+    0.012887063084578987,
+    0.25413914845053354
+   ],
+   "point": {
+    "surface_size": 0.002491,
+    "bulk_offset": -1,
+    "edge_offset": 2,
+    "wake_offset": -1,
+    "wake_length": 1.25,
+    "ground_gap": -1,
+    "shell_scale": 1,
+    "y_plus": 31.79,
+    "n_layers": 5,
+    "expansion": 1.138,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 2.32
+  },
+  {
+   "id": "d25",
+   "unit": [
+    0.1574276763227379,
+    0.5184201957362868,
+    0.2058931431271277,
+    0.5005600579068972,
+    0.12526562315723488,
+    0.4567726084275605,
+    0.046597675338402755,
+    0.230808186578637,
+    0.7702440263627293,
+    0.8571763098201466
+   ],
+   "point": {
+    "surface_size": 0.001578,
+    "bulk_offset": 0,
+    "edge_offset": 0,
+    "wake_offset": -1,
+    "wake_length": 0.81,
+    "ground_gap": -1,
+    "shell_scale": 1,
+    "y_plus": 36.92,
+    "n_layers": 9,
+    "expansion": 1.229,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 17.67
+  },
+  {
+   "id": "d26",
+   "unit": [
+    0.551556988950079,
+    0.1482630502919865,
+    0.19414524341498174,
+    0.7128688508848946,
+    0.07978626670984001,
+    0.0063190401260686535,
+    0.6570026432873645,
+    0.5694067904743348,
+    0.9675923165258582,
+    0.6430267469092029
+   ],
+   "point": {
+    "surface_size": 0.002132,
+    "bulk_offset": -1,
+    "edge_offset": 0,
+    "wake_offset": 0,
+    "wake_length": 0.7,
+    "ground_gap": -1,
+    "shell_scale": 2,
+    "y_plus": 47.08,
+    "n_layers": 10,
+    "expansion": 1.196,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 5.24
+  },
+  {
+   "id": "d27",
+   "unit": [
+    0.689848940381217,
+    0.855258515347675,
+    0.1868786354159766,
+    0.7671331738061551,
+    0.544478467346604,
+    0.13702034537992958,
+    0.8063084965178283,
+    0.2621773037805203,
+    0.7372909678678681,
+    0.29734574866212493
+   ],
+   "point": {
+    "surface_size": 0.002368,
+    "bulk_offset": 0,
+    "edge_offset": 0,
+    "wake_offset": 0,
+    "wake_length": 1.86,
+    "ground_gap": -1,
+    "shell_scale": 2,
+    "y_plus": 37.87,
+    "n_layers": 9,
+    "expansion": 1.145,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 14.09
+  },
+  {
+   "id": "d28",
+   "unit": [
+    0.45175337089619305,
+    0.19053169872093068,
+    0.75988611876103,
+    0.04370687637149362,
+    0.004831528802853868,
+    0.7759748884045966,
+    0.06062771449996818,
+    0.4829234323198818,
+    0.2591297253962468,
+    0.12021945228446573
+   ],
+   "point": {
+    "surface_size": 0.001975,
+    "bulk_offset": -1,
+    "edge_offset": 2,
+    "wake_offset": -2,
+    "wake_length": 0.51,
+    "ground_gap": 0,
+    "shell_scale": 1,
+    "y_plus": 44.49,
+    "n_layers": 6,
+    "expansion": 1.118,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 2.45
+  },
+  {
+   "id": "d29",
+   "unit": [
+    0.6583101731269969,
+    0.3913889744932969,
+    0.530539928419017,
+    0.8415509825219768,
+    0.370117166943147,
+    0.7546459843622051,
+    0.8355490946865773,
+    0.815605461577893,
+    0.18271449813787544,
+    0.6878677061328509
+   ],
+   "point": {
+    "surface_size": 0.002312,
+    "bulk_offset": -1,
+    "edge_offset": 1,
+    "wake_offset": 0,
+    "wake_length": 1.43,
+    "ground_gap": 0,
+    "shell_scale": 2,
+    "y_plus": 54.47,
+    "n_layers": 6,
+    "expansion": 1.203,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 6.67
+  },
+  {
+   "id": "d30",
+   "unit": [
+    0.5672036419257094,
+    0.5942474794927252,
+    0.11728541619550947,
+    0.2826102715618093,
+    0.9848597938786089,
+    0.18551467650728537,
+    0.7263591841501514,
+    0.023410890199101364,
+    0.09564964309453816,
+    0.6932113793132542
+   ],
+   "point": {
+    "surface_size": 0.002157,
+    "bulk_offset": 0,
+    "edge_offset": 0,
+    "wake_offset": -2,
+    "wake_length": 2.96,
+    "ground_gap": -1,
+    "shell_scale": 2,
+    "y_plus": 30.7,
+    "n_layers": 5,
+    "expansion": 1.204,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 3.68
+  },
+  {
+   "id": "d31",
+   "unit": [
+    0.7151241757606293,
+    0.9206462719236188,
+    0.45547916086457374,
+    0.46296536095612795,
+    0.06072266015590877,
+    0.6171187810671621,
+    0.28679101358801684,
+    0.31060579343409644,
+    0.4401434926755863,
+    0.7840667514969801
+   ],
+   "point": {
+    "surface_size": 0.002415,
+    "bulk_offset": 0,
+    "edge_offset": 1,
+    "wake_offset": -1,
+    "wake_length": 0.65,
+    "ground_gap": 0,
+    "shell_scale": 1,
+    "y_plus": 39.32,
+    "n_layers": 7,
+    "expansion": 1.218,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 9.51
+  },
+  {
+   "id": "d32",
+   "unit": [
+    0.6654362337196237,
+    0.7720362518168181,
+    0.6777448840698703,
+    0.45397611645306724,
+    0.6625169738934982,
+    0.6553686938147112,
+    0.3251969305619262,
+    0.146629511536866,
+    0.994205644046114,
+    0.006245720113341124
+   ],
+   "point": {
+    "surface_size": 0.002325,
+    "bulk_offset": 0,
+    "edge_offset": 2,
+    "wake_offset": -1,
+    "wake_length": 2.16,
+    "ground_gap": 0,
+    "shell_scale": 1,
+    "y_plus": 34.4,
+    "n_layers": 10,
+    "expansion": 1.101,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 12.55
+  },
+  {
+   "id": "d33",
+   "unit": [
+    0.536552844596271,
+    0.27178652942071146,
+    0.9253661096341628,
+    0.3627883320360288,
+    0.9375468517446915,
+    0.5709033072125853,
+    0.03716383246278365,
+    0.5180082280248263,
+    0.8668841713111031,
+    0.3324383427404751
+   ],
+   "point": {
+    "surface_size": 0.002107,
+    "bulk_offset": -1,
+    "edge_offset": 2,
+    "wake_offset": -1,
+    "wake_length": 2.84,
+    "ground_gap": 0,
+    "shell_scale": 1,
+    "y_plus": 45.54,
+    "n_layers": 10,
+    "expansion": 1.15,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 4.59
+  },
+  {
+   "id": "d34",
+   "unit": [
+    0.9760322885640234,
+    0.6860022098466385,
+    0.3569610527809135,
+    0.017547618379320062,
+    0.10499631064158244,
+    0.12979452856270735,
+    0.8949355886930542,
+    0.03988929369280936,
+    0.7794385914634625,
+    0.279467738153399
+   ],
+   "point": {
+    "surface_size": 0.002946,
+    "bulk_offset": 0,
+    "edge_offset": 1,
+    "wake_offset": -2,
+    "wake_length": 0.76,
+    "ground_gap": -1,
+    "shell_scale": 2,
+    "y_plus": 31.2,
+    "n_layers": 9,
+    "expansion": 1.142,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 2.02
+  },
+  {
+   "id": "d35",
+   "unit": [
+    0.49238454531589393,
+    0.016023967206576728,
+    0.8268937695463576,
+    0.12602499077162121,
+    0.7496755186000247,
+    0.8803063567633178,
+    0.13997381289421773,
+    0.21665457480804395,
+    0.5785067492597312,
+    0.6974557197760739
+   ],
+   "point": {
+    "surface_size": 0.002038,
+    "bulk_offset": -1,
+    "edge_offset": 2,
+    "wake_offset": -2,
+    "wake_length": 2.37,
+    "ground_gap": 0,
+    "shell_scale": 1,
+    "y_plus": 36.5,
+    "n_layers": 8,
+    "expansion": 1.205,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 2.27
+  },
+  {
+   "id": "d36",
+   "unit": [
+    0.632608016245288,
+    0.11712855099095709,
+    0.2676508995599266,
+    0.8838311042940282,
+    0.5875999589069636,
+    0.6962997890015725,
+    0.12728229514337452,
+    0.40377863571063155,
+    0.18495431735164258,
+    0.08728920262864692
+   ],
+   "point": {
+    "surface_size": 0.002267,
+    "bulk_offset": -1,
+    "edge_offset": 0,
+    "wake_offset": 0,
+    "wake_length": 1.97,
+    "ground_gap": 0,
+    "shell_scale": 1,
+    "y_plus": 42.11,
+    "n_layers": 6,
+    "expansion": 1.113,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 5.84
+  },
+  {
+   "id": "d37",
+   "unit": [
+    0.41478171129465546,
+    0.16081282543032516,
+    0.9128131387355984,
+    0.5785345116051359,
+    0.39095273360046934,
+    0.3104165110004924,
+    0.5941663037271424,
+    0.03288726758806637,
+    0.7643358173463433,
+    0.8996163573920916
+   ],
+   "point": {
+    "surface_size": 0.001921,
+    "bulk_offset": -1,
+    "edge_offset": 2,
+    "wake_offset": -1,
+    "wake_length": 1.48,
+    "ground_gap": -1,
+    "shell_scale": 2,
+    "y_plus": 30.99,
+    "n_layers": 9,
+    "expansion": 1.235,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 4.45
+  },
+  {
+   "id": "d38",
+   "unit": [
+    0.8001557853933415,
+    0.16614779726557427,
+    0.7026549066859793,
+    0.7786207112357759,
+    0.10044158395191305,
+    0.003771895657554758,
+    0.12582822428562435,
+    0.9379118217948691,
+    0.5583265183073521,
+    0.9990428495185212
+   ],
+   "point": {
+    "surface_size": 0.002576,
+    "bulk_offset": -1,
+    "edge_offset": 2,
+    "wake_offset": 0,
+    "wake_length": 0.75,
+    "ground_gap": -1,
+    "shell_scale": 1,
+    "y_plus": 58.14,
+    "n_layers": 8,
+    "expansion": 1.25,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 4.7
+  },
+  {
+   "id": "d39",
+   "unit": [
+    0.8488767253474098,
+    0.6767076394612102,
+    0.3041207847059373,
+    0.005492888568350507,
+    0.2505947808342528,
+    0.8417931652209885,
+    0.841646518451215,
+    0.36337259610022465,
+    0.2890835453046092,
+    0.8633230143933198
+   ],
+   "point": {
+    "surface_size": 0.002674,
+    "bulk_offset": 0,
+    "edge_offset": 0,
+    "wake_offset": -2,
+    "wake_length": 1.13,
+    "ground_gap": 0,
+    "shell_scale": 2,
+    "y_plus": 40.9,
+    "n_layers": 6,
+    "expansion": 1.229,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 2.79
+  },
+  {
+   "id": "d40",
+   "unit": [
+    0.2521803125933725,
+    0.6530268002882378,
+    0.42567787807549673,
+    0.6099026975064922,
+    0.22582695100348305,
+    0.311379249045864,
+    0.9599796935520036,
+    0.26710305402636203,
+    0.15604648112901676,
+    0.019522945655741974
+   ],
+   "point": {
+    "surface_size": 0.001697,
+    "bulk_offset": 0,
+    "edge_offset": 1,
+    "wake_offset": -1,
+    "wake_length": 1.06,
+    "ground_gap": -1,
+    "shell_scale": 2,
+    "y_plus": 38.01,
+    "n_layers": 5,
+    "expansion": 1.103,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 17.68
+  },
+  {
+   "id": "d41",
+   "unit": [
+    0.028826888984943566,
+    0.36144450386407667,
+    0.16703608504511003,
+    0.36653231022938737,
+    0.8995299524434486,
+    0.9374383594165301,
+    0.9490147122679471,
+    0.003645485666317283,
+    0.6054383402330549,
+    0.39163296491878963
+   ],
+   "point": {
+    "surface_size": 0.001431,
+    "bulk_offset": -1,
+    "edge_offset": 0,
+    "wake_offset": -1,
+    "wake_length": 2.75,
+    "ground_gap": 0,
+    "shell_scale": 2,
+    "y_plus": 30.11,
+    "n_layers": 8,
+    "expansion": 1.159,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 8.38
+  },
+  {
+   "id": "d42",
+   "unit": [
+    0.9935327741676994,
+    0.5620930973959709,
+    0.566105234709014,
+    0.41138180938926405,
+    0.31469916670916065,
+    0.8508485946242992,
+    0.08873726765617451,
+    0.771700624950377,
+    0.18771969885958506,
+    0.0635336726399115
+   ],
+   "point": {
+    "surface_size": 0.002985,
+    "bulk_offset": 0,
+    "edge_offset": 1,
+    "wake_offset": -1,
+    "wake_length": 1.29,
+    "ground_gap": 0,
+    "shell_scale": 1,
+    "y_plus": 53.15,
+    "n_layers": 6,
+    "expansion": 1.11,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 5.6
+  },
+  {
+   "id": "d43",
+   "unit": [
+    0.8924765948457104,
+    0.38481940982506535,
+    0.5290137649487084,
+    0.6139635822461237,
+    0.6399705741310597,
+    0.859677942482467,
+    0.9240205248645752,
+    0.25817210178409233,
+    0.0012600886595919292,
+    0.4205635445903282
+   ],
+   "point": {
+    "surface_size": 0.002764,
+    "bulk_offset": -1,
+    "edge_offset": 1,
+    "wake_offset": -1,
+    "wake_length": 2.1,
+    "ground_gap": 0,
+    "shell_scale": 2,
+    "y_plus": 37.75,
+    "n_layers": 5,
+    "expansion": 1.163,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 1.94
+  },
+  {
+   "id": "d44",
+   "unit": [
+    0.25584119747969036,
+    0.4978660310115569,
+    0.2054072831251308,
+    0.5408134431255749,
+    0.9715385498236471,
+    0.4168618900000356,
+    0.24663558061434765,
+    0.13351444833575365,
+    0.9442127650487175,
+    0.9327792686222761
+   ],
+   "point": {
+    "surface_size": 0.001701,
+    "bulk_offset": -1,
+    "edge_offset": 0,
+    "wake_offset": -1,
+    "wake_length": 2.93,
+    "ground_gap": -1,
+    "shell_scale": 1,
+    "y_plus": 34.01,
+    "n_layers": 10,
+    "expansion": 1.24,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 4.19
+  },
+  {
+   "id": "d45",
+   "unit": [
+    0.3641607965959359,
+    0.4687829992315856,
+    0.19713457996211148,
+    0.9073466116255813,
+    0.3196302941836807,
+    0.6520026909573438,
+    0.4097714571827866,
+    0.22080793984628044,
+    0.37730803469417595,
+    0.15897636576709273
+   ],
+   "point": {
+    "surface_size": 0.001848,
+    "bulk_offset": -1,
+    "edge_offset": 0,
+    "wake_offset": 0,
+    "wake_length": 1.3,
+    "ground_gap": 0,
+    "shell_scale": 1,
+    "y_plus": 36.62,
+    "n_layers": 7,
+    "expansion": 1.124,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 9.73
+  },
+  {
+   "id": "d46",
+   "unit": [
+    0.9056440368899623,
+    0.5493172712844298,
+    0.4613476643365262,
+    0.10652859685704719,
+    0.8702095924073853,
+    0.8300139300672429,
+    0.7581937671093123,
+    0.4082398460196247,
+    0.6786828606487693,
+    0.6187781566627978
+   ],
+   "point": {
+    "surface_size": 0.002792,
+    "bulk_offset": 0,
+    "edge_offset": 1,
+    "wake_offset": -2,
+    "wake_length": 2.68,
+    "ground_gap": 0,
+    "shell_scale": 2,
+    "y_plus": 42.25,
+    "n_layers": 9,
+    "expansion": 1.193,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 3.01
+  },
+  {
+   "id": "d47",
+   "unit": [
+    0.7935484151080039,
+    0.4965967010702441,
+    0.48981331465349665,
+    0.8343505424988945,
+    0.9228911502156565,
+    0.10246856482496403,
+    0.06507278350474688,
+    0.15778003079837644,
+    0.7197450026332948,
+    0.45338330627405465
+   ],
+   "point": {
+    "surface_size": 0.002563,
+    "bulk_offset": -1,
+    "edge_offset": 1,
+    "wake_offset": 0,
+    "wake_length": 2.81,
+    "ground_gap": -1,
+    "shell_scale": 1,
+    "y_plus": 34.73,
+    "n_layers": 9,
+    "expansion": 1.168,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 3.96
+  },
+  {
+   "id": "d48",
+   "unit": [
+    0.5310193438065568,
+    0.6628977521692302,
+    0.07610700449487251,
+    0.7996500628732032,
+    0.4597169245039029,
+    0.35796698219680956,
+    0.3398624718528087,
+    0.08994968694157368,
+    0.03037679139310756,
+    0.5675903496228976
+   ],
+   "point": {
+    "surface_size": 0.002098,
+    "bulk_offset": 0,
+    "edge_offset": 0,
+    "wake_offset": 0,
+    "wake_length": 1.65,
+    "ground_gap": -1,
+    "shell_scale": 1,
+    "y_plus": 32.7,
+    "n_layers": 5,
+    "expansion": 1.185,
+    "depth": 4,
+    "u_scheme": "bounded Gauss limitedLinear 1"
+   },
+   "estimated_cells_m": 19.07
+  }
+ ]
+}

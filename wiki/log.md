@@ -140,3 +140,9 @@ Approved lint fixes: `fine` is low-y+ with wall functions, not wall-resolved; `s
 `CREATE_NO_WINDOW` as a rule and background telemetry reads in `studio-security.md`; the full-run median in the
 divergence guard; finished Stage 1 status, the Part A source and cross-links in `benchmarks-and-research.md`; Stage 2
 tooling in `testing-and-release.md`.
+
+## [2026-12-23] auto | Stage 2 results
+
+Recorded the 40 refinement-geometry runs in the roadmap note and research page: two factors join Stage 3 and five stay
+at their current values (the owner decided the mesh bar must pass on all five geometries). Specified Stage 3 before
+its runs: a 48-mesh EV car screen, then 24 points on the 5 core geometries.
