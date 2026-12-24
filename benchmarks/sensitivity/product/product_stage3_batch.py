@@ -2,16 +2,19 @@
 """Relaxed rev-15 Stage 3: error-cost preset sweep (specification: notes/relaxed_rev15_roadmap.md).
 
   screen - mesh only: 48 design points on the EV car, to measure cells and the mesh bar before paying for solves.
+  screen2 - mesh only: 32 more EV car points without edge refinement and with 5-7 layers (the first gave only 6).
   solve  - 24 of the points that passed, on the 5 core geometries (120 solves).
 
 Usage:
   product_stage3_batch.py design    --repo REPO --design FILE
-  product_stage3_batch.py generate  --repo REPO --design FILE --part screen|solve --profile PROFILE --cases-root DIR
-                                    [--benchmark NAME]
-  product_stage3_batch.py verify    --repo REPO --design FILE --part screen|solve --cases-root DIR
-  product_stage3_batch.py evaluate  --repo REPO --design FILE --part screen|solve --cases-root DIR --out FILE
-  product_stage3_batch.py select    --repo REPO --design FILE --screen-json FILE
+  product_stage3_batch.py extend    --repo REPO --design FILE
+  product_stage3_batch.py generate  --repo REPO --design FILE --part screen|screen2|solve --profile PROFILE
+                                    --cases-root DIR [--benchmark NAME]
+  product_stage3_batch.py verify    --repo REPO --design FILE --part screen|screen2|solve --cases-root DIR
+  product_stage3_batch.py evaluate  --repo REPO --design FILE --part screen|screen2|solve --cases-root DIR --out FILE
+  product_stage3_batch.py select    --repo REPO --design FILE --screen-json FILE [FILE ...]
 
+``extend`` adds the second screen's points to the design file.
 ``select`` writes the chosen points into the design file, which ``--part solve`` then reads.
 """
 
@@ -35,7 +38,7 @@ if str(HERE) not in sys.path:
 import product_research_batch as prb  # noqa: E402
 import product_step7_batch as ps7  # noqa: E402
 
-PREFIXES = {"screen": "p1_rel_s3m_", "solve": "p1_rel_s3_"}
+PREFIXES = {"screen": "p1_rel_s3m_", "screen2": "p1_rel_s3m_", "solve": "p1_rel_s3_"}
 GEOMETRIES = ps7.STEP7_GEOMETRIES
 SEED = 20261223
 POOL = 4096
@@ -44,6 +47,8 @@ N_SOLVE = 24
 MIN_PASSING = 16  # fewer usable points than this: stop and ask the owner
 CELL_BINS_M = ((2.0, 5.0), (5.0, 10.0), (10.0, 15.0))
 ESTIMATE_RANGE_M = (1.5, 20.0)
+# Second screen: points per range of predicted cells (M), kept inside the bins to allow for the model's error.
+SCREEN2_QUOTAS = ((2.3, 4.6, 7), (5.4, 9.2, 10), (10.8, 13.7, 15))
 MAX_GLOBAL_CELLS = 30_000_000
 DEPTH = 4
 DIMS: list[dict[str, Any]] = [
@@ -77,6 +82,27 @@ def estimated_cells_m(point: dict[str, Any]) -> float:
             * 1.2 ** point["edge_offset"] * 2.2 ** (point["wake_offset"] + 1) * 1.3 ** (point["ground_gap"] + 1))
 
 
+def fitted_cells_m(point: dict[str, Any]) -> float:
+    """EV car cells in millions, fitted to 46 meshes of the first screen (leave-one-out rms error 7%)."""
+    size = 0.0022 / point["surface_size"]
+    bulk = point["bulk_offset"]
+    return (size ** 2 * (1.218 + 1.500 * 4.0 ** bulk + 0.316 * (2.0 ** point["edge_offset"] - 1))
+            + size ** 3 * (2.510 * 8.0 ** (bulk + point["ground_gap"])
+                           + 8.0 ** (bulk + point["wake_offset"]) * (7.323 + 15.751 * point["wake_length"])))
+
+
+def point_reasons(ps: Any, point: dict[str, Any], facts: dict[str, dict[str, Any]], spec: dict[str, Any]) -> list[str]:
+    """Why this point cannot be built on all geometries (empty when it can)."""
+    own = point_spec(spec, point)
+    reasons = ps.point_problems(point, own)
+    for bench, fact in sorted(facts.items()):
+        if not ps.y_plus_check(point, fact, own)["feasible"]:
+            reasons.append(f"y+ not buildable: {bench}")
+        elif ps.last_layer_ratio(point, fact, own) < own["fixed"]["min_last_layer_ratio"]:
+            reasons.append(f"prism stack too thin: {bench}")
+    return reasons
+
+
 def build_design(facts: dict[str, dict[str, Any]], spec: dict[str, Any]) -> dict[str, Any]:
     """Seeded random pool, filtered for feasibility, then a space-filling MaxPro selection."""
     from benchmarks import preset_space as ps
@@ -87,13 +113,7 @@ def build_design(facts: dict[str, dict[str, Any]], spec: dict[str, Any]) -> dict
     for _ in range(POOL):
         unit = [rng.random() for _ in DIMS]
         point = {**ps.unit_to_point(unit, space), "depth": DEPTH, "u_scheme": "bounded Gauss limitedLinear 1"}
-        own = point_spec(spec, point)
-        reasons = ps.point_problems(point, own)
-        for bench, fact in sorted(facts.items()):
-            if not ps.y_plus_check(point, fact, own)["feasible"]:
-                reasons.append(f"y+ not buildable: {bench}")
-            elif ps.last_layer_ratio(point, fact, own) < own["fixed"]["min_last_layer_ratio"]:
-                reasons.append(f"prism stack too thin: {bench}")
+        reasons = point_reasons(ps, point, facts, spec)
         if not ESTIMATE_RANGE_M[0] <= estimated_cells_m(point) <= ESTIMATE_RANGE_M[1]:
             reasons.append("estimated cells out of range")
         for reason in reasons:
@@ -110,6 +130,35 @@ def build_design(facts: dict[str, dict[str, Any]], spec: dict[str, Any]) -> dict
             for i, j in enumerate(chosen, 1)
         ],
     }
+
+
+def extend_design(design: dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
+    """Add the second screen: edge offset 0 and 5-7 layers, space-filling within each range of predicted cells."""
+    from benchmarks import preset_space as ps
+
+    if any(p["id"].startswith("e") for p in design["points"]):
+        raise ValueError("the design already has a second screen")
+    rng = random.Random(SEED + 1)
+    names = [dim["name"] for dim in DIMS]
+    pools: list[list[tuple[list[float], dict[str, Any]]]] = [[] for _ in SCREEN2_QUOTAS]
+    for _ in range(4 * POOL):
+        unit = [rng.random() for _ in DIMS]
+        unit[names.index("edge_offset")] /= 3  # lowest of 3 levels
+        unit[names.index("n_layers")] /= 2  # lowest 3 of 6 levels
+        point = {**ps.unit_to_point(unit, {"dims": DIMS}), "depth": DEPTH, "u_scheme": "bounded Gauss limitedLinear 1"}
+        for pool, (low, high, _count) in zip(pools, SCREEN2_QUOTAS):
+            if low <= fitted_cells_m(point) <= high and not point_reasons(ps, point, design["facts"], spec):
+                pool.append((unit, point))
+    chosen = [pool[i] for pool, (_, _, count) in zip(pools, SCREEN2_QUOTAS)
+              for i in _maxpro(ps, [unit for unit, _ in pool], count)]
+    out = copy.deepcopy(design)
+    if "selection" in out:
+        out["selection_first_screen"] = out.pop("selection")
+    out["screen2"] = {"seed": SEED + 1, "pool": 4 * POOL, "feasible": [len(p) for p in pools], "quotas": SCREEN2_QUOTAS}
+    out["points"] += [{"id": f"e{i:02d}", "unit": unit, "point": point,
+                       "estimated_cells_m": round(fitted_cells_m(point), 2)}
+                      for i, (unit, point) in enumerate(chosen, 1)]
+    return out
 
 
 def _maxpro(ps: Any, units: list[list[float]], count: int) -> list[int]:
@@ -161,10 +210,12 @@ def build_specs(repo: Path, design: dict[str, Any], part: str) -> list[dict[str,
     selection = design.get("selection") or {}
     if part == "solve" and not selection.get("enough"):
         raise ValueError("run 'select' first; it must find enough usable points")
-    benches = ("ev_car",) if part == "screen" else GEOMETRIES
+    benches = GEOMETRIES if part == "solve" else ("ev_car",)
     specs = []
     for item in design["points"]:
         if part == "solve" and item["id"] not in selection["chosen"]:
+            continue
+        if part != "solve" and item["id"].startswith("e") != (part == "screen2"):
             continue
         settings = phase1._nested_settings(point_to_settings(item["point"], point_spec(spec, item["point"])))
         settings["mesh_params"]["maxGlobalCells"] = MAX_GLOBAL_CELLS
@@ -174,7 +225,7 @@ def build_specs(repo: Path, design: dict[str, Any], part: str) -> list[dict[str,
                 f"relaxed rev-15 stage 3 {part} {item['id']} (current_nutk, decayControl)",
                 [*ps7._base_overrides(phase1), copy.deepcopy(numerics), copy.deepcopy(settings)],
             )
-            if part == "screen":
+            if part != "solve":
                 entry["slurm"] = {"time": "04:00:00", "mem_per_cpu": "4G"}
             else:
                 entry["n_procs"], entry["slurm"] = _solve_resources(selection["screen_cells"][item["id"]])
@@ -320,12 +371,12 @@ def cmd_evaluate(args: argparse.Namespace, specs: list[dict[str, Any]]) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
-    for name in ("design", "generate", "verify", "evaluate", "select"):
+    for name in ("design", "extend", "generate", "verify", "evaluate", "select"):
         p = sub.add_parser(name)
         p.add_argument("--repo", type=Path, required=True)
         p.add_argument("--design", type=Path, required=True)
         if name in ("generate", "verify", "evaluate"):
-            p.add_argument("--part", choices=("screen", "solve"), required=True)
+            p.add_argument("--part", choices=("screen", "screen2", "solve"), required=True)
             p.add_argument("--cases-root", type=Path, required=True)
         if name == "generate":
             p.add_argument("--profile", type=Path, required=True)
@@ -333,7 +384,7 @@ def main(argv: list[str] | None = None) -> int:
         if name == "evaluate":
             p.add_argument("--out", type=Path, required=True)
         if name == "select":
-            p.add_argument("--screen-json", type=Path, required=True)
+            p.add_argument("--screen-json", type=Path, nargs="+", required=True)
     args = parser.parse_args(argv)
     args.repo = args.repo.resolve()
     phase1 = prb._load_phase1(args.repo)
@@ -346,8 +397,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {args.design}: {len(design['points'])} of {design['feasible']} feasible points")
         return 0
     design = json.loads(args.design.read_text(encoding="utf-8"))
+    if args.cmd == "extend":
+        design = extend_design(design, phase1.load_phase1_inputs()["spec"])
+        ps7._write_lf(args.design, json.dumps(design, indent=1) + "\n")
+        print(f"wrote {args.design}: {len(design['points'])} points, feasible {design['screen2']['feasible']}")
+        return 0
     if args.cmd == "select":
-        screen = json.loads(args.screen_json.read_text(encoding="utf-8"))
+        screen = {"rows": [r for f in args.screen_json for r in json.loads(f.read_text(encoding="utf-8"))["rows"]]}
         design["selection"] = select_points(design, screen, preset_space)
         ps7._write_lf(args.design, json.dumps(design, indent=1) + "\n")
         print(json.dumps(design["selection"], indent=1))

@@ -293,3 +293,39 @@ Decision rule:
    point, stop and ask the owner.
 6. A low score on one mesh can be error cancellation. Report how far each candidate's forces are from those of the
    finest eligible points; Stage 5 checks mesh convergence.
+
+### Stage 3 screen results (2026-12-24): stopped, too few usable points
+
+Data: `../spaces/relaxed_rev15_stage3_screen_evaluation_2026-12-23.json`; the selection block is in the design file.
+Jobs `341240`-`341287`: 43 completed, 4 timed out (`d01`, `d13`, `d19`, `d27`), 1 ran out of memory (`d48`); about 970
+core-hours. Of the five without a result, `d13`, `d19`, `d27` and `d48` already had 23-42 M cells before layers. `d01` had
+8.4 M with 29% of its faces still extruding when it was cut off.
+
+7 of 48 points pass the mesh bar and 6 are usable (2-15 M cells): `d03`, `d15`, `d30`, `d39` in 2-5 M, `d06`, `d36` in
+5-10 M, none in 10-15 M. The specification needs 16, so no solve was generated or submitted.
+
+Passes by edge level and layer count:
+
+| Edge level | 5-7 layers | 8-10 layers |
+|---|---|---|
+| l1 + 0 | 6 of 8 | 0 of 9 |
+| l1 + 1 | 1 of 10 | 0 of 7 |
+| l1 + 2 | 0 of 6 | 0 of 8 |
+
+The most common failures are layer thickness built below 0.50 (30 points), illegal faces (28) and first-layer coverage below
+0.80 (26). The split was seen after the runs and on one geometry, so it is a pattern to test, not a designed comparison.
+The owner approved a second screen on 2026-12-24.
+
+### Stage 3 second screen specification (written before the runs, 2026-12-24)
+
+1. 32 new points (`e01`-`e32`) in the same ranges as before, except edge level l1 + 0 only and 5-7 layers only. EV car, mesh
+   only, same numerics, mesh bar, cores and limits as the first screen.
+2. Cells are predicted with an additive model fitted to 46 meshes of the first screen (rms error 7%, largest 19%, each mesh
+   left out of its own fit). Points are chosen by predicted cells: 7 in 2.3-4.6 M, 10 in 5.4-9.2 M and 15 in 10.8-13.7 M, so
+   that the empty 10-15 M range is filled. Only measured cells count for the selection.
+3. The selection rule is unchanged and uses both screens together: up to 8 usable points in each of 2-5, 5-10 and 10-15 M,
+   topped up to 24. Fewer than 16 usable points: stop and ask the owner.
+4. The 120 solves and the decision rule of Stage 3 are unchanged. Because of the narrowed ranges, Stage 3 says nothing about
+   the accuracy of extra edge refinement or of 8-10 layers.
+
+Submitted 2026-12-24 as jobs `342186`-`342217`, after `verify` passed on all 32 cases.

@@ -1,0 +1,2596 @@
+{
+  "summary": {
+    "total": 48,
+    "present": 48,
+    "gated": 48,
+    "gated_pass": 7,
+    "gated_fail": 41,
+    "missing": 0,
+    "reference": 0,
+    "reference_pass": 0,
+    "failed_cases": [
+      {
+        "name": "p1_rel_s3m_d01_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (24)",
+          "rule1: snappyHexMesh incomplete (log has no 'Finished meshing' line)",
+          "rule2: first-layer coverage missing",
+          "rule3: layer thickness built missing",
+          "rule4: skewness>4 face count/wetted faces missing"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d02_ev_car",
+        "failures": [
+          "rule1: extreme skewness (6.36202 > 6)",
+          "rule1: illegal faces left after layering (1)",
+          "rule1: 1 face(s) with low-quality/negative-volume decomposition tets",
+          "rule3: layer thickness built 0.45400 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d04_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (1)",
+          "rule1: 1 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d05_ev_car",
+        "failures": [
+          "rule2: first-layer coverage 0.60220 < 0.80",
+          "rule3: layer thickness built 0.16400 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d07_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (11)",
+          "rule1: 10 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.47210 < 0.80",
+          "rule3: layer thickness built 0.29300 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d08_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (23)",
+          "rule1: 23 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.38180 < 0.80",
+          "rule3: layer thickness built 0.18500 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d09_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (8)",
+          "rule1: 7 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.29430 < 0.80",
+          "rule3: layer thickness built 0.06810 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d10_ev_car",
+        "failures": [
+          "rule2: first-layer coverage 0.71490 < 0.80",
+          "rule3: layer thickness built 0.29700 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d11_ev_car",
+        "failures": [
+          "rule3: layer thickness built 0.42800 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d12_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (4)",
+          "rule1: 4 face(s) with low-quality/negative-volume decomposition tets",
+          "rule3: layer thickness built 0.49900 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d13_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (401)",
+          "rule1: snappyHexMesh incomplete (log has no 'Finished meshing' line)",
+          "rule2: first-layer coverage missing",
+          "rule3: layer thickness built missing",
+          "rule4: skewness>4 face count/wetted faces missing"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d14_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (6)",
+          "rule1: 6 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.61950 < 0.80",
+          "rule3: layer thickness built 0.24400 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d16_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (5)",
+          "rule1: 5 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.55560 < 0.80",
+          "rule3: layer thickness built 0.17800 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d17_ev_car",
+        "failures": [
+          "rule1: extreme skewness (12.2047 > 6)",
+          "rule1: illegal faces left after layering (3)",
+          "rule1: 3 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.66740 < 0.80",
+          "rule3: layer thickness built 0.34300 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d18_ev_car",
+        "failures": [
+          "rule1: extreme skewness (6.11939 > 6)",
+          "rule1: illegal faces left after layering (4)",
+          "rule1: 4 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.48570 < 0.80",
+          "rule3: layer thickness built 0.08790 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d19_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (1)",
+          "rule1: snappyHexMesh incomplete (log has no 'Finished meshing' line)",
+          "rule2: first-layer coverage missing",
+          "rule3: layer thickness built missing",
+          "rule4: skewness>4 face count/wetted faces missing"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d20_ev_car",
+        "failures": [
+          "rule1: extreme skewness (6.93117 > 6)",
+          "rule1: illegal faces left after layering (3)",
+          "rule1: 3 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d21_ev_car",
+        "failures": [
+          "rule1: extreme skewness (7.04787 > 6)"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d22_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (9)",
+          "rule1: 9 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.55770 < 0.80",
+          "rule3: layer thickness built 0.30300 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d23_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (34)",
+          "rule1: 32 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.53420 < 0.80",
+          "rule3: layer thickness built 0.19800 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d24_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (4)",
+          "rule1: 4 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.76430 < 0.80",
+          "rule3: layer thickness built 0.44800 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d25_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (1)",
+          "rule1: 1 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.70400 < 0.80",
+          "rule3: layer thickness built 0.26300 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d26_ev_car",
+        "failures": [
+          "rule2: first-layer coverage 0.73780 < 0.80",
+          "rule3: layer thickness built 0.22800 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d27_ev_car",
+        "failures": [
+          "rule1: mesh truncated at maxGlobalCells (30000000)",
+          "rule1: illegal faces left after layering (1)",
+          "rule1: snappyHexMesh incomplete (log has no 'Finished meshing' line)",
+          "rule2: first-layer coverage missing",
+          "rule3: layer thickness built missing",
+          "rule4: skewness>4 face count/wetted faces missing"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d28_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (14)",
+          "rule1: 14 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.36950 < 0.80",
+          "rule3: layer thickness built 0.20200 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d29_ev_car",
+        "failures": [
+          "rule1: extreme skewness (6.61966 > 6)",
+          "rule1: illegal faces left after layering (1)",
+          "rule1: 1 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.67180 < 0.80",
+          "rule3: layer thickness built 0.32800 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d31_ev_car",
+        "failures": [
+          "rule2: first-layer coverage 0.78970 < 0.80",
+          "rule3: layer thickness built 0.37600 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d32_ev_car",
+        "failures": [
+          "rule1: extreme skewness (6.77877 > 6)",
+          "rule1: illegal faces left after layering (28)",
+          "rule1: 27 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.55520 < 0.80",
+          "rule3: layer thickness built 0.21800 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d33_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (12)",
+          "rule1: 12 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.26110 < 0.80",
+          "rule3: layer thickness built 0.06630 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d34_ev_car",
+        "failures": [
+          "rule3: layer thickness built 0.43400 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d35_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (31)",
+          "rule1: 31 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.46290 < 0.80",
+          "rule3: layer thickness built 0.15100 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d37_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (18)",
+          "rule1: 18 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.39500 < 0.80",
+          "rule3: layer thickness built 0.09240 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d38_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (2)",
+          "rule1: 2 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.19760 < 0.80",
+          "rule3: layer thickness built 0.04550 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d40_ev_car",
+        "failures": [
+          "rule1: illegal faces left after layering (4)",
+          "rule1: 4 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d41_ev_car",
+        "failures": [
+          "rule1: extreme skewness (6.37561 > 6)"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d42_ev_car",
+        "failures": [
+          "rule1: extreme skewness (12.4054 > 6)",
+          "rule2: first-layer coverage 0.78000 < 0.80",
+          "rule3: layer thickness built 0.47700 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d44_ev_car",
+        "failures": [
+          "rule1: extreme skewness (6.93733 > 6)",
+          "rule2: first-layer coverage 0.64050 < 0.80",
+          "rule3: layer thickness built 0.17900 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d45_ev_car",
+        "failures": [
+          "rule1: extreme skewness (6.45951 > 6)"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d46_ev_car",
+        "failures": [
+          "rule2: first-layer coverage 0.68230 < 0.80",
+          "rule3: layer thickness built 0.25700 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d47_ev_car",
+        "failures": [
+          "rule1: extreme skewness (6.66837 > 6)",
+          "rule2: first-layer coverage 0.64650 < 0.80",
+          "rule3: layer thickness built 0.23600 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_d48_ev_car",
+        "failures": [
+          "rule1: mesh truncated at maxGlobalCells (30000000)",
+          "rule1: illegal faces left after layering (729)",
+          "rule1: snappyHexMesh incomplete (log has no 'Finished meshing' line)",
+          "rule2: first-layer coverage missing",
+          "rule3: layer thickness built missing",
+          "rule4: skewness>4 face count/wetted faces missing"
+        ]
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "p1_rel_s3m_d01_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d01 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (24)",
+          "rule1: snappyHexMesh incomplete (log has no 'Finished meshing' line)",
+          "rule2: first-layer coverage missing",
+          "rule3: layer thickness built missing",
+          "rule4: skewness>4 face count/wetted faces missing"
+        ]
+      },
+      "coverage": null,
+      "thickness_built": null,
+      "thickness_patches": {},
+      "thickness_missing": [
+        "ev_car"
+      ],
+      "skew_faces_gt4": null,
+      "wetted_faces": 339601.0,
+      "skew_faces_per_10k": null,
+      "cells": null,
+      "max_skewness": null,
+      "max_non_ortho": null,
+      "mesh_fatal": [
+        "illegal faces left after layering (24)",
+        "snappyHexMesh incomplete (log has no 'Finished meshing' line)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 24,
+        "has_illegal": true,
+        "snappy_time_s": 6505.2,
+        "complete": false
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d02_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d02 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.36202 > 6)",
+          "rule1: illegal faces left after layering (1)",
+          "rule1: 1 face(s) with low-quality/negative-volume decomposition tets",
+          "rule3: layer thickness built 0.45400 < 0.50"
+        ]
+      },
+      "coverage": 0.8648,
+      "thickness_built": 0.454,
+      "thickness_patches": {
+        "ev_car": 0.454
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 376192.0,
+      "skew_faces_per_10k": 0.05,
+      "cells": 18813953,
+      "max_skewness": 6.3620232,
+      "max_non_ortho": 69.060021,
+      "mesh_fatal": [
+        "extreme skewness (6.36202 > 6)",
+        "illegal faces left after layering (1)",
+        "1 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 1,
+        "has_illegal": true,
+        "snappy_time_s": 4568.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0003,
+      "yplus_patches": {
+        "ev_car": 0.0003
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d03_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d03 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9259,
+      "thickness_built": 0.71,
+      "thickness_patches": {
+        "ev_car": 0.71
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 99626.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 2691927,
+      "max_skewness": 3.925455,
+      "max_non_ortho": 64.778906,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 67.4,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0003,
+      "yplus_patches": {
+        "ev_car": 0.0003
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d04_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d04 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (1)",
+          "rule1: 1 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      },
+      "coverage": 0.8974,
+      "thickness_built": 0.654,
+      "thickness_patches": {
+        "ev_car": 0.654
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 10,
+      "wetted_faces": 317258.0,
+      "skew_faces_per_10k": 0.32,
+      "cells": 9096295,
+      "max_skewness": 5.8361023,
+      "max_non_ortho": 64.999646,
+      "mesh_fatal": [
+        "illegal faces left after layering (1)",
+        "1 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 1,
+        "has_illegal": true,
+        "snappy_time_s": 1850.8,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0007,
+      "yplus_patches": {
+        "ev_car": 0.0007
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d05_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d05 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule2: first-layer coverage 0.60220 < 0.80",
+          "rule3: layer thickness built 0.16400 < 0.50"
+        ]
+      },
+      "coverage": 0.6022,
+      "thickness_built": 0.164,
+      "thickness_patches": {
+        "ev_car": 0.164
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 151647.0,
+      "skew_faces_per_10k": 0.13,
+      "cells": 3051911,
+      "max_skewness": 4.2773584,
+      "max_non_ortho": 64.980584,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 598.5,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0008,
+      "yplus_patches": {
+        "ev_car": 0.0008
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d06_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d06 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9389,
+      "thickness_built": 0.676,
+      "thickness_patches": {
+        "ev_car": 0.676
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 174195.0,
+      "skew_faces_per_10k": 0.06,
+      "cells": 9791702,
+      "max_skewness": 4.1748301,
+      "max_non_ortho": 64.909605,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 808.5,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.001,
+      "yplus_patches": {
+        "ev_car": 0.001
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d07_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d07 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (11)",
+          "rule1: 10 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.47210 < 0.80",
+          "rule3: layer thickness built 0.29300 < 0.50"
+        ]
+      },
+      "coverage": 0.4721,
+      "thickness_built": 0.293,
+      "thickness_patches": {
+        "ev_car": 0.293
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 326876.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 3762187,
+      "max_skewness": 3.3825021,
+      "max_non_ortho": 64.996435,
+      "mesh_fatal": [
+        "illegal faces left after layering (11)",
+        "10 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 11,
+        "has_illegal": true,
+        "snappy_time_s": 2569.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0008,
+      "yplus_patches": {
+        "ev_car": 0.0008
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d08_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d08 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (23)",
+          "rule1: 23 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.38180 < 0.80",
+          "rule3: layer thickness built 0.18500 < 0.50"
+        ]
+      },
+      "coverage": 0.3818,
+      "thickness_built": 0.185,
+      "thickness_patches": {
+        "ev_car": 0.185
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 548243.0,
+      "skew_faces_per_10k": 0.02,
+      "cells": 5137178,
+      "max_skewness": 4.8414907,
+      "max_non_ortho": 64.999906,
+      "mesh_fatal": [
+        "illegal faces left after layering (23)",
+        "23 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 23,
+        "has_illegal": true,
+        "snappy_time_s": 1947.2,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0003,
+      "yplus_patches": {
+        "ev_car": 0.0003
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d09_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d09 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (8)",
+          "rule1: 7 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.29430 < 0.80",
+          "rule3: layer thickness built 0.06810 < 0.50"
+        ]
+      },
+      "coverage": 0.2943,
+      "thickness_built": 0.0681,
+      "thickness_patches": {
+        "ev_car": 0.0681
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 256509.0,
+      "skew_faces_per_10k": 0.04,
+      "cells": 3408404,
+      "max_skewness": 4.0057157,
+      "max_non_ortho": 64.999233,
+      "mesh_fatal": [
+        "illegal faces left after layering (8)",
+        "7 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 8,
+        "has_illegal": true,
+        "snappy_time_s": 1397.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0014,
+      "yplus_patches": {
+        "ev_car": 0.0014
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d10_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d10 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule2: first-layer coverage 0.71490 < 0.80",
+          "rule3: layer thickness built 0.29700 < 0.50"
+        ]
+      },
+      "coverage": 0.7149,
+      "thickness_built": 0.297,
+      "thickness_patches": {
+        "ev_car": 0.297
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 90893.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1617558,
+      "max_skewness": 3.8268613,
+      "max_non_ortho": 64.992422,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 556.3,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0,
+      "yplus_patches": {
+        "ev_car": 0.0
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d11_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d11 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule3: layer thickness built 0.42800 < 0.50"
+        ]
+      },
+      "coverage": 0.8259,
+      "thickness_built": 0.428,
+      "thickness_patches": {
+        "ev_car": 0.428
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 97194.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 1700022,
+      "max_skewness": 3.4773238,
+      "max_non_ortho": 64.992978,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 383.4,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0002,
+      "yplus_patches": {
+        "ev_car": 0.0002
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d12_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d12 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (4)",
+          "rule1: 4 face(s) with low-quality/negative-volume decomposition tets",
+          "rule3: layer thickness built 0.49900 < 0.50"
+        ]
+      },
+      "coverage": 0.8267,
+      "thickness_built": 0.499,
+      "thickness_patches": {
+        "ev_car": 0.499
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 326738.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 4310954,
+      "max_skewness": 3.8933641,
+      "max_non_ortho": 64.999851,
+      "mesh_fatal": [
+        "illegal faces left after layering (4)",
+        "4 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 4,
+        "has_illegal": true,
+        "snappy_time_s": 1522.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0006,
+      "yplus_patches": {
+        "ev_car": 0.0006
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d13_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d13 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (401)",
+          "rule1: snappyHexMesh incomplete (log has no 'Finished meshing' line)",
+          "rule2: first-layer coverage missing",
+          "rule3: layer thickness built missing",
+          "rule4: skewness>4 face count/wetted faces missing"
+        ]
+      },
+      "coverage": null,
+      "thickness_built": null,
+      "thickness_patches": {},
+      "thickness_missing": [
+        "ev_car"
+      ],
+      "skew_faces_gt4": null,
+      "wetted_faces": 265594.0,
+      "skew_faces_per_10k": null,
+      "cells": null,
+      "max_skewness": null,
+      "max_non_ortho": null,
+      "mesh_fatal": [
+        "illegal faces left after layering (401)",
+        "snappyHexMesh incomplete (log has no 'Finished meshing' line)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 401,
+        "has_illegal": true,
+        "snappy_time_s": 12992.7,
+        "complete": false
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d14_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d14 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (6)",
+          "rule1: 6 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.61950 < 0.80",
+          "rule3: layer thickness built 0.24400 < 0.50"
+        ]
+      },
+      "coverage": 0.6195,
+      "thickness_built": 0.244,
+      "thickness_patches": {
+        "ev_car": 0.244
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 298981.0,
+      "skew_faces_per_10k": 0.07,
+      "cells": 9245509,
+      "max_skewness": 5.5030926,
+      "max_non_ortho": 64.998008,
+      "mesh_fatal": [
+        "illegal faces left after layering (6)",
+        "6 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 6,
+        "has_illegal": true,
+        "snappy_time_s": 2936.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0009,
+      "yplus_patches": {
+        "ev_car": 0.0009
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d15_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d15 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9059,
+      "thickness_built": 0.574,
+      "thickness_patches": {
+        "ev_car": 0.574
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 137683.0,
+      "skew_faces_per_10k": 0.07,
+      "cells": 2246106,
+      "max_skewness": 4.1784662,
+      "max_non_ortho": 64.982473,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 166.8,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0002,
+      "yplus_patches": {
+        "ev_car": 0.0002
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d16_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d16 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (5)",
+          "rule1: 5 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.55560 < 0.80",
+          "rule3: layer thickness built 0.17800 < 0.50"
+        ]
+      },
+      "coverage": 0.5556,
+      "thickness_built": 0.178,
+      "thickness_patches": {
+        "ev_car": 0.178
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 242106.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 5764332,
+      "max_skewness": 3.6497848,
+      "max_non_ortho": 64.999358,
+      "mesh_fatal": [
+        "illegal faces left after layering (5)",
+        "5 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 5,
+        "has_illegal": true,
+        "snappy_time_s": 1947.7,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0015,
+      "yplus_patches": {
+        "ev_car": 0.0015
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d17_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d17 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (12.2047 > 6)",
+          "rule1: illegal faces left after layering (3)",
+          "rule1: 3 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.66740 < 0.80",
+          "rule3: layer thickness built 0.34300 < 0.50"
+        ]
+      },
+      "coverage": 0.6674,
+      "thickness_built": 0.343,
+      "thickness_patches": {
+        "ev_car": 0.343
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 22,
+      "wetted_faces": 152209.0,
+      "skew_faces_per_10k": 1.45,
+      "cells": 1877784,
+      "max_skewness": 12.204668,
+      "max_non_ortho": 64.985048,
+      "mesh_fatal": [
+        "extreme skewness (12.2047 > 6)",
+        "illegal faces left after layering (3)",
+        "3 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 3,
+        "has_illegal": true,
+        "snappy_time_s": 588.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0015,
+      "yplus_patches": {
+        "ev_car": 0.0015
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d18_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d18 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.11939 > 6)",
+          "rule1: illegal faces left after layering (4)",
+          "rule1: 4 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.48570 < 0.80",
+          "rule3: layer thickness built 0.08790 < 0.50"
+        ]
+      },
+      "coverage": 0.4857,
+      "thickness_built": 0.0879,
+      "thickness_patches": {
+        "ev_car": 0.0879
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 5,
+      "wetted_faces": 165550.0,
+      "skew_faces_per_10k": 0.3,
+      "cells": 3092932,
+      "max_skewness": 6.1193888,
+      "max_non_ortho": 64.988366,
+      "mesh_fatal": [
+        "extreme skewness (6.11939 > 6)",
+        "illegal faces left after layering (4)",
+        "4 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 4,
+        "has_illegal": true,
+        "snappy_time_s": 1264.7,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0015,
+      "yplus_patches": {
+        "ev_car": 0.0015
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d19_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d19 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (1)",
+          "rule1: snappyHexMesh incomplete (log has no 'Finished meshing' line)",
+          "rule2: first-layer coverage missing",
+          "rule3: layer thickness built missing",
+          "rule4: skewness>4 face count/wetted faces missing"
+        ]
+      },
+      "coverage": null,
+      "thickness_built": null,
+      "thickness_patches": {},
+      "thickness_missing": [
+        "ev_car"
+      ],
+      "skew_faces_gt4": null,
+      "wetted_faces": 165466.0,
+      "skew_faces_per_10k": null,
+      "cells": null,
+      "max_skewness": null,
+      "max_non_ortho": null,
+      "mesh_fatal": [
+        "illegal faces left after layering (1)",
+        "snappyHexMesh incomplete (log has no 'Finished meshing' line)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 1,
+        "has_illegal": true,
+        "snappy_time_s": 7551.0,
+        "complete": false
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d20_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d20 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.93117 > 6)",
+          "rule1: illegal faces left after layering (3)",
+          "rule1: 3 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      },
+      "coverage": 0.8294,
+      "thickness_built": 0.568,
+      "thickness_patches": {
+        "ev_car": 0.568
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 184451.0,
+      "skew_faces_per_10k": 0.11,
+      "cells": 16560737,
+      "max_skewness": 6.931165,
+      "max_non_ortho": 64.999273,
+      "mesh_fatal": [
+        "extreme skewness (6.93117 > 6)",
+        "illegal faces left after layering (3)",
+        "3 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 3,
+        "has_illegal": true,
+        "snappy_time_s": 3535.3,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0012,
+      "yplus_patches": {
+        "ev_car": 0.0012
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d21_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d21 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (7.04787 > 6)"
+        ]
+      },
+      "coverage": 0.9226,
+      "thickness_built": 0.614,
+      "thickness_patches": {
+        "ev_car": 0.614
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 177424.0,
+      "skew_faces_per_10k": 0.11,
+      "cells": 2891306,
+      "max_skewness": 7.0478685,
+      "max_non_ortho": 64.990718,
+      "mesh_fatal": [
+        "extreme skewness (7.04787 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1769.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0004,
+      "yplus_patches": {
+        "ev_car": 0.0004
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d22_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d22 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (9)",
+          "rule1: 9 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.55770 < 0.80",
+          "rule3: layer thickness built 0.30300 < 0.50"
+        ]
+      },
+      "coverage": 0.5577,
+      "thickness_built": 0.303,
+      "thickness_patches": {
+        "ev_car": 0.303
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 6,
+      "wetted_faces": 279657.0,
+      "skew_faces_per_10k": 0.21,
+      "cells": 21785224,
+      "max_skewness": 5.8608498,
+      "max_non_ortho": 64.999718,
+      "mesh_fatal": [
+        "illegal faces left after layering (9)",
+        "9 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 9,
+        "has_illegal": true,
+        "snappy_time_s": 5210.3,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0005,
+      "yplus_patches": {
+        "ev_car": 0.0005
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d23_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d23 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (34)",
+          "rule1: 32 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.53420 < 0.80",
+          "rule3: layer thickness built 0.19800 < 0.50"
+        ]
+      },
+      "coverage": 0.5342,
+      "thickness_built": 0.198,
+      "thickness_patches": {
+        "ev_car": 0.198
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 4,
+      "wetted_faces": 542723.0,
+      "skew_faces_per_10k": 0.07,
+      "cells": 11305596,
+      "max_skewness": 5.3891195,
+      "max_non_ortho": 64.999897,
+      "mesh_fatal": [
+        "illegal faces left after layering (34)",
+        "32 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 34,
+        "has_illegal": true,
+        "snappy_time_s": 5999.2,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0007,
+      "yplus_patches": {
+        "ev_car": 0.0007
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d24_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d24 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (4)",
+          "rule1: 4 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.76430 < 0.80",
+          "rule3: layer thickness built 0.44800 < 0.50"
+        ]
+      },
+      "coverage": 0.7643,
+      "thickness_built": 0.448,
+      "thickness_patches": {
+        "ev_car": 0.448
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 283787.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 2599930,
+      "max_skewness": 3.7563192,
+      "max_non_ortho": 64.983506,
+      "mesh_fatal": [
+        "illegal faces left after layering (4)",
+        "4 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 4,
+        "has_illegal": true,
+        "snappy_time_s": 658.4,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0004,
+      "yplus_patches": {
+        "ev_car": 0.0004
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d25_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d25 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (1)",
+          "rule1: 1 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.70400 < 0.80",
+          "rule3: layer thickness built 0.26300 < 0.50"
+        ]
+      },
+      "coverage": 0.704,
+      "thickness_built": 0.263,
+      "thickness_patches": {
+        "ev_car": 0.263
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 16,
+      "wetted_faces": 326328.0,
+      "skew_faces_per_10k": 0.49,
+      "cells": 14829139,
+      "max_skewness": 5.7266819,
+      "max_non_ortho": 64.994605,
+      "mesh_fatal": [
+        "illegal faces left after layering (1)",
+        "1 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 1,
+        "has_illegal": true,
+        "snappy_time_s": 5239.7,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0013,
+      "yplus_patches": {
+        "ev_car": 0.0013
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d26_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d26 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule2: first-layer coverage 0.73780 < 0.80",
+          "rule3: layer thickness built 0.22800 < 0.50"
+        ]
+      },
+      "coverage": 0.7378,
+      "thickness_built": 0.228,
+      "thickness_patches": {
+        "ev_car": 0.228
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 129870.0,
+      "skew_faces_per_10k": 0.08,
+      "cells": 4149316,
+      "max_skewness": 5.5444035,
+      "max_non_ortho": 64.998793,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 484.2,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0004,
+      "yplus_patches": {
+        "ev_car": 0.0004
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d27_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d27 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: mesh truncated at maxGlobalCells (30000000)",
+          "rule1: illegal faces left after layering (1)",
+          "rule1: snappyHexMesh incomplete (log has no 'Finished meshing' line)",
+          "rule2: first-layer coverage missing",
+          "rule3: layer thickness built missing",
+          "rule4: skewness>4 face count/wetted faces missing"
+        ]
+      },
+      "coverage": null,
+      "thickness_built": null,
+      "thickness_patches": {},
+      "thickness_missing": [
+        "ev_car"
+      ],
+      "skew_faces_gt4": null,
+      "wetted_faces": 145031.0,
+      "skew_faces_per_10k": null,
+      "cells": null,
+      "max_skewness": null,
+      "max_non_ortho": null,
+      "mesh_fatal": [
+        "mesh truncated at maxGlobalCells (30000000)",
+        "illegal faces left after layering (1)",
+        "snappyHexMesh incomplete (log has no 'Finished meshing' line)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 1,
+        "has_illegal": true,
+        "snappy_time_s": 7891.2,
+        "complete": false
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d28_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d28 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (14)",
+          "rule1: 14 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.36950 < 0.80",
+          "rule3: layer thickness built 0.20200 < 0.50"
+        ]
+      },
+      "coverage": 0.3695,
+      "thickness_built": 0.202,
+      "thickness_patches": {
+        "ev_car": 0.202
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 421299.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 3552686,
+      "max_skewness": 3.6500994,
+      "max_non_ortho": 64.999587,
+      "mesh_fatal": [
+        "illegal faces left after layering (14)",
+        "14 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 14,
+        "has_illegal": true,
+        "snappy_time_s": 993.6,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0007,
+      "yplus_patches": {
+        "ev_car": 0.0007
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d29_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d29 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.61966 > 6)",
+          "rule1: illegal faces left after layering (1)",
+          "rule1: 1 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.67180 < 0.80",
+          "rule3: layer thickness built 0.32800 < 0.50"
+        ]
+      },
+      "coverage": 0.6718,
+      "thickness_built": 0.328,
+      "thickness_patches": {
+        "ev_car": 0.328
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 4,
+      "wetted_faces": 188480.0,
+      "skew_faces_per_10k": 0.21,
+      "cells": 5149061,
+      "max_skewness": 6.6196621,
+      "max_non_ortho": 64.990073,
+      "mesh_fatal": [
+        "extreme skewness (6.61966 > 6)",
+        "illegal faces left after layering (1)",
+        "1 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 1,
+        "has_illegal": true,
+        "snappy_time_s": 1613.6,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0011,
+      "yplus_patches": {
+        "ev_car": 0.0011
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d30_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d30 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.956,
+      "thickness_built": 0.799,
+      "thickness_patches": {
+        "ev_car": 0.799
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 175189.0,
+      "skew_faces_per_10k": 0.06,
+      "cells": 4067405,
+      "max_skewness": 4.8936907,
+      "max_non_ortho": 64.942169,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 460.3,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0001,
+      "yplus_patches": {
+        "ev_car": 0.0001
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d31_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d31 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule2: first-layer coverage 0.78970 < 0.80",
+          "rule3: layer thickness built 0.37600 < 0.50"
+        ]
+      },
+      "coverage": 0.7897,
+      "thickness_built": 0.376,
+      "thickness_patches": {
+        "ev_car": 0.376
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 213033.0,
+      "skew_faces_per_10k": 0.05,
+      "cells": 6243178,
+      "max_skewness": 5.7411694,
+      "max_non_ortho": 64.998252,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1880.7,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0004,
+      "yplus_patches": {
+        "ev_car": 0.0004
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d32_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d32 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.77877 > 6)",
+          "rule1: illegal faces left after layering (28)",
+          "rule1: 27 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.55520 < 0.80",
+          "rule3: layer thickness built 0.21800 < 0.50"
+        ]
+      },
+      "coverage": 0.5552,
+      "thickness_built": 0.218,
+      "thickness_patches": {
+        "ev_car": 0.218
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 4,
+      "wetted_faces": 375717.0,
+      "skew_faces_per_10k": 0.11,
+      "cells": 10132867,
+      "max_skewness": 6.778767,
+      "max_non_ortho": 64.999865,
+      "mesh_fatal": [
+        "extreme skewness (6.77877 > 6)",
+        "illegal faces left after layering (28)",
+        "27 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 28,
+        "has_illegal": true,
+        "snappy_time_s": 3272.8,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0002,
+      "yplus_patches": {
+        "ev_car": 0.0002
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d33_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d33 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (12)",
+          "rule1: 12 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.26110 < 0.80",
+          "rule3: layer thickness built 0.06630 < 0.50"
+        ]
+      },
+      "coverage": 0.2611,
+      "thickness_built": 0.0663,
+      "thickness_patches": {
+        "ev_car": 0.0663
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 379183.0,
+      "skew_faces_per_10k": 0.03,
+      "cells": 3832209,
+      "max_skewness": 4.4318311,
+      "max_non_ortho": 64.99777,
+      "mesh_fatal": [
+        "illegal faces left after layering (12)",
+        "12 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 12,
+        "has_illegal": true,
+        "snappy_time_s": 1699.8,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0006,
+      "yplus_patches": {
+        "ev_car": 0.0006
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d34_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d34 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule3: layer thickness built 0.43400 < 0.50"
+        ]
+      },
+      "coverage": 0.8093,
+      "thickness_built": 0.434,
+      "thickness_patches": {
+        "ev_car": 0.434
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 149800.0,
+      "skew_faces_per_10k": 0.07,
+      "cells": 2257793,
+      "max_skewness": 4.2135135,
+      "max_non_ortho": 64.9927,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 207.5,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0016,
+      "yplus_patches": {
+        "ev_car": 0.0016
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d35_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d35 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (31)",
+          "rule1: 31 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.46290 < 0.80",
+          "rule3: layer thickness built 0.15100 < 0.50"
+        ]
+      },
+      "coverage": 0.4629,
+      "thickness_built": 0.151,
+      "thickness_patches": {
+        "ev_car": 0.151
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 404426.0,
+      "skew_faces_per_10k": 0.05,
+      "cells": 3575750,
+      "max_skewness": 4.8823315,
+      "max_non_ortho": 64.999181,
+      "mesh_fatal": [
+        "illegal faces left after layering (31)",
+        "31 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 31,
+        "has_illegal": true,
+        "snappy_time_s": 1755.6,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0008,
+      "yplus_patches": {
+        "ev_car": 0.0008
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d36_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d36 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9261,
+      "thickness_built": 0.675,
+      "thickness_patches": {
+        "ev_car": 0.675
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 117243.0,
+      "skew_faces_per_10k": 0.09,
+      "cells": 6188994,
+      "max_skewness": 4.4940073,
+      "max_non_ortho": 64.962987,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 311.7,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0004,
+      "yplus_patches": {
+        "ev_car": 0.0004
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d37_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d37 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (18)",
+          "rule1: 18 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.39500 < 0.80",
+          "rule3: layer thickness built 0.09240 < 0.50"
+        ]
+      },
+      "coverage": 0.395,
+      "thickness_built": 0.0924,
+      "thickness_patches": {
+        "ev_car": 0.0924
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 399114.0,
+      "skew_faces_per_10k": 0.03,
+      "cells": 3817978,
+      "max_skewness": 4.2211772,
+      "max_non_ortho": 64.999729,
+      "mesh_fatal": [
+        "illegal faces left after layering (18)",
+        "18 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 18,
+        "has_illegal": true,
+        "snappy_time_s": 2823.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0011,
+      "yplus_patches": {
+        "ev_car": 0.0011
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d38_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d38 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (2)",
+          "rule1: 2 face(s) with low-quality/negative-volume decomposition tets",
+          "rule2: first-layer coverage 0.19760 < 0.80",
+          "rule3: layer thickness built 0.04550 < 0.50"
+        ]
+      },
+      "coverage": 0.1976,
+      "thickness_built": 0.0455,
+      "thickness_patches": {
+        "ev_car": 0.0455
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 288529.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 3161668,
+      "max_skewness": 3.8194455,
+      "max_non_ortho": 64.999365,
+      "mesh_fatal": [
+        "illegal faces left after layering (2)",
+        "2 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 2,
+        "has_illegal": true,
+        "snappy_time_s": 1237.4,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0008,
+      "yplus_patches": {
+        "ev_car": 0.0008
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d39_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d39 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.928,
+      "thickness_built": 0.677,
+      "thickness_patches": {
+        "ev_car": 0.677
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 113541.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 3377431,
+      "max_skewness": 3.6682353,
+      "max_non_ortho": 64.993525,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 107.8,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0006,
+      "yplus_patches": {
+        "ev_car": 0.0006
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d40_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d40 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: illegal faces left after layering (4)",
+          "rule1: 4 face(s) with low-quality/negative-volume decomposition tets"
+        ]
+      },
+      "coverage": 0.8677,
+      "thickness_built": 0.661,
+      "thickness_patches": {
+        "ev_car": 0.661
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 3,
+      "wetted_faces": 382793.0,
+      "skew_faces_per_10k": 0.08,
+      "cells": 13474558,
+      "max_skewness": 4.5467675,
+      "max_non_ortho": 64.999151,
+      "mesh_fatal": [
+        "illegal faces left after layering (4)",
+        "4 face(s) with low-quality/negative-volume decomposition tets"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 4,
+        "has_illegal": true,
+        "snappy_time_s": 4424.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0006,
+      "yplus_patches": {
+        "ev_car": 0.0006
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d41_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d41 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.37561 > 6)"
+        ]
+      },
+      "coverage": 0.9154,
+      "thickness_built": 0.584,
+      "thickness_patches": {
+        "ev_car": 0.584
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 4,
+      "wetted_faces": 254824.0,
+      "skew_faces_per_10k": 0.16,
+      "cells": 8100097,
+      "max_skewness": 6.3756128,
+      "max_non_ortho": 64.978309,
+      "mesh_fatal": [
+        "extreme skewness (6.37561 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1359.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0008,
+      "yplus_patches": {
+        "ev_car": 0.0008
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d42_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d42 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (12.4054 > 6)",
+          "rule2: first-layer coverage 0.78000 < 0.80",
+          "rule3: layer thickness built 0.47700 < 0.50"
+        ]
+      },
+      "coverage": 0.78,
+      "thickness_built": 0.477,
+      "thickness_patches": {
+        "ev_car": 0.477
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 35,
+      "wetted_faces": 142605.0,
+      "skew_faces_per_10k": 2.45,
+      "cells": 3857142,
+      "max_skewness": 12.405448,
+      "max_non_ortho": 64.976857,
+      "mesh_fatal": [
+        "extreme skewness (12.4054 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 648.8,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0016,
+      "yplus_patches": {
+        "ev_car": 0.0016
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d43_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d43 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.8738,
+      "thickness_built": 0.569,
+      "thickness_patches": {
+        "ev_car": 0.569
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 3,
+      "wetted_faces": 142798.0,
+      "skew_faces_per_10k": 0.21,
+      "cells": 1706535,
+      "max_skewness": 4.879851,
+      "max_non_ortho": 64.998155,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 240.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.001,
+      "yplus_patches": {
+        "ev_car": 0.001
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d44_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d44 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.93733 > 6)",
+          "rule2: first-layer coverage 0.64050 < 0.80",
+          "rule3: layer thickness built 0.17900 < 0.50"
+        ]
+      },
+      "coverage": 0.6405,
+      "thickness_built": 0.179,
+      "thickness_patches": {
+        "ev_car": 0.179
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 190110.0,
+      "skew_faces_per_10k": 0.11,
+      "cells": 4389544,
+      "max_skewness": 6.937331,
+      "max_non_ortho": 64.994062,
+      "mesh_fatal": [
+        "extreme skewness (6.93733 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1454.6,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0006,
+      "yplus_patches": {
+        "ev_car": 0.0006
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d45_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d45 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.45951 > 6)"
+        ]
+      },
+      "coverage": 0.9118,
+      "thickness_built": 0.615,
+      "thickness_patches": {
+        "ev_car": 0.615
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 164362.0,
+      "skew_faces_per_10k": 0.12,
+      "cells": 8484481,
+      "max_skewness": 6.45951,
+      "max_non_ortho": 64.973601,
+      "mesh_fatal": [
+        "extreme skewness (6.45951 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 989.0,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0006,
+      "yplus_patches": {
+        "ev_car": 0.0006
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d46_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d46 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule2: first-layer coverage 0.68230 < 0.80",
+          "rule3: layer thickness built 0.25700 < 0.50"
+        ]
+      },
+      "coverage": 0.6823,
+      "thickness_built": 0.257,
+      "thickness_patches": {
+        "ev_car": 0.257
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 165342.0,
+      "skew_faces_per_10k": 0.12,
+      "cells": 3308772,
+      "max_skewness": 4.5534133,
+      "max_non_ortho": 64.997579,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 483.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0015,
+      "yplus_patches": {
+        "ev_car": 0.0015
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d47_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d47 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.66837 > 6)",
+          "rule2: first-layer coverage 0.64650 < 0.80",
+          "rule3: layer thickness built 0.23600 < 0.50"
+        ]
+      },
+      "coverage": 0.6465,
+      "thickness_built": 0.236,
+      "thickness_patches": {
+        "ev_car": 0.236
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 3,
+      "wetted_faces": 158880.0,
+      "skew_faces_per_10k": 0.19,
+      "cells": 5603752,
+      "max_skewness": 6.6683747,
+      "max_non_ortho": 64.998868,
+      "mesh_fatal": [
+        "extreme skewness (6.66837 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1543.3,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0013,
+      "yplus_patches": {
+        "ev_car": 0.0013
+      }
+    },
+    {
+      "name": "p1_rel_s3m_d48_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen d48 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: mesh truncated at maxGlobalCells (30000000)",
+          "rule1: illegal faces left after layering (729)",
+          "rule1: snappyHexMesh incomplete (log has no 'Finished meshing' line)",
+          "rule2: first-layer coverage missing",
+          "rule3: layer thickness built missing",
+          "rule4: skewness>4 face count/wetted faces missing"
+        ]
+      },
+      "coverage": null,
+      "thickness_built": null,
+      "thickness_patches": {},
+      "thickness_missing": [
+        "ev_car"
+      ],
+      "skew_faces_gt4": null,
+      "wetted_faces": 183835.0,
+      "skew_faces_per_10k": null,
+      "cells": null,
+      "max_skewness": null,
+      "max_non_ortho": null,
+      "mesh_fatal": [
+        "mesh truncated at maxGlobalCells (30000000)",
+        "illegal faces left after layering (729)",
+        "snappyHexMesh incomplete (log has no 'Finished meshing' line)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 729,
+        "has_illegal": true,
+        "snappy_time_s": 9736.8,
+        "complete": false
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      }
+    }
+  ]
+}

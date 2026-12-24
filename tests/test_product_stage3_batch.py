@@ -75,6 +75,26 @@ class TestProductStage3Batch(unittest.TestCase):
             self.assertEqual(expected["mesh_params"]["nCellsBetweenLevels"], 3)
             self.assertEqual(entry["monitor"]["threshold"], 0.1)
 
+    def test_second_screen_keeps_the_first_and_is_limited_to_the_passing_ranges(self):
+        spec = phase1.load_phase1_inputs()["spec"]
+        design = s3.extend_design(self.design, spec)
+        self.assertEqual(design, s3.extend_design(self.design, spec))
+        self.assertEqual(design["points"][:48], self.design["points"])
+        new = design["points"][48:]
+        self.assertEqual({p["point"]["edge_offset"] for p in new}, {0})
+        self.assertEqual({p["point"]["n_layers"] for p in new}, {5, 6, 7})
+        for low, high, count in s3.SCREEN2_QUOTAS:
+            self.assertEqual(sum(low <= p["estimated_cells_m"] <= high for p in new), count)
+        self.assertEqual(s3.build_specs(REPO_ROOT, design, "screen"), s3.build_specs(REPO_ROOT, self.design, "screen"))
+        names = [e["name"] for e in s3.build_specs(REPO_ROOT, design, "screen2")]
+        self.assertEqual(names, [f"p1_rel_s3m_e{i:02d}_ev_car" for i in range(1, 33)])
+        rows = [{"name": f"p1_rel_s3m_{p['id']}_ev_car", "cells": 12e6 if p["id"].startswith("e") else 3e6,
+                 "bar": {"pass": True}} for p in design["points"]]
+        picked = s3.select_points(design, {"rows": rows}, preset_space)
+        self.assertEqual(picked["passing_per_bin"], {"2-5 M": 48, "5-10 M": 0, "10-15 M": 32})
+        with self.assertRaises(ValueError):
+            s3.extend_design(design, spec)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -146,3 +146,8 @@ tooling in `testing-and-release.md`.
 Recorded the 40 refinement-geometry runs in the roadmap note and research page: two factors join Stage 3 and five stay
 at their current values (the owner decided the mesh bar must pass on all five geometries). Specified Stage 3 before
 its runs: a 48-mesh EV car screen, then 24 points on the 5 core geometries.
+
+## [2026-12-24] auto | Stage 3 first screen
+
+Recorded the first Stage 3 mesh screen (6 of 48 points usable, 16 needed) and the owner-approved second screen in the
+roadmap note and research page.
