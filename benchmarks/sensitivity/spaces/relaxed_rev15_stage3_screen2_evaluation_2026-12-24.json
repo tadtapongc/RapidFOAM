@@ -1,0 +1,1421 @@
+{
+  "summary": {
+    "total": 32,
+    "present": 32,
+    "gated": 32,
+    "gated_pass": 23,
+    "gated_fail": 9,
+    "missing": 0,
+    "reference": 0,
+    "reference_pass": 0,
+    "failed_cases": [
+      {
+        "name": "p1_rel_s3m_e04_ev_car",
+        "failures": [
+          "rule3: layer thickness built 0.47500 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_e09_ev_car",
+        "failures": [
+          "rule1: extreme skewness (6.33641 > 6)"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_e11_ev_car",
+        "failures": [
+          "rule1: extreme skewness (6.40682 > 6)"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_e12_ev_car",
+        "failures": [
+          "rule1: extreme skewness (7.25556 > 6)"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_e16_ev_car",
+        "failures": [
+          "rule1: extreme skewness (8.05966 > 6)",
+          "rule1: illegal faces left after layering (2)"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_e17_ev_car",
+        "failures": [
+          "rule1: extreme skewness (9.47941 > 6)"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_e18_ev_car",
+        "failures": [
+          "rule1: extreme skewness (9.02537 > 6)",
+          "rule3: layer thickness built 0.46700 < 0.50"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_e22_ev_car",
+        "failures": [
+          "rule1: extreme skewness (7.70213 > 6)"
+        ]
+      },
+      {
+        "name": "p1_rel_s3m_e30_ev_car",
+        "failures": [
+          "rule1: extreme skewness (7.92761 > 6)"
+        ]
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "p1_rel_s3m_e01_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e01 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.921,
+      "thickness_built": 0.65,
+      "thickness_patches": {
+        "ev_car": 0.65
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 110831.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 4023991,
+      "max_skewness": 3.5698472,
+      "max_non_ortho": 64.993232,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 473.3,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0001,
+      "yplus_patches": {
+        "ev_car": 0.0001
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e02_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e02 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9689,
+      "thickness_built": 0.763,
+      "thickness_patches": {
+        "ev_car": 0.763
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 228841.0,
+      "skew_faces_per_10k": 0.04,
+      "cells": 3892591,
+      "max_skewness": 4.2343792,
+      "max_non_ortho": 64.992587,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 495.8,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0009,
+      "yplus_patches": {
+        "ev_car": 0.0009
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e03_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e03 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9025,
+      "thickness_built": 0.621,
+      "thickness_patches": {
+        "ev_car": 0.621
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 72678.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 2962559,
+      "max_skewness": 3.4634777,
+      "max_non_ortho": 64.81157,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 494.0,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0002,
+      "yplus_patches": {
+        "ev_car": 0.0002
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e04_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e04 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule3: layer thickness built 0.47500 < 0.50"
+        ]
+      },
+      "coverage": 0.835,
+      "thickness_built": 0.475,
+      "thickness_patches": {
+        "ev_car": 0.475
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 150612.0,
+      "skew_faces_per_10k": 0.07,
+      "cells": 2445744,
+      "max_skewness": 4.0293551,
+      "max_non_ortho": 64.998763,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 251.6,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0005,
+      "yplus_patches": {
+        "ev_car": 0.0005
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e05_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e05 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9359,
+      "thickness_built": 0.712,
+      "thickness_patches": {
+        "ev_car": 0.712
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 155817.0,
+      "skew_faces_per_10k": 0.13,
+      "cells": 3559987,
+      "max_skewness": 5.3595767,
+      "max_non_ortho": 64.989171,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 262.5,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0002,
+      "yplus_patches": {
+        "ev_car": 0.0002
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e06_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e06 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9427,
+      "thickness_built": 0.77,
+      "thickness_patches": {
+        "ev_car": 0.77
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 129907.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 4045257,
+      "max_skewness": 3.9737485,
+      "max_non_ortho": 64.947572,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 494.2,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0,
+      "yplus_patches": {
+        "ev_car": 0.0
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e07_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e07 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9361,
+      "thickness_built": 0.73,
+      "thickness_patches": {
+        "ev_car": 0.73
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 126104.0,
+      "skew_faces_per_10k": 0.08,
+      "cells": 4122102,
+      "max_skewness": 5.1857142,
+      "max_non_ortho": 64.890883,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 396.7,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0001,
+      "yplus_patches": {
+        "ev_car": 0.0001
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e08_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e08 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9632,
+      "thickness_built": 0.779,
+      "thickness_patches": {
+        "ev_car": 0.779
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 193010.0,
+      "skew_faces_per_10k": 0.05,
+      "cells": 7144660,
+      "max_skewness": 4.6327784,
+      "max_non_ortho": 64.968955,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 338.5,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0002,
+      "yplus_patches": {
+        "ev_car": 0.0002
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e09_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e09 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.33641 > 6)"
+        ]
+      },
+      "coverage": 0.8885,
+      "thickness_built": 0.616,
+      "thickness_patches": {
+        "ev_car": 0.616
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 3,
+      "wetted_faces": 98126.0,
+      "skew_faces_per_10k": 0.31,
+      "cells": 5572828,
+      "max_skewness": 6.3364113,
+      "max_non_ortho": 64.981379,
+      "mesh_fatal": [
+        "extreme skewness (6.33641 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 373.4,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0006,
+      "yplus_patches": {
+        "ev_car": 0.0006
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e10_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e10 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9039,
+      "thickness_built": 0.588,
+      "thickness_patches": {
+        "ev_car": 0.588
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 198806.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 7891397,
+      "max_skewness": 3.8110908,
+      "max_non_ortho": 64.998434,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1503.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0009,
+      "yplus_patches": {
+        "ev_car": 0.0009
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e11_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e11 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (6.40682 > 6)"
+        ]
+      },
+      "coverage": 0.9071,
+      "thickness_built": 0.527,
+      "thickness_patches": {
+        "ev_car": 0.527
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 3,
+      "wetted_faces": 157640.0,
+      "skew_faces_per_10k": 0.19,
+      "cells": 7277036,
+      "max_skewness": 6.4068204,
+      "max_non_ortho": 64.992735,
+      "mesh_fatal": [
+        "extreme skewness (6.40682 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1763.3,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0001,
+      "yplus_patches": {
+        "ev_car": 0.0001
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e12_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e12 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (7.25556 > 6)"
+        ]
+      },
+      "coverage": 0.9177,
+      "thickness_built": 0.598,
+      "thickness_patches": {
+        "ev_car": 0.598
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 5,
+      "wetted_faces": 229288.0,
+      "skew_faces_per_10k": 0.22,
+      "cells": 6325965,
+      "max_skewness": 7.2555563,
+      "max_non_ortho": 64.991606,
+      "mesh_fatal": [
+        "extreme skewness (7.25556 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1379.7,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.001,
+      "yplus_patches": {
+        "ev_car": 0.001
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e13_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e13 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9297,
+      "thickness_built": 0.749,
+      "thickness_patches": {
+        "ev_car": 0.749
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 100155.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 5163309,
+      "max_skewness": 2.8669881,
+      "max_non_ortho": 64.94539,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 97.3,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0001,
+      "yplus_patches": {
+        "ev_car": 0.0001
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e14_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e14 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9116,
+      "thickness_built": 0.51,
+      "thickness_patches": {
+        "ev_car": 0.51
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 117101.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 6096180,
+      "max_skewness": 3.7402635,
+      "max_non_ortho": 64.985911,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 649.8,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0001,
+      "yplus_patches": {
+        "ev_car": 0.0001
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e15_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e15 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9302,
+      "thickness_built": 0.662,
+      "thickness_patches": {
+        "ev_car": 0.662
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 3,
+      "wetted_faces": 157304.0,
+      "skew_faces_per_10k": 0.19,
+      "cells": 8913090,
+      "max_skewness": 5.1561175,
+      "max_non_ortho": 64.922761,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 624.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0003,
+      "yplus_patches": {
+        "ev_car": 0.0003
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e16_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e16 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (8.05966 > 6)",
+          "rule1: illegal faces left after layering (2)"
+        ]
+      },
+      "coverage": 0.9744,
+      "thickness_built": 0.794,
+      "thickness_patches": {
+        "ev_car": 0.794
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 3,
+      "wetted_faces": 264210.0,
+      "skew_faces_per_10k": 0.11,
+      "cells": 6833912,
+      "max_skewness": 8.0596647,
+      "max_non_ortho": 64.993771,
+      "mesh_fatal": [
+        "extreme skewness (8.05966 > 6)",
+        "illegal faces left after layering (2)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 2,
+        "has_illegal": true,
+        "snappy_time_s": 351.4,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0005,
+      "yplus_patches": {
+        "ev_car": 0.0005
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e17_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e17 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (9.47941 > 6)"
+        ]
+      },
+      "coverage": 0.9738,
+      "thickness_built": 0.813,
+      "thickness_patches": {
+        "ev_car": 0.813
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 17,
+      "wetted_faces": 273178.0,
+      "skew_faces_per_10k": 0.62,
+      "cells": 7375699,
+      "max_skewness": 9.4794113,
+      "max_non_ortho": 64.929018,
+      "mesh_fatal": [
+        "extreme skewness (9.47941 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 463.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0016,
+      "yplus_patches": {
+        "ev_car": 0.0016
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e18_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e18 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (9.02537 > 6)",
+          "rule3: layer thickness built 0.46700 < 0.50"
+        ]
+      },
+      "coverage": 0.9026,
+      "thickness_built": 0.467,
+      "thickness_patches": {
+        "ev_car": 0.467
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 3,
+      "wetted_faces": 217689.0,
+      "skew_faces_per_10k": 0.14,
+      "cells": 14069340,
+      "max_skewness": 9.0253707,
+      "max_non_ortho": 64.933494,
+      "mesh_fatal": [
+        "extreme skewness (9.02537 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1121.4,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0004,
+      "yplus_patches": {
+        "ev_car": 0.0004
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e19_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e19 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9261,
+      "thickness_built": 0.731,
+      "thickness_patches": {
+        "ev_car": 0.731
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 112536.0,
+      "skew_faces_per_10k": 0.09,
+      "cells": 13309130,
+      "max_skewness": 4.1819747,
+      "max_non_ortho": 64.964874,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 508.5,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0,
+      "yplus_patches": {
+        "ev_car": 0.0
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e20_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e20 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9361,
+      "thickness_built": 0.675,
+      "thickness_patches": {
+        "ev_car": 0.675
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 235891.0,
+      "skew_faces_per_10k": 0.08,
+      "cells": 14061873,
+      "max_skewness": 4.1445966,
+      "max_non_ortho": 64.983422,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 2741.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.002,
+      "yplus_patches": {
+        "ev_car": 0.002
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e21_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e21 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9512,
+      "thickness_built": 0.799,
+      "thickness_patches": {
+        "ev_car": 0.799
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 172121.0,
+      "skew_faces_per_10k": 0.06,
+      "cells": 12125689,
+      "max_skewness": 4.5679862,
+      "max_non_ortho": 64.900535,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1653.4,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0,
+      "yplus_patches": {
+        "ev_car": 0.0
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e22_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e22 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (7.70213 > 6)"
+        ]
+      },
+      "coverage": 0.9615,
+      "thickness_built": 0.61,
+      "thickness_patches": {
+        "ev_car": 0.61
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 298002.0,
+      "skew_faces_per_10k": 0.07,
+      "cells": 13351517,
+      "max_skewness": 7.7021256,
+      "max_non_ortho": 64.979283,
+      "mesh_fatal": [
+        "extreme skewness (7.70213 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1684.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0007,
+      "yplus_patches": {
+        "ev_car": 0.0007
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e23_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e23 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9227,
+      "thickness_built": 0.638,
+      "thickness_patches": {
+        "ev_car": 0.638
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 164769.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 11623719,
+      "max_skewness": 3.420345,
+      "max_non_ortho": 64.996179,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1497.5,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0003,
+      "yplus_patches": {
+        "ev_car": 0.0003
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e24_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e24 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9173,
+      "thickness_built": 0.53,
+      "thickness_patches": {
+        "ev_car": 0.53
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 105237.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 10092538,
+      "max_skewness": 3.5252608,
+      "max_non_ortho": 64.980315,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1680.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0,
+      "yplus_patches": {
+        "ev_car": 0.0
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e25_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e25 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.948,
+      "thickness_built": 0.712,
+      "thickness_patches": {
+        "ev_car": 0.712
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 186172.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 11245866,
+      "max_skewness": 3.582987,
+      "max_non_ortho": 64.97928,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 929.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0004,
+      "yplus_patches": {
+        "ev_car": 0.0004
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e26_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e26 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9144,
+      "thickness_built": 0.542,
+      "thickness_patches": {
+        "ev_car": 0.542
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 162379.0,
+      "skew_faces_per_10k": 0.12,
+      "cells": 10826609,
+      "max_skewness": 4.9278855,
+      "max_non_ortho": 64.995437,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 2465.5,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0,
+      "yplus_patches": {
+        "ev_car": 0.0
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e27_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e27 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9262,
+      "thickness_built": 0.724,
+      "thickness_patches": {
+        "ev_car": 0.724
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 97304.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 12955992,
+      "max_skewness": 3.4757649,
+      "max_non_ortho": 64.968553,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1765.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0003,
+      "yplus_patches": {
+        "ev_car": 0.0003
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e28_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e28 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.935,
+      "thickness_built": 0.687,
+      "thickness_patches": {
+        "ev_car": 0.687
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 145072.0,
+      "skew_faces_per_10k": 0.07,
+      "cells": 11246015,
+      "max_skewness": 5.5322861,
+      "max_non_ortho": 64.974415,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 859.9,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0004,
+      "yplus_patches": {
+        "ev_car": 0.0004
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e29_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e29 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.961,
+      "thickness_built": 0.613,
+      "thickness_patches": {
+        "ev_car": 0.613
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 0,
+      "wetted_faces": 306181.0,
+      "skew_faces_per_10k": 0.0,
+      "cells": 13642781,
+      "max_skewness": 3.9937344,
+      "max_non_ortho": 64.994553,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 1062.0,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0003,
+      "yplus_patches": {
+        "ev_car": 0.0003
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e30_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e30 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": false,
+        "failures": [
+          "rule1: extreme skewness (7.92761 > 6)"
+        ]
+      },
+      "coverage": 0.9253,
+      "thickness_built": 0.712,
+      "thickness_patches": {
+        "ev_car": 0.712
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 92286.0,
+      "skew_faces_per_10k": 0.22,
+      "cells": 12087029,
+      "max_skewness": 7.9276128,
+      "max_non_ortho": 64.990696,
+      "mesh_fatal": [
+        "extreme skewness (7.92761 > 6)"
+      ],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 363.4,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0,
+      "yplus_patches": {
+        "ev_car": 0.0
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e31_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e31 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9631,
+      "thickness_built": 0.81,
+      "thickness_patches": {
+        "ev_car": 0.81
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 2,
+      "wetted_faces": 203677.0,
+      "skew_faces_per_10k": 0.1,
+      "cells": 13273798,
+      "max_skewness": 5.0553205,
+      "max_non_ortho": 64.930504,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 755.1,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0003,
+      "yplus_patches": {
+        "ev_car": 0.0003
+      }
+    },
+    {
+      "name": "p1_rel_s3m_e32_ev_car",
+      "step": "rel_s3",
+      "benchmark": "ev_car",
+      "stack": "A",
+      "purpose": "relaxed rev-15 stage 3 screen2 e32 (current_nutk, decayControl)",
+      "gated": true,
+      "present": true,
+      "bar": {
+        "pass": true,
+        "failures": []
+      },
+      "coverage": 0.9681,
+      "thickness_built": 0.733,
+      "thickness_patches": {
+        "ev_car": 0.733
+      },
+      "thickness_missing": [],
+      "skew_faces_gt4": 1,
+      "wetted_faces": 229945.0,
+      "skew_faces_per_10k": 0.04,
+      "cells": 13497799,
+      "max_skewness": 4.1100062,
+      "max_non_ortho": 64.931071,
+      "mesh_fatal": [],
+      "layering": {
+        "available": true,
+        "illegal_faces": 0,
+        "has_illegal": false,
+        "snappy_time_s": 570.3,
+        "complete": true
+      },
+      "iterations": {
+        "snap_iterations": null,
+        "layer_iterations": null
+      },
+      "yplus_above_100_sq": 0.0001,
+      "yplus_patches": {
+        "ev_car": 0.0001
+      }
+    }
+  ]
+}

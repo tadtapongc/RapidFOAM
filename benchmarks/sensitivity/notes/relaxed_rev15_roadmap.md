@@ -329,3 +329,15 @@ The owner approved a second screen on 2026-12-24.
    the accuracy of extra edge refinement or of 8-10 layers.
 
 Submitted 2026-12-24 as jobs `342186`-`342217`, after `verify` passed on all 32 cases.
+
+### Stage 3 second screen results (2026-12-25): enough usable points
+
+Data: `../spaces/relaxed_rev15_stage3_screen2_evaluation_2026-12-24.json`. All 32 jobs completed, about 465 core-hours. 23 of
+32 pass the mesh bar and all 23 have 2-15 M cells. Of the 9 failures, 8 exceed the skewness limit of 6 (one of them also has
+illegal faces, one also misses layer thickness) and `e04` misses layer thickness only (0.475). The cell model's rms error on
+these new points is 6%, the largest 23%.
+
+Both screens together give 29 usable points: 10 in 2-5 M, 7 in 5-10 M, 12 in 10-15 M. The fixed selection rule took 8, 7 and
+9 of them: `d06`, `d15`, `d36`, `d39`, `e01`-`e03`, `e05`-`e08`, `e10`, `e13`-`e15`, `e19`, `e20`, `e23`-`e27`, `e31`, `e32`.
+
+The 120 solves were submitted 2026-12-25 as jobs `342569`-`342688`, after `verify` passed on all 120 cases.

@@ -151,3 +151,8 @@ its runs: a 48-mesh EV car screen, then 24 points on the 5 core geometries.
 
 Recorded the first Stage 3 mesh screen (6 of 48 points usable, 16 needed) and the owner-approved second screen in the
 roadmap note and research page.
+
+## [2026-12-25] auto | Stage 3 second screen
+
+Recorded the second screen (23 of 32 pass, 29 usable points in total) and the start of the 120 solves in the roadmap note
+and research page.
